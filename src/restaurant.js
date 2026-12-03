@@ -1597,11 +1597,13 @@ export function createRestaurant(game, T = CANTINA) {
     const trattWages = game.trattoria?.()?.wages() || 0;
     const busWages = game.bus?.()?.wages() || 0;
     const garageWages = game.garage?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages + garageWages) * (S.city.taxBreak ? 0.85 : 1));
+    const aqWages = game.aquarium?.()?.wages() || 0;
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages + garageWages + aqWages) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const bs = game.bus?.()?.nightly(); // the bus station's tickets
     const gs = game.garage?.()?.nightly(); // parking fees
+    const as = game.aquarium?.()?.nightly(); // tickets, souvenirs and shows
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1609,7 +1611,7 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= bill;
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0);
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0) + (as ? as.tickets + as.merch + as.showMoney - as.spent : 0);
     const dRep = S.rep - stats.rep0;
     const day = S.day;
     S.day++;
@@ -1645,7 +1647,13 @@ export function createRestaurant(game, T = CANTINA) {
         ${bs ? `<div><span>Bus Station: ${bs.sold} tickets, ${bs.riders} riders${bs.toHotel ? `, ${bs.toHotel} to the Hotel` : ''}</span><b>${money(bs.tickets + bs.tips)}</b></div>` : ''}
         ${gs ? `<div><span>Parking Garage: ${gs.cars} cars${gs.turned ? `, ${gs.turned} drove on` : ''}</span><b>${money(gs.fees + gs.fines + gs.tips)}</b></div>
           <div><span>Garage rating</span><b class="${gs.stars < gs.starsWas - 0.005 ? 'neg' : ''}">${gs.stars.toFixed(1)}&#9733; (${gs.stars >= gs.starsWas ? '+' : ''}${(gs.stars - gs.starsWas).toFixed(1)})</b></div>` : ''}
-        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages || garageWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station', garageWages && 'garage'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
+        ${as ? `<div><span>Aquarium: ${as.visitors} visitors${as.lost ? `, ${as.lost} gave up in line` : ''}</span><b>${money(as.tickets)}</b></div>
+          ${as.merch ? `<div><span>Aquarium souvenirs</span><b>${money(as.merch)}</b></div>` : ''}
+          ${as.shows ? `<div><span>Arena shows: ${as.shows}</span><b>${money(as.showMoney)}</b></div>` : ''}
+          ${as.spent ? `<div><span>Fish deliveries</span><b class="neg">-${money(as.spent)}</b></div>` : ''}
+          ${as.died.length ? `<div><span>Lost: ${as.died.join(', ')}</span><b></b></div>` : ''}
+          <div><span>Aquarium rating</span><b class="${as.stars < as.starsWas - 0.005 ? 'neg' : ''}">${as.stars.toFixed(1)}&#9733; (${as.stars >= as.starsWas ? '+' : ''}${(as.stars - as.starsWas).toFixed(1)})</b></div>` : ''}
+        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages || garageWages || aqWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station', garageWages && 'garage', aqWages && 'aquarium'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>

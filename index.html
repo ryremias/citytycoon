@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #hotelp, #busp, #garagep { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #hotelp, #busp, #garagep, #aqp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -148,7 +148,27 @@
   .gfl { display: flex; align-items: center; gap: 6px; margin: 3px 0; } .gfl.locked { opacity: .45; } .gfn { width: 14px; font-size: 11px; font-weight: 700; color: #64748b; }
   .gbays { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; } .gbays i { height: 14px; border-radius: 3px; background: #cbd5e1; }
   .gbays i.free { background: #22c55e; } .gbays i.taken { background: #3b82f6; } .gbays i.over { background: #f59e0b; } .gtr, .gclean { min-width: 48px; font-size: 11px; text-align: center; }
-  #htoast, #btoast, #gtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  #htoast, #btoast, #gtoast, #aqtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  /* aquarium */
+  .aqtag { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .aqtag b { background: rgba(255,255,255,.94); color: #0f2a44; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; box-shadow: 0 4px 12px rgba(2,8,23,.3); white-space: nowrap; }
+  .aqtag i { font-style: normal; font-size: 10.5px; font-weight: 600; color: #fff; background: rgba(15,42,68,.85); padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .aqpin { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s; }
+  .aqpin:hover { transform: translateY(-3px) scale(1.06); }
+  .aqpin b { background: #fff; color: #0f2a44; font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 999px; box-shadow: 0 5px 14px rgba(2,8,23,.4); white-space: nowrap; border: 2px solid #14b8a6; }
+  .aqpin i { font-style: normal; font-size: 11px; font-weight: 600; color: #fff; background: rgba(15,42,68,.88); padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .aqpin i.lock { background: #b45309; } .aqpin i.warn { background: #dc2626; } .aqpin i.you { background: var(--coral); }
+  .aqpin.door b { background: #14b8a6; color: #fff; border-color: #fff; font-size: 12px; }
+  .aqpin.sale b { background: #fde68a; color: #78350f; border-color: #b45309; font-size: 15px; }
+  #aqnav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .aqchip { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(15,42,68,.07); color: #0f2a44; }
+  .aqchip.on { background: #0f2a44; color: #fff; } .aqchip.you { background: var(--coral); color: #fff; }
+  .aqbar { display: inline-block; width: 46px; height: 7px; border-radius: 9px; background: #eef0f3; overflow: hidden; vertical-align: middle; margin-left: 3px; }
+  .aqbar i { display: block; height: 100%; } .aqbar.big { width: 70px; height: 9px; }
+  .aqm { font-size: 11px; line-height: 1.5; white-space: nowrap; } .aqgo { cursor: pointer; } .aqgo:hover { background: rgba(20,184,166,.08); }
+  .aqmeters { display: flex; gap: 12px; font-size: 12.5px; font-weight: 600; margin: 4px 0 6px; } .aqjobs { display: flex; gap: 6px; }
+  .aqbad { color: var(--coral); font-weight: 600; } .aqsil b { color: #94a3b8; letter-spacing: .1em; }
+  #aqfade { position: fixed; inset: 0; background: #06121f; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 5; } #aqfade.on { opacity: 1; }
   #cashcap.full { color: var(--coral); font-weight: 600; }
   .bankbar { height: 10px; border-radius: 9px; background: #eef0f3; overflow: hidden; margin: 6px 0 2px; }
   .bankbar i { display: block; height: 100%; background: var(--marigold); }
@@ -393,6 +413,19 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="gups"></div></section>
   </aside>
   <div id="gtoast" class="toast" hidden></div>
+</div>
+<div id="aqui" hidden>
+  <aside id="aqp">
+    <section class="rcard frost"><div class="rtop"><b>Aquarium</b><span id="aqday"></span></div><div class="rsub" id="aqstars"></div><div class="rsub" id="aqsum"></div>
+      <div class="rsub" id="aqyou"></div><div id="aqnav"></div></section>
+    <section class="rcard frost" id="aqroom"></section>
+    <section class="rcard frost"><h4>Fish stock</h4><div id="aqstock"></div></section>
+    <section class="rcard frost" id="aqshowc" hidden><h4>Shows</h4><div id="aqshow"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="aqstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="aqups"></div></section>
+  </aside>
+  <div id="aqtoast" class="toast" hidden></div>
+  <div id="aqfade"></div>
 </div>
 <div id="hallui" hidden><aside id="hall"></aside></div>
 <div id="hint" class="toast frost">Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom</div>

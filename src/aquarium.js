@@ -1,0 +1,1764 @@
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { C, makeKit, mat } from './kit.js';
+
+// ---------- the Aquarium ----------
+// Its own little island: every exhibit is a building round a fountain park, joined in tour
+// order by glass walkways, with a back room for food prep, medicine and deliveries. Click a
+// building to go inside it. It is a plate-spinning venue: every tank's food and water drain,
+// and you walk (back room for a bucket, then out to the tank) to keep them up, buy exhibits,
+// then fill them from the collection book. Species get sick from neglect, and die only when
+// the condition you bought them under stops being true.
+const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
+const TICKET = 12;
+const DAY = 150;                      // seconds in a city day: a failing species has one day
+const STOCK0 = 12, STOCK_MAX = 20, STOCK_BIG = 40;
+const FISH_ORDER = { n: 10, price: 300 };
+const SEAT_COST = [1500, 4000];
+const PARK_SEAT_COST = [2000, 5000];
+const SHOW_EVERY = 70;                // seconds between shows
+const D2R = Math.PI / 180;
+
+// the tour, in order; the back room sits off the shark tunnel and is not on the visitor route
+const TOUR = [
+  { id: 'lobby', name: 'Entrance hall', a: 45, rb: 6.5, roof: 0x0ea5e9, park: true },
+  { id: 'reef', name: 'Reef gallery', a: 82, rb: 5.5, roof: 0xf472b6, price: 0 },
+  { id: 'touch', name: 'Touch pool', a: 116, rb: 5, roof: 0xfb923c, price: 4000 },
+  { id: 'jelly', name: 'Jellyfish tower', a: 150, rb: 4.6, roof: 0xa78bfa, price: 9000, park: true },
+  { id: 'cold', name: 'Cold waters', a: 185, rb: 5.5, roof: 0x7dd3fc, price: 14000 },
+  { id: 'shark', name: 'Shark tunnel', a: 222, rb: 7.5, roof: 0x1d4ed8, price: 25000, big: true },
+  { id: 'deep', name: 'Deep ocean hall', a: 262, rb: 7, roof: 0x1e40af, price: 50000, big: true, park: true },
+  { id: 'ship', name: 'Shipwreck Lagoon', a: 300, rb: 7.5, roof: 0x92400e, price: 80000, big: true, needs: 'cruise', needName: 'the Cruise Port' },
+  { id: 'show', name: 'Show arena', a: 336, rb: 6, roof: 0xf97316, price: 30000, needs: 'stadium', needName: 'the Stadium', park: true },
+  { id: 'gift', name: 'Gift shop', a: 12, rb: 4, roof: 0xf472b6 },
+];
+const R = 28;
+for (const b of TOUR) { b.ang = b.a * D2R; b.x = R * Math.cos(b.ang); b.z = R * Math.sin(b.ang); }
+const BACK = { id: 'back', name: 'Back room', ang: 205 * D2R, rb: 6 };
+BACK.x = 41 * Math.cos(BACK.ang); BACK.z = 41 * Math.sin(BACK.ang);
+const byId = Object.fromEntries([...TOUR, BACK].map(b => [b.id, b]));
+const EXHIBITS = TOUR.filter(b => b.price != null);          // rooms with a tank to keep
+const TANKS = EXHIBITS.map(b => b.id);
+
+// species: the first in each exhibit is the starter (no condition, never dies)
+// buy(A) says whether the condition is met; live(A) is checked while you own it (defaults to buy)
+const SPECIES = {
+  reef: [
+    { id: 'clown', name: 'Clownfish', price: 1500, draw: 1 },
+    { id: 'tang', name: 'Blue tang', price: 2500, draw: 1.2 },
+    { id: 'seahorse', name: 'Seahorse', price: 4000, draw: 1.6, cond: 'Water above 70% for 2 days', buy: A => A.days.reef?.w70 >= 2, live: A => A.tank.reef.water > 0.4, liveText: 'Reef water above 40%' },
+    { id: 'clam', name: 'Giant clam', price: 3500, draw: 1.4, cond: 'An Aquarist hired', buy: A => A.staff.aquarist > 0 },
+    { id: 'moray', name: 'Moray eel', price: 8000, draw: 2.4, cond: 'The Zoo unlocked', zoo: true },
+  ],
+  touch: [
+    { id: 'star', name: 'Starfish', price: 800, draw: 0.8 },
+    { id: 'hermit', name: 'Hermit crab', price: 1200, draw: 1 },
+    { id: 'horseshoe', name: 'Horseshoe crab', price: 2000, draw: 1.3, cond: 'Aquarium rated 3.5★ or more', buy: A => A.stars >= 3.5, live: A => A.stars >= 3, liveText: 'Aquarium rating 3★ or more' },
+    { id: 'ray', name: 'Stingray', price: 5000, draw: 2.2, cond: 'A Security guard hired and the Zoo unlocked', zoo: true, buy: A => A.staff.security > 0 },
+  ],
+  jelly: [
+    { id: 'moon', name: 'Moon jelly', price: 2000, draw: 1.2 },
+    { id: 'nettle', name: 'Sea nettle', price: 3500, draw: 1.5, cond: 'A Water chemist hired', buy: A => A.staff.chemist > 0 },
+    { id: 'upside', name: 'Upside-down jelly', price: 3000, draw: 1.4, cond: 'Better filters upgrade', buy: A => A.up.filters > 0 },
+    { id: 'mane', name: "Lion's mane", price: 6000, draw: 2, cond: '3 days with no sick species in the room', buy: A => A.days.jelly?.clean >= 3, live: A => !SPECIES.jelly.some(s => A.sp[s.id]?.sick > 40), liveText: 'No species sick in the room for long' },
+    { id: 'comb', name: 'Glowing comb jelly', price: 9000, draw: 2.6, cond: 'The Zoo unlocked', zoo: true },
+  ],
+  cold: [
+    { id: 'penguin', name: 'Penguin', price: 3000, draw: 1.6, performer: true },
+    { id: 'puffin', name: 'Puffin', price: 4000, draw: 1.5, cond: 'Chiller upgrade', buy: A => A.up.chiller > 0 },
+    { id: 'seal', name: 'Harbor seal', price: 5000, draw: 1.8, cond: 'Show arena owned', buy: A => !!A.ex.show, performer: true },
+    { id: 'otter', name: 'Sea otter', price: 6000, draw: 2.2, cond: 'Food above 70% for 3 days', buy: A => A.days.cold?.f70 >= 3, live: A => A.tank.cold.food > 0.4, liveText: 'Cold waters food above 40%', performer: true },
+    { id: 'leopard', name: 'Leopard seal', price: 12000, draw: 3, cond: 'The Zoo unlocked', zoo: true, performer: true },
+  ],
+  shark: [
+    { id: 'nurse', name: 'Nurse shark', price: 5000, draw: 2 },
+    { id: 'turtle', name: 'Sea turtle', price: 6000, draw: 2.2, cond: 'A Vet hired', buy: A => A.staff.vet > 0 },
+    { id: 'zebra', name: 'Zebra shark', price: 6500, draw: 2.2, cond: 'A Water chemist hired', buy: A => A.staff.chemist > 0 },
+    { id: 'hammer', name: 'Hammerhead', price: 9000, draw: 2.8, cond: 'A Diver hired', buy: A => A.staff.diver > 0 },
+    { id: 'saw', name: 'Sawfish', price: 11000, draw: 3, cond: '500 visitors through the tunnel', buy: A => (A.seen.shark || 0) >= 500 },
+    { id: 'white', name: 'Great white', price: 20000, draw: 4, cond: 'The Zoo unlocked', zoo: true },
+  ],
+  deep: [
+    { id: 'manta', name: 'Manta ray', price: 10000, draw: 3 },
+    { id: 'mola', name: 'Ocean sunfish', price: 12000, draw: 3.2, cond: 'A Tour guide hired', buy: A => A.staff.guide > 0 },
+    { id: 'grouper', name: 'Giant grouper', price: 14000, draw: 3.4, cond: 'Every other exhibit owned', buy: A => ['reef', 'touch', 'jelly', 'cold', 'shark'].every(id => A.ex[id]) },
+    { id: 'whale', name: 'Whale shark', price: 30000, draw: 5, cond: 'The Zoo unlocked and a 4.5★ Aquarium', zoo: true, buy: A => A.stars >= 4.5, live: A => A.stars >= 4, liveText: 'Aquarium rating 4★ or more' },
+  ],
+  ship: [
+    { id: 'lion', name: 'Lionfish', price: 8000, draw: 3 },
+    { id: 'barra', name: 'Barracuda', price: 10000, draw: 3.2 },
+    { id: 'jacks', name: 'Yellowtail jacks', price: 9000, draw: 3, cond: 'A Diver hired', buy: A => A.staff.diver > 0 },
+    { id: 'octo', name: 'Giant Pacific octopus', price: 15000, draw: 4, cond: 'Every other exhibit page complete', buy: A => ['reef', 'touch', 'jelly', 'cold', 'shark', 'deep'].every(id => SPECIES[id].every(s => A.sp[s.id])) },
+    { id: 'oar', name: 'Oarfish', price: 25000, draw: 5, cond: 'The Zoo unlocked', zoo: true },
+  ],
+  show: [
+    { id: 'sealion', name: 'Sea lion', price: 6000, draw: 2, performer: true },
+    { id: 'dolphin', name: 'Bottlenose dolphin', price: 15000, draw: 3.5, cond: 'A Show host hired', buy: A => A.staff.host > 0, performer: true },
+  ],
+};
+const SP = {}; for (const ex in SPECIES) SPECIES[ex].forEach((s, i) => { s.ex = ex; s.starter = i === 0; SP[s.id] = s; });
+
+const AQ_STAFF = [
+  { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the entrance desk', cost: [800], wage: 25 },
+  { id: 'aquarist', name: 'Aquarist', role: 'Feeds the tanks, and cleans the small ones when nothing needs food', cost: [1200, 1200, 1200], wage: 30 },
+  { id: 'diver', name: 'Diver', role: 'Cleans the big tanks from inside: shark tunnel, deep ocean, lagoon', cost: [2500], wage: 45 },
+  { id: 'chemist', name: 'Water chemist', role: 'Water drains 30% slower everywhere, and they top up any tank whose species is failing', cost: [3000], wage: 50, support: true },
+  { id: 'vet', name: 'Vet', role: 'Treats sick species from the back room', cost: [4000], wage: 60 },
+  { id: 'guide', name: 'Tour guide', role: 'Walks with groups: visitors enjoy the visit more', cost: [1500], wage: 30, support: true },
+  { id: 'security', name: 'Security guard', role: 'Stops glass-tappers before they stress the animals', cost: [2000], wage: 35 },
+  { id: 'host', name: 'Show host', role: 'Runs the shows in the arena', cost: [3500], wage: 55, needs: 'show' },
+  { id: 'manager', name: 'Aquarium manager', role: 'Fills whatever gap is open: tickets, sick animals, hungry or dirty tanks, tappers. Hire everyone else first', cost: [8000], wage: 120, boss: true },
+];
+const UPGRADES = [
+  { id: 'kiosk', name: 'Ticket kiosk', price: 2500, sub: 'Sells a ticket every 3.5 s when nobody is at the desk' },
+  { id: 'filters', name: 'Better filters', price: 4000, sub: 'Water drains 25% slower in every tank' },
+  { id: 'freezer', name: 'Walk-in freezer', price: 2500, sub: `Holds ${STOCK_BIG} buckets of fish instead of ${STOCK_MAX}` },
+  { id: 'chiller', name: 'Chiller', price: 3000, sub: 'Colder water in Cold waters: puffins can live there', needs: 'cold' },
+  { id: 'splash', name: 'Splash zone', price: 5000, sub: '$2 more for every seat at a show', needs: 'show' },
+  { id: 'screen', name: 'Big screen', price: 6000, sub: '25% more people come to each show', needs: 'show' },
+];
+const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];
+const SHIRTS = [0xf4726b, 0x38bdf8, 0xfacc15, 0x34d399, 0xa78bfa, 0xfb923c, 0xf472b6, 0xe2e8f0];
+const V = (x, z) => new THREE.Vector3(x, 0, z);
+const V2 = (x, z) => new THREE.Vector2(x, z);
+
+export function createAquarium(game) {
+  const S = game.state;
+  S.aquarium = { ex: { reef: 1 }, sp: { clown: { sick: 0 } }, staff: {}, up: {}, seats: {}, stars: 2.5, total: 0, stock: STOCK0,
+    tank: {}, days: {}, seen: {}, best: 0, ...(S.aquarium || {}) };
+  const A = S.aquarium;
+  for (const s of AQ_STAFF) A.staff[s.id] ??= 0;
+  for (const u of UPGRADES) A.up[u.id] ??= 0;
+  for (const id of TANKS) A.tank[id] ??= { food: 1, water: 1 };
+  for (const id in A.sp) A.sp[id] = { sick: 0, fail: 0, ...A.sp[id] };
+  const owned = id => !!A.ex[id];
+  const ownedSp = ex => SPECIES[ex].filter(s => A.sp[s.id]);
+  const healthy = ex => ownedSp(ex).filter(s => !A.sp[s.id].sick);
+  const unlocked = id => !!game.isUnlocked?.(id);
+  const condOk = (s, live) => !s.cond || ((!s.zoo || unlocked('zoo')) && (live && s.live ? s.live(A) : s.buy ? s.buy(A) : true));
+
+  // ---------- scene ----------
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f4c75);
+  const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e3a5f, 1.55); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(30, 60, 40); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 220 });
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun);
+  const k = makeKit(false);
+  let world = scene, root = scene, curRoom = null;
+  const anim = [];
+  const animate = fn => anim.push({ root, fn });
+  let hits = [];
+  const addHit = (w, h, d, x, y, z, act, parent = world) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+    m.position.set(x, y, z); m.userData.act = act; parent.add(m); hits.push(m);
+    return m;
+  };
+  const dropHit = h => { hits = hits.filter(x => x !== h); h?.parent?.remove(h); };
+  const visibleUp = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+
+  // ---------- shape helpers: curved, not boxy ----------
+  const flat = { edges: false };
+  function sector(cx, cz, r1, r2, a0, a1, h, color, y = 0, o = {}) {
+    const s = new THREE.Shape(), n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * r2 / 0.8));
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; const p = [cx + r2 * Math.cos(a), cz + r2 * Math.sin(a)]; i ? s.lineTo(p[0], -p[1]) : s.moveTo(p[0], -p[1]); }
+    for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; s.lineTo(cx + r1 * Math.cos(a), -(cz + r1 * Math.sin(a))); }
+    const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 1 });
+    geo.rotateX(-Math.PI / 2);
+    return k.mesh(world, geo, color, 0, y, 0, o);
+  }
+  function slab(pts, h, color, y = 0, o = {}) {
+    const s = new THREE.Shape(pts.map(([x, z]) => V2(x, -z)));
+    const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    return k.mesh(world, geo, color, 0, y, 0, o);
+  }
+  const smooth = (pts, n = 64) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'catmullrom', 0.5).getSpacedPoints(n).slice(0, n).map(p => [p.x, p.z]);
+  const blob = (cx, cz, rx, rz, n = 28, wob = 0) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, w = 1 + wob * Math.sin(a * 3 + cx); return [cx + rx * w * Math.cos(a), cz + rz * w * Math.sin(a)]; });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  const waterMats = {};
+  const roomWater = {}; // room id -> water materials, which turn murky green as the water meter drops
+  const waterMat = (c, op = 0.62, side = THREE.DoubleSide) => {
+    if (curRoom && TANKS.includes(curRoom)) {
+      const m = new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(0.35), transparent: true, opacity: op, depthWrite: false, side });
+      m.userData.base = new THREE.Color(c); (roomWater[curRoom] ||= []).push(m); return m;
+    }
+    return (waterMats[c + '|' + op + '|' + side] ||= new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(0.35), transparent: true, opacity: op, depthWrite: false, side }));
+  };
+  function glassArc(cx, cz, r, a0, a1, h, y = 0) {
+    const geo = new THREE.CylinderGeometry(r, r, h, 40, 1, true, Math.PI / 2 - a1 + Math.PI, a1 - a0);
+    const m = new THREE.Mesh(geo, glassMat); m.position.set(cx, y + h / 2, cz); m.rotation.y = Math.PI; world.add(m);
+    const rim = sector(cx, cz, r - 0.12, r + 0.12, a0, a1, 0.18, 0x0f172a, y + h); rim.castShadow = false;
+    return m;
+  }
+  function waterVolume(pts, h, color, y = 0) {
+    const s = new THREE.Shape(pts.map(([x, z]) => V2(x, -z)));
+    const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, waterMat(color, 0.62, THREE.FrontSide)); m.position.y = y; m.renderOrder = 2; world.add(m);
+    return m;
+  }
+  const css = (html, cls) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; return new CSS2DObject(el); };
+  const label = (html, x, y, z) => { const o = css(html, 'aqtag'); o.position.set(x, y, z); world.add(o); return o; };
+  function setTag(tag, html) {
+    tag.visible = !!html;
+    if (html && tag.element.dataset.h !== html) { tag.element.innerHTML = html; tag.element.dataset.h = html; }
+  }
+  const path = (pts, closed = false, tension = 0.4) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'catmullrom', tension);
+  function ribbon(curve, w, color, y, n = 300) {
+    const pos = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), nx = -t.z, nz = t.x, l = Math.hypot(nx, nz) || 1;
+      pos.push(p.x + nx / l * w / 2, y, p.z + nz / l * w / 2, p.x - nx / l * w / 2, y, p.z - nz / l * w / 2);
+      if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat(color, false, { side: THREE.DoubleSide })); m.receiveShadow = true; world.add(m);
+    return m;
+  }
+  function walkway(curve, w = 4.2, y = 0.02) {
+    ribbon(curve, w, 0x2c5f8d, y);
+    ribbon(curve, 0.22, 0x7dd3fc, y + 0.02);
+    for (let i = 1; i < 12; i++) { const p = curve.getPointAt(i / 12); k.cyl(world, 0.12, 0.12, 0.05, 0xbae6fd, p.x, y, p.z, 6, { edges: false, emissive: 0x7dd3fc }); }
+  }
+  const rrect = (x0, z0, x1, z1, r, n = 6) => {
+    const p = [];
+    for (const [cx, cz, a] of [[x1 - r, z1 - r, 0], [x0 + r, z1 - r, 0.5], [x0 + r, z0 + r, 1], [x1 - r, z0 + r, 1.5]])
+      for (let i = 0; i <= n; i++) { const t = Math.PI * (a + i / n * 0.5); p.push([cx + r * Math.cos(t), cz + r * Math.sin(t)]); }
+    return p;
+  };
+  const roofMats = {};
+  function glassLink(g, len, roof = 0x0ea5e9, solid = false) {
+    k.box(g, len, 0.3, 3.6, solid ? 0x94a3b8 : C.cream, 0, 0, 0);
+    for (const s of [-1, 1]) {
+      if (solid) k.box(g, len, 2.4, 0.16, 0x64748b, 0, 0.3, s * 1.7);
+      else { const p = new THREE.Mesh(new THREE.BoxGeometry(len, 2.4, 0.08), glassMat); p.position.set(0, 1.5, s * 1.7); g.add(p); }
+      k.box(g, len, 0.18, 0.24, 0x0f172a, 0, 0.3, s * 1.7, flat);
+      k.box(g, len, 0.2, 0.3, solid ? 0x475569 : C.cream, 0, 2.7, s * 1.75, flat);
+      const n = Math.max(1, Math.round(len / 3));
+      for (let i = 0; i <= n; i++) k.box(g, 0.2, 2.4, 0.2, solid ? 0x475569 : C.cream, -len / 2 + i * len / n, 0.3, s * 1.7, flat);
+    }
+    if (solid) { k.box(g, len, 0.2, 3.8, 0x475569, 0, 2.8, 0); return; }
+    const rm = (roofMats[roof] ||= new THREE.MeshLambertMaterial({ color: roof, transparent: true, opacity: 0.5, depthWrite: false }));
+    const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 3.6), rm); r.position.y = 2.85; g.add(r);
+  }
+  function wallTank(x, z, w, h, color, y = 1.2) {
+    k.box(world, w + 0.8, h + 0.8, 0.3, 0x0f172a, x, y - 0.4, z - 0.15);
+    k.box(world, w + 0.8, 0.4, 1.3, 0x0f172a, x, y - 0.4, z + 0.5);
+    k.box(world, w + 0.8, 0.3, 1.3, 0x0f172a, x, y + h, z + 0.5);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.1), waterMat(color, 0.6)); m.position.set(x, y + h / 2, z + 0.55); m.renderOrder = 2; world.add(m);
+    for (let i = 0; i < Math.round(w / 1.5); i++) k.cone(world, 0.2, 0.6 + Math.random() * 0.8, [0xf472b6, 0xfb923c, 0x34d399][i % 3], x - w / 2 + 0.6 + i * 1.5, y, z + 0.4, 5, flat);
+    for (let i = 0; i < 3; i++) k.cyl(world, 0.12, 0.12, 0.05, 0xfef9c3, x - w / 3 + i * w / 3, y + h + 0.3, z + 1.1, 6, { edges: false, emissive: 0xfde68a });
+  }
+  const lamp = (x, z, h = 3.4, c = 0xbae6fd) => { k.cyl(world, 0.08, 0.1, h, 0x0f172a, x, 0, z, 6); k.ball(world, 0.34, c, x, h + 0.1, z, { edges: false, emissive: c }); };
+  const planter = (x, z, s = 1, leaf = C.leaf) => { k.cyl(world, 0.9 * s, 0.75 * s, 0.85 * s, 0xc7643a, x, 0, z, 10); k.ball(world, 0.85 * s, leaf, x, 1.25 * s, z); };
+  const kelp = (x, z, h, c = 0x16a34a) => { const g = new THREE.Group(); g.position.set(x, 0.5, z); world.add(g); for (let i = 0; i < 4; i++) k.cyl(g, 0.06, 0.1, h / 4, c, Math.sin(i) * 0.1, i * h / 4, 0, 4, flat); const ph = Math.random() * 6; animate(t => { g.rotation.z = Math.sin(t * 0.9 + ph) * 0.12; g.rotation.x = Math.cos(t * 0.7 + ph) * 0.08; }); };
+
+  // ---------- life ----------
+  function fishMesh(color, size = 1, kind = 'fish') {
+    const g = new THREE.Group();
+    if (kind === 'shark' || kind === 'hammer' || kind === 'zebra' || kind === 'white' || kind === 'saw') {
+      const col = { shark: 0x7b8aa0, hammer: 0x64748b, zebra: 0xd6b98c, white: 0x94a3b8, saw: 0x8a7f6e }[kind];
+      const b = k.cone(g, 0.5 * size, 3.4 * size, col, 0, 0, 0, 7, flat); b.rotation.z = -Math.PI / 2; b.position.set(0.6 * size, 0, 0);
+      const back = k.cone(g, 0.5 * size, 1.4 * size, col, 0, 0, 0, 7, flat); back.rotation.z = Math.PI / 2; back.position.set(-1.6 * size, 0, 0);
+      k.cone(g, 0.32 * size, 0.8 * size, col, -0.2 * size, 0.35 * size, 0, 3, flat);
+      const tail = k.cone(g, 0.42 * size, 0.9 * size, col, -2.4 * size, -0.1, 0, 3, flat); tail.rotation.z = Math.PI / 2;
+      k.box(g, 1.6 * size, 0.08, 0.5 * size, 0xe2e8f0, 0.1, -0.42 * size, 0, flat);
+      if (kind === 'hammer') k.box(g, 0.3 * size, 0.12 * size, 1.4 * size, col, 2.3 * size, 0, 0, flat);
+      if (kind === 'saw') k.box(g, 1.4 * size, 0.06, 0.24 * size, 0xd6d3d1, 2.8 * size, 0, 0, flat);
+      if (kind === 'zebra') for (let i = 0; i < 6; i++) k.ball(g, 0.1 * size, 0x44403c, -1 + i * 0.5 * size, 0.42 * size, (i % 2 - 0.5) * 0.3 * size, flat);
+      return g;
+    }
+    if (kind === 'manta') {
+      const b = k.cone(g, 2.2 * size, 0.35 * size, 0x334155, 0, 0, 0, 4, flat); b.scale.set(1, 1, 0.55); b.rotation.y = Math.PI / 4;
+      k.box(g, 0.1, 0.1, 1.6 * size, 0x334155, -2.1 * size, 0, 0, flat).rotation.y = Math.PI / 2;
+      k.box(g, 1.2 * size, 0.08, 1.0 * size, 0xe2e8f0, 0, -0.06, 0, flat);
+      g.userData.flap = true;
+      return g;
+    }
+    if (kind === 'whaleshark') {
+      const b = k.ball(g, 1.4 * size, 0x1e3a8a, 0, 0, 0, flat); b.scale.set(3.2, 0.85, 1.05);
+      for (let i = 0; i < 14; i++) k.ball(g, 0.12 * size, 0xe2e8f0, (Math.random() - 0.5) * 6 * size, 0.6 * size + Math.random() * 0.4, (Math.random() - 0.5) * 1.6 * size, flat);
+      const tail = k.cone(g, 1.1 * size, 1.8 * size, 0x1e3a8a, -5 * size, 0, 0, 3, flat); tail.rotation.z = Math.PI / 2;
+      k.cone(g, 0.5 * size, 1.1 * size, 0x1e3a8a, -0.6 * size, 0.9 * size, 0, 3, flat);
+      return g;
+    }
+    if (kind === 'mola') { const b = k.ball(g, 1.3 * size, 0x94a3b8, 0, 0, 0, flat); b.scale.set(1, 1.2, 0.35); k.cone(g, 0.4 * size, 1.4 * size, 0x94a3b8, -0.2, 1.1 * size, 0, 3, flat); const f = k.cone(g, 0.4 * size, 1.4 * size, 0x94a3b8, -0.2, -2.5 * size, 0, 3, flat); f.rotation.z = Math.PI; return g; }
+    if (kind === 'turtle') { const b = k.ball(g, 0.8 * size, 0x65a30d, 0, 0, 0, flat); b.scale.set(1.3, 0.45, 1); k.ball(g, 0.3 * size, 0xa3e635, 1.1 * size, 0, 0, flat); for (const s of [-1, 1]) { const f = k.box(g, 0.5 * size, 0.08, 0.9 * size, 0xa3e635, 0.4 * size, 0, s * 0.9 * size, flat); f.rotation.y = s * 0.5; } g.userData.flap = true; return g; }
+    if (kind === 'eel') { for (let i = 0; i < 7; i++) k.ball(g, (0.28 - i * 0.02) * size, color, -i * 0.42 * size, Math.sin(i) * 0.1, 0, flat); return g; }
+    if (kind === 'barra') { const b = k.ball(g, 0.3 * size, color, 0, 0, 0, flat); b.scale.set(4, 1, 0.8); const t = k.cone(g, 0.3 * size, 0.5 * size, color, -1.4 * size, -0.25 * size, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
+    if (kind === 'dolphin') { const b = k.ball(g, 0.6, 0x64748b, 0, 0, 0, flat); b.scale.set(2.2, 0.7, 0.7); k.cone(g, 0.3, 0.6, 0x64748b, 0, 0.35, 0, 3, flat); const t = k.cone(g, 0.4, 0.5, 0x64748b, -1.5, -0.25, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
+    const b = k.ball(g, 0.36 * size, color, 0, 0, 0, flat); b.scale.set(1.6, 1, 0.55);
+    const tail = k.cone(g, 0.28 * size, 0.42 * size, color, -0.7 * size, -0.2 * size, 0, 3, flat); tail.rotation.z = Math.PI / 2;
+    if (kind === 'stripe') k.box(g, 0.1, 0.62 * size, 0.42 * size, 0xffffff, 0.12 * size, -0.31 * size, 0, flat);
+    if (kind === 'lion') for (let i = 0; i < 5; i++) { const s = k.cone(g, 0.05, 0.6 * size, 0xfef2f2, -0.3 + i * 0.15, 0.25 * size, 0, 3, flat); s.rotation.z = -0.4; }
+    return g;
+  }
+  function school(cx, cz, rx, rz, y0, y1, n, colors, opts = {}) {
+    for (let i = 0; i < n; i++) {
+      const f = fishMesh(colors[i % colors.length], opts.size || 1, opts.kind);
+      world.add(f);
+      const ph = Math.random() * Math.PI * 2, sp = (opts.speed || 0.35) * (0.8 + Math.random() * 0.4) * (i % 2 && !opts.one ? -1 : 1);
+      const yy = y0 + Math.random() * (y1 - y0), rr = 0.55 + Math.random() * 0.45;
+      animate(t => {
+        const a = ph + t * sp;
+        f.position.set(cx + Math.cos(a) * rx * rr, yy + Math.sin(t * 1.3 + ph) * 0.25, cz + Math.sin(a) * rz * rr);
+        f.rotation.y = Math.atan2(-Math.cos(a) * rz * Math.sign(sp), -Math.sin(a) * rx * Math.sign(sp));
+        if (f.userData.flap) f.rotation.x = Math.sin(t * 2 + ph) * 0.2;
+      });
+    }
+  }
+  function jelly(x, y, z, color, s = 1, upside = false) {
+    const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+    if (upside) g.rotation.x = Math.PI;
+    const bell = k.dome(g, 0.5 * s, color, 0, 0, 0, 10, { edges: false, emissive: color });
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.cyl(g, 0.03, 0.03, 1.1 * s, color, Math.cos(a) * 0.3 * s, -1.1 * s, Math.sin(a) * 0.3 * s, 4, flat); }
+    const ph = Math.random() * 6;
+    animate(t => { const p = Math.sin(t * 2.2 + ph); bell.scale.set(1 + p * 0.12, 1 - p * 0.15, 1 + p * 0.12); if (!upside) g.position.y = y + Math.sin(t * 0.6 + ph) * 0.6; });
+  }
+  function penguin(x, z, rot = 0, parent = world) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+    const b = k.ball(g, 0.42, 0x1f2937, 0, 0.55, 0, flat); b.scale.set(0.9, 1.35, 0.85);
+    const belly = k.ball(g, 0.34, 0xf8fafc, 0, 0.5, 0.12, flat); belly.scale.set(0.8, 1.3, 0.7);
+    k.ball(g, 0.27, 0x1f2937, 0, 1.18, 0, flat);
+    k.cone(g, 0.08, 0.26, 0xf59e0b, 0, 1.1, 0.25, 4, flat).rotation.x = Math.PI / 2;
+    const ph = Math.random() * 6;
+    animate(t => { g.rotation.z = Math.sin(t * 4 + ph) * 0.08; });
+    return g;
+  }
+  function person(shirt, opts = {}) {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    body.scale.setScalar(opts.kid ? 0.7 : 1);
+    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0); k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
+    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (opts.vest) k.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, flat);
+    k.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
+    if (opts.hat) k.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
+    g.userData.body = body;
+    return g;
+  }
+  function sitPose(p, on) {
+    const b = p.userData.body;
+    b.children[0].rotation.x = b.children[1].rotation.x = on ? -1.4 : 0;
+    b.position.y = on ? -0.35 : 0;
+    p.userData.sitting = on;
+  }
+  function whaleModel(parent, s, color = 0x5b7a99) {
+    const whale = new THREE.Group(); whale.scale.setScalar(s); parent.add(whale);
+    const body = k.ball(whale, 1.6, color, 0, 0, 0, flat); body.scale.set(3.4, 0.95, 1.2);
+    const belly = k.ball(whale, 1.3, 0xcbd5e1, 0.6, -0.5, 0, flat); belly.scale.set(3.0, 0.5, 1.0);
+    for (const s2 of [-1, 1]) { const f = k.cone(whale, 0.5, 2.4, color, 1.5, -0.6, s2 * 1.6, 3, flat); f.rotation.x = s2 * 1.3; }
+    const fl = new THREE.Group(); fl.position.set(-5.4, 0.2, 0); whale.add(fl);
+    for (const s2 of [-1, 1]) { const f = k.cone(fl, 0.8, 2.2, color, -0.6, 0, s2 * 1.0, 3, flat); f.rotation.x = s2 * 1.4; f.scale.y = 0.4; }
+    whale.userData.fluke = fl;
+    return whale;
+  }
+  function whaleTail(parent, x, y, z, s = 1, color = 0x1e3a8a) {
+    const tail = new THREE.Group(); tail.position.set(x, y, z); tail.scale.setScalar(s); parent.add(tail);
+    k.cyl(tail, 0.35, 0.55, 2.4, color, 0, 0, 0, 8);
+    for (const sd of [-1, 1]) { const f = k.cone(tail, 0.9, 2.2, color, sd * 0.9, 2.6, 0, 3, flat); f.rotation.z = -sd * 1.1; f.scale.z = 0.3; }
+    return tail;
+  }
+  function pin(html, x, y, z, onClick, cls = '') {
+    const o = css(html, 'aqpin ' + cls);
+    o.element.addEventListener('pointerdown', e => e.stopPropagation());
+    o.element.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    o.position.set(x, y, z); world.add(o); return o;
+  }
+  function newRoot(id) { const g = new THREE.Group(); g.visible = false; g.userData.view = id; scene.add(g); world = root = g; curRoom = id; return g; }
+  // a species' look: built into its own group, shown only while you own it
+  const spVis = {};
+  function sp(id, build) { const g = new THREE.Group(), w = world; world.add(g); world = g; build(); world = w; spVis[id] = g; g.visible = false; return g; }
+  // seats: benches that unlock with the room's seating upgrade; each spot is a place a visitor can sit
+  const SEATS = {}; // view id -> [{ level, g }] groups and spots
+  function seatLevel(level) { const L = (SEATS[curRoom] ||= { groups: [], spots: [] }); if (!L.groups[level]) { const g = new THREE.Group(); world.add(g); L.groups[level] = g; } return L.groups[level]; }
+  function bench(level, cx, cz, r, a0, a1, color = 0x0ea5e9, n = 3, y = 0, face = 'in') {
+    const g = seatLevel(level), w = world; world = g;
+    sector(cx, cz, r - 0.5, r + 0.5, a0, a1, 0.55 + y, color);
+    world = w;
+    for (let i = 0; i < n; i++) { const A2 = a0 + (a1 - a0) * (i + 0.5) / n; SEATS[curRoom].spots.push({ level, x: cx + r * Math.cos(A2), z: cz + r * Math.sin(A2), y: 0.08 + y, rot: face === 'in' ? Math.atan2(-Math.cos(A2), -Math.sin(A2)) : Math.atan2(Math.cos(A2), Math.sin(A2)), by: null }); }
+  }
+  function straightBench(level, x0, z0, x1, z1, color, n, rot) {
+    const g = seatLevel(level);
+    const len = Math.hypot(x1 - x0, z1 - z0), m = k.box(g, len, 0.55, 1, color, (x0 + x1) / 2, 0, (z0 + z1) / 2); m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+    for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; SEATS[curRoom].spots.push({ level, x: x0 + (x1 - x0) * f, z: z0 + (z1 - z0) * f, y: 0.08, rot, by: null }); }
+  }
+
+  // =====================================================================
+  // THE MAP: an island campus round a fountain park
+  // =====================================================================
+  const VIEWS = {};
+  const MAP = newRoot('map');
+  VIEWS.map = { root: MAP, at: [1, 1], zoom: 0.94, light: [1.55, 1.5], bg: 0x0f4c75 };
+  const mapPins = {};
+  const parkSeats = [];          // bench spots in the fountain park, by seating level
+  const parkSeatGroups = [];
+  const PARK_R = 20.5;
+  const doorPt = b => { const r = R - (b.door ?? b.rb) - 0.4; return [r * Math.cos(b.ang), r * Math.sin(b.ang)]; };
+  {
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(400, 48), mat(0x1e6f9f, false)); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7; MAP.add(sea);
+    slab(blob(3, 3, 52, 52, 56, 0.03), 0.9, 0xe7d6a8, -1.0, flat);
+    slab(blob(3, 3, 50, 50, 56, 0.03), 0.6, C.grass, -0.6, flat).receiveShadow = true;
+    // the fountain park: paved right up to the buildings, no lawn in the middle
+    slab(blob(0, 0, PARK_R + 1.2, PARK_R + 1.2, 48), 0.08, 0xd6cfc0, 0, flat);
+    slab(blob(0, 0, PARK_R, PARK_R, 48), 0.1, 0xe7e2d6, 0, flat).receiveShadow = true;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; sector(0, 0, 12.2, 12.6, a, a + Math.PI / 24, 0.12, 0xc9bfa8, 0.02, flat); }
+    // the tiered fountain
+    k.cyl(MAP, 6.6, 6.9, 0.7, 0x94a3b8, 0, 0, 0, 36);
+    waterVolume(blob(0, 0, 6.1, 6.1, 36), 0.12, 0x38bdf8, 0.6);
+    k.cyl(MAP, 3, 3.3, 1.6, 0xcbd5e1, 0, 0, 0, 24);
+    waterVolume(blob(0, 0, 2.7, 2.7, 24), 0.1, 0x7dd3fc, 1.55);
+    k.cyl(MAP, 0.6, 0.9, 2.2, 0xcbd5e1, 0, 1.6, 0, 12);
+    k.cyl(MAP, 1.6, 1.4, 0.4, 0xcbd5e1, 0, 3.8, 0, 16);
+    const dol = new THREE.Group(); dol.position.set(0, 4.2, 0); MAP.add(dol);
+    for (let i = 0; i < 3; i++) { const d = new THREE.Group(); d.rotation.y = i * Math.PI * 2 / 3; dol.add(d); const b = k.ball(d, 0.6, 0x64748b, 0.8, 0.9, 0, flat); b.scale.set(1.8, 0.65, 0.6); b.rotation.z = 1.0; k.cone(d, 0.25, 0.6, 0x64748b, 0.4, 1.6, 0, 3, flat); }
+    const spray = []; for (let i = 0; i < 24; i++) spray.push(k.ball(MAP, 0.15, 0xbae6fd, 0, 2, 0, { edges: false, emissive: 0x38bdf8 }));
+    animate(t => spray.forEach((s, i) => { const p = (t * 0.6 + i / 24) % 1, a = i * 1.7, r = i % 2 ? 5.4 : 2.6, h = i % 2 ? 2.2 : 3.6; s.position.set(Math.cos(a) * p * r, (i % 2 ? 0.9 : 4.4) + p * h - p * p * h * 1.4, Math.sin(a) * p * r); }));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; k.cyl(MAP, 0.1, 0.1, 0.05, 0xfef9c3, 6.8 * Math.cos(a), 0.7, 6.8 * Math.sin(a), 6, { edges: false, emissive: 0xfde68a }); }
+    // benches round the fountain, more with the park seating upgrade; flower beds and trees between
+    world = MAP; curRoom = 'park';
+    for (let lv = 0; lv < 3; lv++) { const g = new THREE.Group(); MAP.add(g); parkSeatGroups.push(g); }
+    for (let i = 0; i < 12; i++) {
+      const lv = i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : 2, a0 = i / 12 * Math.PI * 2 + 0.06, a1 = a0 + 0.36;
+      world = parkSeatGroups[lv]; sector(0, 0, 8.6, 9.6, a0, a1, 0.55, C.woodLight); world = MAP;
+      for (let j = 0; j < 3; j++) { const A2 = a0 + (a1 - a0) * (j + 0.5) / 3; parkSeats.push({ level: lv, x: 9.1 * Math.cos(A2), z: 9.1 * Math.sin(A2), y: 0.18, rot: Math.atan2(-Math.cos(A2), -Math.sin(A2)), by: null }); }
+    }
+    for (let i = 0; i < 12; i++) { const a = (i + 0.72) / 12 * Math.PI * 2; slab(blob(15.6 * Math.cos(a), 15.6 * Math.sin(a), 1.7, 1.7, 14), 0.5, 0x8b5e34, 0.1, flat); for (let j = 0; j < 5; j++) k.ball(MAP, 0.32, [0xf472b6, 0xfacc15, 0xf43f5e, 0xa78bfa, 0xffffff][j], 15.6 * Math.cos(a) + Math.cos(j * 1.3) * 0.9, 0.85, 15.6 * Math.sin(a) + Math.sin(j * 1.3) * 0.9, flat);
+      if (i % 2) k.tree(MAP, 15.6 * Math.cos(a), 15.6 * Math.sin(a), 1.1, 0.6); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4; lamp(12.4 * Math.cos(a), 12.4 * Math.sin(a), 3.6, 0xfef9c3); }
+    // the reef cafe terrace
+    { const cx = 10, cz = -11;
+      k.cyl(MAP, 1.9, 2.1, 2.4, 0xfef3c7, cx + 2.5, 0.1, cz - 2, 20); k.dome(MAP, 2.3, 0x14b8a6, cx + 2.5, 2.5, cz - 2, 14);
+      const UMB = [0xf472b6, 0xfacc15, 0x38bdf8];
+      [[cx - 2.4, cz + 1.6], [cx + 0.4, cz + 3.6], [cx - 3.2, cz - 1.8]].forEach(([x, z], i) => {
+        k.cyl(MAP, 0.8, 0.8, 0.12, C.paper, x, 1.0, z, 14); k.cyl(MAP, 0.1, 0.1, 0.9, 0x334155, x, 0.1, z, 6);
+        k.cyl(MAP, 0.05, 0.05, 2.4, 0xe2e8f0, x, 1.0, z, 4, flat); k.cone(MAP, 1.5, 0.6, UMB[i], x, 3.2, z, 8); });
+      label('<b>Reef caf&eacute;</b>', cx, 5.6, cz);
+    }
+    curRoom = null;
+    // trees out on the lawn, kept off the plaza, the back room and its road
+    for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + 0.11, r = 41 + (i % 3) * 2.5; const x = 3 + r * Math.cos(a), z = 3 + r * Math.sin(a); if (Math.hypot(x - 28, z - 28) < 14 || Math.hypot(x - 38, z - 16) < 6 || Math.hypot(x - BACK.x, z - BACK.z) < 13) continue; k.tree(MAP, x, z, 1.4 + (i % 2) * 0.4); }
+  }
+  // --- each exhibit's building: local +x points away from the park, -x is the park side ---
+  const EXT = {
+    lobby(g) {
+      k.cyl(g, 6.5, 6.5, 0.3, 0xe7e2d6, 0, 0, 0, 32, flat);
+      sector(0, 0, 6, 6.6, Math.PI * 0.3, Math.PI * 1.7, 4.4, C.cream);
+      glassArc(0, 0, 6.3, -Math.PI * 0.3, Math.PI * 0.3, 4.4);
+      const w = whaleModel(g, 0.42); w.position.set(1, 3.4, 0);
+      const roof = k.dome(g, 7, 0x0ea5e9, 0, 4.4, 0, 28); roof.scale.y = 0.42;
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; const c = k.cone(g, 0.8, 1.5, i % 2 ? 0x7dd3fc : 0xe0f2fe, Math.cos(a) * 6.6, 4.1, Math.sin(a) * 6.6, 5, flat); c.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
+      const s = k.sign(g, 'CITY AQUARIUM', 6, 1.1, 6.9, 5.2, 0, { bg: '#0f2a44', fg: '#7dd3fc' }); s.rotation.y = Math.PI / 2;
+    },
+    reef(g) {
+      // a clear glass dome over the column tank, so you can see the reef from outside
+      k.cyl(g, 5.5, 5.5, 2.2, 0xfda4af, 0, 0, 0, 32);
+      k.cyl(g, 5.65, 5.65, 0.5, 0xf472b6, 0, 2, 0, 32);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, p = new THREE.Group(); p.rotation.y = -a; g.add(p);
+        const w = k.cyl(p, 0.55, 0.55, 0.2, 0x0f172a, 5.5, 0, 0, 14); w.rotation.z = Math.PI / 2; w.position.y = 1.1;
+        const gl = k.cyl(p, 0.42, 0.42, 0.22, 0x38bdf8, 5.52, 0, 0, 14, { edges: false, emissive: 0x0ea5e9 }); gl.rotation.z = Math.PI / 2; gl.position.y = 1.1; }
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); dome.position.y = 2.5; g.add(dome);
+      for (let i = 0; i < 8; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.06, 4, 24, Math.PI), mat(0xf472b6)); r.position.y = 2.5; r.rotation.y = i * Math.PI / 8; g.add(r); }
+      k.cyl(g, 2.6, 2.6, 4.6, 0x0f172a, 0, 2.5, 0, 24);
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 4.4, 24, 1, true), new THREE.MeshLambertMaterial({ color: 0x22d3ee, emissive: 0x0e7490, transparent: true, opacity: 0.7 })); w.position.y = 4.9; g.add(w);
+      k.cyl(g, 2.2, 2.2, 0.2, C.sand, 0, 2.7, 0, 20, flat);
+      const COR = [0xfb923c, 0xa78bfa, 0xfacc15, 0xf43f5e, 0x34d399];
+      for (let i = 0; i < 6; i++) { const a = i * 1.05, x = 1.3 * Math.cos(a), z = 1.3 * Math.sin(a); k.cone(g, 0.4, 1.2 + (i % 3) * 0.5, COR[i % 5], x, 2.9, z, 6, flat); }
+      const fish = []; for (let i = 0; i < 6; i++) fish.push(k.ball(g, 0.22, [0xfb923c, 0x2563eb, 0xfacc15][i % 3], 0, 4, 0, flat));
+      animate(t => fish.forEach((f, i) => { const a = t * 0.8 + i; f.position.set(Math.cos(a) * 1.7, 3.6 + (i % 3) * 1.1, Math.sin(a) * 1.7); }));
+    },
+    touch(g) {
+      k.cyl(g, 5, 5.2, 1.1, 0xfde68a, 0, 0, 0, 24);
+      glassArc(0, 0, 4.9, 0, Math.PI * 2, 2.4, 1.1);
+      k.cyl(g, 3.6, 3.6, 0.4, 0x5eead4, 0, 0.9, 0, 24, flat);
+      const shell = k.dome(g, 5.6, 0xfdba74, 0, 3.5, 0, 18); shell.scale.y = 0.5;
+      for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, rib = new THREE.Group(); rib.rotation.y = -a; rib.position.y = 3.5; g.add(rib);
+        const b = k.box(rib, 5.4, 0.3, 0.35, 0xf97316, 2.6, 1.2, 0, flat); b.rotation.z = -0.42; }
+      k.ball(g, 0.7, 0xfff7ed, 0, 6.1, 0, flat);
+      for (let i = 0; i < 5; i++) { const a = i * 1.25; k.cone(g, 0.5, 0.2, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], 2.2 * Math.cos(a), 1.3, 2.2 * Math.sin(a), 5, flat); }
+    },
+    jelly(g) {
+      k.cyl(g, 4.2, 4.6, 9, 0x4c1d95, 0, 0, 0, 24);
+      const bands = [[2.2, 0xf472b6], [4.6, 0x22d3ee], [7, 0xa78bfa]].map(([y, c]) => k.cyl(g, 4.45, 4.5, 0.4, c, 0, y, 0, 24, { edges: false, emissive: c }));
+      bands.forEach(b => { b.material = b.material.clone(); });
+      const d = k.dome(g, 4.6, 0xf9a8d4, 0, 9, 0, 20, { edges: false, emissive: 0xdb2777 }); d.material = d.material.clone(); d.material.transparent = true; d.material.opacity = 0.85;
+      const tent = [];
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; tent.push(k.cyl(g, 0.08, 0.05, 2.4, 0xf9a8d4, 4.5 * Math.cos(a), 6.6, 4.5 * Math.sin(a), 4, { edges: false, emissive: 0xdb2777 })); }
+      animate(t => { const p = Math.sin(t * 1.6); d.scale.set(1 + p * 0.04, 1 - p * 0.08, 1 + p * 0.04); bands.forEach((b, i) => b.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2 + i)); tent.forEach((x, i) => x.rotation.z = Math.sin(t * 2 + i) * 0.12); });
+    },
+    cold(g) {
+      k.cone(g, 5.6, 7, 0xe0f2fe, 0, 0, 0, 5);
+      k.cone(g, 3.6, 9.5, 0xf8fafc, -1.4, 0, 1.6, 4);
+      k.cone(g, 3.2, 6.2, 0xbae6fd, 1.6, 0, -2.2, 5);
+      k.cone(g, 2.4, 4.4, 0xf1f5f9, 2.6, 0, 2.6, 4);
+      k.box(g, 0.3, 2.6, 2.6, 0x0c4a6e, 4.4, 0, 0);
+      const p = penguin(7.4, 0, Math.PI / 2, g); p.scale.setScalar(2.2);
+      k.cyl(g, 1.1, 1.2, 0.4, 0x94a3b8, 7.4, 0, 0, 12); p.position.y = 0.4;
+      for (let i = 0; i < 5; i++) k.ball(g, 0.25, 0xffffff, 6 - i * 1.4, 0.15, 3.4 + (i % 2), flat);
+    },
+    shark(g) {
+      slab(blob(0, 0, 5, 7.6, 32), 4.2, 0x1e3a8a);
+      slab(blob(0, 0, 5.1, 7.7, 32), 0.5, 0xe0f2fe, 2.6, flat);
+      const r = k.dome(g, 5, 0x1d4ed8, 0, 4.2, 0, 22); r.scale.set(1, 0.45, 1.52);
+      const fin = k.cone(g, 2.4, 4.4, 0x64748b, 0, 5.6, 0.6, 3, flat); fin.scale.x = 0.3; fin.rotation.x = -0.35;
+      for (let i = 0; i < 5; i++) { const z = -5 + i * 2.5; k.box(g, 0.2, 1.4, 1.4, 0x38bdf8, 4.95, 1, z, { edges: false, emissive: 0x0ea5e9 }); }
+    },
+    deep(g) {
+      k.cyl(g, 7, 7.4, 5, 0x1e40af, 0, 0, 0, 36);
+      sector(0, 0, 7.05, 7.45, -Math.PI * 0.32, Math.PI * 0.32, 2.6, 0x38bdf8, 1, { edges: false, emissive: 0x0369a1 });
+      for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; const c = k.cone(g, 1.0, 1.2, 0xe0f2fe, 7.1 * Math.cos(a), 4.1, 7.1 * Math.sin(a), 4, flat); c.rotation.y = -a; c.scale.z = 0.3; }
+      k.cyl(g, 7.2, 7.2, 0.4, 0x0f2a44, 0, 5, 0, 36);
+      whaleTail(g, 0, 5.4, 0, 1.6, 0x0f172a);
+    },
+    ship(g) {
+      slab(blob(3, 0, 9, 11.5, 34, 0.08), 0.25, 0x0d9488, 0, flat);
+      const hs = new THREE.Shape();
+      hs.moveTo(-6.5, 5.4); hs.lineTo(-7, 1.6); hs.quadraticCurveTo(-5, -0.1, 0, -0.1); hs.quadraticCurveTo(5, -0.1, 7.2, 2.2); hs.lineTo(8.6, 5.8); hs.lineTo(5.2, 4.8); hs.lineTo(-4, 4.8); hs.lineTo(-4.4, 5.4); hs.closePath();
+      const hg = new THREE.ExtrudeGeometry(hs, { depth: 6, bevelEnabled: false }); hg.translate(0, 0, -3);
+      const hull = k.mesh(g, hg, 0x7c4a2d, 0, 0.2, 0); hull.rotation.y = Math.PI / 2;
+      k.box(g, 6.2, 0.3, 11, 0xc89b6a, 0, 4.8, 0.5, flat);
+      k.box(g, 6.2, 1.8, 2.6, 0x92400e, 0, 5, 5.2);
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.cyl(g, 0.32, 0.32, 0.2, 0xfacc15, s * 3.05, 2.6, -3.6 + i * 2.4, 10, { edges: false, emissive: 0xb45309 }).rotation.z = Math.PI / 2;
+      for (const [z, h] of [[-2.4, 7.5], [2, 8.5]]) { k.cyl(g, 0.18, 0.24, h, 0x5b3a22, 0, 4.8, z, 6); k.flag(g, 4.6, 2.6, 0xf5f5f4, 0, 4.8 + h * 0.55, z); k.flag(g, 3.4, 1.8, 0xf5f5f4, 0, 4.8 + h * 0.85, z); }
+      k.flag(g, 1.2, 0.7, 0x111827, 0, 13.6, 2).position.x = 0.6;
+    },
+    show(g) {
+      // the bowl has a gap on the park side for its courtyard entrance
+      [[5.4, 6.2, 2.8, 0xf97316], [4.6, 5.4, 2, 0xfb923c], [3.8, 4.6, 1.2, 0xfdba74]].forEach(([a, b, h, c]) => sector(0, 0, a, b, -Math.PI * 0.85, Math.PI * 0.85, h, c));
+      k.cyl(g, 3.8, 3.8, 0.3, 0x94a3b8, 0, 0, 0, 24, flat);
+      waterVolume(blob(0, 0, 3.4, 3.4, 24), 0.25, 0x22d3ee, 0.3);
+      const flags = [];
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4, x = 6 * Math.cos(a), z = 6 * Math.sin(a); k.cyl(g, 0.07, 0.07, 3, 0xe2e8f0, x, 2.8, z, 4, flat); flags.push(k.flag(g, 1.2, 0.7, [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399][i % 4], x + 0.6, 5.4, z)); }
+      const ball = k.ball(g, 0.45, 0xef4444, 0, 1.5, 0);
+      animate(t => { ball.position.y = 1 + Math.abs(Math.sin(t * 2.4)) * 2.4; flags.forEach((f, i) => f.rotation.y = Math.sin(t * 2 + i) * 0.3); });
+    },
+    gift(g) {
+      k.cyl(g, 4, 4.2, 3.2, 0xfef3c7, 0, 0, 0, 24); k.dome(g, 4.3, 0xf472b6, 0, 3.2, 0, 16);
+      const s = k.sign(g, 'GIFT SHOP', 3.6, 0.7, 4.3, 2.3, 0, { bg: '#f472b6', fg: '#ffffff' }); s.rotation.y = Math.PI / 2;
+      for (let i = 0; i < 3; i++) k.ball(g, 0.5, [0x38bdf8, 0xfacc15, 0xa78bfa][i], 4.5, 0.6, -1.6 + i * 1.6, flat);
+    },
+    back(g) {
+      // the back room: staff only. Freezer plant on the roof, a loading dock for the fish truck
+      k.box(g, 10, 4.2, 8, 0x94a3b8, 0, 0, 0);
+      k.box(g, 10.4, 0.4, 8.4, 0x475569, 0, 4.2, 0);
+      for (const z of [-2, 1.5]) { k.box(g, 2.2, 1.2, 2.2, 0xcbd5e1, -2, 4.6, z); const f = k.cyl(g, 0.8, 0.8, 0.15, 0x334155, -2, 5.8, z, 12); }
+      k.cyl(g, 0.3, 0.3, 2.8, 0x64748b, 2.8, 4.6, -2.6, 8);
+      k.box(g, 0.2, 3, 3.6, 0xe2e8f0, 5.05, 0, 0); for (let i = 0; i < 6; i++) k.box(g, 0.22, 0.08, 3.6, 0x94a3b8, 5.06, 0.4 + i * 0.45, 0, flat);
+      k.box(g, 2.4, 1.2, 4.6, 0x64748b, 6.2, 0, 0);
+      const s = k.sign(g, 'STAFF ONLY', 3, 0.6, 5.2, 3.3, 0, { bg: '#0f172a', fg: '#fde68a' }); s.rotation.y = Math.PI / 2;
+      for (const z of [-3, 3]) lamp(5.8, z, 3, 0xfef9c3);
+    },
+  };
+  const DOOR_X = { lobby: 6, jelly: 4.4, deep: 7.2, show: 6.2 };
+  for (const b of TOUR) b.door = DOOR_X[b.id];
+  const buildingTop = { lobby: 8, reef: 9, touch: 8, jelly: 15, cold: 11, shark: 10, deep: 10, ship: 15, show: 8, gift: 9, back: 8 };
+  const forSale = {};
+  for (const b of [...TOUR, BACK]) {
+    const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = -b.ang; MAP.add(g);
+    world = g; EXT[b.id](g);
+    if (b.park) { // a door onto the fountain park
+      const dx = -b.door;
+      k.box(g, 0.4, 2.8, 2.6, 0xe2e8f0, dx, 0, 0); k.box(g, 0.44, 2.3, 1.8, 0x0b1630, dx - 0.02, 0, 0, flat);
+      const aw = k.box(g, 1.6, 0.18, 3.2, b.roof, dx - 0.8, 2.8, 0); aw.rotation.z = 0.25;
+    }
+    if (b.price) { // a "for sale" board until you buy the exhibit
+      const fs = new THREE.Group(); g.add(fs); forSale[b.id] = fs;
+      for (const z of [-1.2, 1.2]) k.box(fs, 0.15, 1.8, 0.15, 0x78350f, b.rb + 1.6, 0, z);
+      const s = k.sign(fs, 'COMING SOON', 2.8, 0.8, b.rb + 1.75, 1.2, 0, { bg: '#fde68a', fg: '#78350f' }); s.rotation.y = Math.PI / 2;
+    }
+    world = MAP;
+    g.traverse(o => { if (o.isMesh) o.userData.room = b.id; });
+    addHit(b.rb * 1.6, 5, b.rb * 1.6, b.x, 2.5, b.z, { type: 'building', id: b.id }, MAP);
+    mapPins[b.id] = pin(`<b>${b.name}</b>`, b.x, buildingTop[b.id], b.z, () => go(b.id));
+  }
+  // glass walkways in tour order, a staff corridor to the back room, and the park doors
+  const EDGES = []; // { a, b, pts } walkable map links between buildings (both ways)
+  for (let i = 0; i < TOUR.length - 1; i++) {
+    const a = TOUR[i], b = TOUR[i + 1], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+    const s = a.rb - 0.6, e = L - b.rb + 0.6, len = e - s;
+    const g = new THREE.Group(); g.position.set(a.x + ux * (s + len / 2), 0, a.z + uz * (s + len / 2)); g.rotation.y = Math.atan2(-uz, ux); MAP.add(g);
+    glassLink(g, len, a.roof);
+    EDGES.push({ a: a.id, b: b.id, pts: [[a.x, a.z], [b.x, b.z]], ea: 'R', eb: 'L' });
+  }
+  {
+    const a = byId.shark, b = BACK, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, s = 4.2, e = L - 5.2, len = e - s;
+    const g = new THREE.Group(); g.position.set(a.x + ux * (s + len / 2), 0, a.z + uz * (s + len / 2)); g.rotation.y = Math.atan2(-uz, ux); MAP.add(g);
+    glassLink(g, len, 0, true);
+    EDGES.push({ a: 'shark', b: 'back', pts: [[a.x, a.z], [b.x, b.z]], ea: 'S', eb: 'L' });
+  }
+  const PARKERS = TOUR.filter(b => b.park);
+  for (let i = 0; i < PARKERS.length; i++) for (let j = i + 1; j < PARKERS.length; j++) {
+    const a = PARKERS[i], b = PARKERS[j], da = doorPt(a), db = doorPt(b);
+    const pts = [[a.x, a.z], da];
+    const mid = (a.ang + b.ang) / 2 + (Math.abs(b.ang - a.ang) > Math.PI ? Math.PI : 0);
+    const mx = (da[0] + db[0]) / 2, mz = (da[1] + db[1]) / 2;
+    if (Math.hypot(mx, mz) < 11) pts.push([11.5 * Math.cos(mid), 11.5 * Math.sin(mid)]);
+    pts.push(db, [b.x, b.z]);
+    EDGES.push({ a: a.id, b: b.id, pts, ea: 'P', eb: 'P', park: true });
+  }
+  // entrance plaza: wave arch, kiosks, whale-tail fountain; the way out runs from the gift shop round to it
+  const P = { x: 39 * Math.SQRT1_2, z: 39 * Math.SQRT1_2 };
+  const ARRIVE = [P.x + 9, P.z + 9];
+  {
+    slab(blob(P.x, P.z, 9, 9, 32), 0.3, 0xe7e2d6, 0, flat);
+    ribbon(path([[P.x + 5, P.z + 5], ARRIVE, [P.x + 16, P.z + 16]]), 3.4, 0xd6cfc0, 0.05);
+    const plaza = new THREE.Group(); plaza.position.set(P.x, 0.3, P.z); plaza.rotation.y = -Math.PI / 4; MAP.add(plaza);
+    world = plaza;
+    const arch = new THREE.Group(); arch.position.set(7.2, 0, 0); arch.rotation.y = Math.PI / 2; plaza.add(arch);
+    const archRing = new THREE.Mesh(new THREE.TorusGeometry(5, 0.8, 10, 40, Math.PI), mat(0x0ea5e9)); archRing.castShadow = true; arch.add(archRing);
+    for (let i = 0; i < 7; i++) { const a = Math.PI * (0.1 + i * 0.13); const c = k.cone(arch, 0.8, 1.4, i % 2 ? 0x7dd3fc : 0xe0f2fe, Math.cos(a) * 5, Math.sin(a) * 5 + 0.4, 0, 5, flat); c.rotation.z = a - Math.PI / 2 - 0.6; }
+    k.sign(arch, 'CITY AQUARIUM', 6.4, 1.1, 0, 6, 0.6, { bg: '#0f2a44', fg: '#7dd3fc' });
+    for (const z of [-6, 6]) { k.cyl(plaza, 1.2, 1.3, 2.1, 0xf8fafc, 3.4, 0, z, 16); k.cone(plaza, 1.7, 1, 0x0ea5e9, 3.4, 2.1, z, 16); }
+    k.cyl(plaza, 2.6, 2.8, 0.6, 0x94a3b8, 0, 0, 0, 24);
+    { const w = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.1, 24), waterMat(0x38bdf8, 0.85)); w.position.y = 0.6; plaza.add(w); }
+    whaleTail(plaza, 0, 0.6, 0, 0.8);
+    for (const [a0, a1] of [[0.6, 0.9], [1.1, 1.4]]) sector(0, 0, 4.5, 5.5, Math.PI * a0, Math.PI * a1, 0.55, C.woodLight);
+    world = MAP;
+  }
+  const OUT = [[byId.gift.x, byId.gift.z], [36, 9], [40, 20], [P.x + 2, P.z - 1], [byId.lobby.x, byId.lobby.z]];
+  ribbon(path(OUT, false, 0.5), 3, 0xe7e2d6, 0.06);
+  EDGES.push({ a: 'gift', b: 'lobby', pts: OUT, ea: 'R', eb: 'L', out: true });
+  // the service road and causeway the fish truck uses
+  const ROAD = [[BACK.x + 7 * Math.cos(BACK.ang), BACK.z + 7 * Math.sin(BACK.ang)], [BACK.x + 14 * Math.cos(BACK.ang), BACK.z + 14 * Math.sin(BACK.ang)], [BACK.x + 40 * Math.cos(BACK.ang), BACK.z + 40 * Math.sin(BACK.ang)]];
+  {
+    const c = path(ROAD, false, 0.3);
+    ribbon(c, 4, 0x4a5563, 0.04); ribbon(c, 0.18, 0xf2c94c, 0.07);
+    for (let i = 0; i < 6; i++) { const p = c.getPointAt(0.45 + i * 0.1); k.box(MAP, 0.3, 0.9, 0.3, 0x94a3b8, p.x, -0.7, p.z); }
+  }
+  function truckMesh() {
+    const g = new THREE.Group();
+    k.box(g, 1.6, 1.0, 1.4, 0xe5484d, 0, 0.35, 1.7); k.box(g, 1.5, 0.4, 0.06, 0xdbeafe, 0, 0.95, 2.41, flat);
+    k.box(g, 1.8, 2.0, 3.4, 0xf8fafc, 0, 0.35, -0.6);
+    const s = k.sign(g, 'FRESH FISH', 2.6, 0.6, 0.92, 1.4, -0.6, { bg: '#0ea5e9', fg: '#ffffff' }); s.rotation.y = Math.PI / 2;
+    for (const z of [1.6, -1.4]) for (const x of [-0.85, 0.85]) { const w = k.cyl(g, 0.34, 0.34, 0.24, 0x111827, x, 0, z, 10, flat); w.rotation.z = Math.PI / 2; w.position.y = 0.34; }
+    return g;
+  }
+  const mapTruck = truckMesh(); mapTruck.visible = false; MAP.add(mapTruck);
+  const roadCurve = path(ROAD.slice().reverse(), false, 0.3);
+  // a few people strolling the park, so it is never empty
+  {
+    world = MAP; curRoom = null;
+    const ring = path(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [12.4 * Math.cos(a), 12.4 * Math.sin(a)]; }), true);
+    const ws = [];
+    for (let i = 0; i < 6; i++) { const p = person(SHIRTS[i % 8], { kid: i % 3 === 2 }); MAP.add(p); ws.push({ p, u: i / 6, off: (Math.random() - 0.5) * 1.6 }); }
+    animate((t, dt) => { for (const w of ws) { w.u = (w.u + 0.011 * dt) % 1; const p = ring.getPointAt(w.u), tg = ring.getTangentAt(w.u); w.p.position.set(p.x - tg.z * w.off, 0.12, p.z + tg.x * w.off); w.p.rotation.y = Math.atan2(tg.x, tg.z); w.p.userData.body.position.y = Math.abs(Math.sin(t * 9 + w.off * 5)) * 0.07; } });
+  }
+
+  // =====================================================================
+  // THE ROOMS: each building's inside, built round (0, 0). You come in the door on the left wall
+  // and leave by the glass link on the right; some rooms also have a door to the fountain park
+  // =====================================================================
+  const W = 38, D = 28, X0 = -W / 2, X1 = W / 2, Z0 = -D / 2, Z1 = D / 2;
+  const ROOMS = {};
+  function room(id, o, build) {
+    const i = TOUR.findIndex(b => b.id === id), prev = id === 'back' ? byId.shark : TOUR[i - 1], next = TOUR[i + 1];
+    newRoot(id);
+    VIEWS[id] = { root, at: o.at || [-2.5, -2.5], zoom: o.zoom || 1.75, light: o.light || [1.55, 1.5], bg: 0x0b1f35 };
+    const { floor = 0x173a5e, wall = 0x1e4a76, band = 0x0ea5e9, h = 7, door = 5, exit = 5, mural = 0x38bdf8 } = o;
+    const r = 5;
+    slab(rrect(X0 - 0.8, Z0 - 0.8, X1 + 0.4, Z1 + 0.4, 3.6), 1, 0x0f172a, -1.3, flat);
+    slab(rrect(X0, Z0, X1, Z1, 3), 0.3, floor, -0.3, flat).receiveShadow = true;
+    k.box(world, W - r, h, 0.8, wall, (X0 + r + X1) / 2, 0, Z0 - 0.4);
+    k.box(world, 0.8, h, D - r, wall, X0 - 0.4, 0, (Z0 + r + Z1) / 2);
+    sector(X0 + r, Z0 + r, r, r + 0.8, Math.PI, Math.PI * 1.5, h, wall);
+    k.box(world, W - r, 0.45, 1.1, band, (X0 + r + X1) / 2, h, Z0 - 0.4, flat);
+    k.box(world, 1.1, 0.45, D - r, band, X0 - 0.4, h, (Z0 + r + Z1) / 2, flat);
+    sector(X0 + r, Z0 + r, r - 0.15, r + 0.95, Math.PI, Math.PI * 1.5, 0.45, band, h, flat);
+    for (let x = X0 + r + 1; x < X1 - 1; x += 4) { const w = k.cone(world, 1.4, 1.2, mural, x, h - 1.6, Z0 + 0.05, 3, flat); w.rotation.x = Math.PI / 2; w.scale.z = 0.2; }
+    for (let x = X0 + r + 3; x < X1 - 1; x += 8) k.cyl(world, 0.14, 0.14, 0.06, 0xfef9c3, x, h - 0.4, Z0 + 0.2, 6, { edges: false, emissive: 0xfde68a });
+    const doors = {};
+    const doorway = (x, z, wallSide, text, onClick, key) => {
+      if (wallSide === 'left') { k.box(world, 0.3, 4.6, 4.6, 0xe2e8f0, X0 + 0.1, 0, z); k.box(world, 0.34, 3.9, 3.6, 0x0b1630, X0 + 0.14, 0, z, flat); pin(`<b>${text}</b>`, X0 + 0.6, 5.6, z, onClick, 'door'); doors[key] = [X0 + 0.8, z]; }
+      else { k.box(world, 4.6, 4.6, 0.3, 0xe2e8f0, x, 0, Z0 + 0.1); k.box(world, 3.6, 3.9, 0.34, 0x0b1630, x, 0, Z0 + 0.14, flat); pin(`<b>${text}</b>`, x, 5.6, Z0 + 0.6, onClick, 'door'); doors[key] = [x, Z0 + 1.2]; }
+    };
+    doorway(0, door, 'left', prev ? `&#9664; ${prev.name}` : '&#9664; Out to the plaza', () => go(prev ? prev.id : 'map'), 'L');
+    if (o.park) doorway(o.park[0], o.park[1], o.park[2], '&#9650; Fountain park', () => go('map'), 'P');
+    if (o.staff) doorway(o.staff[0], o.staff[1], o.staff[2], '&#9650; Back room', () => go('back'), 'S');
+    if (id !== 'back') {
+      const lg = new THREE.Group(); lg.position.set(X1 + 2.6, 0, exit); root.add(lg); glassLink(lg, 6.4, byId[id].roof);
+      pin(`<b>${next ? `${next.name} &#9654;` : 'Exit to the plaza &#9654;'}</b>`, X1 + 3, 4.6, exit, () => go(next ? next.id : 'map'), 'door');
+      doors.R = [X1 + 4.6, exit];
+    }
+    const rec = ROOMS[id] = { id, doors, walkY: o.walkY ?? 0.05, spot: o.spot || [0, 6], visitors: 0 };
+    build(rec);
+    if (TANKS.includes(id) || id === 'back') { // staff hatch down to the service tunnel behind every tank
+      const [hx, hz] = doors.T = id === 'back' ? [-3, -2] : [rec.spot[0] + 1.3, rec.spot[1] + 0.6];
+      const hy = (o.walkY ?? 0.05) + 0.03;
+      k.cyl(world, 0.95, 0.95, 0.05, 0xfacc15, hx, hy, hz, 20, flat);
+      k.cyl(world, 0.75, 0.75, 0.07, 0x334155, hx, hy, hz, 20, flat);
+      for (const d of [-0.3, 0, 0.3]) k.box(world, 1.2, 0.04, 0.08, 0x64748b, hx, hy + 0.07, hz + d, flat);
+      if (id === 'back') pin('<b>&#9660; Service tunnel</b>', hx, 3.4, hz, () => {}, 'door');
+    }
+    const c = path([[X0 - 0.2, door], ...o.route, id === 'back' ? [X1 - 2, exit] : [X1 + 5.5, exit]], false, 0.45);
+    if (!o.noPath) walkway(c, id === 'back' ? 3 : 4, 0.02);
+    rec.curve = c; rec.len = c.getLength();
+    rec.samples = c.getSpacedPoints(80);
+    if (TANKS.includes(id)) {
+      rec.meter = css('', 'sb'); rec.meter.position.set(...(o.meterAt || [0, 9, -3])); root.add(rec.meter);
+      rec.sale = pin('', 0, 3.4, 4, () => buyExhibit(id), 'sale'); rec.sale.visible = false;
+      rec.tankHit = addHit(...(o.tankHit || [10, 6, 8, 0, 3, -3]), { type: 'tank', id }, root);
+    }
+    world = root;
+    return rec;
+  }
+  const stool = (level, x, z, rot, color = 0xfacc15, h = 0.4) => { const g = seatLevel(level); k.cyl(g, 0.5, 0.5, h, color, x, 0, z, 10); SEATS[curRoom].spots.push({ level, x, z, y: h + 0.02, rot, by: null }); };
+
+  // ---------- entrance hall ----------
+  room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, park: [-10, 0, 'back'], route: [[-12, 6.5], [-5, 5.2], [0, 4.2], [5, 5], [11, 4]], spot: [0, 0.9] }, () => {
+    sector(0, 0, 2.2, 3, 0, Math.PI * 2, 1.15, 0xf8fafc); sector(0, 0, 2.1, 3.2, 0, Math.PI * 2, 0.14, 0x0ea5e9, 1.15);
+    const whale = whaleModel(world, 0.75); whale.position.set(0, 7.6, -1.5);
+    for (const x of [-2.6, 2.6]) k.cyl(world, 0.03, 0.03, 4, 0xcbd5e1, x, 8.4, -1.5, 4, flat);
+    animate(t => { whale.rotation.y = Math.sin(t * 0.2) * 0.2; whale.userData.fluke.rotation.z = Math.sin(t * 0.8) * 0.25; whale.position.y = 7.6 + Math.sin(t * 0.5) * 0.25; });
+    for (let i = 0; i < 4; i++) { const z = 3.6 + i * 1.6; k.box(world, 1.4, 1, 0.3, 0x94a3b8, -14, 0, z); k.box(world, 0.15, 0.1, 1.1, 0xfacc15, -14.2, 0.9, z + 0.7, flat); }
+    wallTank(2, Z0 + 0.8, 7, 4, 0x22d3ee); school(2, Z0 + 1.35, 3, 0.25, 1.8, 4.7, 7, [0xfb923c, 0x2563eb, 0xfacc15], { speed: 0.5, size: 0.7 });
+    wallTank(12, Z0 + 0.8, 7, 4, 0x38bdf8); school(12, Z0 + 1.35, 3, 0.25, 1.8, 4.7, 6, [0xf8fafc, 0x94a3b8], { speed: 0.5, size: 0.7 });
+    k.box(world, 0.2, 3, 5, 0x0f2a44, X0 + 0.15, 1.2, -6); label('<b>Map</b><i>exhibits round the park</i>', X0 + 0.5, 5, -6);
+    bench(0, 0, 0, 8.5, Math.PI * 1.1, Math.PI * 1.36, 0x0ea5e9, 3);
+    bench(1, 0, 0, 8.5, Math.PI * 1.62, Math.PI * 1.9, 0x0ea5e9, 3);
+    straightBench(2, 8, 10.5, 14, 10.5, 0x0ea5e9, 3, Math.PI);
+    for (const [x, z] of [[-16, -10], [16, -10], [16, 11], [-16, 11]]) planter(x, z);
+    lamp(-6, 10); lamp(6, 10);
+    const s = k.sign(world, 'TICKETS', 3.2, 0.7, 0, 1.3, 3.1, { bg: '#0ea5e9', fg: '#ffffff' }); s.scale.z = 0.5;
+  });
+  ROOMS.lobby.queue = u => ROOMS.lobby.curve.getPointAt(Math.max(0.05, 0.43 - u * 0.032));
+
+  // ---------- reef gallery ----------
+  room('reef', { floor: 0x173a5e, wall: 0x9d174d, band: 0xf472b6, mural: 0xf9a8d4, door: 5, exit: 6, route: [[-12, 7], [-3, 8.2], [5, 6], [8.5, 0], [12, 4]], spot: [4.6, 0.2], meterAt: [-3, 10.2, -3], tankHit: [13, 8, 13, -3, 4, -3] }, () => {
+    const cx = -3, cz = -3, r = 6;
+    k.cyl(world, r + 0.4, r + 0.4, 0.6, 0x0f172a, cx, 0, cz, 40);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 7, 40, 1, true), waterMat(0x22d3ee, 0.42)); water.position.set(cx, 3.6, cz); world.add(water);
+    // a clear glass lid: no dark rim on top
+    const lid = new THREE.Mesh(new THREE.CircleGeometry(r, 40), glassMat); lid.rotation.x = -Math.PI / 2; lid.position.set(cx, 7.12, cz); world.add(lid);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(r - 0.05, 40), waterMat(0x67e8f9, 0.35)); top.rotation.x = -Math.PI / 2; top.position.set(cx, 7.05, cz); world.add(top);
+    sector(cx, cz, r - 0.05, r + 0.1, 0, Math.PI * 2, 0.08, 0xbae6fd, 7.1, flat);
+    k.cyl(world, r - 0.2, r - 0.2, 0.3, C.sand, cx, 0.6, cz, 30, flat);
+    const COR = [0xf472b6, 0xfb923c, 0xa78bfa, 0xfacc15, 0xf43f5e, 0x34d399];
+    for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, rr = 1 + Math.random() * 3.8, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, c = COR[i % COR.length];
+      if (i % 3 === 0) { k.cyl(world, 0.12, 0.2, 1.6, c, x, 0.9, z, 5, flat); k.ball(world, 0.35, c, x, 2.6, z, flat); }
+      else if (i % 3 === 1) k.cone(world, 0.5, 1.4 + Math.random(), c, x, 0.9, z, 6, flat);
+      else k.ball(world, 0.55, c, x, 1.0, z, flat); }
+    k.ball(world, 1.6, 0x64748b, cx + 0.5, 1.0, cz - 0.5, flat).scale.set(1.3, 0.8, 1);
+    for (let i = 0; i < 5; i++) kelp(cx - 3 + i * 1.4, cz - 4 + (i % 2), 3 + i % 3);
+    sp('clown', () => school(cx, cz, r - 0.8, r - 0.8, 1.5, 6.4, 14, [0xfb923c], { kind: 'stripe', speed: 0.45 }));
+    sp('tang', () => school(cx, cz, r - 1, r - 1, 2, 6, 10, [0x2563eb], { speed: 0.5 }));
+    sp('seahorse', () => {
+      wallTank(10.5, Z0 + 0.8, 10, 4, 0x2dd4bf);
+      for (let i = 0; i < 6; i++) { const g = new THREE.Group(); g.position.set(6.5 + i * 1.6, 2.4 + (i % 2) * 1.2, Z0 + 1.35); world.add(g); const b = k.ball(g, 0.22, [0xfacc15, 0xfb923c][i % 2], 0, 0, 0, flat); b.scale.set(0.8, 1.5, 0.8); k.cone(g, 0.12, 0.6, [0xfacc15, 0xfb923c][i % 2], 0, -0.9, 0, 4, flat).rotation.z = Math.PI; const ph = i; animate(t => { g.position.y = 2.4 + (ph % 2) * 1.2 + Math.sin(t + ph) * 0.3; }); }
+      label('<b>Seahorse wall</b>', 10.5, 7.2, Z0 + 1);
+    });
+    sp('clam', () => { for (const [x, z] of [[cx - 2, cz + 2.5], [cx + 2.6, cz + 1.4]]) { const a = k.dome(world, 0.8, 0x7c3aed, x, 0.9, z, 10); a.scale.y = 0.5; const b = k.dome(world, 0.8, 0x22d3ee, x, 0.95, z, 10, { edges: false, emissive: 0x0e7490 }); b.scale.y = 0.2; b.rotation.x = 0.4; } });
+    sp('moray', () => { const e = fishMesh(0x4d7c0f, 1.2, 'eel'); e.position.set(cx + 0.4, 1.4, cz + 0.8); world.add(e); animate(t => { e.rotation.y = 1.2 + Math.sin(t * 0.7) * 0.5; e.position.x = cx + 0.4 + Math.sin(t * 0.5) * 0.4; }); });
+    straightBench(0, -11, 11.6, -4, 11.6, 0xf472b6, 3, Math.PI);   // facing the reef column
+    straightBench(1, 8, -8.6, 14, -8.6, 0xf472b6, 3, Math.PI);     // facing the seahorse wall
+    straightBench(2, 1, 11.6, 7, 11.6, 0xf472b6, 3, Math.PI);
+    planter(16, -11); planter(16, 11); lamp(-14, 11, 3.4, 0xf9a8d4); lamp(15, -4, 3.4, 0xf9a8d4);
+  });
+
+  // ---------- touch pool ----------
+  room('touch', { floor: 0x115e59, wall: 0xc2410c, band: 0xfdba74, mural: 0xfed7aa, door: 7, exit: 7, route: [[-12, 8], [-3, 9], [6, 8.5], [12, 7]], spot: [-1, 4.3], meterAt: [-1, 5, -2], tankHit: [20, 3, 11, -1, 1, -2] }, () => {
+    const cx = -1, cz = -2;
+    slab(blob(cx, cz, 9.5, 5.2, 36, 0.16), 0.9, 0x94a3b8, 0, flat);
+    const inner = blob(cx, cz, 8.7, 4.5, 36, 0.16);
+    slab(inner, 0.2, 0x0891b2, 0.75, flat);
+    waterVolume(inner, 0.12, 0x5eead4, 0.95);
+    for (let i = 0; i < 8; i++) { const a = i * 0.8; k.ball(world, 0.6 + Math.random() * 0.5, 0x78716c, cx + Math.cos(a) * 5.4, 0.6, cz + Math.sin(a) * 2.6, flat); }
+    for (let i = 0; i < 6; i++) kelp(cx - 6 + i * 2.4, cz - 3.2, 1.2, 0x15803d);
+    sp('star', () => { for (let i = 0; i < 9; i++) k.cone(world, 0.38, 0.12, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], cx - 5 + i * 1.25, 0.95, cz + Math.sin(i * 1.7) * 2, 5, flat); });
+    sp('hermit', () => { for (let i = 0; i < 5; i++) { const g = new THREE.Group(); world.add(g); const s = k.cone(g, 0.25, 0.4, 0xfde68a, 0, 0, 0, 6, flat); s.rotation.z = 1.2; k.box(g, 0.3, 0.12, 0.3, 0xdc2626, 0.2, 0, 0, flat); const ph = i * 1.3; animate(t => { const a = t * 0.15 + ph; g.position.set(cx + Math.cos(a) * 4, 0.95, cz + Math.sin(a) * 1.8); g.rotation.y = -a; }); } });
+    sp('horseshoe', () => { for (let i = 0; i < 3; i++) { const g = new THREE.Group(); world.add(g); const d = k.dome(g, 0.6, 0x78350f, 0, 0, 0, 10); d.scale.y = 0.4; k.cyl(g, 0.04, 0.04, 0.8, 0x78350f, -0.8, 0.05, 0, 4, flat).rotation.z = Math.PI / 2; const ph = i * 2; animate(t => { const a = -t * 0.1 + ph; g.position.set(cx + Math.cos(a) * 6, 0.95, cz + Math.sin(a) * 2.8); g.rotation.y = -a + Math.PI; }); } });
+    sp('ray', () => { const ray = new THREE.Group(); world.add(ray); const b = k.cone(ray, 1, 0.2, 0x57534e, 0, 0, 0, 4, flat); b.rotation.y = Math.PI / 4; b.scale.z = 0.7; k.box(ray, 1.2, 0.05, 0.08, 0x57534e, -1.1, 0, 0, flat);
+      animate(t => { const a = t * 0.4; ray.position.set(cx + Math.cos(a) * 6, 0.85, cz + Math.sin(a) * 3.2); ray.rotation.y = -a; ray.rotation.z = Math.sin(t * 3) * 0.15; }); });
+    for (let i = 0; i < 10; i++) { const a = Math.PI * (0.08 + i * 0.093); stool(i < 5 ? 0 : 1, cx + Math.cos(a) * 10.6, cz + Math.sin(a) * 6.2, Math.atan2(-Math.cos(a), -Math.sin(a) * 1.7), [0xfacc15, 0x38bdf8, 0xf472b6][i % 3]); }
+    straightBench(2, -14, -11, -8, -11, 0xfb923c, 3, 0);
+    wallTank(-6, Z0 + 0.8, 7, 3.6, 0x5eead4); school(-6, Z0 + 1.35, 3, 0.25, 1.8, 4.3, 6, [0xfacc15, 0xf43f5e], { speed: 0.5, size: 0.7 });
+    wallTank(8, Z0 + 0.8, 7, 3.6, 0x5eead4); school(8, Z0 + 1.35, 3, 0.25, 1.8, 4.3, 6, [0x38bdf8], { speed: 0.5, size: 0.7 });
+    k.box(world, 2.6, 1.1, 1.2, 0xe2e8f0, 15.5, 0, -3); k.box(world, 0.7, 0.4, 0.15, 0x94a3b8, 15.5, 1.1, -3.3, flat);
+    label('<b>Hand-wash</b>', 15.5, 3.4, -3);
+    planter(16, 11); planter(-16, -11, 0.8); lamp(-13, 11, 3.4, 0xfed7aa);
+  });
+
+  // ---------- jellyfish tower ----------
+  room('jelly', { floor: 0x0b1630, wall: 0x1e1b4b, band: 0xa78bfa, mural: 0x6d28d9, door: 6, exit: 6, light: [0.55, 0.45], park: [-12, 0, 'back'], route: [[-12, 7], [-4, 7.5], [4, 7.5], [12, 6]], spot: [3.4, 2], meterAt: [0, 10.6, -1], tankHit: [28, 7, 14, 0, 3.5, -4] }, () => {
+    slab(blob(0, 0, 15, 11, 40, 0.04), 0.04, 0x1e1b4b, 0.01, flat);
+    const tubes = [];
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (1.08 + i / 6 * 0.84), x = 13 * Math.cos(a), z = 3 + 13 * Math.sin(a) * 0.85;
+      k.cyl(world, 1.6, 1.6, 0.6, 0x0f172a, x, 0, z, 24);
+      const c = [0xfb923c, 0xf472b6, 0x38bdf8, 0x22d3ee, 0xf472b6, 0xfb923c, 0x38bdf8][i];
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 5.8, 24, 1, true), waterMat(c, 0.32)); w.position.set(x, 3.5, z); world.add(w);
+      k.cyl(world, 1.6, 1.6, 0.4, 0x0f172a, x, 6.4, z, 24);
+      k.cyl(world, 1.4, 1.4, 0.08, c, x, 0.62, z, 24, { edges: false, emissive: c });
+      tubes.push([x, z]);
+    }
+    k.cyl(world, 2.9, 2.9, 0.6, 0x0f172a, 0, 0, -1, 32);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 6.2, 32, 1, true), waterMat(0xe0e7ff, 0.3)); w.position.set(0, 3.7, -1); world.add(w);
+    k.cyl(world, 2.9, 2.9, 0.4, 0x0f172a, 0, 6.8, -1, 32);
+    sp('moon', () => { for (let j = 0; j < 9; j++) jelly((Math.random() - 0.5) * 3, 2.2 + (j % 4) * 1.1, -1 + (Math.random() - 0.5) * 3, 0xe0e7ff, 0.9); });
+    sp('nettle', () => { for (const t of [tubes[0], tubes[5]]) for (let j = 0; j < 4; j++) jelly(t[0] + (Math.random() - 0.5) * 1.2, 2.4 + j, t[1] + (Math.random() - 0.5) * 1.2, 0xfb923c, 0.75); });
+    sp('upside', () => { // a low round table tank of upside-down jellies, out in front
+      k.cyl(world, 1.8, 1.9, 0.9, 0x0f172a, -9, 0, 1.5, 20); const t = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.6, 20), waterMat(0x5eead4, 0.5)); t.position.set(-9, 1.2, 1.5); world.add(t);
+      for (let j = 0; j < 4; j++) jelly(-9 + Math.cos(j * 1.6) * 0.8, 1.05, 1.5 + Math.sin(j * 1.6) * 0.8, 0x99f6e4, 0.5, true);
+      label('<b>Upside-down jellies</b>', -9, 3, 1.5); });
+    sp('mane', () => { for (const t of [tubes[1], tubes[4]]) for (let j = 0; j < 2; j++) jelly(t[0], 3 + j * 1.6, t[1], 0xdc2626, 1.25); });
+    sp('comb', () => { for (const t of [tubes[2], tubes[3], tubes[6]]) for (let j = 0; j < 4; j++) { const c = [0x22d3ee, 0xa3e635, 0xf0abfc, 0xfde047][j]; jelly(t[0] + (Math.random() - 0.5), 2.4 + j, t[1] + (Math.random() - 0.5), c, 0.55); } });
+    for (const [x, z, lv] of [[-5, 2.5, 0], [-2, 3.8, 0], [2, 3.8, 0], [5, 2.5, 0], [-7.5, 0, 1], [7.5, 0, 1]]) stool(lv, x, z, Math.atan2(-x, -1 - z), 0x7c3aed, 0.5);
+    bench(2, 0, -1, 6.4, Math.PI * 0.3, Math.PI * 0.7, 0x6d28d9, 4);
+    // floating glow dots in the dark
+    for (let i = 0; i < 18; i++) { const d = k.ball(world, 0.07, 0xc4b5fd, (Math.random() - 0.5) * 30, 2 + Math.random() * 4, (Math.random() - 0.5) * 20, { edges: false, emissive: 0xa78bfa }); const ph = Math.random() * 6; animate(t => { d.position.y += Math.sin(t + ph) * 0.003; }); }
+  });
+
+  // ---------- cold waters ----------
+  room('cold', { floor: 0x0c4a6e, wall: 0x7dd3fc, band: 0xffffff, mural: 0xe0f2fe, door: 7, exit: 8, route: [[-12, 8], [-5, 7.8], [3, 8.4], [12, 8]], spot: [-1, 1.8], meterAt: [-1, 8.5, -8], tankHit: [22, 6, 12, -1, 3, -8] }, () => {
+    const cx = -1, cz = -9.5, r = 10.4;
+    const arc = [];
+    for (let i = 0; i <= 30; i++) { const a = Math.PI * (0.1 + i / 30 * 0.8); arc.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); }
+    slab([...arc, [cx - r - 0.6, Z0 + 0.2], [cx + r + 0.6, Z0 + 0.2]].reverse(), 0.6, 0x0f172a, 0, flat);
+    waterVolume([...arc, [cx - r, Z0 + 0.2], [cx + r, Z0 + 0.2]].reverse(), 2.6, 0x7dd3fc, 0.5);
+    slab([[cx - 11, Z0 + 0.2], [cx + 11, Z0 + 0.2], [cx + 9, Z0 + 2.8], [cx + 3, Z0 + 3.6], [cx - 3, Z0 + 2.4], [cx - 9, Z0 + 3.2]], 2.9, 0xf1f5f9, 0, flat);
+    for (const [x, h] of [[cx - 7, 4.4], [cx + 6, 5.2], [cx + 1, 3.6]]) { k.cone(world, 2.4, h, 0x94a3b8, x, 2.9, Z0 + 1.4, 6, flat); k.cone(world, 1.1, h * 0.35, 0xffffff, x, 2.9 + h * 0.65, Z0 + 1.4, 6, flat); }
+    glassArc(cx, cz, r, Math.PI * 0.1, Math.PI * 0.9, 3.4);
+    // snow falling over the shelf
+    const flakes = []; for (let i = 0; i < 30; i++) flakes.push(k.ball(world, 0.08, 0xffffff, cx - 10 + Math.random() * 20, 3 + Math.random() * 4, Z0 + 0.5 + Math.random() * 4, flat));
+    animate((t, dt) => flakes.forEach(f => { f.position.y -= dt * 0.8; if (f.position.y < 3) f.position.y = 7.5; }));
+    sp('penguin', () => { for (let i = 0; i < 9; i++) penguin(cx - 7.5 + i * 1.8, Z0 + 2.4 + (i % 2) * 0.5, Math.random() - 0.5).position.y = 2.9; school(cx, cz + 4.5, 7, 2.2, 0.9, 2.6, 4, [0x1f2937], { speed: 0.6 }); });
+    sp('puffin', () => {
+      for (const [x, z, s] of [[-15.5, -6, 1.6], [-14, -3, 1.1], [-16.5, -2, 0.9]]) k.ball(world, s, 0x78716c, x, s * 0.6, z, flat);
+      for (const [x, z, y] of [[-15.4, -6, 2.4], [-14.2, -3, 1.6], [-16.4, -2.2, 1.3]]) { const p = penguin(x, z, 0.6); p.scale.setScalar(0.6); p.position.y = y; k.cone(p, 0.2, 0.34, 0xf97316, 0, 1.0, 0.3, 4, flat).rotation.x = Math.PI / 2; }
+      label('<b>Puffins</b>', -15, 5, -4); });
+    sp('seal', () => { const s = new THREE.Group(); s.position.set(cx + 6, 2.9, Z0 + 2.6); world.add(s); const b = k.ball(s, 0.6, 0x9ca3af, 0, 0.4, 0, flat); b.scale.set(2, 0.8, 0.9); k.ball(s, 0.4, 0x9ca3af, 1.2, 0.7, 0, flat); animate(t => { s.rotation.z = Math.sin(t * 0.8) * 0.05; }); });
+    sp('otter', () => {
+      slab(blob(14, -6, 3.6, 3, 24), 0.7, 0x94a3b8, 0, flat); waterVolume(blob(14, -6, 3.1, 2.5, 24), 0.2, 0x38bdf8, 0.55);
+      for (let i = 0; i < 2; i++) { const ot = new THREE.Group(); world.add(ot); const b = k.ball(ot, 0.45, 0x78350f, 0, 0, 0, flat); b.scale.set(2, 0.6, 0.8); k.ball(ot, 0.3, 0xd6b98c, 0.9, 0.15, 0, flat);
+        animate(t => { const a = t * 0.5 + i * Math.PI; ot.position.set(14 + Math.cos(a) * 1.6, 0.85, -6 + Math.sin(a) * 1.2); ot.rotation.y = -a - Math.PI / 2; }); }
+      label('<b>Sea otters</b>', 14, 4, -6); });
+    sp('leopard', () => school(cx, cz + 4, 6, 2, 1.2, 1.8, 1, [0x6b7280], { kind: 'barra', size: 1.6, speed: 0.3, one: true }));
+    bench(0, cx, cz, 14.2, Math.PI * 0.4, Math.PI * 0.6, 0x0ea5e9, 3);
+    bench(1, cx, cz, 14.2, Math.PI * 0.64, Math.PI * 0.8, 0x0ea5e9, 3);
+    bench(2, cx, cz, 14.2, Math.PI * 0.2, Math.PI * 0.36, 0x0ea5e9, 3);
+    lamp(-16, 11, 3.4, 0xe0f2fe); lamp(16, 11, 3.4, 0xe0f2fe);
+  });
+
+  // ---------- shark tunnel ----------
+  const SHARK_TANK = smooth([[-17.5, -13], [14, -13], [18, -8], [17.5, 2], [13, 9.5], [3, 10], [-8, 8], [-16, 6], [-18.2, -4]], 80);
+  room('shark', { floor: 0x0f2a44, wall: 0x1e3a8a, band: 0x38bdf8, door: 1, exit: 6, staff: [0, 11.5, 'left'], route: [[-12, -2.5], [-4, -6], [4, -4.5], [10, 1], [14, 5]], spot: [-4, -6], meterAt: [2, 9, -6], tankHit: [32, 6, 20, 0, 3, -3] }, () => {
+    const tank = SHARK_TANK;
+    slab(tank, 0.5, 0x0f172a, 0, flat);
+    waterVolume(tank, 6, 0x0891b2, 0.5);
+    ribbon(new THREE.CatmullRomCurve3(tank.map(([x, z]) => new THREE.Vector3(x, 0, z)), true), 0.5, 0x0f172a, 6.52, 200);
+    for (let i = 0; i < 14; i++) k.ball(world, 0.8 + Math.random() * 0.9, 0x57534e, -14 + Math.random() * 28, 0.6, -12 + Math.random() * 4, flat);
+    for (let i = 0; i < 10; i++) kelp(-15 + i * 3.2, -12.2 + Math.random() * 2, 2 + Math.random() * 3);
+    for (let i = 0; i < 6; i++) k.ball(world, 0.7 + Math.random() * 0.6, 0x57534e, -14 + i * 5, 0.6, 8 - Math.random() * 1.5, flat);
+    school(-2, -4, 12, 6, 1, 5, 14, [0xcbd5e1, 0xfacc15], { size: 0.7, speed: 0.5 });
+    sp('nurse', () => school(0, -6, 12, 4, 1.1, 1.6, 2, [0], { kind: 'zebra', size: 0.8, speed: 0.12, one: true }));
+    sp('turtle', () => school(0, -3, 10, 5, 2, 3.4, 2, [0], { kind: 'turtle', size: 1.2, speed: 0.14, one: true }));
+    sp('zebra', () => school(1, -4, 11, 6, 2.6, 3.4, 2, [0], { kind: 'zebra', size: 0.85, speed: 0.18, one: true }));
+    sp('hammer', () => school(0, -3, 13, 7, 4.4, 5.2, 2, [0], { kind: 'hammer', size: 0.95, speed: 0.22, one: true }));
+    sp('saw', () => school(0, -5, 12, 5, 1.2, 1.6, 1, [0], { kind: 'saw', size: 1, speed: 0.1, one: true }));
+    sp('white', () => school(0, -3, 13, 7, 4.8, 5.4, 1, [0], { kind: 'white', size: 1.3, speed: 0.2, one: true }));
+    straightBench(0, -14, 12, -6, 12, 0x0ea5e9, 4, Math.PI);
+    straightBench(1, -2, 12.4, 6, 12.4, 0x0ea5e9, 4, Math.PI);
+    straightBench(2, 8, 12.4, 14, 12.4, 0x0ea5e9, 3, Math.PI);
+    label('<b>Acrylic tunnel</b>', 2, 8, -4);
+  });
+  {
+    const rec = ROOMS.shark, c = rec.curve; world = root = VIEWS.shark.root;
+    const inside = (x, z) => { let ins = false; for (let i = 0, j = SHARK_TANK.length - 1; i < SHARK_TANK.length; j = i++) { const [xi, zi] = SHARK_TANK[i], [xj, zj] = SHARK_TANK[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
+    for (let u = 0; u <= 1; u += 0.006) {
+      const p = c.getPointAt(u); if (!inside(p.x, p.z)) continue;
+      const t = c.getTangentAt(u), hd = Math.atan2(t.x, t.z);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.07, 4, 16, Math.PI), mat(0xe0f2fe)); ring.position.set(p.x, 0.3, p.z); ring.rotation.y = hd; world.add(ring);
+      const pane = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.65, 16, 1, true, -Math.PI / 2, Math.PI), glassMat);
+      pane.rotation.order = 'YXZ'; pane.rotation.set(-Math.PI / 2, hd, 0); pane.position.set(p.x, 0.3, p.z); world.add(pane);
+    }
+  }
+
+  // ---------- deep ocean hall ----------
+  room('deep', { floor: 0x0b1f35, wall: 0x172554, band: 0x1d4ed8, mural: 0x1e40af, door: 6, exit: 6, light: [1.0, 0.85], park: [0, 11.2, 'left'], route: [[-12, 8], [-4, 10.6], [4, 10.6], [12, 8]], spot: [-11.6, 4.6], meterAt: [0, 12, -6], tankHit: [30, 9, 14, 0, 4.5, -6] }, () => {
+    const cx = 0, cz = 8, r = 15;
+    const ocean = [];
+    for (let i = 0; i <= 30; i++) { const a = Math.PI * (1.12 + i / 30 * 0.76); ocean.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); }
+    ocean.push([cx + 17.5, Z0 + 0.2], [cx - 17.5, Z0 + 0.2]);
+    slab(ocean, 0.5, 0x0f172a, 0, flat);
+    waterVolume(ocean, 9, 0x1d4ed8, 0.5);
+    glassArc(cx, cz, r, Math.PI * 1.12, Math.PI * 1.88, 9.4);
+    school(0, -7, 13, 4, 1.5, 8.5, 24, [0xcbd5e1, 0x94a3b8], { speed: 0.5, size: 0.8 });
+    for (let i = 0; i < 8; i++) k.ball(world, 1 + Math.random(), 0x334155, -14 + i * 4, 0.6, -12.5 + Math.random() * 2, flat);
+    for (let i = 0; i < 8; i++) kelp(-13 + i * 3.6, -11 + Math.random() * 2, 4 + Math.random() * 3, 0x166534);
+    sp('manta', () => school(0, -7, 11, 3.5, 3, 7.5, 2, [0], { kind: 'manta', size: 0.95, speed: 0.18, one: true }));
+    sp('mola', () => school(0, -6, 9, 3, 4, 6, 1, [0], { kind: 'mola', size: 0.9, speed: 0.08, one: true }));
+    sp('grouper', () => school(0, -8, 10, 3, 1.6, 2.6, 2, [0x78350f], { size: 3, speed: 0.1, one: true }));
+    sp('whale', () => school(0, -7.5, 9, 3, 5, 5.5, 1, [0], { kind: 'whaleshark', size: 0.85, speed: 0.1, one: true }));
+    // stepped seating facing the window: one row per seating level
+    for (let s = 0; s < 3; s++) {
+      const g = seatLevel(s), w = world; world = g;
+      sector(cx, cz, r - 4.6 - s * 1.7, r - 3.4 - s * 1.7, Math.PI * 1.22, Math.PI * 1.78, 0.5 + s * 0.5, [0x0ea5e9, 0x0284c7, 0x0369a1][s]);
+      world = w;
+      for (let i = 0; i < 5; i++) { const a = Math.PI * (1.27 + i / 4 * 0.46), rr = r - 4 - s * 1.7; SEATS.deep.spots.push({ level: s, x: cx + rr * Math.cos(a), z: cz + rr * Math.sin(a), y: 0.5 + s * 0.5, rot: Math.atan2(Math.cos(a), Math.sin(a)), by: null }); }
+    }
+    lamp(-16, 12, 3.4, 0x93c5fd); lamp(16, 12, 3.4, 0x93c5fd);
+  });
+
+  // ---------- shipwreck lagoon ----------
+  room('ship', { floor: 0x1e3a5a, wall: 0x0f766e, band: 0x5eead4, mural: 0x2dd4bf, door: 2, exit: 2, noPath: true, walkY: 0.35, route: [[-15.5, 0.5], [-12.4, 6], [-6, 10.2], [1, 11.4], [8, 10], [13.4, 5.6], [15.5, 0.5]], spot: [0, 10], meterAt: [0, 8, -4], tankHit: [26, 4, 17, 0, 2, -4] }, () => {
+    const cx = 0, cz = -4;
+    slab(blob(cx, cz, 13, 8.5, 40, 0.08), 0.6, 0x57534e, 0, flat);
+    waterVolume(blob(cx, cz, 12.2, 7.8, 40, 0.08), 2, 0x0d9488, 0.2);
+    const hs = new THREE.Shape();
+    hs.moveTo(-4.5, 1.2); hs.lineTo(4.2, 1.2); hs.lineTo(5.4, 2.6); hs.lineTo(3.8, 0); hs.quadraticCurveTo(0, -1.4, -3.6, 0); hs.lineTo(-5, 2.2); hs.closePath();
+    const hg = new THREE.ExtrudeGeometry(hs, { depth: 3, bevelEnabled: false }); hg.translate(0, 0, -1.5); hg.scale(1.6, 1.6, 1.6);
+    const hull = k.mesh(world, hg, 0x7c4a2d, cx + 1, 0.4, cz - 1); hull.rotation.set(0.1, -0.3, 0.35);
+    const mast = k.cyl(world, 0.2, 0.25, 9, 0x5b3a22, cx + 0.6, 2, cz - 0.8, 6); mast.rotation.z = 0.5;
+    const sail = k.flag(world, 3.6, 2.6, 0xf5f5f4, cx - 1.8, 6.4, cz - 0.8); sail.rotation.set(0, -0.3, 0.5);
+    k.box(world, 1.4, 0.9, 1, 0xb45309, cx - 6, 0.5, cz + 3); k.box(world, 1.4, 0.15, 1.02, 0xfacc15, cx - 6, 1.4, cz + 3);
+    for (let i = 0; i < 6; i++) kelp(cx - 9 + i * 3.6, cz + 4.5, 2.4, 0x0f766e);
+    sp('lion', () => school(cx, cz, 10, 6, 0.8, 1.9, 8, [0xdc2626], { kind: 'lion', speed: 0.35 }));
+    sp('barra', () => school(cx, cz, 9, 5, 1.2, 1.8, 3, [0x94a3b8], { kind: 'barra', size: 1.4, speed: 0.3, one: true }));
+    sp('jacks', () => school(cx, cz, 8, 5, 0.8, 1.8, 14, [0xfacc15], { speed: 0.6, size: 0.7 }));
+    sp('octo', () => { const oct = new THREE.Group(); oct.position.set(cx + 7, 0.8, cz + 2); world.add(oct); const hd = k.ball(oct, 0.8, 0xc2410c, 0, 0.6, 0, flat); hd.scale.y = 1.3;
+      const arms = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, arm = k.cyl(oct, 0.12, 0.06, 1.6, 0xc2410c, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, 4, flat); arm.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); arms.push(arm); }
+      animate(t => arms.forEach((a, i) => a.rotation.y = Math.sin(t * 1.5 + i) * 0.3)); });
+    sp('oar', () => { const g = new THREE.Group(); world.add(g); for (let i = 0; i < 12; i++) { k.box(g, 0.5, 0.3, 0.08, 0xe2e8f0, -i * 0.48, 0, 0, flat); k.box(g, 0.5, 0.12, 0.06, 0xdc2626, -i * 0.48, 0.2, 0, flat); }
+      animate(t => { const a = t * 0.15; g.position.set(cx + Math.cos(a) * 7, 1.4, cz + Math.sin(a) * 4); g.rotation.y = -a - Math.PI / 2; g.children.forEach((m, i) => m.position.y = (i % 2 ? 0.2 : 0) + Math.sin(t * 3 - i * 0.3) * 0.15); }); });
+    sector(cx, cz, 13.4, 17.2, Math.PI * -0.04, Math.PI * 1.04, 0.35, C.woodLight);
+    for (let i = 0; i <= 18; i++) { const a = Math.PI * (-0.04 + i * 0.0578); k.cyl(world, 0.12, 0.12, 1.2, 0x5b3a22, cx + 13.5 * Math.cos(a), 0.35, cz + 13.5 * Math.sin(a), 6); }
+    sector(cx, cz, 13.46, 13.56, Math.PI * -0.04, Math.PI * 1.04, 0.1, 0xd6b98c, 1.4, flat);
+    for (const [lv, a0, a1] of [[0, 0.2, 0.36], [1, 0.64, 0.8], [2, 0.44, 0.56]]) bench(lv, cx, cz, 16.6, Math.PI * a0, Math.PI * a1, 0x9a6236, 3, 0.35, 'in');
+    for (const a of [0.1, 0.5, 0.9]) { const A2 = Math.PI * a; k.cyl(world, 0.1, 0.1, 3.2, 0x5b3a22, cx + 17 * Math.cos(A2), 0.35, cz + 17 * Math.sin(A2), 6); k.ball(world, 0.3, 0xfde68a, cx + 17 * Math.cos(A2), 3.7, cz + 17 * Math.sin(A2), { edges: false, emissive: 0xfbbf24 }); }
+  });
+
+  // ---------- show arena ----------
+  room('show', { floor: 0x1e3a5f, wall: 0x0369a1, band: 0xf97316, mural: 0x38bdf8, door: 6, exit: 6, park: [11, 0, 'back'], route: [[-13, 9.5], [-5, 12], [5, 12], [13, 9.5]], spot: [0, -1.6], meterAt: [0, 7, -7], tankHit: [22, 3, 10, 0, 1, -7] }, rec => {
+    const cx = 0, cz = -7;
+    slab(blob(cx, cz, 11, 4.6, 36), 0.6, 0x94a3b8, 0, flat);
+    waterVolume(blob(cx, cz, 10.2, 3.9, 36), 0.9, 0x22d3ee, 0.2);
+    slab(blob(cx, Z0 + 2.2, 7, 2, 24), 1.4, 0xe2e8f0, 0, flat);
+    const sg = k.sign(world, 'SEA LION SPLASH', 9, 1.6, cx, 4.2, Z0 + 0.1, { bg: '#f97316', fg: '#ffffff' });
+    rec.perf = [];
+    sp('sealion', () => { for (const dx of [-2.5, 0, 2.5]) { const s = new THREE.Group(); s.position.set(cx + dx, 1.4, Z0 + 2.4); world.add(s);
+      const b = k.ball(s, 0.55, 0x78350f, 0, 0.65, 0, flat); b.scale.set(0.8, 1.6, 0.8); k.ball(s, 0.38, 0x78350f, 0, 1.7, 0.18, flat); rec.perf.push([s, dx]); }
+      const ball = k.ball(world, 0.4, 0xef4444, cx, 4, Z0 + 2.4); rec.ball = ball; });
+    sp('dolphin', () => { rec.dol = []; for (let i = 0; i < 2; i++) { const d = fishMesh(0, 1, 'dolphin'); world.add(d); rec.dol.push(d); } });
+    animate(t => {
+      const on = showOn > 0, sp2 = on ? 2.4 : 0.6;
+      rec.perf.forEach(([s, dx]) => { s.rotation.y = Math.sin(t * 1.4 * sp2 + dx) * 0.6; s.position.y = 1.4 + Math.abs(Math.sin(t * 2 * sp2 + dx)) * (on ? 0.9 : 0.15); });
+      if (rec.ball) rec.ball.position.set(cx + Math.sin(t * 1.5) * 2.5, 4 + Math.abs(Math.cos(t * 3)) * (on ? 2 : 0.4), Z0 + 2.4);
+      (rec.dol || []).forEach((d, i) => { const p = (t * (on ? 0.4 : 0.15) + i * 0.5) % 1; d.position.set(cx - 8 + p * 16, 0.6 + (on ? Math.max(0, Math.sin(p * Math.PI * 2)) * 4 : 0), cz + (i ? 1.4 : -1.4)); d.rotation.z = on ? Math.cos(p * Math.PI * 2) * 0.9 : 0; });
+    });
+    for (let s = 0; s < 4; s++) {
+      const lv = s < 2 ? 0 : s - 1, g = seatLevel(lv), w = world; world = g;
+      sector(cx, cz, 8 + s * 1.5, 9.3 + s * 1.5, Math.PI * 0.1, Math.PI * 0.9, 0.5 + s * 0.55, [0xf97316, 0xfb923c, 0xfdba74, 0xfed7aa][s]);
+      world = w;
+      const n = 7 + s * 2;
+      for (let i = 0; i < n; i++) { const a = Math.PI * (0.13 + (i / (n - 1)) * 0.74), rr = 8.65 + s * 1.5; SEATS.show.spots.push({ level: lv, x: cx + rr * Math.cos(a), z: cz + rr * Math.sin(a), y: 0.5 + s * 0.55, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), by: null }); }
+    }
+    k.box(world, 1.2, 1, 0.8, 0x334155, 0, 0, -1.6); // the host's podium
+    for (const x of [-16, 16]) { k.cyl(world, 0.1, 0.1, 5, 0x0f172a, x, 0, Z0 + 2, 6); k.box(world, 1, 0.6, 0.6, 0x111827, x, 5, Z0 + 2.3); k.ball(world, 0.25, 0xfef9c3, x, 5.3, Z0 + 2.7, { edges: false, emissive: 0xfde68a }); }
+    rec.screen = new THREE.Group(); world.add(rec.screen); k.box(rec.screen, 6, 3.4, 0.3, 0x0f172a, -11, 1.8, Z0 + 0.35); k.box(rec.screen, 5.4, 2.8, 0.1, 0x38bdf8, -11, 2.1, Z0 + 0.55, { edges: false, emissive: 0x0369a1 });
+    rec.splash = new THREE.Group(); world.add(rec.splash); for (let i = 0; i < 6; i++) k.box(rec.splash, 2, 0.06, 0.06, 0x0ea5e9, -5 + i * 2, 1.2, 0.8, flat);
+  });
+
+  // ---------- gift shop ----------
+  room('gift', { floor: 0xfef3c7, wall: 0xdb2777, band: 0xf9a8d4, mural: 0xfbcfe8, door: 6, exit: 6, route: [[-12, 6.5], [-4, 8.5], [4, 4.5], [12, 6]], spot: [13, -0.4] }, rec => {
+    const PL = [0x38bdf8, 0xfacc15, 0xa78bfa, 0xf472b6, 0x34d399, 0xfb923c];
+    for (let x = -12; x <= 12; x += 6) { k.box(world, 5, 3.6, 1.2, C.woodLight, x, 0, Z0 + 0.7); for (let row = 0; row < 3; row++) { k.box(world, 5, 0.12, 1.3, C.wood, x, 0.6 + row * 1.1, Z0 + 0.8, flat); for (let j = 0; j < 4; j++) k.ball(world, 0.32, PL[(j + row + x / 6 + 6) % 6], x - 1.8 + j * 1.2, 1.05 + row * 1.1, Z0 + 1.1, flat); } }
+    for (const [x, z] of [[-8, -3], [0, -4], [7, -2.5]]) { k.cyl(world, 2, 2.2, 1, 0xf8fafc, x, 0, z, 20); for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2; k.ball(world, 0.4, PL[j], x + Math.cos(a) * 1.1, 1.35, z + Math.sin(a) * 1.1, flat); } }
+    const w = whaleModel(world, 0.4, 0x60a5fa); w.position.set(0, 2.4, -4);
+    const pg = penguin(7, -2.5, 0.4); pg.scale.setScalar(1.4); pg.position.y = 1;
+    k.box(world, 4.5, 1.2, 1.4, 0xf472b6, 13, 0, 1); k.box(world, 0.8, 0.5, 0.6, 0x1f2937, 12.2, 1.2, 1, flat);
+    rec.closed = label('', 0, 4, 2);
+  });
+
+  // ---------- back room: food prep, medicine, vet station, loading dock ----------
+  const PREP = [-8, -8.4], MED = [0, -11.2], VET = [7, -3.6], DOCK = [14, 1.5];
+  room('back', { floor: 0x334155, wall: 0x475569, band: 0xfacc15, mural: 0x64748b, door: 5, exit: 1.5, route: [[-12, 4.5], [-6, 3], [2, 2], [10, 1.5]], spot: PREP }, rec => {
+    // freezer and prep counter
+    k.box(world, 6, 5, 3, 0xe2e8f0, -14, 0, Z0 + 1.6); k.box(world, 2.4, 4.2, 0.1, 0x94a3b8, -14, 0.3, Z0 + 3.12, flat); k.box(world, 0.15, 1, 0.15, 0x334155, -13, 2, Z0 + 3.2, flat);
+    label('<b>Fish freezer</b>', -14, 6.4, Z0 + 2);
+    k.box(world, 5, 1.1, 1.6, 0xcbd5e1, -8, 0, Z0 + 3); for (let i = 0; i < 3; i++) k.cyl(world, 0.4, 0.32, 0.6, 0x3b82f6, -9.6 + i * 1.6, 1.1, Z0 + 3, 10);
+    rec.prepTag = label('<b>Prep counter</b>', -8, 3.6, Z0 + 3);
+    // medicine cabinet
+    k.box(world, 3, 3.4, 0.8, 0xf8fafc, 0, 0.6, Z0 + 0.6); k.box(world, 0.9, 0.25, 0.85, 0xdc2626, 0, 3.2, Z0 + 0.62, flat); k.box(world, 0.25, 0.9, 0.85, 0xdc2626, 0, 2.87, Z0 + 0.62, flat);
+    label('<b>Medicine</b>', 0, 5.6, Z0 + 1);
+    // vet station and quarantine tank
+    k.box(world, 3.2, 1, 1.6, 0xe2e8f0, 7, 0, -6); k.box(world, 3.4, 0.12, 1.8, 0x14b8a6, 7, 1, -6, flat);
+    k.box(world, 5, 0.6, 3, 0x0f172a, 13, 0, -10.5); const q = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 2.6), new THREE.MeshLambertMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.45, depthWrite: false })); q.position.set(13, 1.8, -10.5); world.add(q);
+    label('<b>Vet station</b><i>quarantine tank</i>', 10, 5, -8);
+    rec.vetTag = label('', 7, 3.2, -6);
+    // filters, pipes, lockers
+    for (let i = 0; i < 3; i++) { k.cyl(world, 0.9, 0.9, 3, 0x64748b, -2 + i * 2.4 + 12, 0, Z0 + 1.2, 12); }
+    for (const y of [5.2, 5.8]) k.box(world, W - 6, 0.25, 0.25, 0x94a3b8, 2, y, Z0 + 0.3, flat);
+    for (let i = 0; i < 5; i++) k.box(world, 1, 3, 0.8, [0x2563eb, 0x1d4ed8][i % 2], X0 + 0.6, 0, -10 + i * 1.05);
+    // loading dock: a roll-up door on the right, the truck backs up outside it
+    k.box(world, 0.4, 5, 1, 0xfacc15, X1 - 0.2, 0, DOCK[1] - 3); k.box(world, 0.4, 5, 1, 0xfacc15, X1 - 0.2, 0, DOCK[1] + 3); k.box(world, 0.4, 0.8, 7, 0xfacc15, X1 - 0.2, 4.2, DOCK[1]);
+    k.box(world, 6, 0.6, 8, 0x475569, X1 + 3, -0.3, DOCK[1]);
+    rec.truck = truckMesh(); rec.truck.position.set(X1 + 3.6, 0.3, DOCK[1]); rec.truck.rotation.y = -Math.PI / 2; rec.truck.visible = false; world.add(rec.truck);
+    rec.crates = new THREE.Group(); world.add(rec.crates);
+    rec.dockTag = label('<b>Loading dock</b>', DOCK[0], 5, DOCK[1] - 3);
+    rec.stockTag = css('', 'sb'); rec.stockTag.position.set(-14, 7.8, Z0 + 2); world.add(rec.stockTag);
+    addHit(6, 5, 4, -11, 2.5, Z0 + 2, { type: 'prep' }, root);
+    addHit(4, 5, 3, DOCK[0], 2.5, DOCK[1], { type: 'dock' }, root);
+    lamp(-4, 10, 3.8, 0xfef9c3); lamp(8, 10, 3.8, 0xfef9c3);
+  });
+
+  // =====================================================================
+  // PEOPLE: everyone walks. Going to another building means leaving by a door, walking the map
+  // (glass walkways, the park, the staff corridor) and coming in the far building's door
+  // =====================================================================
+  const ents = [];
+  let clock = 0, active = false, cur = 'map', showOn = 0, showSeq = 0;
+  const MAP_Y = 0.25;
+  function makeEnt(mesh, roomId, at, speed, extra = {}) {
+    const e = { mesh, speed, dt: 0, task: null, cond: null, todo: [], room: null, ...extra };
+    place(e, roomId, at); ents.push(e);
+    return e;
+  }
+  function removeEnt(e) {
+    e.mesh.parent?.remove(e.mesh);
+    if (e.hit) dropHit(e.hit);
+    const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1);
+  }
+  function place(e, roomId, [x, z]) {
+    VIEWS[roomId].root.add(e.mesh);
+    e.room = roomId;
+    e.mesh.position.set(x, roomId === 'map' ? MAP_Y : ROOMS[roomId].walkY, z);
+  }
+  function step(e, t, dist) {
+    if (e.frozen) return false;
+    const o = e.mesh, dx = t.x - o.position.x, dz = t.z - o.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.04) return true;
+    const m = Math.min(dist, d);
+    o.position.x += (dx / d) * m; o.position.z += (dz / d) * m;
+    o.rotation.y = Math.atan2(dx, dz);
+    return m >= d;
+  }
+  function* walk(e, x, z, mul = 1) { const t = V(x, z); yield () => step(e, t, e.speed * mul * e.dt); }
+  function* work(e, dur, onTick) { let t = 0; yield () => { if (e.frozen) return false; t += e.dt; onTick?.(t / dur); e.working = true; return t >= dur; }; e.working = false; }
+  function* wait(e, dur) { let t = 0; yield () => (t += e.dt) >= dur; }
+  const nearest = (pts, p) => { let b = 0, bd = 1e9; pts.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
+  // inside a room, walk along the visitor path to near the target, then straight to it
+  function* walkRoom(e, x, z, mul = 1) {
+    const rec = ROOMS[e.room];
+    if (rec && e.room !== 'back') { // the back room is open floor: go straight
+      const i0 = nearest(rec.samples, e.mesh.position), i1 = nearest(rec.samples, V(x, z));
+      if (Math.abs(i1 - i0) > 3) { const s = Math.sign(i1 - i0); for (let i = i0; i !== i1; i += 2 * s) { if (s > 0 ? i > i1 : i < i1) break; yield* walk(e, rec.samples[i].x, rec.samples[i].z, mul); } }
+    }
+    yield* walk(e, x, z, mul);
+  }
+  // routes between buildings: a tiny graph of the walkways, the park and the staff corridor
+  const plen = pts => pts.reduce((a, p, i) => a + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+  for (const ed of EDGES) ed.len ??= plen(ed.pts) + (ed.out ? 30 : 0);
+  // the staff-only service tunnel: from the back room straight under to each tank's hatch
+  for (const b of EXHIBITS) EDGES.push({ a: 'back', b: b.id, pts: [[BACK.x, BACK.z], [b.x, b.z]], ea: 'T', eb: 'T', tunnel: true, len: Math.hypot(BACK.x - b.x, BACK.z - b.z) * 0.6 });
+  function route(from, to, tunnel = false) {
+    const dist = { [from]: 0 }, prev = {}, todo = new Set([...TOUR.map(b => b.id), 'back']);
+    while (todo.size) {
+      let u = null; for (const n of todo) if (dist[n] != null && (u == null || dist[n] < dist[u])) u = n;
+      if (u == null || u === to) break;
+      todo.delete(u);
+      for (const ed of EDGES) { if (ed.tunnel && !tunnel) continue; const v = ed.a === u ? ed.b : ed.b === u ? ed.a : null; if (!v || !todo.has(v)) continue; const d = dist[u] + ed.len + 14 /* crossing a room costs too */; if (dist[v] == null || d < dist[v]) { dist[v] = d; prev[v] = [u, ed]; } }
+    }
+    const hops = []; for (let n = to; n !== from; n = prev[n][0]) hops.unshift({ to: n, ed: prev[n][1] });
+    return hops;
+  }
+  function* hop(e, ed, toRoom) {
+    const fwd = ed.a === e.room, pts = fwd ? ed.pts : ed.pts.slice().reverse();
+    if (ed.tunnel) { // down the hatch, walk the tunnel out of sight, up the far hatch
+      yield* walkRoom(e, ...ROOMS[e.room].doors.T, 1.8);
+      e.mesh.visible = false;
+      yield* wait(e, ed.len / (e.speed * 2.2));
+      place(e, toRoom, ROOMS[toRoom].doors.T); e.mesh.visible = true;
+      return;
+    }
+    yield* walkRoom(e, ...ROOMS[e.room].doors[fwd ? ed.ea : ed.eb], e.visitor ? 1 : 1.8); // staff hurry through
+    place(e, 'map', pts[0]);
+    for (const p of pts.slice(1)) yield* walk(e, p[0], p[1], 2.2); // brisk outside: the map is drawn smaller than the rooms
+    place(e, toRoom, ROOMS[toRoom].doors[fwd ? ed.eb : ed.ea]);
+  }
+  function* goTo(e, dest) { if (e.room === dest) return; for (const h of route(e.room, dest, !e.visitor && e.name !== 'guide' && e.name !== 'host')) yield* hop(e, h.ed, h.to); }
+  const edgeOf = (a, b, park) => EDGES.find(ed => ((ed.a === a && ed.b === b) || (ed.a === b && ed.b === a)) && !!ed.park === !!park);
+
+  // ---------- you ----------
+  const player = makeEnt(person(0x0f766e, { vest: 0xfacc15, hat: 0x0f766e }), 'lobby', [-8, 1.5], 4.6, { name: 'You' });
+  const youTag = css('You', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  const bucket = k.cyl(player.mesh, 0.25, 0.2, 0.4, 0x3b82f6, 0.45, 0.8, 0.2, 8); bucket.visible = false;
+  function* playerLoop() {
+    for (;;) {
+      yield () => player.todo.length > 0;
+      const job = player.todo.shift();
+      player.doing = job.label;
+      yield* job.run();
+      player.doing = ''; bucket.visible = false;
+      renderPanel();
+    }
+  }
+  player.task = playerLoop();
+  function addJob(lbl, run) {
+    if (player.todo.length >= 5) { toast('Your to-do list is full'); return false; }
+    if (player.todo.some(j => j.label === lbl) || player.doing === lbl) { toast('Already on your list'); return false; }
+    player.todo.push({ label: lbl, run });
+    renderPanel();
+    return true;
+  }
+
+  // ---------- jobs, done by you or the staff ----------
+  const feedBy = {}, cleanBy = {};
+  function* feed(w, id) {
+    if (feedBy[id]) return;
+    feedBy[id] = w;
+    yield* goTo(w, 'back');
+    yield* walkRoom(w, ...PREP);
+    if (A.stock <= 0) { if (w === player) toast('The freezer is empty: order fish for the loading dock'); feedBy[id] = null; return; }
+    yield* work(w, 1.0);
+    A.stock--; if (w.bucket) w.bucket.visible = true;
+    yield* goTo(w, id);
+    yield* walkRoom(w, ...ROOMS[id].spot);
+    yield* work(w, 1.4);
+    A.tank[id].food = 1; feedBy[id] = null; if (w.bucket) w.bucket.visible = false;
+    popup(w, 'Fed', 'good');
+  }
+  const cleanTime = (w, id) => byId[id].big ? (w.diver ? 2.5 : 6) : 2.5;
+  function* clean(w, id) {
+    if (cleanBy[id]) return;
+    cleanBy[id] = w;
+    yield* goTo(w, id);
+    yield* walkRoom(w, ...ROOMS[id].spot);
+    yield* work(w, cleanTime(w, id));
+    A.tank[id].water = 1; cleanBy[id] = null;
+    popup(w, 'Sparkling', 'good');
+  }
+  const sickBy = {};
+  function* treat(w, spId) {
+    if (sickBy[spId]) return;
+    sickBy[spId] = w;
+    yield* goTo(w, 'back');
+    yield* walkRoom(w, ...MED);
+    yield* work(w, 0.8);
+    const ex = SP[spId].ex;
+    yield* goTo(w, ex);
+    yield* walkRoom(w, ...ROOMS[ex].spot);
+    yield* work(w, 1.5);
+    if (A.sp[spId]) A.sp[spId].sick = 0;
+    sickBy[spId] = null;
+    popup(w, `${SP[spId].name} treated`, 'good');
+  }
+  // the ticket desk: whoever is behind it sells to the front of the line
+  const deskQ = [];
+  let deskBy = null, deskProg = 0, kioskT = 0;
+  function* deskShift(w) {
+    if (deskBy) return;
+    deskBy = w;
+    yield* goTo(w, 'lobby');
+    yield* walkRoom(w, ...ROOMS.lobby.spot);
+    w.mesh.rotation.y = 0;
+    let idle = 0;
+    for (;;) {
+      if (w === player && player.todo.length) break;
+      if (w.mgr && (otherWork() || idle > 4)) break;
+      if (w === player && idle > 6) break;
+      const v = deskQ[0];
+      if (v && v.atFront) { idle = 0; yield* work(w, w === player ? 1.1 : 0.8, p => { deskProg = p; }); deskProg = 0; sell(v); }
+      else { idle += w.dt; yield* wait(w, 0.1); }
+    }
+    deskBy = null;
+  }
+  function sell(v) {
+    if (deskQ[0] !== v) return;
+    deskQ.shift(); v.ticket = true;
+    S.cash += TICKET; stats.tickets += TICKET; A.total++;
+    popup(v, `+${money(TICKET)}`, 'good');
+    game.refresh();
+  }
+  // fish deliveries: the truck brings crates to the dock; someone has to carry them in
+  let truck = null; // { t, phase: 'in' | 'dock' | 'out', crates }
+  function orderFish(auto) {
+    if (truck) return 'A delivery is already on its way';
+    const price = Math.round(FISH_ORDER.price * (auto ? 0.8 : 1));
+    if (S.cash < price) return `Fish costs ${money(price)}`;
+    S.cash -= price; stats.spent += price;
+    truck = { t: 0, phase: 'in', crates: FISH_ORDER.n };
+    game.refresh();
+    return auto ? 'The Food Warehouse is sending fish' : 'Fish ordered: the truck is on its way';
+  }
+  let unloadBy = null;
+  function* unload(w) {
+    if (unloadBy || !truck || truck.phase !== 'dock') return;
+    unloadBy = w;
+    yield* goTo(w, 'back');
+    while (truck && truck.crates > 0) {
+      yield* walkRoom(w, ...DOCK);
+      yield* work(w, 0.5);
+      const n = Math.min(5, truck.crates); truck.crates -= n; if (w.bucket) w.bucket.visible = true; // a hand truck: five crates a trip
+      yield* walkRoom(w, PREP[0] - 3, PREP[1]);
+      A.stock = Math.min(stockMax(), A.stock + n);
+      if (w.bucket) w.bucket.visible = false;
+    }
+    if (truck) { truck.phase = 'out'; truck.t = 0; }
+    unloadBy = null;
+  }
+  const stockMax = () => (A.up.freezer ? STOCK_BIG : STOCK_MAX);
+  // shows
+  let nextShow = SHOW_EVERY, showReady = false, showBy = null, lastShow = null;
+  const performers = () => ['sealion', 'dolphin', 'penguin', 'seal', 'otter', 'leopard'].filter(id => A.sp[id] && !A.sp[id].sick);
+  function* startShow(w) {
+    if (!showReady || showBy) return;
+    showBy = w;
+    yield* goTo(w, 'show');
+    yield* walkRoom(w, ...ROOMS.show.spot);
+    yield* work(w, 1.5);
+    showReady = false; showOn = 14; showSeq++; showBy = null;
+    toast('The show has started');
+    if (w.host) yield* wait(w, 14);
+  }
+  function endShow() {
+    const seated = ents.filter(v => v.visitor && v.showSeat).length;
+    const cap = SEATS.show.spots.filter(s => s.level <= (A.seats.show || 0)).length;
+    const walkIns = Math.round(cap * 0.35 * (A.stars / 5) * (A.up.screen ? 1.25 : 1));
+    const aud = Math.min(cap + 10, seated + walkIns);
+    const per = (5 + (A.up.splash ? 2 : 0)) * (0.8 + 0.2 * performers().length);
+    const pay = Math.round(aud * per + aud * 1);
+    S.cash += pay; stats.showMoney += pay; stats.shows++;
+    lastShow = { aud, pay };
+    toast(`Show over: ${aud} watched, ${money(pay)}`);
+    game.refresh();
+  }
+  // glass-tappers: someone banging on a tank, stressing the animals
+  let tapT = 70;
+  function spawnTapper() {
+    const vs = ents.filter(v => v.visitor && TANKS.includes(v.room) && owned(v.room) && !v.sitting && !v.frozen && v.ticket);
+    if (!vs.length) return;
+    const v = vs[(Math.random() * vs.length) | 0];
+    v.frozen = true; v.tapper = { t: 0, by: null };
+    v.tag ||= css('', 'sb'); v.tag.position.set(0, 2.8, 0); v.mesh.add(v.tag);
+    setTag(v.tag, '<div class="sn">&#9888; Tapping the glass</div>');
+    v.hit = addHit(1.2, 2.2, 1.2, 0, 1.1, 0, { type: 'tapper', v }, v.mesh);
+    toast(`Someone is tapping the glass in ${byId[v.room].name}`);
+  }
+  function* calm(w, v) {
+    if (!v.tapper || v.tapper.by) return;
+    v.tapper.by = w;
+    yield* goTo(w, v.room);
+    if (!v.tapper) return;
+    yield* walkRoom(w, v.mesh.position.x + 1, v.mesh.position.z + 1);
+    yield* work(w, 0.8);
+    endTap(v, true);
+  }
+  function endTap(v, ok) {
+    if (!v.tapper) return;
+    const room = v.room;
+    v.tapper = null; v.frozen = false; setTag(v.tag, ''); dropHit(v.hit); v.hit = null;
+    if (ok) popup(v, 'Asked to stop', 'good');
+    else {
+      stats.tappers++;
+      A.tank[room].water = Math.max(0, A.tank[room].water - 0.25);
+      const hs = healthy(room); if (hs.length && Math.random() < 0.4) makeSick(hs[(Math.random() * hs.length) | 0].id);
+      popup(v, 'The animals got stressed', 'bad');
+    }
+  }
+  const tappers = () => ents.filter(v => v.tapper && !v.tapper.by);
+  function makeSick(id) { if (!A.sp[id] || A.sp[id].sick) return; A.sp[id].sick = 0.01; stats.sick++; toast(`${SP[id].name} got sick: carry medicine from the back room`); }
+
+  // ---------- staff ----------
+  const crew = Object.fromEntries(AQ_STAFF.map(s => [s.id, []]));
+  const LOOK = {
+    clerk: [0x0ea5e9, { hat: 0x0ea5e9 }], aquarist: [0x14b8a6, { pants: 0x0f766e, hat: 0x14b8a6 }], diver: [0x111827, { pants: 0x111827, vest: 0xf97316 }],
+    chemist: [0xf8fafc, { vest: 0x22d3ee }], vet: [0xf8fafc, { vest: 0x16a34a, hat: 0x16a34a }], guide: [0xfacc15, { hat: 0x0ea5e9 }],
+    security: [0x111827, { pants: 0x111827, hat: 0x111827 }], host: [0xf97316, { vest: 0xfde047 }], manager: [0x312e81, { vest: 0x1e1b4b, hat: 0x312e81 }],
+  };
+  const lowFood = (x = 0.55) => TANKS.filter(id => owned(id) && !feedBy[id] && A.tank[id].food < x && ownedSp(id).length).sort((a, b) => A.tank[a].food - A.tank[b].food)[0];
+  const lowWater = (x, f = () => true) => TANKS.filter(id => owned(id) && !cleanBy[id] && A.tank[id].water < x && f(id)).sort((a, b) => A.tank[a].water - A.tank[b].water)[0];
+  const sickOne = () => Object.keys(A.sp).find(id => A.sp[id].sick && !sickBy[id]);
+  const crates = () => truck && truck.phase === 'dock' && !unloadBy;
+  const otherWork = () => !!(sickOne() || tappers().length || lowFood(0.35) || crates());
+  function spawnStaff(id) {
+    const [shirt, opts] = LOOK[id];
+    const startRoom = id === 'clerk' || id === 'guide' || id === 'host' ? 'lobby' : 'back';
+    const e = makeEnt(person(shirt, opts), startRoom, startRoom === 'back' ? [-4 + crew[id].length * 1.5, 4] : [-6, -4], 4.2, { name: id, diver: id === 'diver', host: id === 'host', mgr: id === 'manager' });
+    e.tag = css(AQ_STAFF.find(s => s.id === id).name, 'ytag mgr'); e.tag.position.set(0, 2.7, 0); e.mesh.add(e.tag);
+    if (id === 'aquarist' || id === 'manager') { e.bucket = k.cyl(e.mesh, 0.25, 0.2, 0.4, 0x3b82f6, 0.45, 0.8, 0.2, 8); e.bucket.visible = false; }
+    crew[id].push(e);
+    const idle = function* () { yield* wait(e, 1); };
+    const loops = {
+      *clerk() { for (;;) { if (!deskBy) yield* deskShift(e); yield* idle(); } },
+      *aquarist() { for (;;) { const f = A.stock > 0 && lowFood(); if (f) { yield* feed(e, f); continue; } if (crates()) { yield* unload(e); continue; } const c = lowWater(0.5, id2 => !byId[id2].big); if (c) { yield* clean(e, c); continue; } yield* idle(); } },
+      *diver() { for (;;) { const c = lowWater(0.65, id2 => byId[id2].big); if (c) { yield* clean(e, c); continue; } yield* idle(); } },
+      *chemist() { for (;;) {
+        const id2 = TANKS.find(t => owned(t) && !cleanBy[t] && (A.tank[t].water < 0.4 || ownedSp(t).some(s => A.sp[s.id].fail > 0)));
+        if (id2) { cleanBy[id2] = e; yield* goTo(e, id2); yield* walkRoom(e, ...ROOMS[id2].spot); yield* work(e, 2); A.tank[id2].water = Math.max(A.tank[id2].water, 0.9); cleanBy[id2] = null; popup(e, 'Water fixed', 'good'); continue; }
+        yield* idle(); } },
+      *vet() { for (;;) { const s = sickOne(); if (s) { yield* treat(e, s); continue; } if (e.room !== 'back') yield* goTo(e, 'back'); yield* walkRoom(e, VET[0], VET[1] - 1.2); yield* idle(); } },
+      *guide() { for (;;) { for (const b of TOUR) { if (b.id !== 'lobby' && b.id !== 'gift' && !owned(b.id)) continue; yield* goTo(e, b.id); const r = ROOMS[b.id]; yield* walkRoom(e, r.samples[40].x, r.samples[40].z); yield* wait(e, 5); } } },
+      *security() { for (;;) { const v = tappers()[0]; if (v) { yield* calm(e, v); continue; } yield* idle(); } },
+      *host() { for (;;) { if (showReady) { yield* startShow(e); continue; } yield* idle(); } },
+      *manager() { for (;;) {
+        const s = sickOne(); if (s) { yield* treat(e, s); continue; }
+        const v = tappers()[0]; if (v) { yield* calm(e, v); continue; }
+        if (!deskBy && deskQ.length > 2) { yield* deskShift(e); continue; }
+        const f = A.stock > 0 && lowFood(0.45); if (f) { yield* feed(e, f); continue; }
+        if (crates()) { yield* unload(e); continue; }
+        const c = lowWater(0.45); if (c) { yield* clean(e, c); continue; }
+        if (showReady && !crew.host.length) { yield* startShow(e); continue; }
+        yield* idle(); } },
+    };
+    e.task = loops[id]();
+  }
+  for (const s of AQ_STAFF) for (let n = 0; n < A.staff[s.id]; n++) spawnStaff(s.id);
+  function lockReason(s) {
+    if (s.needs === 'show' && !owned('show')) return 'Needs the Show arena';
+    if (s.boss && AQ_STAFF.some(x => !x.boss && !A.staff[x.id])) return 'Hire everyone else first';
+    return '';
+  }
+
+  // ---------- visitors ----------
+  let nextId = 1;
+  const visitors = () => ents.filter(e => e.visitor);
+  const inRoom = id => ents.reduce((a, e) => a + (e.visitor && e.room === id ? 1 : 0), 0);
+  function* walkCurve(v, u0, u1, mul = 1) {
+    const rec = ROOMS[v.room], len = rec.len;
+    let u = u0;
+    yield () => {
+      if (v.frozen) return false;
+      u = Math.min(u1, u + (v.speed * mul * v.dt) / len);
+      const p = rec.curve.getPointAt(u), tg = rec.curve.getTangentAt(u);
+      v.mesh.position.set(p.x - tg.z * v.off, rec.walkY, p.z + tg.x * v.off);
+      v.mesh.rotation.y = Math.atan2(tg.x, tg.z);
+      return u >= u1;
+    };
+  }
+  function freeSeat(list, maxLevel) { const f = list.filter(s => !s.by && s.level <= maxLevel); return f.length ? f[(Math.random() * f.length) | 0] : null; }
+  function* sit(v, seat, dur, until) {
+    seat.by = v; v.sitting = true;
+    yield* walk(v, seat.x, seat.z);
+    v.mesh.position.y = seat.y; v.mesh.rotation.y = seat.rot; sitPose(v.mesh, true);
+    if (until) { let t = 0; yield () => (t += v.dt) > dur || until(); } else yield* wait(v, dur);
+    sitPose(v.mesh, false); v.mesh.position.y = v.room === 'map' ? MAP_Y : ROOMS[v.room].walkY;
+    seat.by = null; v.sitting = false;
+  }
+  function spawnVisitor(group = false) {
+    const kid = Math.random() < (group ? 0.7 : 0.25);
+    const v = makeEnt(person(SHIRTS[(Math.random() * SHIRTS.length) | 0], { kid }), 'map', [ARRIVE[0] + (Math.random() - 0.5) * 2, ARRIVE[1] + (Math.random() - 0.5) * 2], 2.3 + Math.random() * 0.5,
+      { visitor: true, id: nextId++, off: (Math.random() - 0.5) * 2.2, seen: 0, water: 0, rooms: 0, sat: 0, waited: 0, crowd: 0 });
+    v.task = visitorTask(v);
+  }
+  function* visitorTask(v) {
+    // arrive across the plaza and come in the entrance hall
+    yield* walk(v, P.x, P.z, 1.2);
+    yield* walk(v, byId.lobby.x, byId.lobby.z, 1.2);
+    place(v, 'lobby', ROOMS.lobby.doors.L);
+    yield* walkCurve(v, 0, 0.2);
+    // queue for a ticket
+    deskQ.push(v);
+    let patience = 22 + Math.random() * 10;
+    yield () => {
+      const i = deskQ.indexOf(v), p = ROOMS.lobby.queue(i);
+      const there = step(v, p, v.speed * v.dt);
+      v.atFront = i === 0 && there;
+      v.waited += v.dt; patience -= v.dt;
+      return v.ticket || patience <= 0;
+    };
+    if (!v.ticket) { // gave up waiting
+      const i = deskQ.indexOf(v); if (i >= 0) deskQ.splice(i, 1);
+      stats.lost++; popup(v, 'Gave up waiting', 'bad');
+      yield* walkRoom(v, ...ROOMS.lobby.doors.L);
+      place(v, 'map', [byId.lobby.x, byId.lobby.z]);
+      yield* walk(v, P.x, P.z, 1.2); yield* walk(v, ...ARRIVE, 1.2);
+      removeEnt(v); return;
+    }
+    yield* walkCurve(v, 0.43, 1);
+    let i = 0;
+    for (;;) {
+      const here = TOUR[i];
+      // maybe slip out into the fountain park for a sit, and come back in further along
+      const ahead = TOUR.slice(i + 1).filter(b => b.park);
+      if (here.park && ahead.length && i < TOUR.length - 2 && Math.random() < 0.22) {
+        const to = ahead[0], seat = freeSeat(parkSeats, A.seats.park || 0);
+        if (seat) {
+          yield* walkRoom(v, ...ROOMS[here.id].doors.P);
+          place(v, 'map', [here.x, here.z]);
+          yield* walk(v, ...doorPt(here), 1.2);
+          yield* sit(v, seat, 6 + Math.random() * 6);
+          v.sat++;
+          yield* walk(v, ...doorPt(to), 1.2); yield* walk(v, to.x, to.z, 1.2);
+          i = TOUR.indexOf(to);
+          place(v, to.id, ROOMS[to.id].doors.P);
+          yield* visitRoom(v, to.id, true);
+          continue;
+        }
+      }
+      if (i === TOUR.length - 1) break;
+      const next = TOUR[i + 1];
+      yield* walkRoom(v, ...ROOMS[here.id].doors.R);
+      const ed = edgeOf(here.id, next.id);
+      place(v, 'map', ed.pts[0]);
+      yield* walk(v, ...ed.pts[1], 1.2);
+      place(v, next.id, ROOMS[next.id].doors.L);
+      i++;
+      yield* visitRoom(v, next.id, false);
+    }
+    // out through the gift shop and back round to the plaza
+    if (unlocked('giftshop')) { const spend = 6 + Math.round(Math.random() * 10 + (lastShow ? 3 : 0)); S.cash += spend; stats.merch += spend; popup(v, `+${money(spend)}`, 'good'); }
+    finishVisit(v);
+    place(v, 'map', OUT[0]);
+    for (const p of OUT.slice(1, 4)) yield* walk(v, p[0], p[1], 1.2);
+    yield* walk(v, ...ARRIVE, 1.2);
+    removeEnt(v);
+  }
+  function* visitRoom(v, id, fromPark) {
+    const rec = ROOMS[id];
+    if (fromPark) yield* walkRoom(v, rec.samples[30].x, rec.samples[30].z);
+    const u0 = fromPark ? 0.38 : 0;
+    if (id === 'gift' || id === 'lobby' || !owned(id)) { yield* walkCurve(v, u0, 1, owned(id) || id === 'gift' ? 1 : 1.6); return; }
+    v.rooms++; v.seen += healthy(id).length; v.water += A.tank[id].water;
+    A.seen[id] = (A.seen[id] || 0) + 1;
+    if (inRoom(id) > 14) v.crowd++;
+    yield* walkCurve(v, u0, Math.max(u0, 0.5), 0.55);
+    if (id === 'show' && (showOn > 0 || (showReady || nextShow < 18) && performers().length)) {
+      const seat = freeSeat(SEATS.show.spots, A.seats.show || 0);
+      if (seat) { const seq = showSeq; v.showSeat = true; yield* sit(v, seat, 40, () => showSeq > seq && showOn <= 0); v.showSeat = false; v.sat++; v.seen += 2; }
+    } else if (Math.random() < 0.55) {
+      const seat = freeSeat(SEATS[id]?.spots || [], A.seats[id] || 0);
+      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 3 + Math.random() * 3 + healthy(id).length); v.sat++; yield* walk(v, back.x, back.z); }
+    }
+    yield* walkCurve(v, Math.max(u0, 0.5), 1, 0.55);
+  }
+  function finishVisit(v) {
+    const h = THREE.MathUtils.clamp(0.3 + Math.min(0.35, v.seen * 0.035) + (v.rooms ? (v.water / v.rooms - 0.6) * 0.35 : -0.1) + Math.min(0.12, v.sat * 0.04)
+      + (A.staff.guide ? 0.08 : 0) - v.crowd * 0.03 - Math.max(0, v.waited - 8) * 0.01, 0, 1);
+    stats.happy += h; stats.happyN++; stats.visitors++;
+    S.rep = THREE.MathUtils.clamp(S.rep + (h - 0.55) * 0.003, 1, 5);
+  }
+  const draw = () => EXHIBITS.filter(b => owned(b.id)).reduce((a, b) => a + healthy(b.id).reduce((x, s) => x + s.draw, 0) * (SPECIES[b.id].every(s => A.sp[s.id]) ? 1.25 : 1), 0);
+
+  // =====================================================================
+  // VIEWS: the map or one building at a time
+  // =====================================================================
+  const fadeEl = document.getElementById('aqfade');
+  function show(id) {
+    cur = id;
+    const v = VIEWS[id];
+    for (const k2 in VIEWS) VIEWS[k2].root.visible = k2 === id;
+    hemi.intensity = v.light[0]; sun.intensity = v.light[1]; scene.background.set(v.bg);
+    game.focus?.(v.at[0], v.at[1], v.zoom);
+    renderPanel();
+  }
+  function go(id) {
+    if (id === cur) return;
+    if (!active || !fadeEl) { show(id); return; }
+    fadeEl.classList.add('on');
+    setTimeout(() => { show(id); fadeEl.classList.remove('on'); }, 200);
+  }
+
+  // ---------- buying ----------
+  function buyExhibit(id) {
+    const b = byId[id];
+    if (owned(id)) return;
+    if (b.needs && !unlocked(b.needs)) { toast(`${b.name} needs ${b.needName}`); return; }
+    if (S.cash < b.price) { toast(`${b.name} costs ${money(b.price)}`); return; }
+    S.cash -= b.price; A.ex[id] = 1; A.tank[id] = { food: 1, water: 1 };
+    toast(`${b.name} is open! Buy its first species from the collection book`);
+    game.refresh(); game.save(); renderPanel();
+  }
+  function buySpecies(spId) {
+    const s = SP[spId];
+    if (A.sp[spId] || !owned(s.ex)) return;
+    if (!condOk(s)) { toast(`Needs: ${s.cond}`); return; }
+    if (S.cash < s.price) { toast(`${s.name} costs ${money(s.price)}`); return; }
+    S.cash -= s.price; A.sp[spId] = { sick: 0, fail: 0 };
+    toast(`${s.name} added to ${byId[s.ex].name}`);
+    if (SPECIES[s.ex].every(x => A.sp[x.id])) toast(`${byId[s.ex].name} page complete: visitors love it`);
+    game.refresh(); game.save(); renderPanel();
+  }
+  function buySeats(id) {
+    const lv = A.seats[id] || 0, cost = (id === 'park' ? PARK_SEAT_COST : SEAT_COST)[lv];
+    if (cost == null) return;
+    if (S.cash < cost) { toast(`More seats cost ${money(cost)}`); return; }
+    S.cash -= cost; A.seats[id] = lv + 1;
+    toast('More seats added');
+    game.refresh(); game.save(); renderPanel();
+  }
+  function hire(id) {
+    const s = AQ_STAFF.find(x => x.id === id);
+    const price = s?.cost[A.staff[id]];
+    if (price == null) return 'Already hired';
+    const lock = lockReason(s); if (lock) return lock;
+    if (S.cash < price) return `${s.name} costs ${money(price)}`;
+    S.cash -= price; A.staff[id]++; spawnStaff(id);
+    game.refresh(); game.save(); renderPanel();
+    return `${s.name} hired`;
+  }
+
+  // ---------- clicks ----------
+  function tankJob(id) {
+    if (!owned(id)) { buyExhibit(id); return; }
+    const sick = ownedSp(id).find(s => A.sp[s.id].sick && !sickBy[s.id]);
+    if (id === 'show' && showReady && !showBy) { addJob('Starting the show', () => startShow(player)); return; }
+    if (sick && !crew.vet.length) { addJob(`Treating the ${sick.name.toLowerCase()}`, () => treat(player, sick.id)); return; }
+    const t = A.tank[id];
+    if (t.food <= t.water) { if (!ownedSp(id).length) { toast('Nothing to feed yet: buy a species'); return; } if (feedBy[id]) { toast('Someone is already feeding it'); return; } addJob(`Feeding ${byId[id].name}`, () => feed(player, id)); }
+    else { if (cleanBy[id]) { toast('Someone is already cleaning it'); return; } addJob(`Cleaning ${byId[id].name}`, () => clean(player, id)); }
+  }
+  function click(hit) {
+    const a = hit?.userData.act;
+    if (!a) return;
+    if (a.type === 'building') go(a.id);
+    else if (a.type === 'tank') tankJob(a.id);
+    else if (a.type === 'tapper') { if (a.v.tapper?.by) toast('Someone is on it'); else addJob('Calming a glass-tapper', () => calm(player, a.v)); }
+    else if (a.type === 'dock') { if (truck?.phase === 'dock') { if (unloadBy) toast('Someone is unloading it'); else addJob('Unloading the fish truck', () => unload(player)); } else toast(truck ? 'The truck is still on its way' : 'No delivery waiting: order fish from the panel'); }
+    else if (a.type === 'prep') toast(`${A.stock} buckets in the freezer. Click a tank to feed it`);
+    else if (a.type === 'desk') addJob('Selling tickets', () => deskShift(player));
+  }
+  addHit(7, 3, 7, 0, 1.2, 0, { type: 'desk' }, VIEWS.lobby.root);
+  function hover() {}
+  const pops = [];
+  function popup(e, text, cls) {
+    if (!active || e.room !== cur) return;
+    const o = css(text, `pop ${cls}`); o.position.copy(e.mesh.position); o.position.y = 3; VIEWS[cur].root.add(o); pops.push({ o, t: 1.4 });
+  }
+  const toastEl = document.getElementById('aqtoast');
+  let toastT = 0;
+  function toast(msg) { if (!active || !toastEl) return; toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.6; }
+
+  // ---------- panel ----------
+  let stats;
+  const resetStats = () => { stats = { visitors: 0, tickets: 0, merch: 0, shows: 0, showMoney: 0, lost: 0, happy: 0, happyN: 0, sick: 0, died: [], tappers: 0, spent: 0 }; };
+  resetStats();
+  const $ = id => document.getElementById(id);
+  const btn = (attr, price, text = money(price), extra = '') => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''} ${extra}>${text}</button>`;
+  const bar = (v, cls = '') => `<span class="aqbar ${cls}"><i style="width:${Math.round(v * 100)}%;background:${v < 0.25 ? '#ef4444' : v < 0.5 ? '#f59e0b' : '#22c55e'}"></i></span>`;
+  const stars = n => '&#9733;'.repeat(Math.round(n)) + '&#9734;'.repeat(5 - Math.round(n));
+  function renderPanel() {
+    if (!active || !$('aqp')) return;
+    $('aqnav').innerHTML = [['map', '&#9873; Map'], ...TOUR.map(b => [b.id, b.name]), ['back', 'Back room']].map(([id, n]) => `<button class="aqchip ${id === cur ? 'on' : ''}" data-go="${id}">${n}</button>`).join('') + (player.room !== cur && player.room !== 'map' ? `<button class="aqchip you" data-go="${player.room}">Find you</button>` : '');
+    $('aqnav').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+    let h = '';
+    if (cur === 'map') {
+      h = `<h4>Exhibits</h4>` + EXHIBITS.map(b => {
+        if (!owned(b.id)) { const lock = b.needs && !unlocked(b.needs); return `<div class="srow"><div class="grow"><b>${b.name}</b><div class="sub">${lock ? `Needs ${b.needName}` : 'Not open yet'}</div></div>${lock ? `<span class="lockd">Locked</span>` : btn(`data-buy="${b.id}"`, b.price)}</div>`; }
+        const t = A.tank[b.id], sick = ownedSp(b.id).filter(s => A.sp[s.id].sick).length;
+        return `<div class="srow aqgo" data-go="${b.id}"><div class="grow"><b>${b.name}</b><div class="sub">${ownedSp(b.id).length}/${SPECIES[b.id].length} species${sick ? ` &middot; <span class="aqbad">${sick} sick</span>` : ''}</div></div><div class="aqm">&#127860;${bar(t.food)}<br>&#128167;${bar(t.water)}</div></div>`;
+      }).join('') + `<div class="srow"><div class="grow"><b>Fountain park benches</b><div class="sub">Visitors stop in the park for a sit</div></div>${PARK_SEAT_COST[A.seats.park || 0] != null ? btn('data-seats="park"', PARK_SEAT_COST[A.seats.park || 0]) : '<span class="hired">Full</span>'}</div>`;
+    } else if (cur === 'back') {
+      const sick = Object.keys(A.sp).filter(id => A.sp[id].sick);
+      h = `<h4>Back room</h4><div class="rsub">Take a bucket from the prep counter to feed a tank, medicine from the cabinet to treat a sick animal. Unload the fish truck at the dock.</div>
+        <div class="rsub"><b>Sick:</b> ${sick.length ? sick.map(id => `${SP[id].name} (${byId[SP[id].ex].name})`).join(', ') : 'nobody'}</div>`;
+    } else if (TANKS.includes(cur)) {
+      const b = byId[cur];
+      if (!owned(cur)) {
+        const lock = b.needs && !unlocked(b.needs);
+        h = `<h4>${b.name}</h4><div class="rsub">${lock ? `Needs ${b.needName}.` : `This exhibit is not open yet. Buying it opens its tank, then you buy species from its page.`}</div>${lock ? '' : `<div class="srow"><div class="grow"><b>Open ${b.name}</b></div>${btn(`data-buy="${cur}"`, b.price)}</div>`}`;
+      } else {
+        const t = A.tank[cur];
+        h = `<h4>${b.name}</h4>
+          <div class="aqmeters"><span>&#127860; Food ${bar(t.food, 'big')}</span><span>&#128167; Water ${bar(t.water, 'big')}</span></div>
+          <div class="aqjobs"><button class="hire" data-job="feed">Feed</button><button class="hire" data-job="clean">Clean</button>${cur === 'show' ? `<button class="hire" data-job="show" ${showReady && !showBy ? '' : 'disabled'}>Start show</button>` : ''}</div>
+          <h4 style="margin-top:8px">Collection book</h4>` + SPECIES[cur].map(s => {
+            const o = A.sp[s.id];
+            if (o) return `<div class="srow"><div class="grow"><b>${s.name}</b><div class="sub">${o.sick ? '<span class="aqbad">Sick: needs medicine</span>' : o.fail ? `<span class="aqbad">Failing: ${s.liveText || s.cond}. ${Math.ceil(DAY - o.fail)}s left</span>` : s.starter ? 'Starter species' : 'Healthy'}</div></div>${o.sick && !sickBy[s.id] ? `<button class="hire" data-treat="${s.id}">Treat</button>` : '<span class="hired">&#10003;</span>'}</div>`;
+            const ok = condOk(s);
+            return `<div class="srow ${ok ? '' : 'aqsil'}"><div class="grow"><b>${ok ? s.name : '???'}</b><div class="sub">${s.cond ? (ok ? 'Condition met' : s.cond) : 'Always available'}</div></div>${ok ? btn(`data-sp="${s.id}"`, s.price) : `<span class="lockd">Locked</span>`}</div>`;
+          }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
+      }
+    } else if (cur === 'lobby') {
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(TICKET)} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>`;
+    } else if (cur === 'gift') {
+      h = `<h4>Gift shop</h4><div class="rsub">${unlocked('giftshop') ? 'Every visitor stops for a souvenir on the way out.' : 'Shelves are empty until the city has a Gift Shop: then every visitor buys a souvenir on the way out.'}</div>`;
+    }
+    $('aqroom').innerHTML = h;
+    $('aqroom').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buyExhibit(b.dataset.buy));
+    $('aqroom').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => buySpecies(b.dataset.sp));
+    $('aqroom').querySelectorAll('[data-seats]').forEach(b => b.onclick = () => buySeats(b.dataset.seats));
+    $('aqroom').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+    $('aqroom').querySelectorAll('[data-treat]').forEach(b => b.onclick = () => addJob(`Treating the ${SP[b.dataset.treat].name.toLowerCase()}`, () => treat(player, b.dataset.treat)));
+    $('aqroom').querySelectorAll('[data-job]').forEach(b => b.onclick = () => {
+      const j = b.dataset.job;
+      if (j === 'feed') { if (!ownedSp(cur).length) toast('Nothing to feed yet: buy a species'); else addJob(`Feeding ${byId[cur].name}`, () => feed(player, cur)); }
+      if (j === 'clean') addJob(`Cleaning ${byId[cur].name}`, () => clean(player, cur));
+      if (j === 'show') addJob('Starting the show', () => startShow(player));
+    });
+    $('aqstock').innerHTML = `<div class="srow"><div class="grow"><b>&#128031; ${A.stock} / ${stockMax()} buckets</b><div class="sub">${truck ? (truck.phase === 'dock' ? `<span class="aqbad">${truck.crates} crates waiting at the dock</span>` : truck.phase === 'in' ? 'Truck on its way' : 'Truck leaving') : unlocked('warehouse') ? 'The Food Warehouse restocks you when you run low' : `${FISH_ORDER.n} buckets a delivery`}</div></div>${btn('id="aqorder"', FISH_ORDER.price, `Order ${money(FISH_ORDER.price)}`, truck ? 'disabled' : '')}</div>`;
+    $('aqorder').onclick = () => toast(orderFish(false));
+    $('aqshowc').hidden = !owned('show');
+    if (owned('show')) $('aqshow').innerHTML = `<div class="rsub">${!performers().length ? 'No healthy performers: buy sea lions in the arena' : showOn > 0 ? 'Show running!' : showReady ? '<b>Show time: walk to the podium to start it</b>' : `Next show in ${Math.ceil(nextShow)}s`}</div>${lastShow ? `<div class="rsub">Last show: ${lastShow.aud} watched, ${money(lastShow.pay)}</div>` : ''}`;
+    $('aqstaff').innerHTML = AQ_STAFF.map(s => {
+      const n = A.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
+      return `<div class="srow ${s.support ? 'support' : ''}"><div class="grow"><b>${s.name}${n > 1 ? ` &times;${n}` : ''}</b><div class="sub">${s.role} &middot; ${money(s.wage)}/day</div></div>
+        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lock ? `<span class="lockd">${lock}</span>` : btn(`data-hire="${s.id}"`, price)}</div>`;
+    }).join('');
+    $('aqstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => toast(hire(b.dataset.hire)));
+    $('aqups').innerHTML = UPGRADES.map(u => {
+      const lock = u.needs && !owned(u.needs);
+      return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>${A.up[u.id] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">Needs ${byId[u.needs].name}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`;
+    }).join('');
+    $('aqups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+      const u = UPGRADES.find(x => x.id === b.dataset.up);
+      if (S.cash < u.price) { toast(`${u.name} costs ${money(u.price)}`); return; }
+      S.cash -= u.price; A.up[u.id] = 1; toast(`${u.name} installed`);
+      game.refresh(); game.save(); renderPanel();
+    });
+    updatePanel();
+  }
+  function updatePanel() {
+    if (!active || !$('aqp')) return;
+    const inside = visitors().filter(v => v.ticket).length;
+    $('aqstars').innerHTML = `<span class="hstar">${stars(A.stars)}</span> ${A.stars.toFixed(1)} Aquarium rating`;
+    $('aqsum').textContent = `${inside} visitors inside, ${deskQ.length} in line · today ${Math.round(stats.tickets / TICKET)} tickets, ${money(stats.tickets + stats.merch + stats.showMoney)}`;
+    const where = player.room === 'map' ? 'walking outside' : `in ${byId[player.room].name}`;
+    $('aqyou').textContent = player.doing ? `You (${where}): ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : `You are ${where} and free. Click a tank to feed or clean it`;
+    $('aqday').textContent = game.dayInfo?.()?.text || '';
+    document.querySelectorAll('#aqp [data-hire], #aqp [data-up], #aqp [data-sp], #aqp [data-buy], #aqp [data-seats]').forEach(b => {
+      const s = AQ_STAFF.find(x => x.id === b.dataset.hire), u = UPGRADES.find(x => x.id === b.dataset.up), sp2 = SP[b.dataset.sp], ex = byId[b.dataset.buy];
+      const seatId = b.dataset.seats, seatP = seatId ? (seatId === 'park' ? PARK_SEAT_COST : SEAT_COST)[A.seats[seatId] || 0] : null;
+      const p = s ? s.cost[A.staff[s.id]] : u ? u.price : sp2 ? sp2.price : ex ? ex.price : seatP;
+      if (p != null) b.disabled = S.cash < p;
+    });
+  }
+
+  // =====================================================================
+  // UPDATE
+  // =====================================================================
+  const daytime = () => game.dayRunning?.() ?? true;
+  let spawnT = 2, tripT = 80, uiT = 0, pinT = 0, saleWas = '';
+  function update(dt) {
+    clock += dt;
+    const running = daytime();
+    if (running) {
+      // tanks: food and water drain, and long neglect makes something sick
+      for (const id of TANKS) {
+        if (!owned(id)) continue;
+        const t = A.tank[id], n = ownedSp(id).length;
+        if (n) t.food = Math.max(0, t.food - dt * (0.0035 + 0.0013 * n));
+        t.water = Math.max(0, t.water - dt * (0.003 + 0.0005 * inRoom(id)) * (A.staff.chemist ? 0.7 : 1) * (A.up.filters ? 0.75 : 1));
+        t.wSum = (t.wSum || 0) + t.water * dt; t.fSum = (t.fSum || 0) + t.food * dt; t.n = (t.n || 0) + dt;
+        if (n && (t.food < 0.25 || t.water < 0.25)) { t.bad = (t.bad || 0) + dt; if (t.bad > 14) { t.bad = 0; const hs = healthy(id); if (hs.length) makeSick(hs[(Math.random() * hs.length) | 0].id); } } else t.bad = 0;
+      }
+      // visitors arrive; school field trips come by coach once there is a Bus Station
+      spawnT -= dt;
+      const rate = (0.1 + draw() * 0.02) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
+      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46) spawnVisitor(); }
+      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
+      // the kiosk sells when nobody is at the desk
+      if (A.up.kiosk && !deskBy && deskQ[0]?.atFront) { kioskT += dt; if (kioskT >= 3.5) { kioskT = 0; sell(deskQ[0]); } } else kioskT = 0;
+      // shows
+      if (owned('show') && performers().length && !showReady && showOn <= 0) { nextShow -= dt; if (nextShow <= 0) { showReady = true; nextShow = SHOW_EVERY; toast('Show time! Walk to the arena podium to start the show'); renderPanel(); } }
+      // glass-tappers
+      tapT -= dt;
+      if (tapT <= 0) { tapT = 60 + Math.random() * 70; if (visitors().length > 5) spawnTapper(); }
+      // automatic fish orders through the Food Warehouse
+      if (unlocked('warehouse') && !truck && A.stock < 6) orderFish(true);
+    }
+    if (showOn > 0) { showOn -= dt; if (showOn <= 0) { showOn = 0; endShow(); renderPanel(); } }
+    for (const v of ents) if (v.tapper) { v.tapper.t += dt; if (v.tapper.t > 20 && !v.tapper.by) endTap(v, false); }
+    // sickness and failing conditions
+    for (const id in A.sp) {
+      const o = A.sp[id], s = SP[id];
+      if (!s) { delete A.sp[id]; continue; }
+      if (o.sick) o.sick += dt;
+      if (!s.starter && !condOk(s, true)) {
+        o.fail = (o.fail || 0) + dt;
+        if (o.fail >= DAY) { delete A.sp[id]; stats.died.push(s.name); toast(`The ${s.name.toLowerCase()} died: its condition stopped being met`); renderPanel(); }
+      } else o.fail = 0;
+    }
+    // the fish truck
+    if (truck) {
+      truck.t += dt;
+      if (truck.phase === 'in' && truck.t > 8) { truck.phase = 'dock'; toast('The fish truck is at the loading dock: unload it in the back room'); renderPanel(); }
+      if (truck.phase === 'out' && truck.t > 6) { truck = null; renderPanel(); }
+    }
+    // people
+    for (const e of ents.slice()) {
+      e.dt = dt;
+      if (!e.task || dt === 0) continue;
+      if (!e.cond) { const n = e.task.next(); if (n.done) { e.task = null; continue; } e.cond = n.value; }
+      if (e.cond && e.cond()) e.cond = null;
+      const body = e.mesh.userData.body;
+      if (body && active && e.room === cur) {
+        const p = e.mesh.position, mv = e.lx !== undefined && Math.hypot(p.x - e.lx, p.z - e.lz) > 0.001;
+        e.lx = p.x; e.lz = p.z;
+        if (!e.mesh.userData.sitting) body.position.y = mv ? Math.abs(Math.sin(clock * 11 + e.mesh.id)) * 0.06 : 0;
+        body.rotation.x = e.working ? Math.sin(clock * 10) * 0.1 : e.frozen ? Math.sin(clock * 14) * 0.08 : 0;
+      }
+    }
+    if (!active) return;
+    // what you see
+    for (const a of anim) if (a.root.visible) a.fn(clock, dt);
+    for (const id in spVis) spVis[id].visible = !!A.sp[id];
+    for (const id in SEATS) SEATS[id].groups.forEach((g, i) => { if (g) g.visible = i <= (A.seats[id] || 0); });
+    parkSeatGroups.forEach((g, i) => g.visible = i <= (A.seats.park || 0));
+    ROOMS.show.screen.visible = !!A.up.screen; ROOMS.show.splash.visible = !!A.up.splash;
+    const back = ROOMS.back;
+    back.truck.visible = truck?.phase === 'dock';
+    const nc = truck?.phase === 'dock' ? truck.crates : 0;
+    if (back.crates.children.length !== nc) { back.crates.clear(); for (let i = 0; i < nc; i++) k.box(back.crates, 0.9, 0.7, 0.9, 0x9a6236, DOCK[0] - 1 + (i % 3), (i / 3 | 0) * 0.72, DOCK[1] + 2.4 - (i % 2)); }
+    setTag(back.stockTag, `<div class="sc">&#128031; ${A.stock} / ${stockMax()}</div>`);
+    if (truck && truck.phase !== 'dock' && cur === 'map') { const u = truck.phase === 'in' ? Math.min(1, truck.t / 8) : Math.max(0, 1 - truck.t / 6); const p = roadCurve.getPointAt(u), tg = roadCurve.getTangentAt(u); mapTruck.position.set(p.x, 0.1, p.z); mapTruck.rotation.y = Math.atan2(tg.x, tg.z) + (truck.phase === 'out' ? Math.PI : 0); mapTruck.visible = true; }
+    else if (truck?.phase === 'dock') { const p = roadCurve.getPointAt(1); mapTruck.position.set(p.x, 0.1, p.z); mapTruck.visible = true; } else mapTruck.visible = false;
+    youTag.visible = true;
+    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; p.o.position.y += dt * 1.2; if (p.t <= 0) { p.o.parent?.remove(p.o); p.o.element.remove(); pops.splice(i, 1); } }
+    if (toastT > 0 && (toastT -= dt) <= 0) toastEl.hidden = true;
+    pinT -= dt;
+    if (pinT <= 0) {
+      pinT = 0.4;
+      for (const id of TANKS) {
+        const rec = ROOMS[id], t = A.tank[id];
+        for (const m of roomWater[id] || []) m.color.copy(m.userData.base).lerp(new THREE.Color(0x4d7c0f), owned(id) ? (1 - t.water) * 0.75 : 0);
+        if (owned(id)) {
+          const sick = ownedSp(id).filter(s => A.sp[s.id].sick), fail = ownedSp(id).filter(s => A.sp[s.id].fail > 0);
+          setTag(rec.meter, `<div class="sc">&#127860;<div class="bar"><i style="width:${t.food * 100}%;${t.food < 0.25 ? 'background:#ef4444' : ''}"></i></div>&#128167;<div class="bar"><i style="width:${t.water * 100}%;${t.water < 0.25 ? 'background:#ef4444' : ''}"></i></div></div>${sick.length ? `<div class="sn">&#10010; ${sick.map(s => s.name).join(', ')} sick</div>` : ''}${fail.length ? `<div class="sn">&#9888; ${fail.map(s => s.name).join(', ')} failing</div>` : ''}${id === 'show' && showReady ? '<div class="sn">Show time!</div>' : ''}`);
+          rec.sale.visible = false;
+        } else {
+          setTag(rec.meter, '');
+          const b = byId[id], lock = b.needs && !unlocked(b.needs);
+          const html = `<b>${lock ? `Needs ${b.needName}` : `Open for ${money(b.price)}`}</b>`;
+          if (rec.sale.element.dataset.h !== html) { rec.sale.element.innerHTML = html; rec.sale.element.dataset.h = html; }
+          rec.sale.visible = true;
+        }
+        if (forSale[id]) forSale[id].visible = !owned(id);
+      }
+      setTag(ROOMS.gift.closed, unlocked('giftshop') ? '' : '<b>Shelves fill once the city has a Gift Shop</b>');
+      for (const b of [...TOUR, BACK]) {
+        let sub = '';
+        if (b.price != null && !owned(b.id)) sub = b.needs && !unlocked(b.needs) ? `<i class="lock">Needs ${b.needName}</i>` : `<i class="lock">${money(b.price)}</i>`;
+        else if (TANKS.includes(b.id)) { const t = A.tank[b.id], ic = [t.food < 0.3 && ownedSp(b.id).length ? '&#127860;' : '', t.water < 0.3 ? '&#128167;' : '', ownedSp(b.id).some(s => A.sp[s.id].sick) ? '&#10010;' : '', ownedSp(b.id).some(s => A.sp[s.id].fail) ? '&#9888;' : '', b.id === 'show' && showReady ? '&#127908;' : ''].join(''); sub = ic ? `<i class="warn">${ic}</i>` : ''; }
+        else if (b.id === 'back' && truck?.phase === 'dock') sub = '<i class="warn">&#128666; unload</i>';
+        else if (b.id === 'lobby' && deskQ.length > 2 && !deskBy) sub = `<i class="warn">${deskQ.length} waiting</i>`;
+        const html = `<b>${b.name}</b>${sub}${player.room === b.id ? '<i class="you">You</i>' : ''}`;
+        const el = mapPins[b.id].element; if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+      }
+    }
+    uiT -= dt;
+    if (uiT <= 0) { uiT = 0.3; updatePanel(); }
+  }
+  function enter() { active = true; show(cur); }
+  function leave() { active = false; if (toastEl) toastEl.hidden = true; game.save(); }
+  const wages = () => AQ_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
+  function nightly() {
+    const s = stats, starsWas = A.stars;
+    for (const id of TANKS) {
+      if (!owned(id)) continue;
+      const t = A.tank[id], d = (A.days[id] ||= { w70: 0, f70: 0, clean: 0 });
+      d.w70 = t.n && t.wSum / t.n >= 0.7 ? d.w70 + 1 : 0;
+      d.f70 = t.n && t.fSum / t.n >= 0.7 ? d.f70 + 1 : 0;
+      d.clean = ownedSp(id).some(x => A.sp[x.id].sick) ? 0 : d.clean + 1;
+      t.wSum = t.fSum = t.n = 0;
+    }
+    const avgH = s.happyN ? s.happy / s.happyN : 0.5;
+    const sickNow = Object.values(A.sp).filter(o => o.sick).length;
+    const nSp = Object.keys(A.sp).length;
+    const target = THREE.MathUtils.clamp(0.9 + avgH * 3.4 + Math.min(0.7, nSp * 0.04) - sickNow * 0.15 - s.lost * 0.04 - s.died.length * 0.3 - s.tappers * 0.05, 1, 5);
+    if (s.happyN || nSp) A.stars = THREE.MathUtils.clamp(A.stars + (target - A.stars) * 0.4, 1, 5);
+    A.best = Math.max(A.best || 0, s.tickets + s.merch + s.showMoney);
+    const out = { ...s, died: s.died.slice(), stars: A.stars, starsWas };
+    resetStats();
+    return out;
+  }
+  const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
+  return {
+    scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
+    view: () => VIEWS[cur], go,
+    _t: { A, ents, player, deskQ, ROOMS, VIEWS, SEATS, spawnVisitor, spawnTapper, makeSick, orderFish, truck: () => truck, show, go, cur: () => cur, buyExhibit, buySpecies, buySeats, tankJob, addJob, feed, unload, startShow, showReady: () => showReady, setShow: () => { showReady = true; }, stats: () => stats, route, crew, clock: () => clock },
+  };
+}

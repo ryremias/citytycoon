@@ -7,6 +7,7 @@ import { BUILDERS, buildHouse } from './buildings.js';
 import { INTERIORS } from './interiors.js';
 import { createRestaurant } from './restaurant.js';
 import { createCityHall } from './cityhall.js';
+import { createFarm } from './farm.js';
 import { chooseSlot } from './home.js';
 import { saveSlot, flush } from './saves.js';
 
@@ -20,7 +21,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -115,7 +116,7 @@ const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 
 let activeScene = city;
 let activeGame = null;
-let restaurant = null;
+let restaurant = null, farm = null;
 let pickables = [];
 const venueGroups = new Map();
 const animated = { flags: [], boats: [] };
@@ -662,15 +663,16 @@ function unlockVenue(v) {
     if (!state.unlocked.includes(id)) state.unlocked.push(id);
     rebuildVenue(x);
   }
+  if (v.id === 'farm') farm ||= createFarm(game);
   closePanel();
   refreshHUD();
   save();
-  flash(`${v.name} unlocked! It becomes playable in a later prototype.`);
+  flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
 }
 function onVenueClick(v) {
   if (state.busy || state.mode !== 'city') return;
   if (!v.unlocked) { openPanel(v); return; }
-  if (v.id === 'restaurant' || INTERIORS[v.id]) enterVenue(v);
+  if (v.id === 'restaurant' || v.id === 'farm' || INTERIORS[v.id]) enterVenue(v);
   else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
 }
 
@@ -703,7 +705,7 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
   state.busy = true;
@@ -732,11 +734,22 @@ async function enterVenue(v) {
     gameLabels.domElement.style.display = '';
     note.hidden = true;
     restaurant.enter();
+  } else if (v.id === 'farm') {
+    farm ||= createFarm(game);
+    activeGame = farm;
+    activeScene = farm.scene;
+    const side = innerWidth > 720 ? 318 : 0;
+    zoom = Math.min(farm.zoom, ((innerWidth - side - 20) * VIEW) / (38 * innerHeight), ((innerHeight - 90) * VIEW) / (30 * innerHeight));
+    if (side) target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom);
+    show('farmui', true);
+    gameLabels.domElement.style.display = '';
+    note.hidden = true;
+    farm.enter();
   } else {
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
     if (v.id === 'cityhall') {
-      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant });
+      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm });
       hall.render();
       show('hallui', true);
       note.hidden = true;
@@ -768,7 +781,7 @@ async function leaveVenue() {
   iris.classList.add('on');
   await sleep(450);
   if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-  show('restui', false); show('hallui', false);
+  show('restui', false); show('hallui', false); show('farmui', false);
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
@@ -857,6 +870,8 @@ function animate() {
 
   // a managed restaurant keeps running while you are somewhere else
   if (restaurant && activeGame !== restaurant && restaurant.managed()) restaurant.update(sdt);
+  // crops keep growing (and farmhands keep working) wherever you are
+  if (farm && activeGame !== farm) farm.update(sdt);
 
   controls.update();
   renderer.render(activeScene, camera);
@@ -877,6 +892,7 @@ function animate() {
   buildCountryside();
   buildCars();
   if (state.staff?.manager) { restaurant = createRestaurant(game); restaurant.autostart(); }
+  if (state.unlocked.includes('farm')) farm = createFarm(game);
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

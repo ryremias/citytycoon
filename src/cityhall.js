@@ -48,16 +48,25 @@ export function createCityHall(game, api) {
       ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>
       <section class="rcard frost"><h4>Open venues</h4>
       ${['Cantina', ...open.filter(v => v.id !== 'restaurant').map(v => v.name)].map((n, i) =>
-        `<div class="srow"><div class="grow"><b>${n}</b><div class="sub">${i === 0 ? (S.staff?.manager ? 'Managed: runs on its own' : 'You run it') : 'Gameplay comes in a later update'}</div></div><span class="hired">Open</span></div>`).join('')}
+        `<div class="srow"><div class="grow"><b>${n}</b><div class="sub">${i === 0 ? (S.staff?.manager ? 'Managed: runs on its own' : 'You run it') : n === 'Farm' ? 'Plant, water and harvest crops' : 'Gameplay comes in a later update'}</div></div><span class="hired">Open</span></div>`).join('')}
       </section>`;
   }
 
+  const jobRow = (s, attr) => {
+    const max = s.cost.length;
+    const btn = s.n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>`
+      : s.lock ? `<span class="lockd">${s.lock}</span>`
+      : `<button class="hire" ${attr}="${s.id}" ${S.cash < s.price ? 'disabled' : ''}>${s.n && max > 1 ? `${ORDINAL[s.n]} &middot; ` : ''}${money(s.price)}</button>`;
+    return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && s.n ? ` <span class="cnt">&times;${s.n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day</div></div>${btn}</div>`;
+  };
   function jobs() {
     const r = api.restaurant();
     const list = r.jobs();
-    const wages = list.reduce((a, s) => a + s.wage * s.n, 0) * (S.city.taxBreak ? 0.85 : 1);
+    const farm = api.farm();
+    const farmList = farm ? farm.jobs() : [];
+    const wages = (list.reduce((a, s) => a + s.wage * s.n, 0) + farmList.reduce((a, s) => a + s.wage * s.n, 0)) * (S.city.taxBreak ? 0.85 : 1);
     return `<section class="rcard frost"><h4>Job board &middot; Cantina</h4>
-      <div class="rsub" style="margin:0 0 4px">Team wages ${money(wages)}/day${S.city.taxBreak ? ' (tax break applied)' : ''}</div>
+      <div class="rsub" style="margin:0 0 4px">All wages ${money(wages)}/day${S.city.taxBreak ? ' (tax break applied)' : ''}</div>
       ${list.map(s => {
         const max = s.cost.length;
         const btn = s.n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>`
@@ -65,7 +74,8 @@ export function createCityHall(game, api) {
           : `<button class="hire" data-hire="${s.id}" ${S.cash < s.price ? 'disabled' : ''}>${s.n && max > 1 ? `${ORDINAL[s.n]} &middot; ` : ''}${money(s.price)}</button>`;
         return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && s.n ? ` <span class="cnt">&times;${s.n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day</div></div>${btn}</div>`;
       }).join('')}</section>
-      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the Farm, Hotel and the rest show up here once those venues are playable.</div></section>`;
+      ${farm ? `<section class="rcard frost"><h4>Job board &middot; Farm</h4>${farmList.map(s => jobRow(s, 'data-fhire')).join('')}</section>` : ''}
+      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}Hotel and the rest show up here once those venues are playable.</div></section>`;
   }
 
   function projects() {
@@ -107,6 +117,10 @@ export function createCityHall(game, api) {
     });
     el.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => {
       const msg = api.restaurant().hire(b.dataset.hire);
+      if (msg) say(msg);
+    });
+    el.querySelectorAll('[data-fhire]').forEach(b => b.onclick = () => {
+      const msg = api.farm()?.hire(b.dataset.fhire);
       if (msg) say(msg);
     });
     el.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => {

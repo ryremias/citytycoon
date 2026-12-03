@@ -1,0 +1,501 @@
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { C, makeKit } from './kit.js';
+
+// ---------- crops ----------
+// seed = cost to plant one field, time = seconds to grow, yield = produce per harvest,
+// sell = market price per unit. Every crop counts as one fresh ingredient at the Cantina.
+export const CROPS = {
+  beans:    { name: 'Beans',    seed: 3,  time: 22, yield: 5, sell: 1.2, color: 0x6b8e23, fruit: 0x7cb342 },
+  corn:     { name: 'Corn',     seed: 4,  time: 28, yield: 6, sell: 1.5, color: 0x3cb371, fruit: 0xf2c94c },
+  tomatoes: { name: 'Tomatoes', seed: 5,  time: 34, yield: 6, sell: 2.0, color: 0x2a9459, fruit: 0xe5484d },
+  peppers:  { name: 'Peppers',  seed: 6,  time: 40, yield: 6, sell: 2.5, color: 0x2a9459, fruit: 0xf97316 },
+  avocados: { name: 'Avocados', seed: 10, time: 55, yield: 6, sell: 4.0, color: 0x3b7d3a, fruit: 0x365314 },
+};
+const CROP_KEYS = Object.keys(CROPS);
+const DRY_AFTER = 18;      // a watered field dries out after this many seconds; growth stops while dry
+const SPOIL_AFTER = 45;    // ripe crops rot if nobody harvests them
+const PLOTS = [];          // 3 rows of 4 fields
+for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLOTS.push([-9 + c * 4.2, -5.6 + r * 4.4]);
+const PLOT_SIZE = [4, 8, 12], PLOT_COST = [500, 1200];
+const BARN_SIZE = [60, 150], BARN_COST = [500];
+const SPRINKLER_COST = 800;
+const TRUCK_LOAD = 10, TRIP = 14;
+export const FRESH_CAP = 60;   // fresh ingredients the Cantina can keep
+export const FRESH_BONUS = 0.15;
+export const FARM_STAFF = [
+  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants with your chosen seed', cost: [150, 300], wage: 15, kind: 'job' },
+];
+const BARN = new THREE.Vector3(8.6, 0, -2.2), MARKET = new THREE.Vector3(8.6, 0, 5.6);
+const TRUCK_HOME = new THREE.Vector3(12.4, 0, 1.4);
+const V = (x, z) => new THREE.Vector3(x, 0, z);
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const DROP = '<svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3c3 4.5 6 8 6 11.5A6 6 0 0 1 6 14.5C6 11 9 7.5 12 3z" fill="#38bdf8" stroke="#0b7a6b" stroke-width="1.6"/></svg>';
+
+function label(html, cls) {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  return new CSS2DObject(el);
+}
+
+export function createFarm(game) {
+  const S = game.state;
+  S.farm = { plots: 0, barn: {}, seed: 'corn', sprinkler: 0, barnUp: 0, staff: {}, fields: [], ...(S.farm || {}) };
+  const F = S.farm;
+  F.staff.farmhand ??= 0;
+  S.fresh ??= 0;
+  for (const c of CROP_KEYS) F.barn[c] ??= 0;
+  const plotCount = () => PLOT_SIZE[F.plots];
+  const barnCap = () => BARN_SIZE[F.barnUp];
+  const barnTotal = () => CROP_KEYS.reduce((a, c) => a + F.barn[c], 0);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xcfe8f5);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8fbf6a, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+  sun.position.set(14, 24, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+  const k = makeKit(false);
+  const world = new THREE.Group();
+  scene.add(world);
+  let hits = [];
+  const addHit = (w, h, d, x, y, z, act) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+    m.position.set(x, y, z);
+    m.userData.act = act;
+    world.add(m); hits.push(m);
+    return m;
+  };
+
+  // ---------- the farmyard ----------
+  (function buildYard() {
+    k.box(world, 30, 0.6, 22, C.grass, 0, -0.6, 0, { edges: false }).castShadow = false;
+    k.box(world, 30.2, 0.4, 22.2, 0x6b4a2b, 0, -1.0, 0);
+    // fence
+    const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
+    for (let x = -14.6; x <= 14.6; x += 1.95) { post(x, -10.8); post(x, 10.8); }
+    for (let z = -8.85; z <= 8.85; z += 1.95) { post(-14.8, z); post(14.8, z); }
+    for (const z of [-10.8, 10.8]) k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, z, { edges: false });
+    for (const x of [-14.8, 14.8]) k.box(world, 0.1, 0.12, 21.6, C.paper, x, 0.7, 0, { edges: false });
+    // dirt lane
+    k.box(world, 3.4, 0.04, 21, 0xc8a26b, 6.0, 0, 0, { edges: false }).castShadow = false;
+    k.box(world, 9, 0.04, 2.8, 0xc8a26b, 10.5, 0, 1.4, { edges: false }).castShadow = false;
+    // barn
+    const barn = new THREE.Group();
+    k.box(barn, 4.4, 3.2, 3.6, C.roofRed, 0, 0, 0);
+    k.prism(barn, 4.8, 1.6, 4.0, 0x7f1d1d, 0, 3.2, 0);
+    k.box(barn, 1.8, 2.2, 0.1, C.paper, -2.25, 0, 0).rotation.y = Math.PI / 2;
+    k.box(barn, 0.1, 2.2, 1.6, 0x7f1d1d, -2.22, 0, 0);
+    barn.position.set(10.4, 0, -2.2);
+    world.add(barn);
+    k.sign(world, 'BARN', 2.0, 0.5, 8.1, 3.6, -2.2, { bg: '#fffdf7', fg: '#b4232a' }).rotation.y = -Math.PI / 2;
+    // silo and well
+    k.cyl(world, 1.0, 1.0, 4.6, C.steel, 12.6, 0, -6.6, 14);
+    k.dome(world, 1.0, 0xc9ced6, 12.6, 4.6, -6.6, 14);
+    k.cyl(world, 0.8, 0.9, 0.8, 0x9ca3af, 3.4, 0, -9.0, 10);
+    k.cyl(world, 0.6, 0.6, 0.05, C.water, 3.4, 0.8, -9.0, 10, { edges: false });
+    for (const x of [2.8, 4.0]) k.box(world, 0.12, 1.6, 0.12, C.wood, x, 0.8, -9.0);
+    k.prism(world, 1.6, 0.6, 1.4, C.roofRed, 3.4, 2.3, -9.0);
+    // market stand
+    const stand = new THREE.Group();
+    k.box(stand, 3.0, 1.0, 1.4, C.woodLight, 0, 0, 0);
+    for (const [c, x] of [[C.red, -1], [C.gold, -0.3], [C.orange, 0.4], [0x365314, 1.0]]) for (let i = 0; i < 3; i++) k.ball(stand, 0.16, c, x + (i - 1) * 0.15, 1.12, (i % 2) * 0.2 - 0.1);
+    for (const x of [-1.4, 1.4]) k.box(stand, 0.12, 2.4, 0.12, C.wood, x, 0, -0.6);
+    const roof = k.box(stand, 3.4, 0.12, 1.8, C.red, 0, 2.4, -0.1);
+    roof.rotation.x = -0.12;
+    stand.position.set(10.4, 0, 5.6);
+    stand.rotation.y = -Math.PI / 2;
+    world.add(stand);
+    k.sign(world, 'MARKET', 2.2, 0.45, 9.3, 2.9, 5.6, { bg: '#f2c94c', fg: '#2f3b4a' }).rotation.y = -Math.PI / 2;
+    // trees and hay
+    for (const [x, z, s] of [[-13, 9, 1.2], [-13.2, -9.2, 1.0], [13.4, 9.4, 1.1]]) k.tree(world, x, z, s);
+    for (const [x, z] of [[8.2, -6.4], [9.0, -7.4]]) k.cyl(world, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
+  })();
+
+  // the farm truck
+  const truck = new THREE.Group();
+  k.box(truck, 2.8, 1.3, 1.6, C.blue, -0.3, 0.4, 0);
+  k.box(truck, 1.1, 1.0, 1.5, C.blue, 1.6, 0.4, 0);
+  k.box(truck, 0.06, 0.6, 1.2, C.glass, 2.16, 0.8, 0, { edges: false });
+  for (const [x, z] of [[-1.1, 0.8], [-1.1, -0.8], [1.5, 0.8], [1.5, -0.8]]) { const w = k.cyl(truck, 0.36, 0.36, 0.25, C.ink, x, 0.36, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.36; }
+  const crates = new THREE.Group(); truck.add(crates);
+  truck.position.copy(TRUCK_HOME);
+  scene.add(truck);
+  const truckTag = label('', 'sb');
+  truckTag.position.set(0, 2.6, 0);
+  truck.add(truckTag);
+  let trip = 0; // seconds left on the current haul, 0 = parked
+
+  // ---------- fields ----------
+  while (F.fields.length < PLOTS.length) F.fields.push({ crop: null, t: 0, water: 0, ripe: 0 });
+  const plots = PLOTS.map(([x, z], i) => {
+    const p = { i, x, z, f: F.fields[i], root: new THREE.Group(), plants: new THREE.Group(), hit: null, by: null, key: '' };
+    p.root.position.set(x, 0, z);
+    p.root.add(p.plants);
+    world.add(p.root);
+    p.tag = label('', 'sb');
+    p.tag.position.set(0, 2.2, 0);
+    p.root.add(p.tag);
+    return p;
+  });
+  const plotOn = p => p.i < plotCount();
+  function buildPlot(p) {
+    [...p.root.children].forEach(c => { if (c !== p.tag && c !== p.plants) p.root.remove(c); });
+    if (p.hit) { hits = hits.filter(h => h !== p.hit); world.remove(p.hit); p.hit = null; }
+    if (!plotOn(p)) {
+      const g = k.box(p.root, 3.6, 0.04, 3.6, 0x9ccc65, 0, 0, 0, { edges: false });
+      g.castShadow = false;
+      return;
+    }
+    k.box(p.root, 3.6, 0.22, 3.6, 0x6d4c33, 0, 0, 0);
+    for (let r = -1; r <= 1; r += 2) k.box(p.root, 3.4, 0.1, 0.5, 0x5a3d28, 0, 0.22, r * 0.8, { edges: false });
+    if (F.sprinkler) { k.cyl(p.root, 0.05, 0.05, 0.9, C.steel, 1.7, 0, 1.7, 6); k.cyl(p.root, 0.14, 0.1, 0.12, C.blue, 1.7, 0.9, 1.7, 8); }
+    p.hit = addHit(4, 2, 4, p.x, 1, p.z, { type: 'plot', p });
+  }
+  // plants: rebuilt when the crop or stage changes, scaled as they grow
+  function drawPlants(p) {
+    const f = p.f;
+    const stage = !f.crop ? 'none' : f.ripe ? 'ripe' : 'grow';
+    const key = `${f.crop}|${stage}`;
+    if (key !== p.key) {
+      p.key = key;
+      p.plants.clear();
+      if (f.crop) {
+        const c = CROPS[f.crop];
+        for (const [x, z] of [[-0.85, -0.8], [0.85, -0.8], [-0.85, 0.8], [0.85, 0.8]]) {
+          const g = new THREE.Group(); g.position.set(x, 0.22, z); p.plants.add(g);
+          if (f.crop === 'corn') {
+            k.cyl(g, 0.07, 0.09, 1.8, c.color, 0, 0, 0, 5);
+            for (const s of [-1, 1]) { const l = k.box(g, 0.5, 0.05, 0.14, c.color, s * 0.25, 1.0, 0, { edges: false }); l.rotation.z = s * 0.5; }
+            if (stage === 'ripe') k.cyl(g, 0.11, 0.11, 0.45, c.fruit, 0.14, 0.9, 0, 6);
+          } else if (f.crop === 'avocados') {
+            k.cyl(g, 0.08, 0.1, 0.9, C.trunk, 0, 0, 0, 5);
+            k.ball(g, 0.55, c.color, 0, 1.15, 0);
+            if (stage === 'ripe') for (const [ax, az] of [[0.35, 0.3], [-0.3, 0.35], [0.1, -0.4]]) k.ball(g, 0.13, c.fruit, ax, 0.95, az);
+          } else {
+            k.ball(g, 0.42, c.color, 0, 0.35, 0);
+            if (stage === 'ripe') for (const [ax, az] of [[0.3, 0.2], [-0.28, 0.25], [0.05, -0.32], [0.3, -0.2]]) {
+              if (f.crop === 'peppers') { const m = k.cyl(g, 0.07, 0.05, 0.28, c.fruit, ax, 0.25, az, 6, { edges: false }); m.rotation.z = 0.3; }
+              else k.ball(g, f.crop === 'beans' ? 0.09 : 0.13, c.fruit, ax, 0.35, az, { edges: false });
+            }
+          }
+        }
+      }
+    }
+    if (f.crop) {
+      const grow = f.ripe ? 1 : 0.25 + 0.75 * Math.min(1, f.t / CROPS[f.crop].time);
+      p.plants.scale.set(1, grow, 1);
+      // dry or nearly spoiled plants droop
+      const droop = (!f.ripe && f.water <= 0 && !F.sprinkler) || (f.ripe && f.ripe > SPOIL_AFTER * 0.6);
+      p.plants.children.forEach((g, j) => { g.rotation.z = droop ? (j % 2 ? 0.25 : -0.25) : 0; });
+    }
+  }
+
+  // ---------- people ----------
+  function person(shirt, hat) {
+    const g = new THREE.Group(), body = new THREE.Group();
+    g.add(body);
+    k.box(body, 0.22, 0.8, 0.26, 0x1e3a8a, -0.14, 0, 0);
+    k.box(body, 0.22, 0.8, 0.26, 0x1e3a8a, 0.14, 0, 0);
+    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.box(body, 0.5, 0.5, 0.05, 0x1e3a8a, 0, 0.82, 0.21, { edges: false }); // overall bib
+    k.ball(body, 0.31, 0xe0ac69, 0, 1.92, 0);
+    k.cyl(body, 0.62, 0.62, 0.05, hat, 0, 2.12, 0, 14);
+    k.cyl(body, 0.26, 0.3, 0.3, hat, 0, 2.15, 0, 10);
+    g.userData.body = body;
+    return g;
+  }
+  const actors = [];
+  function makeActor(mesh, home, speed, name) {
+    const a = { mesh, home, speed, queue: [], cur: null, t: 0, name };
+    mesh.position.copy(home);
+    scene.add(mesh);
+    actors.push(a);
+    return a;
+  }
+  const player = makeActor(person(C.red, C.tan), V(6, 2), 4.6, 'You');
+  const youTag = label('You', 'ytag');
+  youTag.position.set(0, 2.8, 0);
+  player.mesh.add(youTag);
+  const hands = [];
+  const spawnHand = () => hands.push(makeActor(person(0x14b8a6, C.gold), V(6, -4 + hands.length * 2.2), 3.8, 'Farmhand'));
+  for (let n = 0; n < F.staff.farmhand; n++) spawnHand();
+
+  function step(obj, target, dist) {
+    const dx = target.x - obj.position.x, dz = target.z - obj.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.04) return true;
+    const m = Math.min(dist, d);
+    obj.position.x += (dx / d) * m; obj.position.z += (dz / d) * m;
+    obj.rotation.y = Math.atan2(dx, dz);
+    return m >= d;
+  }
+  let clockT = 0;
+  function updActor(a, dt) {
+    if (!a.cur && a.queue.length) {
+      a.cur = a.queue.shift(); a.t = 0;
+      if (!a.cur.ok()) { if (a.cur.p?.by === a) a.cur.p.by = null; a.cur = null; return; }
+    }
+    const target = a.cur ? a.cur.at : a.home;
+    const arrived = step(a.mesh, target, a.speed * dt);
+    a.mesh.userData.body.position.y = !arrived ? Math.abs(Math.sin(clockT * 11)) * 0.07 : 0;
+    if (!a.cur || !arrived) return;
+    a.t += dt;
+    a.mesh.userData.body.rotation.x = Math.sin(a.t * 10) * 0.12; // working
+    if (a.t >= a.cur.dur) {
+      a.mesh.userData.body.rotation.x = 0;
+      if (a.cur.ok()) a.cur.run(a);
+      if (a.cur.p?.by === a) a.cur.p.by = null;
+      a.cur = null;
+    }
+  }
+  const standAt = p => V(p.x + 2.2, p.z);
+  const act = (p, dur, ok, run) => ({ p, at: standAt(p), dur, ok, run });
+  const actPlant = (p, crop) => act(p, 1.0, () => plotOn(p) && !p.f.crop && S.cash >= CROPS[crop].seed, () => {
+    S.cash -= CROPS[crop].seed; stats.spent += CROPS[crop].seed;
+    Object.assign(p.f, { crop, t: 0, water: F.sprinkler ? 1 : 0, ripe: 0 });
+    game.refresh();
+  });
+  const actWater = p => act(p, 0.8, () => !!p.f.crop && !p.f.ripe, () => { p.f.water = DRY_AFTER; });
+  const actHarvest = p => act(p, 1.2, () => p.f.ripe > 0 && barnTotal() < barnCap(), () => {
+    const c = CROPS[p.f.crop];
+    const n = Math.min(c.yield, barnCap() - barnTotal());
+    F.barn[p.f.crop] += n;
+    stats.harvested += n;
+    popup(V(p.x, p.z), `+${n} ${c.name.toLowerCase()}`, 'good');
+    Object.assign(p.f, { crop: null, t: 0, water: 0, ripe: 0 });
+    renderPanel();
+  });
+  function enqueue(a, action) {
+    if (action.p.by && action.p.by !== a) { if (a === player) toast('A farmhand is already on it'); return false; }
+    action.p.by = a;
+    a.queue.push(action);
+    return true;
+  }
+  const busy = a => a.cur || a.queue.length;
+
+  // Farmhands: harvest first, then water, then replant with your chosen seed.
+  function handAI(a) {
+    if (busy(a)) return;
+    const free = p => plotOn(p) && !p.by;
+    let p = plots.find(p => free(p) && p.f.ripe && barnTotal() < barnCap());
+    if (p) return enqueue(a, actHarvest(p));
+    p = !F.sprinkler && plots.find(p => free(p) && p.f.crop && !p.f.ripe && p.f.water <= 2);
+    if (p) return enqueue(a, actWater(p));
+    p = plots.find(p => free(p) && !p.f.crop);
+    if (p && S.cash >= CROPS[F.seed].seed + 20) enqueue(a, actPlant(p, F.seed)); // keeps a little cash back
+  }
+
+  // ---------- hauling and selling ----------
+  // Take produce out of the barn, biggest piles first.
+  function takeFromBarn(n) {
+    let got = 0;
+    while (got < n && barnTotal() > 0) {
+      const c = CROP_KEYS.reduce((a, b) => (F.barn[b] > F.barn[a] ? b : a));
+      F.barn[c]--; got++;
+    }
+    return got;
+  }
+  function startHaul() {
+    const room = FRESH_CAP - S.fresh;
+    if (trip > 0 || room <= 0 || !barnTotal()) return false;
+    const n = takeFromBarn(Math.min(TRUCK_LOAD, room));
+    truck.userData.load = n;
+    crates.clear();
+    for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.box(crates, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
+    trip = TRIP;
+    renderPanel();
+    return true;
+  }
+  function sell(c) {
+    const n = F.barn[c];
+    if (!n) return;
+    const cash = Math.round(n * CROPS[c].sell);
+    F.barn[c] = 0;
+    S.cash += cash; stats.sold += cash;
+    popup(MARKET, `+${money(cash)}`, 'good');
+    game.refresh(); game.save(); renderPanel();
+  }
+
+  // ---------- input ----------
+  function click(hit) {
+    const a = hit?.userData.act;
+    if (!a) return;
+    if (player.queue.length >= 6) { toast('Your to-do list is full'); return; }
+    const p = a.p, f = p.f;
+    if (!f.crop) {
+      const c = CROPS[F.seed];
+      if (S.cash < c.seed) { toast(`${c.name} seed costs ${money(c.seed)}`); return; }
+      enqueue(player, actPlant(p, F.seed));
+    } else if (f.ripe) {
+      if (barnTotal() >= barnCap()) { toast('The barn is full: sell produce or haul it to the Cantina'); return; }
+      enqueue(player, actHarvest(p));
+    } else if (!F.sprinkler && f.water <= DRY_AFTER * 0.5) enqueue(player, actWater(p));
+    else toast(`${CROPS[f.crop].name}: ${Math.round((f.t / CROPS[f.crop].time) * 100)}% grown`);
+  }
+  const ringGeo = new THREE.RingGeometry(1.9, 2.15, 40); ringGeo.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
+  ring.visible = false; scene.add(ring);
+  function hover(hit) {
+    const a = hit?.userData.act;
+    ring.visible = !!a;
+    if (a) ring.position.set(a.p.x, 0.3, a.p.z);
+  }
+
+  // ---------- floating text, toasts ----------
+  const pops = [];
+  function popup(pos, text, cls) {
+    const o = label(text, `pop ${cls}`);
+    o.position.set(pos.x, 2.6, pos.z);
+    scene.add(o); pops.push({ o, t: 1.3 });
+  }
+  const toastEl = document.getElementById('ftoast');
+  let toastT = 0;
+  function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
+
+  // ---------- panel ----------
+  let stats = { harvested: 0, sold: 0, spent: 0, hauled: 0 };
+  const $ = id => document.getElementById(id);
+  const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
+  function renderPanel() {
+    if (!$('fseeds')) return;
+    $('fseeds').innerHTML = CROP_KEYS.map(id => {
+      const c = CROPS[id];
+      return `<button class="seed ${F.seed === id ? 'on' : ''}" data-seed="${id}" aria-pressed="${F.seed === id}">
+        <i style="background:#${c.fruit.toString(16).padStart(6, '0')}"></i><b>${c.name}</b>
+        <span>${money(c.seed)} seed &middot; ${c.time}s &middot; ${c.yield} at $${c.sell.toFixed(c.sell % 1 ? 1 : 0)}</span></button>`;
+    }).join('');
+    $('fseeds').querySelectorAll('[data-seed]').forEach(b => b.onclick = () => { F.seed = b.dataset.seed; game.save(); renderPanel(); });
+
+    $('fbarn').innerHTML = `<div class="rrow"><span class="grow">In the barn</span><b>${barnTotal()} / ${barnCap()}</b></div>
+      <div class="meter"><div style="width:${(barnTotal() / barnCap()) * 100}%"></div></div>
+      ${CROP_KEYS.filter(c => F.barn[c]).map(c => `<div class="srow"><div class="grow"><b>${CROPS[c].name}</b> <span class="cnt">&times;${F.barn[c]}</span>
+        <div class="sub">Market pays ${money(F.barn[c] * CROPS[c].sell)}</div></div><button class="hire" data-sell="${c}">Sell</button></div>`).join('')}
+      <div class="srow"><div class="grow"><b>At the Cantina</b> <span class="cnt">${S.fresh} / ${FRESH_CAP} fresh</span>
+        <div class="sub">Dishes cooked with farm produce sell for ${FRESH_BONUS * 100}% more</div></div>
+        ${S.staff?.trucker ? `<span class="hired">${trip ? 'Truck out' : 'Trucker hauls'}</span>`
+          : `<button class="hire" id="fhaul" ${trip || !barnTotal() || S.fresh >= FRESH_CAP ? 'disabled' : ''}>${trip ? `Back in ${Math.ceil(trip)}s` : 'Drive a load'}</button>`}</div>
+      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has produce and the Cantina has room.' : 'Hire the Trucker at the Cantina or City Hall to haul loads automatically.'}</div>`;
+    $('fbarn').querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b.dataset.sell));
+    if ($('fhaul')) $('fhaul').onclick = () => { if (startHaul()) toast('You drove a load to the Cantina'); };
+
+    $('fstaff').innerHTML = FARM_STAFF.map(s => {
+      const n = F.staff[s.id], max = s.cost.length, price = s.cost[n];
+      return `<div class="srow"><div class="grow"><b>${s.name}</b>${n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day each</div></div>
+        ${n >= max ? '<span class="hired">Full team</span>' : btn(`data-hire="${s.id}"`, price)}</div>`;
+    }).join('');
+    $('fstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
+
+    const ups = [
+      ['plots', 'More fields', PLOT_COST[F.plots], `${plotCount()} fields${F.plots < 2 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}` : ''}`],
+      ['sprinkler', 'Sprinklers', F.sprinkler ? null : SPRINKLER_COST, F.sprinkler ? 'Fields never dry out' : 'Fields never need watering'],
+      ['barnUp', 'Bigger barn', BARN_COST[F.barnUp], `Holds ${barnCap()}${F.barnUp ? '' : ` &middot; next: ${BARN_SIZE[1]}`}`],
+    ];
+    $('fups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
+      ${price == null ? '<span class="hired">Done</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
+    $('fups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+      const id = b.dataset.up;
+      const price = id === 'plots' ? PLOT_COST[F.plots] : id === 'barnUp' ? BARN_COST[F.barnUp] : SPRINKLER_COST;
+      if (price == null || S.cash < price) return;
+      S.cash -= price;
+      if (id === 'sprinkler') F.sprinkler = 1; else F[id]++;
+      plots.forEach(buildPlot);
+      toast('Upgrade done');
+      game.refresh(); game.save(); renderPanel();
+    });
+    lastCash = S.cash;
+  }
+  function hire(id) {
+    const s = FARM_STAFF.find(x => x.id === id);
+    const price = s.cost[F.staff[id]];
+    if (price == null || S.cash < price) return '';
+    S.cash -= price; F.staff[id]++;
+    spawnHand();
+    game.refresh(); game.save(); renderPanel();
+    return `${s.name} hired for the Farm`;
+  }
+  const jobs = () => FARM_STAFF.map(s => ({ ...s, n: F.staff[s.id], price: s.cost[F.staff[s.id]], lock: '' }));
+  const wages = () => FARM_STAFF.reduce((a, s) => a + s.wage * F.staff[s.id], 0);
+  let lastCash = null, uiT = 0;
+  function updatePanel() {
+    if (!$('fsum')) return;
+    const growing = plots.filter(p => plotOn(p) && p.f.crop && !p.f.ripe).length;
+    const ripe = plots.filter(p => plotOn(p) && p.f.ripe).length;
+    const dry = plots.filter(p => plotOn(p) && p.f.crop && !p.f.ripe && p.f.water <= 0 && !F.sprinkler).length;
+    $('fsum').innerHTML = `${growing} growing &middot; ${ripe} ready${dry ? ` &middot; <b style="color:var(--coral)">${dry} need water</b>` : ''}`;
+    if (S.cash !== lastCash) renderPanel();
+  }
+
+  // ---------- update ----------
+  function plotTag(p) {
+    const f = p.f, el = p.tag.element;
+    let html = '';
+    if (plotOn(p) && f.crop) {
+      const c = CROPS[f.crop];
+      if (f.ripe) html = `<div class="sn">${c.name} ready</div>${f.ripe > SPOIL_AFTER * 0.6 ? `<div class="sc full">Spoils in ${Math.ceil(SPOIL_AFTER - f.ripe)}s</div>` : ''}`;
+      else if (f.water <= 0 && !F.sprinkler) html = `<div class="sc full">${DROP} Needs water</div>`;
+      else html = `<div class="sc">${c.name}<div class="bar"><i style="width:${(f.t / c.time) * 100}%"></i></div></div>`;
+    }
+    p.tag.visible = !!html;
+    el.classList.toggle('want', !!f.ripe);
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+  let active = false;
+  function update(dt) {
+    clockT += dt;
+    for (const p of plots) {
+      const f = p.f;
+      if (!plotOn(p) || !f.crop) continue;
+      if (f.ripe) {
+        f.ripe += dt;
+        if (f.ripe >= SPOIL_AFTER) {
+          if (active) toast(`${CROPS[f.crop].name} spoiled in the field`);
+          Object.assign(f, { crop: null, t: 0, water: 0, ripe: 0 });
+        }
+      } else if (F.sprinkler || f.water > 0) {
+        f.t += dt;
+        if (!F.sprinkler) f.water -= dt;
+        if (f.t >= CROPS[f.crop].time) f.ripe = 0.001;
+      }
+    }
+    // trucking
+    if (trip > 0) {
+      trip -= dt;
+      const half = TRIP / 2;
+      const out = trip > half ? (TRIP - trip) / half : trip / half; // 0 → 1 → 0
+      truck.position.set(TRUCK_HOME.x + out * 9, 0, TRUCK_HOME.z);
+      truck.rotation.y = trip > half ? 0 : Math.PI;
+      if (trip <= half && truck.userData.load) {
+        S.fresh = Math.min(FRESH_CAP, S.fresh + truck.userData.load);
+        stats.hauled += truck.userData.load;
+        truck.userData.load = 0; crates.clear();
+      }
+      if (trip <= 0) { trip = 0; truck.position.copy(TRUCK_HOME); truck.rotation.y = 0; renderPanel(); }
+    } else if (S.staff?.trucker && barnTotal() >= 5 && S.fresh <= FRESH_CAP - 5) startHaul();
+    truckTag.visible = trip > 0 && active;
+    if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? 'To the Cantina' : 'Coming back'}</div>`;
+
+    for (const h of hands) handAI(h);
+    for (const a of actors) updActor(a, dt);
+    if (!active) return;
+    for (const p of plots) { drawPlants(p); plotTag(p); }
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i];
+      p.t -= dt; p.o.position.y += dt * 0.9;
+      if (p.t <= 0) { scene.remove(p.o); pops.splice(i, 1); }
+    }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.hidden = true; }
+    uiT -= dt;
+    if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
+  }
+  plots.forEach(buildPlot);
+  function enter() { active = true; renderPanel(); updatePanel(); }
+  function leave() { active = false; ring.visible = false; game.save(); }
+  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, zoom: 1.9 };
+}

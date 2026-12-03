@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -124,6 +124,15 @@
   .hire:disabled, #rbuy:disabled { background: #cbd5e1; cursor: not-allowed; }
   .hired { font-size: 12.5px; font-weight: 600; color: var(--jade-dark); }
   .lockd { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  #ftoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  .seeds { display: grid; gap: 6px; }
+  .seed { display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; align-items: center; text-align: left; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1.5px rgba(31,41,55,.08); }
+  .seed i { width: 14px; height: 14px; border-radius: 50%; grid-row: span 2; }
+  .seed b { font-size: 14px; } .seed span { font-size: 11.5px; color: var(--muted); }
+  .seed.on { background: var(--jade-soft); box-shadow: inset 0 0 0 2px var(--jade); }
+  .gb .gtype { font-size: 10.5px; font-weight: 700; color: #fff; padding: 1px 7px; border-radius: 999px; background: var(--muted); white-space: nowrap; }
+  .gb .gtype.t-business { background: #1e293b; } .gb .gtype.t-family { background: var(--jade); }
+  .gb .gtype.t-senior { background: #7c3aed; } .gb .gtype.t-critic { background: var(--coral); } .gb .gtype.t-tourist { background: #0ea5e9; }
   #rtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
   #daycard { position: fixed; inset: 0; display: grid; place-items: center; z-index: 8; background: rgba(15, 23, 42, .28); }
   .dc { width: min(400px, calc(100vw - 32px)); background: var(--cream); border-radius: 24px; padding: 22px 24px; box-shadow: var(--lift); }
@@ -289,6 +298,7 @@
     <section class="rcard frost">
       <h4>Pantry</h4>
       <div class="rrow"><span class="grow">Ingredients <b id="rstock">30</b><div class="rsub" style="margin:0">1 per dish</div></span><button id="rbuy">+10 for $20</button></div>
+      <div class="rsub" id="rfresh" style="color:var(--jade-dark);font-weight:600"></div>
       <div class="rsub" id="rtruck">Unlock the Farm for cheaper produce</div>
       <div id="rauto"></div>
     </section>
@@ -299,6 +309,17 @@
   </aside>
   <div id="rtoast" class="toast" hidden></div>
   <div id="daycard" hidden></div>
+</div>
+<div id="farmui" hidden>
+  <aside id="farmp">
+    <section class="rcard frost"><div class="rtop"><b>Farm</b><span id="fday"></span></div><div class="rsub" id="fsum"></div>
+      <div class="rsub">Click a field to plant the seed picked below, water it when it dries out, and harvest when it's ready.</div></section>
+    <section class="rcard frost"><h4>Seed to plant</h4><div id="fseeds" class="seeds"></div></section>
+    <section class="rcard frost"><h4>Barn</h4><div id="fbarn"></div></section>
+    <section class="rcard frost"><h4>Workers</h4><div id="fstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="fups"></div></section>
+  </aside>
+  <div id="ftoast" class="toast" hidden></div>
 </div>
 <div id="hallui" hidden><aside id="hall"></aside></div>
 <div id="hint" class="toast frost">Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom</div>

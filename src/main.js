@@ -602,6 +602,12 @@ function refreshHUD() {
   document.getElementById('rep').textContent = state.rep.toFixed(1);
   const lv = VENUES.filter(v => v.level);
   document.getElementById('unlocked').textContent = `${lv.filter(v => v.unlocked).length} / ${lv.length}`;
+  const d = restaurant?.dayInfo();
+  if (d) {
+    document.getElementById('dayval').textContent = `Day ${d.day}`;
+    document.getElementById('daytime').textContent = d.away ? `${d.text} · doors held` : d.text;
+    document.getElementById('daystart').hidden = d.phase !== 'morning';
+  }
 }
 let flashT = null;
 function flash(msg) {
@@ -705,7 +711,8 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm,
+  dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
   state.busy = true;
@@ -801,6 +808,7 @@ async function leaveVenue() {
   state.busy = false;
 }
 document.getElementById('back').onclick = leaveVenue;
+document.getElementById('daystart').onclick = () => { restaurant?.startFromHud(); refreshHUD(); };
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (state.mode === 'venue') leaveVenue(); else closePanel(); } });
 
 document.querySelectorAll('#speed button').forEach(b => b.addEventListener('click', () => {
@@ -871,8 +879,8 @@ function animate() {
     if (hall && state.mode === 'venue' && activeScene === interiorCache.cityhall) hall.update(dt);
   }
 
-  // a managed restaurant keeps running while you are somewhere else
-  if (restaurant && activeGame !== restaurant && restaurant.managed()) restaurant.update(sdt);
+  // the Cantina runs the city's day, so it keeps going while you are somewhere else
+  if (restaurant && activeGame !== restaurant) restaurant.update(sdt);
   // crops keep growing (and farmhands keep working) wherever you are
   if (farm && activeGame !== farm) farm.update(sdt);
 
@@ -894,7 +902,9 @@ function animate() {
   buildHouses();
   buildCountryside();
   buildCars();
-  if (state.staff?.manager) { restaurant = createRestaurant(game); restaurant.autostart(); }
+  restaurant = createRestaurant(game); // its day is the city's day
+  restaurant.autostart();
+  refreshHUD();
   if (state.unlocked.includes('farm')) farm = createFarm(game);
   document.getElementById('loading').hidden = true;
   clock.start();

@@ -1047,6 +1047,7 @@ export function createRestaurant(game) {
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
 
   // ---------- the day ----------
+  let here = false; // is the player inside the Cantina?
   let clock = 0, open = false, running = false, spawnT = 2, clockT = 0, uiT = 0;
   let stats, lastDay = '';
 
@@ -1084,7 +1085,9 @@ export function createRestaurant(game) {
   }
   function startDay() {
     resetStats();
+    game.farm?.()?.takeDayStats();
     clock = 0; open = true; running = true; spawnT = 1.5;
+    game.refresh();
   }
   // The day closes once the last guest has left and every table's cash and dirty plates are collected.
   const tablesCleared = () => seats.every(t => !t.cash && !t.dirty) && actors.every(a => !a.dirty);
@@ -1102,11 +1105,12 @@ export function createRestaurant(game) {
     const bill = S.credit;
     S.cash -= bill;
     S.credit = 0;
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill;
+    const fs = game.farm?.()?.takeDayStats();
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0);
     const dRep = S.rep - stats.rep0;
     const day = S.day;
     S.day++;
-    game.save(); game.refresh();
+    game.save();
     lastDay = `Day ${day}: ${stats.meals} meals, profit ${money(net)}`;
     if (managed()) {
       // the manager closes up and opens again in the morning
@@ -1115,8 +1119,9 @@ export function createRestaurant(game) {
       startDay();
       return;
     }
+    game.refresh();
     showCard(`
-      <div class="dck">Day ${day} is done</div>
+      <div class="dck">Day ${day} is done across the city</div>
       <h2>${stats.meals} meals served</h2>
       <div class="dcrows">
         <div><span>Food sales</span><b>${money(stats.revenue - stats.addons)}</b></div>
@@ -1125,6 +1130,9 @@ export function createRestaurant(game) {
         <div><span>Ingredients bought</span><b class="neg">-${money(stats.spent)}</b></div>
         ${stats.fresh ? `<div><span>Dishes made with farm produce</span><b>${stats.fresh}</b></div>` : ''}
         ${stats.critic ? `<div><span>Food critic review</span><b class="${stats.critic < 0 ? 'neg' : ''}">${stats.critic > 0 ? '+' : ''}${stats.critic.toFixed(1)}★</b></div>` : ''}
+        ${fs ? `<div><span>Farm: ${fs.harvested} produce harvested, ${fs.hauled} trucked in</span><b></b></div>
+          <div><span>Farm market sales</span><b>${money(fs.sold)}</b></div>
+          <div><span>Seeds bought</span><b class="neg">-${money(fs.spent)}</b></div>` : ''}
         <div><span>Staff wages${farmWages ? ' (incl. farm)' : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>
@@ -1264,7 +1272,7 @@ export function createRestaurant(game) {
     $('rday').textContent = `Day ${S.day}`;
     $('rclock').textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
     $('rdaybar').style.width = `${Math.min(100, (clock / DAY_LEN) * 100)}%`;
-    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
+    $('rdoors').textContent = (open && !here && !managed() ? 'Doors held while you are away' : open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
       + (lastDay && managed() ? ` · ${lastDay}` : '');
     const goal = Math.min(S.meals, 100);
     $('rgoal').textContent = `${goal} / 100`;
@@ -1337,6 +1345,7 @@ export function createRestaurant(game) {
     if (open) {
       clock += dt;
       spawnT -= dt;
+      if (spawnT <= 0 && !here && !managed()) spawnT = 1; // nobody's minding the door: no new guests
       if (spawnT <= 0) {
         spawnGroup();
         spawnT = nextArrival();
@@ -1426,6 +1435,7 @@ export function createRestaurant(game) {
   }
 
   function enter() {
+    here = true;
     renderPanel();
     updatePanel();
     if (!running && card.hidden) {
@@ -1445,10 +1455,25 @@ export function createRestaurant(game) {
       } else running = true;
     }
   }
-  function leave() { if (!managed()) running = false; ring.visible = false; }
-  // With a manager the restaurant keeps going while you are elsewhere in the city.
-  function autostart() { if (managed() && !running) { if (clock === 0 && !open) startDay(); else running = true; } }
+  // The Cantina's day is the city's day: it keeps running wherever you are.
+  // While you're away, staff keep serving whoever is inside, but new guests only come in if a manager runs it.
+  function leave() { here = false; ring.visible = false; }
+  function autostart() { if (managed() && !running && card.hidden) { if (clock === 0 && !open) startDay(); else running = true; } }
+  const notStarted = () => clock === 0 && !open;
+  function startFromHud() { if (notStarted() && card.hidden) startDay(); }
+  function timeText() {
+    const hour = 11 + Math.min(1, clock / DAY_LEN) * 10;
+    const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60 / 15) * 15;
+    return `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
+  }
+  function dayInfo() {
+    const phase = !card.hidden ? 'paused' : notStarted() ? 'morning' : open ? 'open' : 'closing';
+    const text = phase === 'morning' ? 'Not open yet' : phase === 'paused' ? (clock >= DAY_LEN ? 'Night' : 'Paused')
+      : phase === 'closing' ? (groups.length ? 'Closing' : 'Clearing tables') : timeText();
+    return { day: S.day, phase, text, away: !here && !managed() && open };
+  }
 
   const jobs = () => STAFF.map(s => ({ ...s, n: S.staff[s.id], price: s.cost[S.staff[s.id]], lock: lockReason(s) }));
-  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, autostart, hire, jobs, zoom: 2.0 };
+  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, autostart, hire, jobs, dayInfo, startFromHud,
+    dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

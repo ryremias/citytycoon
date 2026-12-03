@@ -327,6 +327,7 @@ export function createFarm(game) {
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
+    if (!daytime()) { toast(game.dayInfo?.().phase === 'morning' ? 'The day has not started: press Start day at the top' : 'The farm rests until the next day starts'); return; }
     if (player.queue.length >= 6) { toast('Your to-do list is full'); return; }
     const p = a.p, f = p.f;
     if (!f.crop) {
@@ -421,6 +422,7 @@ export function createFarm(game) {
     return `${s.name} hired for the Farm`;
   }
   const jobs = () => FARM_STAFF.map(s => ({ ...s, n: F.staff[s.id], price: s.cost[F.staff[s.id]], lock: '' }));
+  function takeDayStats() { const s = stats; stats = { harvested: 0, sold: 0, spent: 0, hauled: 0 }; return s; }
   const wages = () => FARM_STAFF.reduce((a, s) => a + s.wage * F.staff[s.id], 0);
   let lastCash = null, uiT = 0;
   function updatePanel() {
@@ -447,8 +449,11 @@ export function createFarm(game) {
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
   let active = false;
+  const daytime = () => game.dayRunning?.() ?? true;
   function update(dt) {
     clockT += dt;
+    // the farm works on the city's day: nothing grows overnight or before the day starts
+    if (!daytime()) dt = 0;
     for (const p of plots) {
       const f = p.f;
       if (!plotOn(p) || !f.crop) continue;
@@ -487,15 +492,15 @@ export function createFarm(game) {
     for (const p of plots) { drawPlants(p); plotTag(p); }
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];
-      p.t -= dt; p.o.position.y += dt * 0.9;
+      p.t -= 1 / 60; p.o.position.y += 0.015;
       if (p.t <= 0) { scene.remove(p.o); pops.splice(i, 1); }
     }
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.hidden = true; }
-    uiT -= dt;
+    if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) toastEl.hidden = true; }
+    uiT -= 1 / 60;
     if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
   }
   plots.forEach(buildPlot);
   function enter() { active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; game.save(); }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, zoom: 1.9 };
+  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, zoom: 1.9 };
 }

@@ -48,7 +48,7 @@ export function createCityHall(game, api) {
       ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>
       <section class="rcard frost"><h4>Open venues</h4>
       ${['Cantina', ...open.filter(v => v.id !== 'restaurant').map(v => v.name)].map((n, i) =>
-        `<div class="srow"><div class="grow"><b>${n}</b><div class="sub">${i === 0 ? (S.staff?.manager ? 'Managed: runs on its own' : 'You run it') : n === 'Farm' ? 'Plant, water and harvest crops' : 'Gameplay comes in a later update'}</div></div><span class="hired">Open</span></div>`).join('')}
+        `<div class="srow"><div class="grow"><b>${n}</b><div class="sub">${i === 0 ? (S.staff?.manager ? 'Managed: runs on its own' : 'You run it') : n === 'Farm' ? 'Plant, water and harvest crops' : n === 'Hotel' ? 'Check guests in and out, keep rooms clean' : 'Gameplay comes in a later update'}</div></div><span class="hired">Open</span></div>`).join('')}
       </section>`;
   }
 
@@ -64,7 +64,9 @@ export function createCityHall(game, api) {
     const list = r.jobs();
     const farm = api.farm();
     const farmList = farm ? farm.jobs() : [];
-    const wages = (list.reduce((a, s) => a + s.wage * s.n, 0) + farmList.reduce((a, s) => a + s.wage * s.n, 0)) * (S.city.taxBreak ? 0.85 : 1);
+    const hotel = api.hotel?.();
+    const hotelList = hotel ? hotel.jobs() : [];
+    const wages = [...list, ...farmList, ...hotelList].reduce((a, s) => a + s.wage * s.n, 0) * (S.city.taxBreak ? 0.85 : 1);
     return `<section class="rcard frost"><h4>Job board &middot; Cantina</h4>
       <div class="rsub" style="margin:0 0 4px">All wages ${money(wages)}/day${S.city.taxBreak ? ' (tax break applied)' : ''}</div>
       ${list.map(s => {
@@ -75,7 +77,8 @@ export function createCityHall(game, api) {
         return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && s.n ? ` <span class="cnt">&times;${s.n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day</div></div>${btn}</div>`;
       }).join('')}</section>
       ${farm ? `<section class="rcard frost"><h4>Job board &middot; Farm</h4>${farmList.map(s => jobRow(s, 'data-fhire')).join('')}</section>` : ''}
-      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}Hotel and the rest show up here once those venues are playable.</div></section>`;
+      ${hotel ? `<section class="rcard frost"><h4>Job board &middot; Hotel</h4>${hotel.jobs().map(s => jobRow(s, 'data-hhire')).join('')}</section>` : ''}
+      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}${hotel ? '' : 'Hotel, '}Trattoria and the rest show up here once those venues are playable.</div></section>`;
   }
 
   function projects() {
@@ -121,6 +124,10 @@ export function createCityHall(game, api) {
     });
     el.querySelectorAll('[data-fhire]').forEach(b => b.onclick = () => {
       const msg = api.farm()?.hire(b.dataset.fhire);
+      if (msg) say(msg);
+    });
+    el.querySelectorAll('[data-hhire]').forEach(b => b.onclick = () => {
+      const msg = api.hotel?.()?.hire(b.dataset.hhire);
       if (msg) say(msg);
     });
     el.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => {

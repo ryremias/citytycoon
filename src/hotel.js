@@ -1,0 +1,898 @@
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { C, makeKit } from './kit.js';
+
+// ---------- the Hotel lobby (v1) ----------
+// The lobby is how you run the hotel: guests check in at reception, ride the elevator up,
+// stay one or more city days, then come back down to check out. Rooms are shown on the
+// room board instead of being drawn one by one. A room can only be sold once it is clean.
+const FLOORS = 10, PER_FLOOR = 3, ROOMS = FLOORS * PER_FLOOR;
+const RATE = 45;                       // per night, billed at the end of each city day
+const CHECKIN = 4, CHECKOUT = 3;       // seconds at the desk
+const CLEAN_YOU = 12, CLEAN_MAID = 16; // seconds to clean a room
+const QUEUE = 4, WAIT_SEATS = 6;
+const CAR_CAP = [4, 6, 8], CAR_COST = [1500, 3500];
+const FLOOR_T = [0.6, 0.4, 0.25], MOTOR_COST = [2000, 5000]; // seconds per floor
+const CARGO_FT = 0.3;
+const WASH = { load: [6, 12], time: [15, 9] }, WASHER_COST = 1500;
+const LINEN_START = 12, LINEN_STEP = 6, LINEN_COST = 300, LINEN_MAX = 4;
+const UPS = { waiting: 1000, lounge: 2500, cargo: 2500 };
+export const HOTEL_STAFF = [
+  { id: 'receptionist', name: 'Receptionist', role: 'Checks guests in and out at their own desk spot', cost: [600, 1400, 2800], wage: 30, kind: 'job' },
+  { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 900, 1500, 2500], wage: 25, kind: 'job' },
+  { id: 'bellhop', name: 'Bellhop', role: 'Takes guests\' bags up, so they take one elevator spot and tip 15% more', cost: [800, 1800], wage: 25, kind: 'job' },
+  { id: 'laundry', name: 'Laundry attendant', role: 'Loads the washer whenever dirty linen piles up', cost: [1200], wage: 25, kind: 'job' },
+];
+// guest types: party size, nights, how fast they lose patience, how often they come
+const GUESTS = {
+  tourist:  { name: 'Tourist',           size: 2, nights: [2, 3], drain: 1,   w: 4, shirt: 0x22d3ee, hat: 'sun' },
+  business: { name: 'Business traveler', size: 1, nights: [1, 1], drain: 1.5, w: 3, shirt: 0x334155, tie: true },
+  family:   { name: 'Family',            size: 3, nights: [2, 2], drain: 0.8, w: 2, shirt: 0xf97316 },
+  couple:   { name: 'Couple',            size: 2, nights: [1, 3], drain: 1,   w: 2, shirt: 0xec4899 },
+};
+
+const V = (x, z) => new THREE.Vector3(x, 0, z);
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const roomName = r => `${Math.floor(r / PER_FLOOR) + 1}0${(r % PER_FLOOR) + 1}`;
+const floorOf = r => Math.floor(r / PER_FLOOR) + 1;
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+// where things are in the lobby
+const DOOR = V(6.5, 11.5), INSIDE = V(6.5, 8.2);
+const ELEV = V(3, -9.2), ELEV_WAIT = V(3, -7.2);
+const CARGO = V(9.2, -9.2);
+const SPOT_X = [-7, -5, -3];
+const STAFF_Z = -5.7, FRONT_Z = -3.1;
+const BELL = V(0.6, -2.6);
+const WASHER = V(-11.4, -7.6), BIN = V(-8.9, -8.2), CLOSET = V(-7.4, -8.4);
+const BOARD = { x0: -6.2, dx: 1.35, y0: 2.0, dy: 0.4, z: -9.75 };
+const STATE_COL = { clean: 0x22c55e, occ: 0x3b82f6, due: 0xf59e0b, dirty: 0xb45309, cleaning: 0x14b8a6 };
+const STATE_NAME = { clean: 'Clean', occ: 'Occupied', due: 'Checks out today', dirty: 'Dirty', cleaning: 'Cleaning' };
+
+function label(html, cls) {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  return new CSS2DObject(el);
+}
+
+export function createHotel(game) {
+  const S = game.state;
+  S.hotel = { rooms: [], staff: {}, up: {}, linen: LINEN_START, dirtyLinen: 0, ...(S.hotel || {}) };
+  const H = S.hotel;
+  while (H.rooms.length < ROOMS) H.rooms.push({ s: 'clean', n: 0, stay: 0, mood: 1, bell: 0 });
+  for (const s of HOTEL_STAFF) H.staff[s.id] ??= 0;
+  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen']) H.up[id] ??= 0;
+  for (const r of H.rooms) if (r.s === 'cleaning') r.s = 'dirty'; // nobody is mid-clean after a reload
+  const rooms = H.rooms;
+  // who is cleaning which room, and how far along: kept out of the save
+  const roomBy = [], roomProg = [];
+  const count = s => rooms.filter(r => r.s === s).length;
+  const linenTotal = () => LINEN_START + LINEN_STEP * H.up.linen;
+
+  // ---------- scene ----------
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xdbe7f3);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc9b28f, 1.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  sun.position.set(12, 22, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18 });
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+  const k = makeKit(false);
+  const world = new THREE.Group();
+  scene.add(world);
+  let hits = [];
+  const addHit = (w, h, d, x, y, z, act) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+    m.position.set(x, y, z);
+    m.userData.act = act;
+    world.add(m); hits.push(m);
+    return m;
+  };
+  const decor = {};
+  let doorL, doorR, cargoGroup, floorTag;
+  const tiles = [];
+
+  (function buildLobby() {
+    // marble floor with a rug down the middle
+    for (let i = 0; i < 13; i++) for (let j = 0; j < 10; j++) {
+      k.box(world, 2, 0.3, 2, (i + j) % 2 ? 0xf1ece2 : 0xe2d9c8, -12 + i * 2, -0.3, -9 + j * 2, { edges: false }).castShadow = false;
+    }
+    k.box(world, 26.4, 0.5, 20.4, C.ink, 0, -0.8, 0);
+    k.box(world, 3, 0.03, 15, 0x9f1239, 3.8, 0, 1.5, { edges: false }).castShadow = false;
+    k.box(world, 2.4, 0.04, 14.4, 0xbe123c, 3.8, 0, 1.5, { edges: false }).castShadow = false;
+    // cutaway walls, back and left
+    k.box(world, 26.4, 6.2, 0.4, 0xf6efe0, 0, 0, -10.2);
+    k.box(world, 0.4, 6.2, 20.4, 0xf6efe0, -13.2, 0, 0);
+    k.box(world, 26.4, 0.6, 0.45, 0x1e3a5f, 0, 0, -10.2);
+    k.box(world, 0.45, 0.6, 20.4, 0x1e3a5f, -13.2, 0, 0);
+    k.box(world, 26.4, 0.25, 0.5, C.gold, 0, 6.0, -10.2, { edges: false });
+    k.box(world, 0.5, 0.25, 20.4, C.gold, -13.2, 6.0, 0, { edges: false });
+    for (const z of [1.5, 6.5]) k.box(world, 0.2, 2.6, 3, C.glass, -12.95, 1.8, z);
+    k.sign(world, 'GRAND HOTEL', 5, 0.8, 9.0, 4.4, -9.95, { bg: '#1e3a5f', fg: '#f2c94c' });
+
+    // reception desk
+    k.box(world, 7.4, 1.25, 1.1, 0x7c4a2a, -5, 0, -4.4);
+    k.box(world, 7.6, 0.12, 1.3, 0xf2e8d5, -5, 1.25, -4.4);
+    for (const x of SPOT_X) { k.box(world, 0.5, 0.35, 0.4, C.ink, x, 1.37, -4.6); k.cyl(world, 0.08, 0.08, 0.12, C.gold, x + 0.5, 1.37, -4.2, 8); }
+    k.sign(world, 'RECEPTION', 2.6, 0.5, -5, 0.5, -3.83, { bg: '#1e3a5f', fg: '#f2c94c' });
+    addHit(7.6, 2, 2.4, -5, 1, -4.4, { type: 'desk' });
+
+    // room board behind the desk: one tile per room, top floor at the top
+    k.box(world, PER_FLOOR * BOARD.dx + 0.5, FLOORS * BOARD.dy + 0.5, 0.12, 0x1f2937, BOARD.x0 + BOARD.dx, BOARD.y0 - 0.3, -9.95);
+    for (let r = 0; r < ROOMS; r++) {
+      const f = floorOf(r) - 1, c = r % PER_FLOOR;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.dx - 0.18, BOARD.dy - 0.1), new THREE.MeshBasicMaterial({ color: STATE_COL.clean }));
+      m.position.set(BOARD.x0 + c * BOARD.dx, BOARD.y0 + f * BOARD.dy, -9.87);
+      world.add(m);
+      tiles.push(m);
+      addHit(BOARD.dx - 0.1, BOARD.dy - 0.05, 0.3, m.position.x, m.position.y, -9.8, { type: 'room', r });
+    }
+
+    // guest elevator
+    k.box(world, 2.8, 3.6, 0.3, C.gold, ELEV.x, 0, -9.95);
+    k.box(world, 2.2, 3.1, 0.3, 0x374151, ELEV.x, 0, -9.85);
+    doorL = k.box(world, 1.05, 3.0, 0.12, 0xcbd5e1, ELEV.x - 0.55, 0, -9.68);
+    doorR = k.box(world, 1.05, 3.0, 0.12, 0xcbd5e1, ELEV.x + 0.55, 0, -9.68);
+    floorTag = label('', 'sb');
+    floorTag.position.set(ELEV.x, 4.4, -9.6);
+    world.add(floorTag);
+    k.cyl(world, 0.12, 0.12, 0.08, C.paper, ELEV.x + 1.7, 1.4, -9.95, 10).rotation.x = Math.PI / 2;
+
+    // cargo elevator (staff only), shown once bought
+    cargoGroup = new THREE.Group();
+    k.box(cargoGroup, 2.6, 3.4, 0.3, C.steel, 0, 0, 0);
+    k.box(cargoGroup, 2.2, 3.0, 0.12, 0x64748b, 0, 0, 0.18);
+    for (let i = 0; i < 4; i++) k.box(cargoGroup, 2.2, 0.08, 0.05, C.gold, 0, 0.4 + i * 0.7, 0.26, { edges: false });
+    k.sign(cargoGroup, 'STAFF', 1.4, 0.4, 0, 3.5, 0.1, { bg: '#f2c94c', fg: '#1f2937' });
+    cargoGroup.position.set(CARGO.x, 0, -9.95);
+    world.add(cargoGroup);
+
+    // bell stand and luggage cart
+    k.box(world, 0.9, 1.1, 0.7, 0x7c4a2a, BELL.x - 1, 0, BELL.z - 0.4);
+    k.ball(world, 0.14, C.gold, BELL.x - 1, 1.2, BELL.z - 0.4);
+    k.box(world, 1.4, 0.12, 0.8, C.gold, BELL.x + 0.6, 0.35, BELL.z - 1.2);
+    for (const x of [-0.6, 0.6]) k.cyl(world, 0.04, 0.04, 1.6, C.gold, BELL.x + 0.6 + x, 0.35, BELL.z - 1.2, 6);
+    k.box(world, 1.4, 0.06, 0.06, C.gold, BELL.x + 0.6, 1.95, BELL.z - 1.2);
+
+    // laundry corner: washer, dirty-linen bin, linen cart, the housekeeping closet
+    decor.washer = new THREE.Group();
+    world.add(decor.washer);
+    k.box(world, 1.6, 0.9, 1.1, 0x94a3b8, BIN.x, 0, BIN.z - 0.6);
+    decor.binPile = k.box(world, 1.4, 0.3, 0.9, C.paper, BIN.x, 0.6, BIN.z - 0.6);
+    k.box(world, 1.3, 0.1, 0.8, C.steel, CLOSET.x - 0.2, 0.3, CLOSET.z - 0.8);
+    decor.linen = new THREE.Group();
+    world.add(decor.linen);
+    k.box(world, 3.2, 4.0, 0.3, 0x7c4a2a, -11.4, 0, -9.95);
+    k.sign(world, 'LAUNDRY', 2.0, 0.45, -11.4, 4.4, -9.95, { bg: '#fffdf7', fg: '#1e3a5f' });
+    addHit(2.4, 2.4, 2.4, WASHER.x, 1, WASHER.z - 0.6, { type: 'washer' });
+    addHit(2, 2, 1.8, BIN.x, 1, BIN.z - 0.6, { type: 'washer' });
+
+    // the waiting area and the lounge are upgrades
+    decor.waiting = new THREE.Group();
+    for (const [x, z, r] of [[-11.6, 1.8, Math.PI / 2], [-9.2, 6.6, Math.PI]]) {
+      const s = new THREE.Group();
+      k.box(s, 3.6, 0.6, 1.1, 0x1e3a5f, 0, 0, 0);
+      k.box(s, 3.6, 0.9, 0.3, 0x1e3a5f, 0, 0.6, -0.4);
+      k.box(s, 0.3, 0.9, 1.1, 0x172b46, -1.8, 0, 0); k.box(s, 0.3, 0.9, 1.1, 0x172b46, 1.8, 0, 0);
+      s.position.set(x, 0, z); s.rotation.y = r;
+      decor.waiting.add(s);
+    }
+    k.cyl(decor.waiting, 0.6, 0.6, 0.5, 0x7c4a2a, -10, 0, 3.6, 12);
+    world.add(decor.waiting);
+    decor.lounge = new THREE.Group();
+    for (const [x, z] of [[8.4, 3.4], [10.8, 3.4], [8.4, 6.4], [10.8, 6.4]]) {
+      k.box(decor.lounge, 1.2, 0.6, 1.2, 0x0f766e, x, 0, z);
+      k.box(decor.lounge, 1.2, 0.8, 0.25, 0x0f766e, x, 0.6, z + (z < 5 ? -0.5 : 0.5));
+    }
+    k.cyl(decor.lounge, 0.7, 0.7, 0.55, C.woodLight, 9.6, 0, 4.9, 14);
+    k.box(decor.lounge, 2.4, 1.1, 0.8, 0x7c4a2a, 12, 0, 1.2);
+    k.cyl(decor.lounge, 0.2, 0.2, 0.5, C.paper, 12, 1.1, 1.2, 8);
+    world.add(decor.lounge);
+
+    // plants, columns and the front doors
+    for (const [x, z] of [[-1.2, -9.2], [6.4, -9.2], [12, -9], [-12.2, 9]]) {
+      k.cyl(world, 0.45, 0.35, 0.7, C.terracotta, x, 0, z, 8);
+      k.ball(world, 0.7, C.leaf, x, 1.2, z);
+    }
+    for (const [x, z] of [[1.0, 7.8], [8.8, -2.6]]) { k.cyl(world, 0.5, 0.5, 6, 0xf6efe0, x, 0, z, 12); k.cyl(world, 0.62, 0.62, 0.3, C.gold, x, 0, z, 12); }
+    k.box(world, 3.6, 0.03, 1.6, 0x1e3a5f, DOOR.x, 0, 9.6, { edges: false }).castShadow = false;
+    for (const x of [-2.1, 2.1]) k.box(world, 0.3, 3.4, 0.3, C.gold, DOOR.x + x, 0, 10.1);
+    k.box(world, 4.5, 0.3, 0.3, C.gold, DOOR.x, 3.4, 10.1);
+  })();
+  function drawUpgrades() {
+    decor.waiting.visible = !!H.up.waiting;
+    decor.lounge.visible = !!H.up.lounge;
+    cargoGroup.visible = !!H.up.cargo;
+    decor.washer.clear();
+    const n = H.up.washer ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? WASHER.x : WASHER.x - 0.7 + i * 1.4;
+      k.box(decor.washer, 1.4, 1.4, 1.2, C.paper, x, 0, WASHER.z - 0.7);
+      const w = k.cyl(decor.washer, 0.42, 0.42, 0.08, 0x60a5fa, x, 0.7, WASHER.z, 16, { edges: false });
+      w.rotation.x = Math.PI / 2; w.position.y = 0.7;
+    }
+  }
+  drawUpgrades();
+  function drawLinen() {
+    decor.linen.clear();
+    const n = Math.min(8, Math.ceil(H.linen / 2));
+    for (let i = 0; i < n; i++) k.box(decor.linen, 0.9, 0.16, 0.6, C.paper, CLOSET.x - 0.2, 0.42 + i * 0.17, CLOSET.z - 0.8, { edges: i === n - 1 });
+    decor.binPile.scale.y = 0.2 + Math.min(1, H.dirtyLinen / 8) * 1.6;
+    decor.binPile.visible = H.dirtyLinen > 0;
+  }
+  drawLinen();
+  const washer = { n: 0, t: 0 }; // a running wash cycle
+  const washerTag = label('', 'sb');
+  washerTag.position.set(WASHER.x, 2.4, WASHER.z);
+  world.add(washerTag);
+  const linenTag = label('', 'sb');
+  linenTag.position.set(CLOSET.x - 0.2, 2.2, CLOSET.z - 0.8);
+  world.add(linenTag);
+
+  // ---------- people ----------
+  function person(shirt, opts = {}) {
+    const g = new THREE.Group(), body = new THREE.Group();
+    g.add(body);
+    const small = opts.kid ? 0.72 : 1;
+    body.scale.setScalar(small);
+    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
+    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
+    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (opts.tie) k.box(body, 0.1, 0.5, 0.04, C.red, 0, 1.05, 0.2, { edges: false });
+    if (opts.vest) k.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
+    k.ball(body, 0.31, opts.skin ?? 0xe0ac69, 0, 1.92, 0);
+    if (opts.hat === 'sun') k.cyl(body, 0.5, 0.5, 0.05, C.tan, 0, 2.12, 0, 12);
+    if (opts.hat === 'pill') k.cyl(body, 0.24, 0.24, 0.3, opts.hatCol ?? C.red, 0, 2.1, 0, 10);
+    if (opts.hat === 'cap') k.cyl(body, 0.3, 0.3, 0.14, opts.hatCol ?? C.paper, 0, 2.12, 0, 10);
+    g.userData.body = body;
+    return g;
+  }
+  function bag(g) { const b = k.box(g, 0.42, 0.55, 0.24, C.purple, 0.56, 0, 0); g.userData.bag = b; return b; }
+  const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];
+
+  // an entity is anything that walks around: guests and workers
+  const ents = [];
+  function makeEnt(mesh, pos, speed, extra = {}) {
+    const e = { mesh, speed, dt: 0, task: null, todo: [], up: false, ...extra };
+    mesh.position.copy(pos);
+    scene.add(mesh);
+    ents.push(e);
+    return e;
+  }
+  function removeEnt(e) {
+    scene.remove(e.mesh);
+    if (e.tag) e.tag.element.remove();
+    const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1);
+  }
+  const hide = e => { e.mesh.visible = false; e.up = true; };
+  const show = (e, at) => { e.mesh.visible = true; e.up = false; if (at) e.mesh.position.copy(at); };
+
+  function step(obj, target, dist) {
+    const dx = target.x - obj.position.x, dz = target.z - obj.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.04) return true;
+    const m = Math.min(dist, d);
+    obj.position.x += (dx / d) * m; obj.position.z += (dz / d) * m;
+    obj.rotation.y = Math.atan2(dx, dz);
+    return m >= d;
+  }
+  // task helpers: a task is a generator that yields "am I done yet?" checks
+  function* walk(e, p) { yield () => step(e.mesh, p, e.speed * e.dt); }
+  function* work(e, dur, onTick) { let t = 0; yield () => { t += e.dt; onTick?.(t / dur); e.working = true; return t >= dur; }; e.working = false; }
+
+  // ---------- elevators ----------
+  const car = { state: 'open', t: 0, dur: 0, board: 0, up: [], down: [], max: 1, waiting: [], calls: [] };
+  const carCap = () => CAR_CAP[H.up.cars];
+  const floorT = () => FLOOR_T[H.up.motors];
+  // ask for a ride up from the lobby (rider is already standing at the doors)
+  function callUp(e, floor, seats = 1) { const r = { e, floor, seats, arrived: false }; car.waiting.push(r); return r; }
+  // ask for a ride down from a floor
+  function callDown(e, floor, seats = 1) { const r = { e, floor, seats, arrived: false }; car.calls.push(r); return r; }
+  function updateCar(dt) {
+    if (car.state === 'open') {
+      if (!car.waiting.length && !car.calls.length) { car.board = 0; return; }
+      car.board += dt;
+      if (car.board < 1.2) return;
+      // board as many lobby riders as fit, then pick up calls on the way back down
+      let room = carCap();
+      car.up = [];
+      for (const r of [...car.waiting]) {
+        if (r.seats > room) continue;
+        room -= r.seats; car.up.push(r);
+        car.waiting.splice(car.waiting.indexOf(r), 1);
+        hide(r.e);
+      }
+      room = carCap();
+      car.down = [];
+      for (const r of [...car.calls]) {
+        if (r.seats > room) continue;
+        room -= r.seats; car.down.push(r);
+        car.calls.splice(car.calls.indexOf(r), 1);
+      }
+      if (!car.up.length && !car.down.length) { car.board = 0; return; }
+      const stops = new Set([...car.up, ...car.down].map(r => r.floor));
+      car.max = Math.max(...stops);
+      car.dur = car.max * floorT() * 2 + stops.size * 0.8;
+      car.t = 0; car.state = 'trip'; car.board = 0;
+      stats.rides++;
+    } else {
+      car.t += dt;
+      if (car.up.length && car.t >= car.dur / 2) { for (const r of car.up) r.arrived = true; car.up = []; }
+      if (car.t >= car.dur) {
+        car.down.forEach((r, i) => { show(r.e, V(ELEV.x - 0.8 + (i % 3) * 0.8, ELEV.z + 0.6)); r.arrived = true; });
+        car.down = [];
+        car.state = 'open';
+      }
+    }
+  }
+  const carFloor = () => {
+    if (car.state === 'open') return 0;
+    const half = car.dur / 2, x = car.t < half ? car.t / half : (car.dur - car.t) / half;
+    return Math.max(0, Math.round(x * car.max));
+  };
+  // staff go up and down by the cargo elevator if there is one, or share the guest car
+  function* goUp(e, floor, seats = 1) {
+    if (H.up.cargo) {
+      yield* walk(e, CARGO);
+      hide(e);
+      let t = 0; yield () => (t += e.dt) >= floor * CARGO_FT + 0.6;
+    } else {
+      yield* walk(e, V(ELEV_WAIT.x + (Math.random() - 0.5) * 2, ELEV_WAIT.z));
+      const r = callUp(e, floor, seats);
+      yield () => r.arrived;
+    }
+  }
+  function* goDown(e, floor, seats = 1) {
+    if (H.up.cargo) {
+      let t = 0; yield () => (t += e.dt) >= floor * CARGO_FT + 0.6;
+      show(e, V(CARGO.x, CARGO.z + 0.6));
+    } else {
+      const r = callDown(e, floor, seats);
+      yield () => r.arrived;
+    }
+  }
+
+  // ---------- the front desk ----------
+  const spots = SPOT_X.map((x, i) => ({ i, staff: V(x, STAFF_Z), front: V(x, FRONT_Z), by: null, guest: null }));
+  let queue = [];
+  const queueCap = () => QUEUE + (H.up.waiting ? WAIT_SEATS : 0);
+  const SEATS = [V(-11.6, 0.9), V(-11.6, 1.8), V(-11.6, 2.7), V(-10.1, 6.6), V(-9.2, 6.6), V(-8.3, 6.6)];
+  const slotPos = i => (i >= QUEUE && H.up.waiting && SEATS[i - QUEUE]) || V(-5 + (i % 2) * 0.2, -1.6 + Math.min(i, 9) * 1.15);
+  const cleanRoom = () => rooms.findIndex(r => r.s === 'clean');
+  // the first guest in line the desk can help: check-outs always, check-ins only with a clean room
+  const serviceable = () => queue.find(g => g.out || cleanRoom() >= 0);
+  function* serve(w, spot) {
+    yield* walk(w, spot.staff);
+    w.mesh.rotation.y = 0;
+    const g = serviceable();
+    if (!g) return;
+    queue.splice(queue.indexOf(g), 1);
+    g.spot = spot; spot.guest = g;
+    if (!g.out) { g.room = cleanRoom(); rooms[g.room].s = 'occ'; rooms[g.room].n = g.nights; }
+    yield () => g.ready || g.gone;
+    if (!g.gone) yield* work(w, g.out ? CHECKOUT : CHECKIN, p => { g.prog = p; });
+    g.done = true; spot.guest = null;
+  }
+  // a receptionist works one desk spot all day
+  function* receptionist(w, spot) {
+    for (;;) {
+      yield* walk(w, spot.staff);
+      w.mesh.rotation.y = 0;
+      yield () => !!serviceable() && !spot.guest;
+      yield* serve(w, spot);
+    }
+  }
+
+  // ---------- guests ----------
+  let spawnT = 3;
+  const typeOf = () => {
+    let r = Math.random() * Object.values(GUESTS).reduce((a, t) => a + t.w, 0);
+    for (const [id, t] of Object.entries(GUESTS)) { r -= t.w; if (r <= 0) return id; }
+    return 'tourist';
+  };
+  function guestMesh(type) {
+    const t = GUESTS[type];
+    const g = new THREE.Group();
+    for (let j = 0; j < t.size; j++) {
+      const kid = type === 'family' && j === 2;
+      const p = person(j ? (type === 'couple' ? 0x8b5cf6 : kid ? C.gold : 0x60a5fa) : t.shirt, { kid, tie: t.tie && j === 0, hat: t.hat, skin: SKINS[(j + type.length) % 4] });
+      p.position.set((j - (t.size - 1) / 2) * 0.7, 0, j === 2 ? 0.5 : 0);
+      g.add(p);
+      if (j === 0) bag(p);
+    }
+    g.userData.body = g.children[0].userData.body;
+    return g;
+  }
+  function makeGuest(type, out, room) {
+    const t = GUESTS[type];
+    const g = makeEnt(guestMesh(type), out ? ELEV : DOOR, 2.6, {
+      guest: true, type, out, room, patience: 1, nights: rand(...t.nights), drain: t.drain,
+      bags: true, spot: null, ready: false, done: false, prog: 0, gone: false });
+    g.tag = label('', 'sb');
+    g.tag.position.set(0, 2.9, 0);
+    g.mesh.add(g.tag);
+    g.hit = addHit(1.8, 2.4, 1.4, 0, 1.2, 0, { type: 'guest', g });
+    g.mesh.add(g.hit);
+    if (out) hide(g); // they start upstairs
+    return g;
+  }
+  function dropGuest(g) {
+    g.gone = true;
+    hits = hits.filter(h => h !== g.hit);
+    const qi = queue.indexOf(g); if (qi >= 0) queue.splice(qi, 1);
+    removeEnt(g);
+  }
+  const lobbyDrain = () => (H.up.lounge ? 0.6 : 1);
+  function* waitInLine(g) {
+    queue.push(g);
+    yield () => {
+      if (g.spot) return true;
+      const i = queue.indexOf(g);
+      const seated = i >= QUEUE && H.up.waiting;
+      step(g.mesh, slotPos(i), g.speed * g.dt);
+      g.patience -= g.dt * g.drain * (seated ? 0.6 : 1) * lobbyDrain() / (g.out ? 90 : 42);
+      if (!g.out && g.patience <= 0) return true;
+      g.patience = Math.max(0, g.patience);
+      return false;
+    };
+  }
+  function* guestIn(g) {
+    yield* walk(g, INSIDE);
+    if (queue.length >= queueCap()) {
+      stats.turned++;
+      popup(g.mesh.position, 'No room in line', 'bad');
+      yield* walk(g, DOOR); dropGuest(g); return;
+    }
+    yield* waitInLine(g);
+    if (!g.spot) { // gave up
+      stats.lost++;
+      S.rep = Math.max(1, S.rep - 0.03);
+      popup(g.mesh.position, 'Left upset', 'bad');
+      const qi = queue.indexOf(g); if (qi >= 0) queue.splice(qi, 1);
+      yield* walk(g, DOOR); dropGuest(g); game.refresh(); return;
+    }
+    yield* walk(g, g.spot.front);
+    g.mesh.rotation.y = Math.PI;
+    g.ready = true;
+    yield () => g.done;
+    const room = rooms[g.room];
+    stats.checkins++;
+    room.mood = g.patience; room.stay = g.nights; room.bell = 0; room.type = g.type;
+    popup(g.mesh.position, `Room ${roomName(g.room)} · ${g.nights} night${g.nights > 1 ? 's' : ''}`, 'good');
+    // a free bellhop takes the bags
+    const bh = bellhops.find(b => !b.job);
+    if (bh) {
+      bh.job = g; g.bellBy = bh;
+      yield () => !g.bags;
+      room.bell = 1;
+    }
+    yield* walk(g, V(ELEV_WAIT.x + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
+    const r = callUp(g, floorOf(g.room), g.bags ? 2 : 1);
+    yield () => { g.patience = Math.max(0, g.patience - g.dt * lobbyDrain() / 120); return r.arrived; };
+    room.mood = (room.mood + g.patience) / 2;
+    dropGuest(g);
+  }
+  function* guestOut(g) {
+    hide(g);
+    const r = callDown(g, floorOf(g.room), 2);
+    yield () => r.arrived;
+    yield* waitInLine(g);
+    yield* walk(g, g.spot.front);
+    g.mesh.rotation.y = Math.PI;
+    g.ready = true;
+    yield () => g.done;
+    const room = rooms[g.room];
+    const tip = Math.round(RATE * room.stay * 0.2 * (0.3 + room.mood * 0.7) * (0.5 + g.patience * 0.5) * (room.bell ? 1.15 : 1));
+    S.cash += tip; stats.tips += tip;
+    if (!active) game.income?.(tip, 'Hotel');
+    popup(g.mesh.position, tip ? `Tip +${money(tip)}` : 'Checked out', 'good');
+    if (room.mood > 0.55 && g.patience > 0.4) S.rep = Math.min(5, S.rep + 0.006);
+    Object.assign(room, { s: 'dirty', n: 0, stay: 0 });
+    stats.checkouts++;
+    game.refresh();
+    yield* walk(g, INSIDE);
+    yield* walk(g, DOOR);
+    dropGuest(g);
+  }
+  function spawnGuest() {
+    const g = makeGuest(typeOf(), false, -1);
+    g.task = guestIn(g);
+  }
+  // check-outs: everyone due out today comes down sometime in the morning
+  let outPlan = [], plannedDay = -1, dayClock = 0;
+  function planCheckouts() {
+    plannedDay = S.day; dayClock = 0;
+    outPlan = rooms.map((r, i) => (r.s === 'due' ? { i, at: 3 + Math.random() * 60 } : null)).filter(Boolean);
+  }
+  function arrivalGap() {
+    const st = H.staff;
+    const perDay = (6 + 2.5 * st.receptionist + 1.5 * st.bellhop + 1.6 * S.rep + (H.up.lounge ? 2 : 0) + (H.up.waiting ? 1 : 0))
+      * (S.city?.adDays > 0 ? 1.25 : 1) * (S.city?.festival > 0 ? 1.5 : 1);
+    const free = rooms.filter(r => r.s !== 'occ' && r.s !== 'due').length;
+    const roomFactor = Math.min(1, free / 6);
+    return (150 / Math.max(0.5, perDay * roomFactor)) * (0.6 + Math.random() * 0.8);
+  }
+
+  // ---------- workers ----------
+  const player = makeEnt(person(C.red, { pants: 0x1f2937, vest: 0x1e3a5f }), V(-1, -6), 4.6, { name: 'You' });
+  const youTag = label('You', 'ytag');
+  youTag.position.set(0, 2.8, 0);
+  player.mesh.add(youTag);
+  const receps = [], maids = [], bellhops = [], laundry = [];
+  function spawnStaff(id) {
+    if (id === 'receptionist') {
+      const spot = spots[receps.length];
+      const w = makeEnt(person(0x1e3a5f, { vest: C.gold, pants: 0x111827 }), spot.staff, 4, { name: 'Receptionist' });
+      spot.by = w; receps.push(w);
+      w.task = receptionist(w, spot);
+    }
+    if (id === 'maid') {
+      const w = makeEnt(person(0x0f766e, { pants: 0x0f766e, hat: 'cap', hatCol: C.paper }), V(CLOSET.x + maids.length * 0.8, CLOSET.z + 1), 3.6, { name: 'Maid' });
+      w.home = w.mesh.position.clone(); maids.push(w);
+      w.task = maidLoop(w);
+    }
+    if (id === 'bellhop') {
+      const w = makeEnt(person(C.red, { hat: 'pill', hatCol: C.red, pants: 0x111827 }), V(BELL.x + bellhops.length * 0.8, BELL.z), 4.2, { name: 'Bellhop', job: null });
+      w.home = w.mesh.position.clone(); bellhops.push(w);
+      w.task = bellLoop(w);
+    }
+    if (id === 'laundry') {
+      const w = makeEnt(person(0x93c5fd, { pants: 0x475569 }), V(BIN.x + 1, BIN.z + 1.4), 3.6, { name: 'Laundry' });
+      w.home = w.mesh.position.clone(); laundry.push(w);
+      w.task = laundryLoop(w);
+    }
+  }
+  // clean a room: take fresh linen, go up, make the room, come down, drop the dirty linen in the bin
+  function nextDirty() {
+    const i = rooms.findIndex((r, j) => r.s === 'dirty' && !roomBy[j]);
+    return i;
+  }
+  function* cleanRoom_(w, i, dur) {
+    const room = rooms[i];
+    roomBy[i] = w;
+    yield* walk(w, V(CLOSET.x - 0.2, CLOSET.z - 0.1));
+    if (H.linen <= 0) { roomBy[i] = null; if (w === player) toast('No clean linen: load the washer'); return; }
+    H.linen--; drawLinen();
+    yield* goUp(w, floorOf(i));
+    room.s = 'cleaning'; roomProg[i] = 0;
+    yield* work(w, dur, p => { roomProg[i] = p; });
+    room.s = 'clean'; roomBy[i] = null;
+    stats.cleaned++;
+    yield* goDown(w, floorOf(i));
+    yield* walk(w, V(BIN.x, BIN.z + 0.7));
+    H.dirtyLinen++; drawLinen();
+  }
+  function* maidLoop(w) {
+    for (;;) {
+      yield* walk(w, w.home);
+      w.mesh.rotation.y = Math.PI;
+      yield () => nextDirty() >= 0 && H.linen > 0;
+      yield* cleanRoom_(w, nextDirty(), CLEAN_MAID);
+    }
+  }
+  function* bellLoop(w) {
+    for (;;) {
+      yield* walk(w, w.home);
+      yield () => !!w.job;
+      const g = w.job;
+      yield* walk(w, V(g.mesh.position.x + 0.9, g.mesh.position.z + 0.4));
+      yield* work(w, 0.8);
+      g.bags = false;
+      const b = g.mesh.children[0]?.userData.bag; if (b) b.visible = false;
+      const carry = bag(w.mesh);
+      const floor = floorOf(g.room);
+      yield* goUp(w, floor, 2);
+      yield* work(w, 1.5);
+      carry.visible = false;
+      yield* goDown(w, floor, 1);
+      w.mesh.remove(carry);
+      w.job = null;
+    }
+  }
+  function* loadWasher(w) {
+    yield* walk(w, V(BIN.x, BIN.z + 0.7));
+    yield* work(w, 0.6);
+    yield* walk(w, V(WASHER.x, WASHER.z + 0.9));
+    if (washer.n || !H.dirtyLinen) return;
+    yield* work(w, 0.8);
+    const n = Math.min(H.dirtyLinen, WASH.load[H.up.washer]);
+    H.dirtyLinen -= n; washer.n = n; washer.t = 0;
+    drawLinen();
+  }
+  function* laundryLoop(w) {
+    for (;;) {
+      yield* walk(w, w.home);
+      yield () => !washer.n && H.dirtyLinen > 0;
+      yield* loadWasher(w);
+    }
+  }
+  for (const s of HOTEL_STAFF) for (let n = 0; n < H.staff[s.id]; n++) spawnStaff(s.id);
+  const lockReason = () => '';
+
+  // ---------- your own to-do list ----------
+  function* playerLoop() {
+    for (;;) {
+      yield () => player.todo.length > 0;
+      const job = player.todo.shift();
+      player.doing = job.label;
+      yield* job.run();
+      player.doing = '';
+      renderPanel();
+    }
+  }
+  player.task = playerLoop();
+  function addJob(label, run) {
+    if (player.todo.length >= 5) { toast('Your to-do list is full'); return false; }
+    player.todo.push({ label, run });
+    return true;
+  }
+  function deskJob() {
+    const free = spots.filter(s => !s.by);
+    if (!free.length) { toast('Your receptionists cover every desk spot'); return; }
+    if (!queue.length) { toast('Nobody is waiting at the desk'); return; }
+    if (!serviceable()) { toast('No clean rooms: clean one on the room board first'); return; }
+    addJob('Working the desk', function* () {
+      const spot = spots.filter(s => !s.by && !s.guest).sort((a, b) => a.staff.distanceTo(player.mesh.position) - b.staff.distanceTo(player.mesh.position))[0];
+      if (!spot) return;
+      spot.by = player;
+      yield* serve(player, spot);
+      spot.by = null;
+    });
+  }
+  function cleanJob(i) {
+    const r = rooms[i];
+    if (r.s !== 'dirty' || roomBy[i]) { toast(r.s === 'dirty' ? 'Someone is already on it' : `Room ${roomName(i)} is ${STATE_NAME[r.s].toLowerCase()}`); return; }
+    if (H.linen <= 0) { toast('No clean linen: load the washer'); return; }
+    roomBy[i] = player; // claim it now so maids leave it
+    if (!addJob(`Cleaning room ${roomName(i)}`, function* () { roomBy[i] = null; if (r.s === 'dirty') yield* cleanRoom_(player, i, CLEAN_YOU); })) roomBy[i] = null;
+    renderPanel();
+  }
+  function washJob() {
+    if (washer.n) { toast(`The washer is running: ${Math.ceil(WASH.time[H.up.washer] - washer.t)}s left`); return; }
+    if (!H.dirtyLinen) { toast('No dirty linen to wash yet'); return; }
+    addJob('Loading the washer', () => loadWasher(player));
+  }
+
+  // ---------- input ----------
+  let active = false;
+  const daytime = () => game.dayRunning?.() ?? true;
+  function click(hit) {
+    const a = hit?.userData.act;
+    if (!a) return;
+    if (!daytime()) { toast(game.dayInfo?.().phase === 'morning' ? 'The day has not started: press Start day at the top' : 'The lobby is quiet until the next day starts'); return; }
+    if (a.type === 'desk' || a.type === 'guest') deskJob();
+    else if (a.type === 'room') cleanJob(a.r);
+    else if (a.type === 'washer') washJob();
+    renderPanel();
+  }
+  const ringGeo = new THREE.RingGeometry(1.0, 1.2, 32); ringGeo.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
+  ring.visible = false; scene.add(ring);
+  function hover(hit) {
+    const a = hit?.userData.act;
+    ring.visible = !!a && a.type !== 'room';
+    if (!ring.visible) return;
+    const p = a.type === 'guest' ? a.g.mesh.position : a.type === 'desk' ? V(-5, -3) : V(WASHER.x + 0.8, WASHER.z + 0.6);
+    ring.position.set(p.x, 0.05, p.z);
+  }
+
+  // ---------- popups and toasts ----------
+  const pops = [];
+  function popup(pos, text, cls) {
+    const o = label(text, `pop ${cls}`);
+    o.position.set(pos.x, 3.2, pos.z);
+    scene.add(o); pops.push({ o, t: 1.4 });
+  }
+  const toastEl = document.getElementById('htoast');
+  let toastT = 0;
+  function toast(msg) { if (!active) return; toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
+
+  // ---------- panel ----------
+  let stats;
+  const resetStats = () => { stats = { checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, cleaned: 0, rides: 0 }; };
+  resetStats();
+  const $ = id => document.getElementById(id);
+  const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
+  function renderPanel() {
+    if (!$('hboard')) return;
+    // room board, top floor first
+    let html = '';
+    for (let f = FLOORS; f >= 1; f--) {
+      html += `<span class="hfl">${f}</span>`;
+      for (let c = 0; c < PER_FLOOR; c++) {
+        const i = (f - 1) * PER_FLOOR + c, r = rooms[i];
+        const claimed = r.s === 'dirty' && roomBy[i];
+        html += `<button class="hroom ${r.s}${claimed ? ' claimed' : ''}" data-room="${i}" title="Room ${roomName(i)}: ${STATE_NAME[r.s]}${r.s === 'occ' ? `, ${r.n} more night${r.n === 1 ? '' : 's'}` : ''}" aria-label="Room ${roomName(i)}, ${STATE_NAME[r.s]}">${roomName(i)}</button>`;
+      }
+    }
+    $('hboard').innerHTML = html;
+    $('hboard').querySelectorAll('[data-room]').forEach(b => b.onclick = () => { if (!daytime()) { toast('Wait for the day to start'); return; } cleanJob(+b.dataset.room); });
+
+    $('hlinen').innerHTML = `<div class="srow"><div class="grow"><b>Clean linen</b> <span class="cnt">${H.linen} / ${linenTotal()}</span>
+        <div class="sub">Every room you clean uses a set. Dirty sets go to the laundry bin</div></div></div>
+      <div class="srow"><div class="grow"><b>Washer</b> <span class="cnt">${washer.n ? `washing ${washer.n}` : `${H.dirtyLinen} dirty`}</span>
+        <div class="sub">${WASH.load[H.up.washer]} sets per load, ${WASH.time[H.up.washer]}s a cycle${laundry.length ? ' &middot; your attendant loads it' : ''}</div></div>
+        ${laundry.length ? '' : `<button class="hire" id="hwash" ${washer.n || !H.dirtyLinen ? 'disabled' : ''}>Load</button>`}</div>`;
+    if ($('hwash')) $('hwash').onclick = () => { if (!daytime()) { toast('Wait for the day to start'); return; } washJob(); renderPanel(); };
+
+    $('hstaff').innerHTML = HOTEL_STAFF.map(s => {
+      const n = H.staff[s.id], max = s.cost.length, price = s.cost[n];
+      return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ' each' : ''}</div></div>
+        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : btn(`data-hire="${s.id}"`, price, `${max > 1 && n ? `${['', '2nd', '3rd', '4th'][n]} &middot; ` : ''}${money(price)}`)}</div>`;
+    }).join('');
+    $('hstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
+
+    const ups = upList();
+    $('hups').innerHTML = ups.map(u => `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>
+      ${u.price == null ? '<span class="hired">Done</span>' : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
+    $('hups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+      const u = upList().find(x => x.id === b.dataset.up);
+      if (!u || u.price == null || S.cash < u.price) return;
+      S.cash -= u.price;
+      H.up[u.id]++;
+      drawUpgrades(); drawLinen();
+      if (u.id === 'linen') H.linen += LINEN_STEP;
+      drawLinen();
+      toast(`${u.name}: done`);
+      game.refresh(); game.save(); renderPanel();
+    });
+    lastCash = S.cash;
+  }
+  function upList() {
+    const u = H.up;
+    return [
+      { id: 'waiting', name: 'Waiting area', price: u.waiting ? null : UPS.waiting, sub: `Seats ${WAIT_SEATS} more guests in line; seated guests lose patience slower` },
+      { id: 'cargo', name: 'Cargo elevator', price: u.cargo ? null : UPS.cargo, sub: 'Maids and bellhops ride it, leaving the guest car to guests' },
+      { id: 'cars', name: 'Bigger elevator car', price: CAR_COST[u.cars] ?? null, sub: `Holds ${carCap()}${u.cars < 2 ? ` &middot; next: ${CAR_CAP[u.cars + 1]}` : ''}` },
+      { id: 'motors', name: 'Faster elevator', price: MOTOR_COST[u.motors] ?? null, sub: `${floorT()}s per floor${u.motors < 2 ? ` &middot; next: ${FLOOR_T[u.motors + 1]}s` : ''}` },
+      { id: 'lounge', name: 'Lobby lounge', price: u.lounge ? null : UPS.lounge, sub: 'Everyone waiting in the lobby loses patience 40% slower; draws more guests' },
+      { id: 'washer', name: 'Industrial washer', price: u.washer ? null : WASHER_COST, sub: `${WASH.load[1]} sets a load in ${WASH.time[1]}s` },
+      { id: 'linen', name: 'More linen', price: u.linen < LINEN_MAX ? LINEN_COST : null, sub: `${LINEN_STEP} more sets &middot; you own ${linenTotal()}` },
+    ];
+  }
+  function hire(id) {
+    const s = HOTEL_STAFF.find(x => x.id === id);
+    const price = s.cost[H.staff[id]];
+    if (price == null || S.cash < price) return '';
+    S.cash -= price; H.staff[id]++;
+    spawnStaff(id);
+    game.refresh(); game.save(); renderPanel();
+    return `${s.name} hired for the Hotel`;
+  }
+  const jobs = () => HOTEL_STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
+  const wages = () => HOTEL_STAFF.reduce((a, s) => a + s.wage * H.staff[s.id], 0);
+
+  let lastCash = null, uiT = 0, lastBoard = '';
+  function updatePanel() {
+    if (!$('hsum')) return;
+    const occ = count('occ') + count('due'), clean = count('clean'), dirty = count('dirty') + count('cleaning');
+    $('hday').textContent = `Day ${S.day}`;
+    $('hsum').innerHTML = `<b>${occ}</b> of ${ROOMS} rooms taken &middot; ${clean} clean &middot; ${dirty ? `<b style="color:var(--coral)">${dirty} to clean</b>` : '0 to clean'}`;
+    $('hnight').textContent = `Tonight's room bill: ${money(occ * RATE)} (${money(RATE)} a night per room)`;
+    const waitIn = queue.filter(g => !g.out).length, waitOut = queue.filter(g => g.out).length;
+    $('hline').textContent = `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line` + (car.calls.length ? ` · ${car.calls.length} waiting upstairs` : '');
+    $('hyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Click a guest or the desk to check them in';
+    const sig = rooms.map((r, i) => r.s + (roomBy[i] ? 1 : 0)).join('');
+    if (S.cash !== lastCash || sig !== lastBoard) { lastBoard = sig; renderPanel(); }
+  }
+
+  // ---------- tags ----------
+  function guestTag(g) {
+    let html = '';
+    if (g.mesh.visible) {
+      if (g.spot && g.ready && !g.done) html = `<div class="sc">${g.out ? 'Checking out' : 'Checking in'}<div class="bar"><i style="width:${g.prog * 100}%;background:var(--sky)"></i></div></div>`;
+      else if (!g.done && !g.spot && queue.includes(g)) {
+        const col = g.patience < 0.3 ? 'var(--coral)' : g.patience < 0.6 ? 'var(--marigold)' : 'var(--jade)';
+        html = `<div class="sc">${g.out ? 'Out' : ''}<div class="bar"><i style="width:${g.patience * 100}%;background:${col}"></i></div></div>`;
+      }
+    }
+    g.tag.visible = !!html;
+    if (g.tag.element.dataset.h !== html) { g.tag.element.innerHTML = html; g.tag.element.dataset.h = html; }
+  }
+  function setTag(tag, html) {
+    tag.visible = !!html;
+    if (tag.element.dataset.h !== html) { tag.element.innerHTML = html; tag.element.dataset.h = html; }
+  }
+
+  // ---------- the night: called by the Cantina when the city day ends ----------
+  function nightly() {
+    // anyone still due out is checked out by the night clerk; their room needs cleaning
+    for (const r of rooms) if (r.s === 'due') Object.assign(r, { s: 'dirty', n: 0, stay: 0 });
+    // the lobby empties: guests still in line are checked in by the night clerk if a room is clean
+    for (const g of [...ents.filter(e => e.guest)]) {
+      if (!g.out && g.room < 0) {
+        const i = cleanRoom();
+        if (i >= 0) { Object.assign(rooms[i], { s: 'occ', n: g.nights, stay: g.nights, mood: g.patience * 0.7, bell: 0 }); stats.checkins++; }
+      }
+      dropGuest(g);
+    }
+    queue = []; car.waiting = car.waiting.filter(r => !r.e.guest); car.calls = car.calls.filter(r => !r.e.guest);
+    spots.forEach(s => { s.guest = null; if (s.by === player) s.by = null; });
+    // rooms taken tonight pay a night; a guest whose last night this is comes down tomorrow
+    let nights = 0;
+    for (const r of rooms) if (r.s === 'occ') { nights++; r.n--; if (r.n <= 0) r.s = 'due'; }
+    const bill = nights * RATE;
+    S.cash += bill;
+    const s = { ...stats, nights, bill };
+    resetStats();
+    plannedDay = -1;
+    game.save();
+    if (active) renderPanel();
+    return s;
+  }
+
+  // ---------- update ----------
+  let clockT = 0;
+  function update(dt) {
+    clockT += dt;
+    const running = daytime();
+    if (!running) dt = 0;
+    if (running) {
+      if (plannedDay !== S.day) planCheckouts();
+      dayClock += dt;
+      for (let j = outPlan.length - 1; j >= 0; j--) {
+        const o = outPlan[j];
+        if (dayClock < o.at) continue;
+        outPlan.splice(j, 1);
+        if (rooms[o.i].s !== 'due') continue;
+        const g = makeGuest(rooms[o.i].type || 'tourist', true, o.i);
+        g.task = guestOut(g);
+      }
+      // new arrivals only while the city is open for business
+      if (game.dayInfo?.()?.phase === 'open') {
+        spawnT -= dt;
+        if (spawnT <= 0) { spawnT = arrivalGap(); spawnGuest(); }
+      }
+      updateCar(dt);
+      if (washer.n) {
+        washer.t += dt;
+        if (washer.t >= WASH.time[H.up.washer]) { H.linen += washer.n; washer.n = 0; washer.t = 0; drawLinen(); if (active) renderPanel(); }
+      }
+    }
+    for (const e of [...ents]) {
+      e.dt = dt;
+      if (!e.task || dt === 0) continue;
+      if (!e.cond) { const n = e.task.next(); if (n.done) { e.task = null; continue; } e.cond = n.value; }
+      if (e.cond()) e.cond = null;
+      if (e.mesh.visible && e.mesh.userData.body) {
+        const p = e.mesh.position, moving = e.lx !== undefined && Math.hypot(p.x - e.lx, p.z - e.lz) > 0.001;
+        e.lx = p.x; e.lz = p.z;
+        e.mesh.userData.body.position.y = moving ? Math.abs(Math.sin(clockT * 11 + e.mesh.id)) * 0.06 : 0;
+        e.mesh.userData.body.rotation.x = e.working ? Math.sin(clockT * 10) * 0.1 : 0;
+      }
+    }
+    if (!active) return;
+    // visuals
+    for (const e of ents) if (e.guest) guestTag(e);
+    youTag.visible = player.mesh.visible;
+    rooms.forEach((r, i) => tiles[i].material.color.setHex(STATE_COL[r.s]));
+    const gap = car.state === 'open' ? 0.95 : 0;
+    doorL.position.x += (ELEV.x - 0.55 - gap - doorL.position.x) * 0.15;
+    doorR.position.x += (ELEV.x + 0.55 + gap - doorR.position.x) * 0.15;
+    const fl = carFloor();
+    setTag(floorTag, `<div class="sn">${car.state === 'open' ? 'Lobby' : `${car.t < car.dur / 2 ? '&#9650;' : '&#9660;'} ${fl || 'L'}`}${car.waiting.length ? ` <span class="q">${car.waiting.length}</span>` : ''}</div>`);
+    setTag(washerTag, washer.n ? `<div class="sc">Washing<div class="bar"><i style="width:${(washer.t / WASH.time[H.up.washer]) * 100}%"></i></div></div>`
+      : H.dirtyLinen >= 4 && !laundry.length ? '<div class="sn">Load the washer</div>' : '');
+    washerTag.element.classList.toggle('want', !washer.n && H.dirtyLinen >= 4 && !laundry.length);
+    setTag(linenTag, `<div class="${H.linen ? 'sn' : 'sc full'}">Linen ${H.linen}</div>`);
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i];
+      p.t -= 1 / 60; p.o.position.y += 0.015;
+      if (p.t <= 0) { scene.remove(p.o); p.o.element.remove(); pops.splice(i, 1); }
+    }
+    if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) toastEl.hidden = true; }
+    uiT -= 1 / 60;
+    if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
+  }
+  function enter() { active = true; renderPanel(); updatePanel(); }
+  function leave() { active = false; ring.visible = false; toastEl.hidden = true; game.save(); }
+  const dayStats = () => stats;
+  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, zoom: 2.0,
+    // for tests
+    _t: { rooms, queue: () => queue, car, player, spawnGuest, ents, washer, H, cleanJob, deskJob } };
+}

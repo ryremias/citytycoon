@@ -1099,7 +1099,9 @@ export function createRestaurant(game) {
     machine.load = 0; machine.t = 0;
     for (const a of actors) { a.dirty = 0; if (a.stack) { a.mesh.remove(a.stack); a.stack = null; } }
     const farmWages = game.farm?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * S.staff[s.id], 0) + farmWages) * (S.city.taxBreak ? 0.85 : 1));
+    const hotelWages = game.hotel?.()?.wages() || 0;
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * S.staff[s.id], 0) + farmWages + hotelWages) * (S.city.taxBreak ? 0.85 : 1));
+    const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1107,7 +1109,7 @@ export function createRestaurant(game) {
     S.cash -= bill;
     S.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0);
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0);
     const dRep = S.rep - stats.rep0;
     const day = S.day;
     S.day++;
@@ -1127,7 +1129,10 @@ export function createRestaurant(game) {
         ${fs ? `<div><span>Farm: ${fs.harvested} produce harvested, ${fs.hauled} trucked in</span><b></b></div>
           <div><span>Farm market sales</span><b>${money(fs.sold)}</b></div>
           <div><span>Seeds bought</span><b class="neg">-${money(fs.spent)}</b></div>` : ''}
-        <div><span>Staff wages${farmWages ? ' (incl. farm)' : ''}</span><b class="neg">-${money(wages)}</b></div>
+        ${hs ? `<div><span>Hotel: ${hs.checkins} checked in, ${hs.checkouts} checked out${hs.lost ? `, ${hs.lost} left upset` : ''}</span><b></b></div>
+          <div><span>Hotel rooms: ${hs.nights} night${hs.nights === 1 ? '' : 's'} billed</span><b>${money(hs.bill)}</b></div>
+          <div><span>Hotel tips</span><b>${money(hs.tips)}</b></div>` : ''}
+        <div><span>Staff wages${farmWages || hotelWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel'].filter(Boolean).join(' and ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>
         <div><span>Dishes washed</span><b>${stats.washed}</b></div>

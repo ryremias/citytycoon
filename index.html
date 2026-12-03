@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #hotelp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -134,6 +134,15 @@
   .daypill .cap { white-space: nowrap; }
   #daystart { margin-left: 4px; padding: 6px 12px; border-radius: 999px; background: var(--jade); color: #fff; font-weight: 600; font-size: 13px; }
   @media (max-width: 900px) { .daypill .cap { display: block; } }
+  #hboard { display: grid; grid-template-columns: 18px repeat(3, 1fr); gap: 3px; }
+  .hfl { font-size: 11px; font-weight: 600; color: var(--muted); display: grid; place-items: center; }
+  .hroom { font-size: 11px; font-weight: 600; padding: 3px 0; border-radius: 6px; color: #fff; }
+  .hroom.clean { background: #22c55e; } .hroom.occ { background: #3b82f6; } .hroom.due { background: #f59e0b; }
+  .hroom.dirty { background: #b45309; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); } .hroom.cleaning { background: #14b8a6; }
+  .hroom.claimed { opacity: .6; }
+  .hkey { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .hkey i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  #htoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
   #ftoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
   .seeds { display: grid; gap: 6px; }
   .seed { display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; align-items: center; text-align: left; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1.5px rgba(31,41,55,.08); }
@@ -337,6 +346,19 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="fups"></div></section>
   </aside>
   <div id="ftoast" class="toast" hidden></div>
+</div>
+<div id="hotelui" hidden>
+  <aside id="hotelp">
+    <section class="rcard frost"><div class="rtop"><b>Hotel lobby</b><span id="hday"></span></div><div class="rsub" id="hsum"></div>
+      <div class="rsub" id="hnight"></div><div class="rsub" id="hline"></div><div class="rsub" id="hyou"></div>
+      <div class="rsub">Click a guest or the desk to check them in or out. Click a dirty room to clean it.</div></section>
+    <section class="rcard frost"><h4>Room board</h4><div id="hboard"></div>
+      <div class="hkey"><span><i style="background:#22c55e"></i>Clean</span><span><i style="background:#3b82f6"></i>Occupied</span><span><i style="background:#f59e0b"></i>Checks out today</span><span><i style="background:#b45309"></i>Dirty</span><span><i style="background:#14b8a6"></i>Cleaning</span></div></section>
+    <section class="rcard frost"><h4>Laundry</h4><div id="hlinen"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="hstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="hups"></div></section>
+  </aside>
+  <div id="htoast" class="toast" hidden></div>
 </div>
 <div id="hallui" hidden><aside id="hall"></aside></div>
 <div id="hint" class="toast frost">Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom</div>

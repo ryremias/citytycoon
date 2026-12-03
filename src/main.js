@@ -718,6 +718,9 @@ async function enterVenue(v) {
   await sleep(450);
   state.mode = 'venue';
   limits = VENUE_LIMITS; applyLimits();
+  // The Cantina and the Farm share one label layer: drop the last venue's labels
+  // (the new scene's labels are added back on its first render).
+  gameLabels.domElement.replaceChildren();
   let zoom = 3.3, target = new THREE.Vector3();
   const note = document.getElementById('venuenote');
   if (v.id === 'restaurant') {

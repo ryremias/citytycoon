@@ -461,7 +461,7 @@ export function createRestaurant(game, T = CANTINA) {
   room.add(decorGroup);
   function buildDecor() {
     decorGroup.clear();
-    T.decor(k, decorGroup, R.up.decor);
+    T.decor(k, decorGroup, R.up.decor, R.up);
   }
   buildPassDecor(); buildWaitDecor(); buildDecor();
 
@@ -1150,7 +1150,7 @@ export function createRestaurant(game, T = CANTINA) {
     // Bar trade picks up in the evening: an aperitivo crowd after work.
     function interval() {
       const x = Math.min(1, clock / DAY_LEN);
-      const perSec = (nStools() / 40) * (0.35 + 1.1 * bump(x, 0.8, 0.16)) * (0.55 + 0.2 * S.rep) * cityBoost() * (1 + 0.1 * R.up.cocktails + 0.05 * R.up.decor);
+      const perSec = (nStools() / 40) * (0.35 + 1.1 * bump(x, 0.8, 0.16)) * (0.55 + 0.2 * S.rep) * cityBoost() * (1 + 0.1 * R.up.cocktails + 0.05 * R.up.decor) * (T.demand?.(R) || 1);
       return THREE.MathUtils.clamp(1 / perSec, 4, 45) * (0.75 + Math.random() * 0.5);
     }
     function spawn() {
@@ -1396,7 +1396,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor);
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1); // decorations, and any add-ons the theme has
     const repFactor = 0.55 + 0.2 * S.rep;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1569,7 +1569,7 @@ export function createRestaurant(game, T = CANTINA) {
       if (u.id === 'pass') buildPassDecor();
       if (u.id === 'wait') buildWaitDecor();
       if (u.id === 'machine') buildMachine();
-      if (u.id === 'decor') buildDecor();
+      if (u.id === 'decor' || u.decor) buildDecor();
       if (u.id === 'stools') bar?.build();
       toast(`${u.name} upgraded`);
       game.refresh(); game.save(); renderPanel();

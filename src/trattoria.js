@@ -81,6 +81,8 @@ const STAGE = { x: -1.2, z: -0.1 };
 const STOOLS = [4, 6, 8];
 const EXTRA_UPGRADES = [
   { id: 'stools', name: 'More bar stools', cost: [600, 1400], sub: n => `${STOOLS[n]} stools at the cocktail bar`, next: n => `${STOOLS[n + 1]} stools` },
+  { id: 'vines', name: 'Italian vines', cost: [700], decor: true, sub: n => (n ? 'Grapevines climb the walls: 5% more guests' : 'Bare plaster walls'), next: () => 'grapevines along the walls, +5% guests' },
+  { id: 'busts', name: 'Roman busts', cost: [900, 1800], decor: true, sub: n => (n ? `${n * 2} marble busts on pedestals: ${n * 4}% more guests` : 'No statues yet'), next: n => `${(n + 1) * 2} busts, +4% guests` },
   { id: 'cocktails', name: 'Signature cocktails', cost: [800, 1800, 3500], sub: n => `Drinks sell for $${10 + 3 * n}${n ? ', and guests stay for more rounds' : ''}`, next: n => `$${13 + 3 * n} drinks` },
 ];
 
@@ -144,6 +146,7 @@ export const TRATTORIA = {
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',
   buyCost: () => 30,
+  demand: R => 1 + 0.05 * (R.up.vines || 0) + 0.04 * (R.up.busts || 0),
   supplierNote: 'Grow wheat and grapes at the farm: the Trucker brings them here as fresh ingredients',
   ceiling() {}, // a plain plaster ceiling
   // polished marble laid on the diagonal, framed by a dark green border
@@ -248,7 +251,35 @@ export const TRATTORIA = {
     g.position.set(STAGE.x, 0, STAGE.z);
     return g;
   },
-  decor(k, g, n) {
+  decor(k, g, n, up = {}) {
+    if (up.vines) {
+      // grapevines along the top of the back and left walls, with bunches hanging down
+      const vine = (x, z, i, alongX) => {
+        const y = 4.3 + Math.sin(i * 1.3) * 0.25;
+        k.ball(g, 0.24 + (i % 3) * 0.05, i % 2 ? C.leaf : C.leafDark, x, y, z, { edges: false });
+        if (i % 2) k.box(g, alongX ? 0.6 : 0.05, 0.05, alongX ? 0.05 : 0.6, C.trunk, x, y - 0.05, z, { edges: false });
+        if (i % 4 === 1) for (const dy of [0, 0.16, 0.3]) k.ball(g, 0.1 - dy * 0.12, 0x6b21a8, x, y - 0.3 - dy, z, { edges: false });
+        if (i % 5 === 3) k.box(g, 0.04, 0.9, 0.04, C.leafDark, x, y - 1.0, z, { edges: false }); // a tendril
+      };
+      let i = 0;
+      for (let x = ROOM[0] + 0.3; x < ROOM[1]; x += 0.55) vine(x, -9.9, i++, true);
+      for (let z = -9.6; z < 9.8; z += 0.55) if (z < 4.3 || z > 7.7) vine(ROOM[0] + 0.2, z, i++, false);
+    }
+    if (up.busts) {
+      const spots = [[ROOM[0] + 0.8, 3.95], [ROOM[0] + 0.8, 8.05], [-12.0, -5.2], [-12.2, 6.6]].slice(0, up.busts * 2);
+      spots.forEach(([x, z], j) => {
+        k.cyl(g, 0.38, 0.42, 0.18, 0xe7e5df, x, 0, z, 10);
+        k.box(g, 0.5, 1.2, 0.5, 0xf1f0ec, x, 0.18, z);
+        k.box(g, 0.62, 0.1, 0.62, 0xe7e5df, x, 1.38, z);
+        const b = new THREE.Group(); b.position.set(x, 1.48, z); b.rotation.y = j < 2 ? Math.PI / 2 : Math.PI / 4; g.add(b);
+        k.box(b, 0.7, 0.36, 0.34, 0xeeede8, 0, 0, 0);       // shoulders and toga
+        k.box(b, 0.16, 0.38, 0.36, 0xe4e2dc, 0.22, 0.05, 0.02, { edges: false }); // drape
+        k.cyl(b, 0.1, 0.12, 0.2, 0xeeede8, 0, 0.36, 0, 8);   // neck
+        k.ball(b, 0.24, 0xf4f3ef, 0, 0.68, 0);              // head
+        k.ball(b, 0.06, 0xeeede8, 0, 0.66, 0.24, { edges: false }); // nose
+        for (let l = 0; l < 6; l++) k.ball(b, 0.06, 0x84a35a, Math.cos(l * Math.PI / 3) * 0.22, 0.86, Math.sin(l * Math.PI / 3) * 0.22, { edges: false }); // laurel wreath
+      });
+    }
     if (n >= 1) for (const [x, z] of [[1.4, 9.3], [4.4, 9.3], [7.2, 9.3], [-12.2, 9.3], [-16.4, 9.3]]) potTree(k, g, x, z, 0.85, LEMON);
     if (n >= 2) {
       // green, white and red banners on the left wall

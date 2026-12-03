@@ -52,6 +52,8 @@ export function createFarm(game) {
   const S = game.state;
   S.farm = { plots: 0, barn: {}, seed: 'corn', sprinkler: 0, barnUp: 0, staff: {}, fields: [], ...(S.farm || {}) };
   const F = S.farm;
+  F.stars ??= 2.5; // the farm's own rating: market stalls pay more for a well-run farm
+  const priceMul = () => 0.8 + 0.08 * F.stars;
   F.staff.farmhand ??= 0;
   S.fresh ??= 0;
   for (const c of CROP_KEYS) F.barn[c] ??= 0;
@@ -375,7 +377,7 @@ export function createFarm(game) {
     const c = CROP_KEYS.filter(k => F.barn[k] && destTotal(forOf(k)) > keep(forOf(k))).sort((x, y) => CROPS[y].sell - CROPS[x].sell)[0]; // dearest first
     if (!c) return;
     F.barn[c]--;
-    vendBag += CROPS[c].sell;
+    vendBag += CROPS[c].sell * priceMul();
     if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `+${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
   }
   let vendBag = 0;
@@ -406,7 +408,7 @@ export function createFarm(game) {
   function sell(c) {
     const n = F.barn[c];
     if (!n) return;
-    const cash = Math.round(n * CROPS[c].sell);
+    const cash = Math.round(n * CROPS[c].sell * priceMul());
     F.barn[c] = 0;
     S.cash += cash; stats.sold += cash;
     popup(MARKET, `+${money(cash)}`, 'good');
@@ -462,7 +464,8 @@ export function createFarm(game) {
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
 
   // ---------- panel ----------
-  let stats = { harvested: 0, sold: 0, spent: 0, hauled: 0 };
+  const freshStats = () => ({ harvested: 0, sold: 0, spent: 0, hauled: 0, spoiled: 0, dryT: 0, growT: 0 });
+  let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   function renderPanel() {
@@ -485,7 +488,7 @@ export function createFarm(game) {
     $('fbarn').innerHTML = `<div class="rrow"><span class="grow">In the barn</span><b>${barnTotal()} / ${barnCap()}</b></div>
       <div class="meter"><div style="width:${(barnTotal() / barnCap()) * 100}%"></div></div>
       ${CROP_KEYS.filter(c => F.barn[c]).map(c => `<div class="srow"><div class="grow"><b>${CROPS[c].name}</b> <span class="cnt">&times;${F.barn[c]}</span>
-        <div class="sub">Market pays ${money(F.barn[c] * CROPS[c].sell)}</div></div><button class="hire" data-sell="${c}">Sell</button></div>`).join('')}
+        <div class="sub">Market pays ${money(F.barn[c] * CROPS[c].sell * priceMul())}</div></div><button class="hire" data-sell="${c}">Sell</button></div>`).join('')}
       ${DESTS.filter(d => d === 'cantina' || S.trattoria?.open).map(d => `<div class="srow"><div class="grow"><b>At the ${DEST_NAME[d]}</b> <span class="cnt">${freshAt(d)} / ${FRESH_CAP} fresh</span>
         <div class="sub">${d === 'trattoria' ? 'Wheat and grapes. ' : ''}Dishes cooked with farm produce sell for ${FRESH_BONUS * 100}% more</div></div>
         ${d === 'trattoria' && trattDriver() ? `<span class="hired">${tt.trip ? 'Truck out' : 'Driver hauls'}</span>`
@@ -531,7 +534,15 @@ export function createFarm(game) {
     return `${s.name} hired for the Farm`;
   }
   const jobs = () => FARM_STAFF.map(s => ({ ...s, n: F.staff[s.id], price: s.cost[F.staff[s.id]], lock: lockReason(s) }));
-  function takeDayStats() { const s = stats; stats = { harvested: 0, sold: 0, spent: 0, hauled: 0 }; return s; }
+  // end of the city day: the rating moves halfway toward how today went
+  function takeDayStats() {
+    const s = stats, starsWas = F.stars, worked = s.growT + s.dryT;
+    const target = 3.2 + Math.min(0.8, s.harvested / 60) - s.spoiled * 0.3 - (worked ? Math.min(1.2, (s.dryT / worked) * 2.5) : 0)
+      + 0.2 * (F.sprinkler ? 1 : 0) + 0.15 * (F.staff.farmhand > 0) + 0.15 * (F.staff.foreman > 0) + 0.1 * (F.barnUp || 0);
+    if (worked || s.harvested) F.stars = Math.max(1, Math.min(5, F.stars + (target - F.stars) * 0.5));
+    stats = freshStats();
+    return { ...s, stars: F.stars, starsWas };
+  }
   const wages = () => FARM_STAFF.reduce((a, s) => a + s.wage * F.staff[s.id], 0);
   let lastCash = null, uiT = 0;
   function updatePanel() {
@@ -539,6 +550,7 @@ export function createFarm(game) {
     const growing = plots.filter(p => plotOn(p) && p.f.crop && !p.f.ripe).length;
     const ripe = plots.filter(p => plotOn(p) && p.f.ripe).length;
     const dry = plots.filter(p => plotOn(p) && p.f.crop && !p.f.ripe && p.f.water <= 0 && !F.sprinkler).length;
+    $('fstars').innerHTML = `${'&#9733;'.repeat(Math.round(F.stars))}${'&#9734;'.repeat(5 - Math.round(F.stars))} Farm rating ${F.stars.toFixed(1)} &middot; watered fields and no spoiled crops raise it; market pays ${Math.round(priceMul() * 100)}%`;
     $('fsum').innerHTML = `${growing} growing &middot; ${ripe} ready${dry ? ` &middot; <b style="color:var(--coral)">${dry} need water</b>` : ''}`;
     if (S.cash !== lastCash) renderPanel();
   }
@@ -571,13 +583,14 @@ export function createFarm(game) {
         f.ripe += dt;
         if (f.ripe >= SPOIL_AFTER) {
           if (active) toast(`${CROPS[f.crop].name} spoiled in the field`);
+          stats.spoiled++;
           Object.assign(f, { crop: null, t: 0, water: 0, ripe: 0 });
         }
       } else if (F.sprinkler || f.water > 0) {
-        f.t += dt;
+        f.t += dt; stats.growT += dt;
         if (!F.sprinkler) f.water -= dt;
         if (f.t >= CROPS[f.crop].time) f.ripe = 0.001;
-      }
+      } else stats.dryT += dt;
     }
     // trucking
     if (trip > 0) {

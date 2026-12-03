@@ -326,6 +326,8 @@ export function createRestaurant(game, T = CANTINA) {
   const S = game.state;
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
   R.staff ||= {};
+  R.stars ??= Math.max(1, Math.min(5, S.rep || 1)); // this venue's own rating; the city reputation adds every venue up
+  const rate = d => { S.rep = Math.min(5, Math.max(0, S.rep + d)); R.stars = Math.min(5, Math.max(0, R.stars + d)); };
   for (const s of STAFF) R.staff[s.id] = Math.min(s.cost.length, +R.staff[s.id] || 0); // older saves stored true/false
   R.tables ??= 3;
   R.booths ??= 0;
@@ -937,8 +939,8 @@ export function createRestaurant(game, T = CANTINA) {
   }
   function angry(g) {
     stats.lost++;
-    S.rep = Math.max(0, S.rep - (g.table ? 0.03 : 0.015));
-    if (g.type === 'critic') { S.rep = Math.max(0, S.rep - 0.5); stats.critic = (stats.critic || 0) - 0.5; toast('The food critic walked out. Expect a bad review: -0.5★'); }
+    rate(-(g.table ? 0.03 : 0.015));
+    if (g.type === 'critic') { rate(-0.5); stats.critic = (stats.critic || 0) - 0.5; toast('The food critic walked out. Expect a bad review: -0.5★'); }
     popup(g.table ? V(g.table.x, g.table.z) : g.anchor, 'Left upset  -★', 'bad');
     tickets = tickets.filter(tk => tk.g !== g);
     for (const s of stations) if (s.ticket?.g === g) s.ticket.dead = true;
@@ -1031,7 +1033,7 @@ export function createRestaurant(game, T = CANTINA) {
       toast(dr > 0.3 ? 'The food critic loved it! Great review: +0.5★' : dr < 0 ? 'The food critic was unimpressed: -0.5★' : 'The food critic gave a fair review');
       popup(V(t.x, t.z), dr > 0 ? 'Rave review!' : 'Bad review', dr > 0 ? 'good' : 'bad');
     }
-    S.rep = Math.min(5, Math.max(0, S.rep + dr));
+    rate(dr);
     standUp(g);
     g.state = 'leave';
   }
@@ -1315,7 +1317,7 @@ export function createRestaurant(game, T = CANTINA) {
     // Bar trade picks up in the evening: an aperitivo crowd after work.
     function interval() {
       const x = Math.min(1, clock / DAY_LEN);
-      const perSec = (nStools() / 40) * (0.35 + 1.1 * bump(x, 0.8, 0.16)) * (0.55 + 0.2 * S.rep) * cityBoost() * (1 + 0.1 * R.up.cocktails + 0.05 * R.up.decor) * (T.demand?.(R) || 1);
+      const perSec = (nStools() / 40) * (0.35 + 1.1 * bump(x, 0.8, 0.16)) * (0.55 + 0.2 * R.stars) * cityBoost() * (1 + 0.1 * R.up.cocktails + 0.05 * R.up.decor) * (T.demand?.(R) || 1);
       return THREE.MathUtils.clamp(1 / perSec, 4, 45) * (0.75 + Math.random() * 0.5);
     }
     function spawn() {
@@ -1355,7 +1357,7 @@ export function createRestaurant(game, T = CANTINA) {
       bg.mesh.userData.body.position.y = 0;
       if (mad) {
         stats.lost++;
-        S.rep = Math.max(0, S.rep - 0.01);
+        rate(-0.01);
         popup(V(bg.s.x, STOOL_Z), 'No drink?  -★', 'bad');
       } else if (bg.rounds) {
         const tip = Math.round(price() * 0.2 * bg.rounds * (0.5 + bg.patience));
@@ -1562,14 +1564,14 @@ export function createRestaurant(game, T = CANTINA) {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
     const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
-    const repFactor = 0.55 + 0.2 * S.rep;
+    const repFactor = 0.55 + 0.2 * R.stars;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
     return THREE.MathUtils.clamp(interval, 3, 40) * (0.75 + Math.random() * 0.5);
   }
   // City Hall projects: advertising brings more guests, a festival even more (and better tips).
   const cityBoost = () => (S.city.adDays > 0 ? 1.25 : 1) * (S.city.festival > 0 ? 1.5 : 1);
-  const resetStats = () => { stats = { bar: 0, drinks: 0, meals: 0, guests: 0, revenue: 0, tips: 0, lost: 0, spent: 0, addons: 0, washed: 0, fresh: 0, critic: 0, rep0: S.rep }; };
+  const resetStats = () => { stats = { bar: 0, drinks: 0, meals: 0, guests: 0, revenue: 0, tips: 0, lost: 0, spent: 0, addons: 0, washed: 0, fresh: 0, critic: 0, rep0: S.rep, stars0: R.stars }; };
   resetStats();
   const card = document.getElementById('daycard');
   function showCard(html, btn, onGo) {
@@ -1586,6 +1588,7 @@ export function createRestaurant(game, T = CANTINA) {
   }
   // The day closes once the last guest has left and every table's cash and dirty plates are collected.
   const tablesCleared = () => seats.every(t => !t.cash && !t.dirty) && actors.every(a => !a.dirty);
+  const starRow = (label, now, was) => now == null ? '' : `<div><span>${label}</span><b class="${now < was - 0.005 ? 'neg' : ''}">${now.toFixed(1)}&#9733; (${now >= was ? '+' : ''}${(now - was).toFixed(1)})</b></div>`;
   function endDay() {
     open = false;
     seats.forEach(t => { if (t.cash) collect(t); if (t.dirty) clearPlates(t); }); // the night crew tidies up
@@ -1632,7 +1635,9 @@ export function createRestaurant(game, T = CANTINA) {
         ${stats.critic ? `<div><span>Food critic review</span><b class="${stats.critic < 0 ? 'neg' : ''}">${stats.critic > 0 ? '+' : ''}${stats.critic.toFixed(1)}★</b></div>` : ''}
         ${fs ? `<div><span>Farm: ${fs.harvested} produce harvested, ${fs.hauled} trucked in</span><b></b></div>
           <div><span>Farm market sales</span><b>${money(fs.sold)}</b></div>
-          <div><span>Seeds bought</span><b class="neg">-${money(fs.spent)}</b></div>` : ''}
+          <div><span>Seeds bought</span><b class="neg">-${money(fs.spent)}</b></div>
+          ${fs.spoiled ? `<div><span>Crops that spoiled in the field</span><b class="neg">${fs.spoiled}</b></div>` : ''}
+          ${starRow('Farm rating', fs.stars, fs.starsWas)}` : ''}
         ${hs ? `<div><span>Hotel: ${hs.checkins} checked in, ${hs.checkouts} checked out${hs.lost ? `, ${hs.lost} left upset` : ''}</span><b></b></div>
           <div><span>Hotel rooms: ${hs.nights} night${hs.nights === 1 ? '' : 's'} billed</span><b>${money(hs.bill)}</b></div>
           <div><span>Hotel tips</span><b>${money(hs.tips)}</b></div>
@@ -1643,8 +1648,10 @@ export function createRestaurant(game, T = CANTINA) {
         ${ts ? `<div><span>Trattoria: ${ts.meals} meals${ts.lost ? `, ${ts.lost} left upset` : ''}</span><b>${money(ts.revenue)}</b></div>
           <div><span>Trattoria tips</span><b>${money(ts.tips)}</b></div>
           <div><span>Cocktail bar: ${ts.drinks} drinks</span><b>${money(ts.bar)}</b></div>
-          <div><span>Trattoria ingredients${ts.bill ? ' and credit' : ''}</span><b class="neg">-${money(ts.spent + ts.bill)}</b></div>` : ''}
-        ${bs ? `<div><span>Bus Station: ${bs.sold} tickets, ${bs.riders} riders${bs.toHotel ? `, ${bs.toHotel} to the Hotel` : ''}</span><b>${money(bs.tickets + bs.tips)}</b></div>` : ''}
+          <div><span>Trattoria ingredients${ts.bill ? ' and credit' : ''}</span><b class="neg">-${money(ts.spent + ts.bill)}</b></div>
+          ${starRow('Trattoria rating', ts.stars, ts.starsWas)}` : ''}
+        ${bs ? `<div><span>Bus Station: ${bs.sold} tickets, ${bs.riders} riders${bs.toHotel ? `, ${bs.toHotel} to the Hotel` : ''}</span><b>${money(bs.tickets + bs.tips)}</b></div>
+          ${starRow('Bus Station rating', bs.stars, bs.starsWas)}` : ''}
         ${gs ? `<div><span>Parking Garage: ${gs.cars} cars${gs.turned ? `, ${gs.turned} drove on` : ''}</span><b>${money(gs.fees + gs.fines + gs.tips)}</b></div>
           <div><span>Garage rating</span><b class="${gs.stars < gs.starsWas - 0.005 ? 'neg' : ''}">${gs.stars.toFixed(1)}&#9733; (${gs.stars >= gs.starsWas ? '+' : ''}${(gs.stars - gs.starsWas).toFixed(1)})</b></div>` : ''}
         ${as ? `<div><span>Aquarium: ${as.visitors} visitors${as.lost ? `, ${as.lost} gave up in line` : ''}</span><b>${money(as.tickets)}</b></div>
@@ -1659,7 +1666,8 @@ export function createRestaurant(game, T = CANTINA) {
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>
         <div><span>Dishes washed</span><b>${stats.washed}</b></div>
         <div><span>Guests who left upset</span><b>${stats.lost}</b></div>
-        <div><span>Reputation</span><b class="${dRep < 0 ? 'neg' : ''}">${S.rep.toFixed(2)} (${dRep >= 0 ? '+' : ''}${dRep.toFixed(2)})</b></div>
+        ${starRow(`${T.title} rating`, R.stars, stats.stars0)}
+        <div><span>City reputation</span><b class="${dRep < 0 ? 'neg' : ''}">${S.rep.toFixed(2)} (${dRep >= 0 ? '+' : ''}${dRep.toFixed(2)})</b></div>
       </div>`, `Open day ${S.day}`, startDay);
   }
 
@@ -1804,6 +1812,7 @@ export function createRestaurant(game, T = CANTINA) {
     const hour = 11 + Math.min(1, clock / DAY_LEN) * 10;
     const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60 / 15) * 15;
     $('rday').textContent = `Day ${S.day}`;
+    $('rstars').innerHTML = `${'&#9733;'.repeat(Math.round(R.stars))}${'&#9734;'.repeat(5 - Math.round(R.stars))} ${T.title} rating ${R.stars.toFixed(1)} &middot; happy guests raise it, walkouts lower it`;
     $('rclock').textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
     $('rdaybar').style.width = `${Math.min(100, (clock / DAY_LEN) * 100)}%`;
     $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
@@ -2036,7 +2045,7 @@ export function createRestaurant(game, T = CANTINA) {
     bar?.closeUp();
     const bill = R.credit;
     S.cash -= bill; R.credit = 0;
-    const out = { ...stats, bill, wages: wages() };
+    const out = { ...stats, bill, wages: wages(), stars: R.stars, starsWas: stats.stars0 };
     resetStats();
     game.save();
     return out;

@@ -36,6 +36,7 @@ export function createBusStation(game) {
   S.bus = { sold: 0, riders: 0, staff: {}, up: {}, ...(S.bus || {}) };
   const B = S.bus;
   for (const s of BUS_STAFF) B.staff[s.id] ??= 0;
+  B.stars ??= 2.5; // the station's own rating
   for (const id of ['bays', 'hall', 'coach']) B.up[id] ??= 0;
   const nBays = () => 1 + B.up.bays;
   const lineMax = () => (B.up.hall ? 10 : 6);
@@ -167,9 +168,8 @@ export function createBusStation(game) {
   // staff behind the windows
   const wins = WIN_X.map((x, i) => ({ i, x, by: null, pax: null, prog: 0 }));
   const youMesh = person(0x0ea5a4, { vest: C.gold, hat: 0x0ea5a4 });
-  youMesh.position.set(WIN_X[0], 0, -6.9); scene.add(youMesh);
   const youTag = label('You', 'ytag'); youTag.position.set(0, 2.8, 0); youMesh.add(youTag);
-  wins[0].by = 'you';
+  const YOU_HOME = V(-12, -7.6), STAFF_GAP = [V(-2, -7.6), V(-2, -4.6)], WIN_SPOT = V(WIN_X[0], -6.9);
   const agents = [], porters = [], disps = [];
   function spawnStaff(id) {
     if (id === 'agent') {
@@ -188,6 +188,41 @@ export function createBusStation(game) {
     }
   }
   for (const s of BUS_STAFF) for (let n = 0; n < B.staff[s.id]; n++) spawnStaff(s.id);
+  // you walk to every job: the ticket window behind the counter, or out round its end to a coach
+  const you = makeEnt(youMesh, YOU_HOME, 4.2, { name: 'You' });
+  const youJobs = []; let youDoing = '';
+  const behind = p => p.z < -6.5;
+  function* youGo(p) {
+    const from = you.mesh.position;
+    if (behind(from) !== behind(p)) { const [a, b] = behind(from) ? STAFF_GAP : [...STAFF_GAP].reverse(); yield* walk(you, a); yield* walk(you, b); }
+    yield* walk(you, p);
+  }
+  function* youSell() {
+    yield* youGo(WIN_SPOT); you.mesh.rotation.y = Math.PI;
+    wins[0].by = 'you'; showUps();
+    let quiet = 0; // keep selling while people line up; step away when the line has been empty a while or another job waits
+    yield () => { quiet = line.length || wins[0].pax ? 0 : quiet + you.dt; return !wins[0].pax && (youJobs.length || quiet > 8); };
+    wins[0].by = null; showUps();
+  }
+  function* youBags(b) {
+    if (b.state !== 'dock') return;
+    yield* youGo(V(b.x - 1.4, 4.2));
+    yield () => { if (b.state === 'dock') { b.helped = true; you.working = true; } return b.state !== 'dock' || youJobs.length; };
+    you.working = false; b.helped = false;
+  }
+  you.task = (function* () {
+    for (;;) {
+      if (!youJobs.length) { if (you.mesh.position.distanceTo(YOU_HOME) > 0.3) yield* youGo(YOU_HOME); yield () => youJobs.length > 0; continue; }
+      const j = youJobs.shift(); youDoing = j.label;
+      yield* j.run();
+      youDoing = '';
+    }
+  })();
+  function addYouJob(label, run) {
+    if (youDoing === label || youJobs.some(j => j.label === label)) { toast('Already on your list'); return; }
+    if (youJobs.length >= 3) { toast('Your to-do list is full'); return; }
+    youJobs.push({ label, run });
+  }
   function* porterLoop(e) {
     for (;;) {
       const bay = bays.find(b => b.state === 'dock');
@@ -210,7 +245,7 @@ export function createBusStation(game) {
   }
   const bays = BAY_X.map((x, i) => ({ i, x, state: 'empty', t: 3 + i * 9, mesh: null, aboard: 0, off: 0, z: ROAD_Z, tag: null, dest: '' }));
   const DESTS = ['Airport', 'Beach', 'Old Town', 'Harbor', 'University', 'Stadium', 'Downtown', 'Lakeside'];
-  const gapFor = () => GAP * (disps.length ? 0.75 : 1) * (0.85 + Math.random() * 0.3) * (8 / (6 + S.rep));
+  const gapFor = () => GAP * (disps.length ? 0.75 : 1) * (0.85 + Math.random() * 0.3) * (8 / (6 + B.stars));
   function bayTick(b, dt) {
     if (b.i >= nBays()) return;
     b.t -= dt;
@@ -218,8 +253,9 @@ export function createBusStation(game) {
       b.mesh = coachMesh(COACH_COLS[(Math.random() * COACH_COLS.length) | 0]);
       b.mesh.position.set(b.x, 0, ROAD_Z); b.mesh.rotation.y = Math.PI; scene.add(b.mesh);
       b.tag = label('', 'sb'); b.tag.position.set(0, 3.8, 0); b.mesh.add(b.tag);
+      b.hit = addHit(2.8, 3, 7.6, 0, 1.5, 0, { type: 'bags', bay: b }, b.mesh);
       b.state = 'in'; b.aboard = 0; b.dest = DESTS[(Math.random() * DESTS.length) | 0];
-      b.off = 1 + Math.floor(Math.random() * Math.min(5, cap() / 3) * (1 + 0.1 * S.rep));
+      b.off = 1 + Math.floor(Math.random() * Math.min(5, cap() / 3) * (1 + 0.1 * B.stars));
     } else if (b.state === 'in') {
       b.mesh.position.z = Math.max(DOCK_Z, b.mesh.position.z - dt * 9);
       if (b.mesh.position.z <= DOCK_Z) { b.state = 'dock'; b.t = DWELL * (disps.length ? 0.7 : 1); unload(b); }
@@ -227,7 +263,7 @@ export function createBusStation(game) {
       if (b.t <= 0 && !ents.some(e => e.bay === b)) { b.state = 'out'; stats.coaches++; }
     } else if (b.state === 'out') {
       b.mesh.position.z += dt * 10;
-      if (b.mesh.position.z > ROAD_Z) { b.tag.element.remove(); scene.remove(b.mesh); b.mesh = null; b.state = 'empty'; b.t = gapFor(); }
+      if (b.mesh.position.z > ROAD_Z) { b.tag.element.remove(); hits = hits.filter(h => h !== b.hit); scene.remove(b.mesh); b.mesh = null; b.state = 'empty'; b.t = gapFor(); }
     }
     if (b.tag) setTag(b.tag, b.state === 'empty' ? '' : `<div class="sn">${b.state === 'dock' ? `To ${b.dest} &middot; ${b.aboard}/${cap()}` : b.state === 'in' ? 'Arriving' : `Off to ${b.dest}`}</div>`);
   }
@@ -266,7 +302,7 @@ export function createBusStation(game) {
       step(e.mesh, slot(e), e.speed * e.dt);
       if (line.indexOf(e) < 3) e.patience -= e.dt * drain() / 45;
       if (e.patience <= 0) return true;
-      if (line[0] === e) { const w = wins.find((w, i) => w.by && !w.pax && (i === 0 ? youWant : true)); if (w) { w.pax = e; e.win = w; line.shift(); if (w.i === 0) youWant = false; } }
+      if (line[0] === e) { const w = wins.find(w => w.by && !w.pax); if (w) { w.pax = e; e.win = w; line.shift(); } }
       return false;
     };
     if (!e.win) { line.splice(line.indexOf(e), 1); stats.lost++; S.rep = Math.max(1, S.rep - 0.01); popup(e.mesh.position, 'Gave up waiting', 'bad'); yield* walk(e, DOOR); removeEnt(e); return; }
@@ -289,25 +325,22 @@ export function createBusStation(game) {
     bay.aboard++; e.bay = bay;
     yield* walk(e, V(bay.x - 0.6, 3.6));
     yield* walk(e, V(bay.x - 0.6, DOCK_Z - 3.6));
-    yield* work(e, porters.length ? 0.3 : 0.9);
-    if (porters.length) { S.cash += 2; stats.tips += 2; }
+    const help = porters.length || bay.helped;
+    yield* work(e, help ? 0.3 : 0.9);
+    if (help) { S.cash += 2; stats.tips += 2; }
     B.riders++; stats.riders++; stats.boarded++;
     removeEnt(e);
   }
 
   // ---------- input ----------
-  let youWant = false; // you clicked to sell: the next passenger comes to your window
   let active = false;
   const daytime = () => game.dayRunning?.() ?? true;
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
     if (!daytime()) { toast('The station is quiet until the next day starts'); return; }
-    if (a.type === 'sell') {
-      if (wins[0].pax) { toast('You are already selling a ticket'); return; }
-      if (!line.length) { toast('Nobody is waiting for a ticket'); return; }
-      youWant = true;
-    }
+    if (a.type === 'sell') addYouJob('Selling tickets', youSell);
+    if (a.type === 'bags') { const b = a.bay; if (b.state !== 'dock') { toast('That coach is not boarding'); return; } addYouJob(`Loading bags at bay ${b.i + 1}`, () => youBags(b)); }
   }
   const ringGeo = new THREE.RingGeometry(1.0, 1.2, 32); ringGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
@@ -315,7 +348,7 @@ export function createBusStation(game) {
   function hover(hit) {
     const a = hit?.userData.act;
     ring.visible = !!a;
-    if (a) ring.position.set(WIN_X[0], 0.05, WIN_Z + 0.4);
+    if (a) { if (a.type === 'bags') ring.position.set(a.bay.x - 1.4, 0.05, 4.2); else ring.position.set(WIN_X[0], 0.05, WIN_Z + 0.4); }
   }
   const pops = [];
   function popup(pos, text, cls) {
@@ -373,7 +406,8 @@ export function createBusStation(game) {
     $('bsum').innerHTML = `${line.length} in line (room for ${lineMax()}) &middot; ${ents.filter(e => e.sold && !e.bay).length} waiting for a coach<br>
       Tickets ${money(TICKET)} &middot; today ${stats.sold} sold, ${stats.riders} riders${stats.toHotel ? `, ${stats.toHotel} sent to the Hotel` : ''}${stats.lost ? `, ${stats.lost} gave up` : ''}`;
     $('btotal').innerHTML = `All time: ${B.sold.toLocaleString('en-US')} tickets sold, ${B.riders.toLocaleString('en-US')} riders`;
-    $('byou').textContent = wins[0].pax ? 'You: selling a ticket' : youWant ? 'You: calling the next passenger' : 'You: free. Click the ticket window or a passenger in line to sell a ticket';
+    $('byou').textContent = youDoing ? `You: ${youDoing.toLowerCase()}${youJobs.length ? ` · next: ${youJobs.map(j => j.label.toLowerCase()).join(', ')}` : ''}` : 'You: free. Click the ticket window or a passenger to walk over and sell tickets, or a boarding coach to load bags';
+    $('bstars').innerHTML = `${'&#9733;'.repeat(Math.round(B.stars))}${'&#9734;'.repeat(5 - Math.round(B.stars))} Bus Station rating ${B.stars.toFixed(1)} &middot; short lines and nobody giving up raise it`;
     document.querySelectorAll('#bstaff [data-hire], #bups [data-up]').forEach(b => {
       const s = BUS_STAFF.find(x => x.id === b.dataset.hire), u = upList().find(x => x.id === b.dataset.up);
       const p = s ? s.cost[B.staff[s.id]] : u?.price;
@@ -396,7 +430,7 @@ export function createBusStation(game) {
     if (running) {
       if (game.dayInfo?.()?.phase === 'open') {
         spawnT -= dt;
-        if (spawnT <= 0) { spawnT = (48 / (4 + 1.4 * S.rep + nBays())) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.7 : 1); spawnPax(); }
+        if (spawnT <= 0) { spawnT = (48 / (4 + 1.4 * B.stars + nBays())) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.7 : 1); spawnPax(); }
       }
       for (const b of bays) bayTick(b, dt);
     }
@@ -415,8 +449,8 @@ export function createBusStation(game) {
     }
     if (!active) return;
     for (const e of ents) if (e.pax && e.tag) setTag(e.tag, !e.sold && !e.win && line.indexOf(e) < 3 ? `<div class="sc"><div class="bar"><i style="width:${Math.max(0, e.patience) * 100}%"></i></div></div>` : '');
-    wins.forEach((w, i) => setTag(winTags[i], w.pax ? `<div class="sc">Ticket<div class="bar"><i style="width:${w.prog * 100}%"></i></div></div>` : i === 0 && line.length ? '<div class="sn">Sell</div>' : ''));
-    winTags[0].element.classList.toggle('want', !wins[0].pax && !!line.length);
+    wins.forEach((w, i) => setTag(winTags[i], w.pax ? `<div class="sc">Ticket<div class="bar"><i style="width:${w.prog * 100}%"></i></div></div>` : i === 0 && !w.by && line.length ? '<div class="sn">Sell</div>' : ''));
+    winTags[0].element.classList.toggle('want', !wins[0].by && !!line.length);
     setTag(board, `<div class="sn">${bays.slice(0, nBays()).map(b => `Bay ${b.i + 1}: ${b.state === 'dock' ? `${b.dest}, boarding` : b.state === 'in' ? 'arriving' : b.state === 'out' ? `${b.dest}, departed` : `next in ${Math.max(0, Math.ceil(b.t))}s`}`).join('<br>')}</div>`);
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];
@@ -430,8 +464,15 @@ export function createBusStation(game) {
   function enter() { active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; toastEl.hidden = true; game.save(); }
   const wages = () => BUS_STAFF.reduce((a, s) => a + s.wage * B.staff[s.id], 0);
-  function nightly() { const s = stats; resetStats(); return s; }
+  // end of the city day: the rating moves halfway toward how today went
+  function nightly() {
+    const s = stats, starsWas = B.stars, seen = s.sold + s.lost + s.turned;
+    const target = 3.3 - (seen ? (s.lost / seen) * 2.2 + (s.turned / seen) * 1.2 : 0) + 0.15 * agents.length + 0.2 * porters.length + 0.2 * disps.length + 0.2 * B.up.hall + 0.1 * B.up.bays + (s.coaches >= 6 ? 0.2 : 0);
+    if (seen) B.stars = Math.max(1, Math.min(5, B.stars + (target - B.stars) * 0.5));
+    resetStats();
+    return { ...s, stars: B.stars, starsWas };
+  }
   const jobs = () => BUS_STAFF.map(s => ({ ...s, n: B.staff[s.id], price: s.cost[B.staff[s.id]] }));
   return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 2.0,
-    _t: { line, bays, ents, spawnPax, wins, B, sell: () => { youWant = true; } } };
+    _t: { line, bays, ents, spawnPax, wins, B, you, youJobs, sell: () => addYouJob('Selling tickets', youSell), bags: b => addYouJob(`Loading bags at bay ${b.i + 1}`, () => youBags(b)) } };
 }

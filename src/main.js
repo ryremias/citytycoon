@@ -926,7 +926,7 @@ function animate() {
       activeGame.hover(hit);
       renderer.domElement.style.cursor = hit ? 'pointer' : '';
     }
-    activeGame.update(sdt);
+    safely(activeGame, sdt);
   } else {
     const s = activeScene.userData;
     (s.flags || []).forEach(f => { f.rotation.x = Math.sin(simTime * 3 + f.userData.phase) * 0.3; });
@@ -935,13 +935,13 @@ function animate() {
   }
 
   // the Cantina runs the city's day, so it keeps going while you are somewhere else
-  if (restaurant && activeGame !== restaurant) restaurant.update(sdt);
+  if (restaurant && activeGame !== restaurant) safely(restaurant, sdt);
   // crops keep growing (and farmhands keep working) wherever you are
-  if (farm && activeGame !== farm) farm.update(sdt);
+  if (farm && activeGame !== farm) safely(farm, sdt);
   // hotel guests keep checking in and out too
-  if (hotel && activeGame !== hotel) hotel.update(sdt);
+  if (hotel && activeGame !== hotel) safely(hotel, sdt);
   // the Trattoria follows the Cantina's day
-  if (trattoria && activeGame !== trattoria) trattoria.update(sdt);
+  if (trattoria && activeGame !== trattoria) safely(trattoria, sdt);
 
   checkVault(dt);
   controls.update();
@@ -949,6 +949,13 @@ function animate() {
   if (state.mode === 'city') labelRenderer.render(city, camera);
   else if (activeGame) gameLabels.render(activeScene, camera);
   requestAnimationFrame(animate);
+}
+
+// One venue hitting a bug must not stop the whole game: log it (once a second at most) and keep going.
+let lastBug = 0;
+function safely(v, dt) {
+  try { v.update(dt); }
+  catch (e) { if (performance.now() - lastBug > 1000) { lastBug = performance.now(); console.error('venue update failed', e); } }
 }
 
 // ---------- boot ----------

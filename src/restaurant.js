@@ -65,7 +65,10 @@ const QUEUE_SIZE = [4, 8];
 const SALSA = { x: 8.9, z: 0.6 };
 // The Trattoria's cocktail bar runs along the front wall; staff go behind it past its open end.
 const BAR_Z = 8.5, STOOL_Z = 7.35, STOOLS = [4, 6, 8];
-const BAR_GATE = new THREE.Vector3(-0.2, 0, 9.35), BAR_HOME = new THREE.Vector3(-4.2, 0, 9.35);
+const BAR_HOME = new THREE.Vector3(-4.2, 0, 9.35);
+// The way round the bar's open end: behind the counter (IN), the gap beside its end (OUT), and the
+// dining-room side of that gap (FRONT). Straight lines between these never cut back behind the counter.
+const BAR_IN = new THREE.Vector3(-1.1, 0, 9.4), BAR_OUT = new THREE.Vector3(0.3, 0, 9.4), BAR_FRONT = new THREE.Vector3(0.3, 0, 7.9);
 const WINE = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 3h10c0 5-2 8-5 8s-5-3-5-8z" fill="#9f1239" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 11v8M8 20h8" stroke="#2f3b4a" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const COCKTAIL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 4h16l-8 9z" fill="#f472b6" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 13v7M8 20h8" stroke="#2f3b4a" stroke-width="1.6" stroke-linecap="round"/><circle cx="16.5" cy="4.5" r="1.8" fill="#84cc16" stroke="#2f3b4a" stroke-width="1"/></svg>';
 
@@ -510,9 +513,22 @@ export function createRestaurant(game, T = CANTINA) {
   }
   // Staff can't walk through the kitchen wall: going in or out, head for the door first.
   const inKitchen = p => p.z < KZ;
-  const behindBar = p => !!T.bar && p.z > BAR_Z && p.x < BAR_GATE.x - 0.1;
+  const behindBar = p => !!T.bar && p.z > 8.95 && p.x < -0.6;
+  const inGap = p => !!T.bar && p.z > 8.4 && p.x >= -0.6 && p.x < 0.8;
+  // Going behind the bar or out from it, everyone follows FRONT - OUT - IN (or back), one leg at a time.
+  // Each leg is a straight lane, so someone already on a lane keeps going instead of turning back.
+  const onInLane = p => Math.abs(p.z - BAR_IN.z) < 0.08 && p.x > BAR_IN.x - 0.08;         // IN to OUT
+  const onFrontLane = p => Math.abs(p.x - BAR_FRONT.x) < 0.08 && p.z > BAR_FRONT.z - 0.08; // FRONT to OUT
+  function barWaypoint(p, target) {
+    const into = behindBar(target);
+    if (behindBar(p)) return into ? null : onInLane(p) ? BAR_OUT : BAR_IN;
+    if (inGap(p)) return into ? BAR_IN : inGap(target) ? null : BAR_FRONT;
+    if (!into) return null;
+    return onFrontLane(p) ? BAR_OUT : BAR_FRONT;
+  }
   function waypoint(p, target) {
-    if (behindBar(p) !== behindBar(target)) return Math.hypot(p.x - BAR_GATE.x, p.z - BAR_GATE.z) > 0.1 ? BAR_GATE : target;
+    const b = T.bar && barWaypoint(p, target);
+    if (b) return b;
     if (inKitchen(p) === inKitchen(target)) return target;
     const [near, far] = inKitchen(p) ? [DOOR_IN, DOOR_OUT] : [DOOR_OUT, DOOR_IN];
     const inDoorway = Math.abs(p.x - DOOR_X) < 0.12 && p.z > DOOR_IN.z - 0.05 && p.z < DOOR_OUT.z + 0.05;

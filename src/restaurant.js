@@ -167,6 +167,43 @@ export const CANTINA = {
   floor: [0xd9774a, 0xf3b27a], wall: C.adobe, trim: C.terracotta, bg: 0xf6e7cf,
   openSign: 'ABIERTO', openBg: '#3cb371', menuTitle: 'MENÚ',
   buyCost: R => (R.staff.trucker ? 12 : 20),
+  // the walls you look at: talavera tiles, painted bands, papel picado, plates, a sombrero, a guitar, chili ristras
+  wallArt(k, room, X0) {
+    const LX = X0 + 0.03, BZ = -9.97; // the left wall's and the back wall's inner faces
+    const tile = [0x1d4ed8, C.paper, 0xf59e0b, C.paper, 0x0f766e, C.paper];
+    for (let i = 0; i < 40; i++) k.box(room, 0.04, 0.42, 0.42, tile[i % 6], LX, 1.0, -9.75 + i * 0.5, { edges: false });
+    for (let i = 0; i < 48; i++) k.box(room, 0.42, 0.42, 0.04, tile[i % 6], -11.75 + i * 0.5, 1.75, BZ, { edges: false });
+    // painted bands under the ceiling
+    for (const [y, h, c] of [[3.95, 0.28, 0xec4899], [4.23, 0.36, 0x14b8a6], [4.59, 0.12, C.gold]]) {
+      k.box(room, 0.04, h, 20.2, c, LX, y, 0, { edges: false });
+      k.box(room, 24.2, h, 0.04, c, 0, y, BZ, { edges: false });
+    }
+    // papel picado strung along both walls
+    const cols = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
+    for (let i = 0; i < 24; i++) k.flag(room, 0.55, 0.6, cols[i % 7], -11.4 + i * 0.99, 3.55, BZ + 0.08);
+    for (let i = 0; i < 20; i++) k.flag(room, 0.55, 0.6, cols[(i + 3) % 7], LX + 0.08, 3.55, -9.5 + i * 0.99).rotation.y = Math.PI / 2;
+    // talavera plates over the kitchen (the shelves sit at x 5-7)
+    const plate = [[0x1d4ed8, C.gold], [C.orange, 0x0f766e], [0x0f766e, C.paper], [C.red, C.gold], [C.gold, 0x1d4ed8]];
+    [-10.6, -8.8, -7.0, -5.2, -3.4, -1.6, 0.2, 2.0, 3.8, 8.6, 10.4].forEach((x, i) => {
+      const [a, b] = plate[i % plate.length];
+      k.cyl(room, 0.36, 0.36, 0.05, a, x, 2.9, BZ, 14, { edges: false }).rotation.x = Math.PI / 2;
+      const c = k.cyl(room, 0.2, 0.2, 0.05, b, x, 2.9, BZ + 0.03, 12, { edges: false }); c.rotation.x = Math.PI / 2;
+    });
+    // a sombrero
+    const brim = k.cyl(room, 0.95, 0.95, 0.08, C.red, LX + 0.06, 3.0, -7.4, 16); brim.rotation.z = Math.PI / 2;
+    const band = k.cyl(room, 0.42, 0.42, 0.14, C.gold, LX + 0.12, 3.0, -7.4, 12); band.rotation.z = -Math.PI / 2;
+    const crown = k.cone(room, 0.4, 0.55, C.red, LX + 0.2, 3.0, -7.4, 10); crown.rotation.z = -Math.PI / 2; crown.position.set(LX + 0.45, 3.0, -7.4);
+    // a guitar by the door
+    const body = k.cyl(room, 0.48, 0.48, 0.12, 0xb45309, LX + 0.08, 1.9, 9.0, 14); body.rotation.z = Math.PI / 2;
+    const hole = k.cyl(room, 0.15, 0.15, 0.02, C.ink, LX + 0.15, 1.9, 9.0, 10, { edges: false }); hole.rotation.z = Math.PI / 2;
+    k.box(room, 0.08, 1.3, 0.16, 0x5a3b22, LX + 0.1, 2.25, 9.0);
+    k.box(room, 0.08, 0.3, 0.24, 0x3b2a1a, LX + 0.1, 3.5, 9.0);
+    // ristras of red chilies beside the windows
+    for (const z of [-4.75, -1.65, 5.05, 8.15]) {
+      k.cyl(room, 0.02, 0.02, 1.6, C.tan, LX + 0.15, 2.2, z, 4, { edges: false });
+      for (let j = 0; j < 7; j++) { const c = k.cone(room, 0.1, 0.32, j % 3 ? C.red : 0xb91c1c, LX + 0.17, 0, z + (j % 2 ? 0.06 : -0.06), 6, { edges: false }); c.rotation.x = Math.PI; c.position.y = 2.35 + j * 0.2; }
+    }
+  },
   // papel picado over the dining room
   ceiling(k, room, flags) {
     // papel picado over the dining room
@@ -385,6 +422,7 @@ export function createRestaurant(game, T = CANTINA) {
 
 
     T.ceiling(k, room, flags);
+    T.wallArt?.(k, room, X0);
 
     // ----- the kitchen wall: pass, door, dish window -----
     const wall = (x0, x1) => {

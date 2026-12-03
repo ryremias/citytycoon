@@ -31,6 +31,7 @@ function save() {
   saveSlot(slot, Object.fromEntries(SAVED.filter(key => state[key] !== undefined).map(key => [key, state[key]])));
 }
 for (const id of state.unlocked) { const v = VENUES.find(x => x.id === id); if (v) v.unlocked = true; }
+VENUES.find(v => v.id === 'trattoria').unlocked = !!state.trattoria?.open; // the Trattoria opens from the Hotel, not by permit
 addEventListener('pagehide', save);
 if (!loaded) save();
 
@@ -357,7 +358,7 @@ function makeLabel(v) {
     el.innerHTML = `<span class="pin-ic">${ICONS[v.icon] || ICONS.open}</span><span class="pin-name">${v.name}</span>`;
   } else {
     el.className = 'pin locked';
-    el.innerHTML = `<span class="pin-ic">${ICONS.lock}</span><span class="pin-lv">Level ${v.level}</span><span class="pin-name">${v.name}</span>`;
+    el.innerHTML = `<span class="pin-ic">${ICONS.lock}</span><span class="pin-lv">${v.level ? `Level ${v.level}` : 'With the Hotel'}</span><span class="pin-name">${v.name}</span>`;
   }
   el.addEventListener('pointerenter', () => setHover(v));
   el.addEventListener('pointerleave', () => setHover(null));
@@ -421,6 +422,7 @@ function rebuildVenue(v) {
     rec.group.traverse(o => old.add(o));
     pickables = pickables.filter(p => !old.has(p));
     city.remove(rec.group);
+    rec.label.element.remove(); // a label left in the page keeps showing (and catching clicks) after its group is gone
   }
   buildVenue(v, elapsed);
 }
@@ -600,7 +602,7 @@ function setHover(v) {
 // ---------- the bank ----------
 // City Hall's bank vault caps how much cash the city can hold. The cap is twice the next
 // permit's price (at least $5,000), so it rises with every venue you open.
-const nextPermit = () => VENUES.filter(v => v.level && !v.unlocked && v.id !== 'busstation').sort((a, b) => a.req.money - b.req.money)[0];
+const nextPermit = () => VENUES.filter(v => v.level && !v.unlocked).sort((a, b) => a.req.money - b.req.money)[0];
 const capFor = v => (v ? Math.max(5000, Math.ceil((v.req.money * 2) / 1000) * 1000) : Infinity);
 const bankCap = () => capFor(nextPermit());
 let vaultNoteT = 0;
@@ -655,16 +657,18 @@ function flash(msg) {
 // ---------- locked venue card ----------
 const panel = document.getElementById('panel');
 const zoomFor = v => THREE.MathUtils.clamp(20 / Math.max(...v.pad), 0.45, 1.5);
-const goalMet = v => (v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
-const goalText = v => (v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
-const canUnlock = v => !v.unlocked && v.id !== 'busstation' && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v);
+// hotel goals read the hotel's running totals: guests checked in, best day, most rooms taken at once
+const hotelHave = v => Math.round(state.hotel?.[v.req.hotelGoal] || 0);
+const goalMet = v => (v.req.hotelGoal ? hotelHave(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
+const goalText = v => (v.req.hotelGoal ? (v.req.hotelGoal === 'best' ? `${money(Math.min(hotelHave(v), v.req.need))} / ${money(v.req.need)}` : `${Math.min(hotelHave(v), v.req.need)} / ${v.req.need}`) : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
+const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v);
 
 function openPanel(v) {
   state.selected = v;
   const r = v.req;
   const pct = Math.min(100, (state.cash / r.money) * 100);
   const ok = (cond, txt) => `<span class="need" style="${cond ? 'color:var(--jade-dark)' : ''}">${txt}</span>`;
-  const buyLabel = v.id === 'busstation' ? 'Opens with the Hotel' : canUnlock(v) ? `Buy permit &middot; ${money(r.money)}` : `${ICONS.lock} Buy permit`;
+  const buyLabel = canUnlock(v) ? `Buy permit &middot; ${money(r.money)}` : `${ICONS.lock} Buy permit`;
   panel.innerHTML = `
     <div class="ph" style="--c:${v.color}">
       <div class="lvb">${v.level}</div>
@@ -697,7 +701,7 @@ function closePanel() { panel.hidden = true; state.selected = null; }
 function unlockVenue(v) {
   if (!canUnlock(v)) return;
   state.cash -= v.req.money;
-  const ids = v.id === 'hotel' ? ['hotel', 'busstation'] : [v.id];
+  const ids = [v.id];
   for (const id of ids) {
     const x = VENUES.find(y => y.id === id);
     x.unlocked = true;
@@ -713,6 +717,8 @@ function unlockVenue(v) {
 }
 function onVenueClick(v) {
   if (state.busy || state.mode !== 'city') return;
+  if (v.id === 'trattoria' && !v.unlocked) { flash(state.unlocked.includes('hotel') ? `Open the Trattoria from the Hotel lobby` : 'The Trattoria opens with the Hotel: unlock the Hotel first'); return; }
+  if (v.id === 'trattoria') { game.goTrattoria(); return; }
   if (!v.unlocked) { openPanel(v); return; }
   if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || INTERIORS[v.id]) enterVenue(v);
   else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
@@ -748,8 +754,12 @@ const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
 const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria,
-  openTrattoria() { state.trattoria = { open: true }; trattoria ||= createRestaurant(game, TRATTORIA); save(); refreshHUD(); },
-  goTrattoria: () => enterVenue({ id: 'trattoria', name: 'Trattoria', at: VENUES.find(v => v.id === 'hotel').at }),
+  openTrattoria() {
+    state.trattoria = { open: true }; trattoria ||= createRestaurant(game, TRATTORIA);
+    const v = VENUES.find(x => x.id === 'trattoria'); v.unlocked = true; rebuildVenue(v); // its building on the map lights up
+    save(); refreshHUD();
+  },
+  goTrattoria: () => enterVenue(VENUES.find(v => v.id === 'trattoria')),
   // walk through a door to the venue next door (the Trattoria and the Hotel share a wall)
   goVenue: id => (id === 'trattoria' ? game.goTrattoria() : enterVenue(VENUES.find(v => v.id === id))),
   dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };

@@ -38,11 +38,10 @@ export function createCityHall(game, api) {
         [S.rep >= r.rep, `${r.rep.toFixed(1)}★`],
         [api.goalMet(v), r.goal],
       ];
-      const btn = v.id === 'busstation' ? '<span class="lockd">With the Hotel</span>'
-        : `<button class="hire" data-permit="${v.id}" ${api.canUnlock(v) ? '' : 'disabled'}>Buy</button>`;
+      const btn = `<button class="hire" data-permit="${v.id}" ${api.canUnlock(v) ? '' : 'disabled'}>Buy</button>`;
       return `<div class="srow"><div class="grow"><b>${v.name}</b> <span class="cnt">Lv ${v.level}</span>
         <div class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : ''}">${t}</span>`).join('')}</div>
-        ${r.meals || r.manager ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
+        ${r.meals || r.manager || r.hotelGoal ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
     };
     return `<section class="rcard frost"><h4>Next permits</h4>${next.map(row).join('') || '<div class="sub">Every permit is bought.</div>'}
       ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>
@@ -90,7 +89,7 @@ export function createCityHall(game, api) {
     if (cap === Infinity) return '<section class="rcard frost"><h4>City bank</h4><div class="sub">Every venue is open: the vault has no limit.</div></section>';
     const pct = Math.min(100, (S.cash / cap) * 100), full = S.cash >= cap;
     const next = api.nextPermit();
-    const later = VENUES.filter(v => v.level && !v.unlocked && v.id !== 'busstation' && v !== next).sort((a, b) => a.req.money - b.req.money).slice(0, 3);
+    const later = VENUES.filter(v => v.level && !v.unlocked && v !== next).sort((a, b) => a.req.money - b.req.money).slice(0, 3);
     return `<section class="rcard frost"><h4>City bank</h4>
         <div class="rrow"><span class="grow">In the vault</span><b>${money(S.cash)} / ${money(cap)}</b></div>
         <div class="bankbar"><i class="${full ? 'full' : ''}" style="width:${pct}%"></i></div>

@@ -94,6 +94,11 @@ export function createHotel(game) {
   // who is cleaning which room, and how far along: kept out of the save
   const roomBy = [], roomProg = [];
   const count = s => rooms.filter(r => r.s === s).length;
+  // running totals for the city's permit goals: guests checked in, most rooms taken at once, best day
+  function tally() {
+    H.total = (H.total || 0) + 1;
+    H.peak = Math.max(H.peak || 0, rooms.filter(r => r.s === 'occ' || r.s === 'due').length);
+  }
   const nRooms = () => ROOMS + (H.up.deluxe ? DLX_END - ROOMS : 0) + (H.up.luxury ? ALL_ROOMS - DLX_END : 0);
   const topFloor = () => (H.up.luxury ? TOP2 : H.up.deluxe ? TOP : FLOORS);
   const linenTotal = () => LINEN_START + LINEN_STEP * H.up.linen;
@@ -536,7 +541,7 @@ export function createHotel(game) {
     g.ready = true;
     yield () => g.done;
     const room = rooms[g.room];
-    stats.checkins++;
+    stats.checkins++; tally();
     // a deluxe guest put in a standard room is let down
     const RANK = { std: 0, dlx: 1, suite: 2 };
     const settled = RANK[tierOf(g.room)] < RANK[g.want || 'std'];
@@ -1038,7 +1043,7 @@ export function createHotel(game) {
     for (const g of [...ents.filter(e => e.guest)]) {
       if (!g.visitor && !g.out && g.room < 0) {
         const i = roomFor(g);
-        if (i >= 0) { Object.assign(rooms[i], { s: 'occ', n: g.nights, stay: g.nights, mood: g.patience * 0.7, bell: 0 }); stats.checkins++; }
+        if (i >= 0) { Object.assign(rooms[i], { s: 'occ', n: g.nights, stay: g.nights, mood: g.patience * 0.7, bell: 0 }); stats.checkins++; tally(); }
       }
       dropGuest(g);
     }
@@ -1049,6 +1054,7 @@ export function createHotel(game) {
     let nights = 0, bill = 0;
     rooms.forEach((r, i) => { if (r.s === 'occ') { nights++; bill += rateOf(i); r.n--; if (r.n <= 0) r.s = 'due'; } });
     S.cash += bill;
+    H.best = Math.max(H.best || 0, bill + stats.tips + stats.tours + stats.rs + stats.sky);
     const s = { ...stats, nights, bill, stars: H.stars, starsWas: before };
     resetStats();
     plannedDay = -1;

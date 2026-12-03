@@ -152,6 +152,7 @@ export const TRATTORIA = {
   demand: R => 1 + 0.05 * (R.up.vines || 0) + 0.04 * (R.up.busts || 0),
   supplierNote: R => (R.staff.trucker ? 'Your truck driver brings wheat and grapes from the farm' : 'Grow wheat and grapes at the farm. Hire the Truck driver to bring them here (and cut supplier prices)'),
   ceiling() {}, // a plain plaster ceiling
+  wallArt: null, // the Cantina's fiesta walls stay at the Cantina
   // polished marble laid on the diagonal, framed by a dark green border
   diningFloor(k, room, x0, x1) {
     const m = k.box(room, x1 - x0, 0.3, 16, 0xe9e1cf, (x0 + x1) / 2, -0.3, 2, { edges: false });

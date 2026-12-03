@@ -185,6 +185,32 @@ export const BUILDERS = {
     return g;
   },
 
+  // the Hotel's Italian restaurant: ochre walls, a green awning, shutters, a vine pergola and two tables out front
+  trattoria(k) {
+    const g = new THREE.Group();
+    k.box(g, 6.4, 3.4, 5.6, 0xe9b872, 0, 0, -1.6);
+    k.box(g, 6.6, 0.35, 5.8, C.terracotta, 0, 0, -1.6);
+    k.prism(g, 7.0, 1.3, 6.2, C.roofRed, 0, 3.4, -1.6);
+    k.box(g, 1.3, 2.1, 0.2, 0x4d6b2f, 0, 0, 1.25);
+    for (const x of [-2.1, 2.1]) {
+      k.box(g, 1.2, 1.1, 0.15, C.glass, x, 1.0, 1.25);
+      for (const s of [-1, 1]) k.box(g, 0.5, 1.2, 0.1, 0x4d6b2f, x + s * 0.88, 0.95, 1.3);
+    }
+    stripedAwning(k, g, 0, 2.5, 1.65, 5.8, [0x4d6b2f, C.paper, 0xb91c1c, 0x4d6b2f, C.paper, 0xb91c1c]);
+    k.sign(g, 'TRATTORIA', 3.4, 0.7, 0, 2.75, 1.32, { bg: '#4d6b2f', fg: '#fffdf7' });
+    // vine pergola over the terrace
+    for (const x of [-2.8, 2.8]) k.cyl(g, 0.09, 0.09, 2.7, C.wood, x, 0, 3.8, 6);
+    for (const z of [2.0, 3.8]) k.box(g, 6.0, 0.12, 0.12, C.wood, 0, 2.7, z);
+    for (let i = 0; i < 6; i++) k.ball(g, 0.4, i % 2 ? C.leaf : C.leafDark, -2.5 + i, 2.85, 2.9);
+    for (const x of [-1.5, 1.5]) {
+      k.cyl(g, 0.06, 0.06, 0.75, C.wood, x, 0, 3.0, 6);
+      k.cyl(g, 0.55, 0.55, 0.08, C.paper, x, 0.75, 3.0, 10);
+      for (const dx of [-0.75, 0.75]) k.box(g, 0.35, 0.45, 0.35, 0x7f1d1d, x + dx, 0, 3.0);
+    }
+    k.tree(g, -3.4, -4.6, 0.6);
+    return g;
+  },
+
   busstation(k) {
     const g = new THREE.Group();
     // ticket hall at the back

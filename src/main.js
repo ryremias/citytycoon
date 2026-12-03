@@ -750,6 +750,8 @@ const show = (id, on) => { document.getElementById(id).hidden = !on; };
 const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria,
   openTrattoria() { state.trattoria = { open: true }; trattoria ||= createRestaurant(game, TRATTORIA); save(); refreshHUD(); },
   goTrattoria: () => enterVenue({ id: 'trattoria', name: 'Trattoria', at: VENUES.find(v => v.id === 'hotel').at }),
+  // walk through a door to the venue next door (the Trattoria and the Hotel share a wall)
+  goVenue: id => (id === 'trattoria' ? game.goTrattoria() : enterVenue(VENUES.find(v => v.id === id))),
   dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
@@ -778,11 +780,10 @@ async function enterVenue(v) {
     activeGame = r;
     activeScene = r.scene;
     const side = innerWidth > 720 ? 318 : 0;
-    zoom = Math.min(r.zoom, ((innerWidth - side - 20) * VIEW) / (33 * innerHeight), ((innerHeight - 90) * VIEW) / (27 * innerHeight));
-    if (side) {
-      const shift = side / 2 * (VIEW / innerHeight) / zoom;
-      target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(shift);
-    }
+    const [fw, fh] = r.fit;
+    zoom = Math.min(r.zoom, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight));
+    target = r.center.clone();
+    if (side) target.add(new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom));
     show('restui', true);
     gameLabels.domElement.style.display = '';
     note.hidden = true;

@@ -43,6 +43,7 @@ const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const DOOR = V(6.5, 11.5), INSIDE = V(6.5, 8.2);
 const ELEV = V(3, -9.2), ELEV_WAIT = V(3, -7.2);
 const CARGO = V(9.2, -9.2);
+const TRATT_DOOR = V(12.9, -5.5); // the archway through to the Trattoria
 const SPOT_X = [-7, -5, -3];
 const STAFF_Z = -5.7, FRONT_Z = -3.1;
 const BELL = V(0.6, -2.6);
@@ -204,6 +205,17 @@ export function createHotel(game) {
     k.box(world, 3.6, 0.03, 1.6, 0x1e3a5f, DOOR.x, 0, 9.6, { edges: false }).castShadow = false;
     for (const x of [-2.1, 2.1]) k.box(world, 0.3, 3.4, 0.3, C.gold, DOOR.x + x, 0, 10.1);
     k.box(world, 4.5, 0.3, 0.3, C.gold, DOOR.x, 3.4, 10.1);
+
+    // on the right, an archway through to the Trattoria
+    for (const z of [TRATT_DOOR.z - 1.6, TRATT_DOOR.z + 1.6]) {
+      k.box(world, 0.5, 3.8, 0.4, C.gold, TRATT_DOOR.x, 0, z);
+      k.cyl(world, 0.35, 0.3, 0.5, C.terracotta, TRATT_DOOR.x - 0.9, 0, z + (z < TRATT_DOOR.z ? -0.4 : 0.4), 8);
+      k.ball(world, 0.45, C.leafDark, TRATT_DOOR.x - 0.9, 0.9, z + (z < TRATT_DOOR.z ? -0.4 : 0.4));
+    }
+    k.box(world, 0.5, 0.4, 3.6, C.gold, TRATT_DOOR.x, 3.8, TRATT_DOOR.z);
+    k.sign(world, 'TRATTORIA', 2.6, 0.5, TRATT_DOOR.x + 0.1, 4.3, TRATT_DOOR.z, { bg: '#4d6b2f', fg: '#fffdf7' }).rotation.y = Math.PI / 2;
+    k.box(world, 3.4, 0.03, 2.4, 0x4d6b2f, TRATT_DOOR.x - 1.6, 0, TRATT_DOOR.z, { edges: false }).castShadow = false;
+    addHit(2.4, 3.6, 3.4, TRATT_DOOR.x - 0.6, 1.8, TRATT_DOOR.z, { type: 'tratt' });
   })();
   function drawUpgrades() {
     decor.waiting.visible = !!H.up.waiting;
@@ -665,6 +677,7 @@ export function createHotel(game) {
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
+    if (a.type === 'tratt') { if (S.trattoria?.open) game.goTrattoria(); else toast(`Open the Trattoria from the panel for ${money(TRATT_COST)}`); return; }
     if (!daytime()) { toast(game.dayInfo?.().phase === 'morning' ? 'The day has not started: press Start day at the top' : 'The lobby is quiet until the next day starts'); return; }
     if (a.type === 'desk' || a.type === 'guest') deskJob();
     else if (a.type === 'room') cleanJob(a.r);
@@ -678,7 +691,7 @@ export function createHotel(game) {
     const a = hit?.userData.act;
     ring.visible = !!a && a.type !== 'room';
     if (!ring.visible) return;
-    const p = a.type === 'guest' ? a.g.mesh.position : a.type === 'desk' ? V(-5, -3) : V(WASHER.x + 0.8, WASHER.z + 0.6);
+    const p = a.type === 'guest' ? a.g.mesh.position : a.type === 'desk' ? V(-5, -3) : a.type === 'tratt' ? V(TRATT_DOOR.x - 1.2, TRATT_DOOR.z) : V(WASHER.x + 0.8, WASHER.z + 0.6);
     ring.position.set(p.x, 0.05, p.z);
   }
 
@@ -746,14 +759,14 @@ export function createHotel(game) {
     const tr = S.trattoria?.open;
     if ($('htratt')) {
       $('htratt').innerHTML = `<div class="srow"><div class="grow"><b>${tr ? 'Trattoria' : 'Open the Trattoria'}</b>
-        <div class="sub">${tr ? 'Italian restaurant and cocktail bar, open during the city day' : 'An Italian restaurant with a cocktail bar, for your hotel guests and the town'}</div></div>
+        <div class="sub">${tr ? 'Italian restaurant and cocktail bar, through the archway on the right' : 'An Italian restaurant with a cocktail bar, for your hotel guests and the town'}</div></div>
         ${tr ? '<button class="hire" id="htgo">Go</button>' : btn('id="htbuy"', TRATT_COST)}</div>`;
       if ($('htgo')) $('htgo').onclick = () => game.goTrattoria();
       if ($('htbuy')) $('htbuy').onclick = () => {
         if (S.cash < TRATT_COST) return;
         S.cash -= TRATT_COST;
         game.openTrattoria();
-        toast('The Trattoria is open! Find it with the Go button');
+        toast('The Trattoria is open! Walk through the archway on the right');
         renderPanel();
       };
     }

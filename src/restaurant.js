@@ -91,7 +91,7 @@ export const STAFF = [
   { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [100, 240], wage: 12, kind: 'job', shirt: 0x64748b },
   { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger. Not needed for the manager', cost: [2500], wage: 40, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [240], wage: 20, kind: 'support', shirt: C.ink },
-  { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina, and supplier orders cost 40% less', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
+  { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina (and the Trattoria), and supplier orders cost 40% less', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
   { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
 // Decorations: each level brings 5% more guests.
@@ -278,8 +278,10 @@ export const CANTINA = {
 // ---------- the game ----------
 export function createRestaurant(game, T = CANTINA) {
   const { DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST } = T;
-  const LONG = !!T.long; // the Trattoria's 'booths' are long banquet tables
-  const BOOTH = T.boothName, FOOD_Y = T.cloth ? 1.17 : 1.13;
+  const LONGS = T.LONGS || [], LONG_COST = T.LONG_COST || []; // banquet tables for six (the Trattoria)
+  const FOOD_Y = T.cloth ? 1.17 : 1.13;
+  // The room runs X0..X1 along x (the Cantina's is -12..12); the kitchen line stays at -12..12.
+  const [X0, X1] = T.room || [-12, 12], RW = X1 - X0, RCX = (X0 + X1) / 2;
   const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades);
   const S = game.state;
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
@@ -287,6 +289,8 @@ export function createRestaurant(game, T = CANTINA) {
   for (const s of STAFF) R.staff[s.id] = Math.min(s.cost.length, +R.staff[s.id] || 0); // older saves stored true/false
   R.tables ??= 3;
   R.booths ??= 0;
+  if (LONGS.length && R.longs === undefined) { R.longs = R.booths; R.booths = 0; } // its long tables used to be counted as booths
+  R.longs ??= 0;
   R.stock ??= 30;
   R.fresh ??= 0; // farm produce hauled in by truck
   R.credit ??= 0; // owed to the supplier, paid back at the end of the day
@@ -313,7 +317,8 @@ export function createRestaurant(game, T = CANTINA) {
   sun.position.set(14, 22, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24 });
+  sun.position.x += RCX; sun.target.position.set(RCX, 0, 0); scene.add(sun.target);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
@@ -338,25 +343,39 @@ export function createRestaurant(game, T = CANTINA) {
   const passDecor = new THREE.Group(), waitDecor = new THREE.Group();
   room.add(passDecor, waitDecor);
   (function buildRoom() {
-    for (let i = 0; i < 12; i++) for (let j = 0; j < 10; j++) {
-      const x = -11 + i * 2, z = -9 + j * 2;
+    for (let i = 0; i < RW / 2; i++) for (let j = 0; j < 10; j++) {
+      const x = X0 + 1 + i * 2, z = -9 + j * 2;
       const kitchen = z < KZ;
       if (!kitchen && T.diningFloor) continue;
       const col = kitchen ? ((i + j) % 2 ? 0xd9dde3 : 0xeef0f3) : ((i + j) % 2 ? T.floor[0] : T.floor[1]);
       k.box(room, 2, 0.3, 2, col, x, -0.3, z, { edges: false }).castShadow = false;
     }
-    T.diningFloor?.(k, room);
-    k.box(room, 24.4, 0.5, 20.4, C.ink, 0, -0.8, 0);
-    // back and left walls, with windows on the left
-    k.box(room, 24.4, 5, 0.4, T.wall, 0, 0, -10.2);
-    k.box(room, 0.4, 5, 20.4, T.wall, -12.2, 0, 0);
-    k.box(room, 24.4, 0.5, 0.45, T.trim, 0, 0, -10.2);
-    k.box(room, 0.45, 0.5, 20.4, T.trim, -12.2, 0, 0);
-    for (const z of [-3.2, 6.6]) k.box(room, 0.2, 1.6, 2.4, C.glass, -11.95, 2, z);
+    T.diningFloor?.(k, room, X0, X1);
+    k.box(room, RW + 0.4, 0.5, 20.4, C.ink, RCX, -0.8, 0);
+    // back and left walls, with windows on the left (or a door through to the next venue)
+    k.box(room, RW + 0.4, 5, 0.4, T.wall, RCX, 0, -10.2);
+    k.box(room, RW + 0.4, 0.5, 0.45, T.trim, RCX, 0, -10.2);
+    const leftWall = (z0, z1, y = 0, h = 5) => {
+      k.box(room, 0.4, h, z1 - z0, T.wall, X0 - 0.2, y, (z0 + z1) / 2);
+      if (!y) k.box(room, 0.45, 0.5, z1 - z0, T.trim, X0 - 0.2, 0, (z0 + z1) / 2);
+    };
+    if (T.sideDoor) {
+      const [d0, d1] = T.sideDoor.z, dz = (d0 + d1) / 2;
+      leftWall(-10.2, d0); leftWall(d1, 10.2); leftWall(d0, d1, 3.4, 1.6);
+      k.box(room, 0.1, 3.4, d1 - d0, 0x3b2a1a, X0 - 0.38, 0, dz, { edges: false }); // the passage beyond
+      for (const z of [d0, d1]) k.box(room, 0.5, 3.6, 0.3, C.gold, X0 - 0.15, 0, z);
+      k.box(room, 0.5, 0.3, d1 - d0 + 0.3, C.gold, X0 - 0.15, 3.4, dz);
+      k.sign(room, T.sideDoor.label, 2.4, 0.5, X0 + 0.05, 3.9, dz, { bg: '#1e3a5f', fg: '#f2c94c' }).rotation.y = Math.PI / 2;
+      k.box(room, 2.0, 0.03, d1 - d0 - 0.4, 0x1e3a5f, X0 + 1.0, 0, dz, { edges: false }).castShadow = false; // a mat at the door
+      addHit(room, 1.6, 3.4, d1 - d0, X0 + 0.5, 1.7, dz, { type: 'door' });
+    } else {
+      leftWall(-10.2, 10.2);
+      for (const z of [-3.2, 6.6]) k.box(room, 0.2, 1.6, 2.4, C.glass, X0 + 0.05, 2, z);
+    }
     // low front walls with the front door on the right
     k.box(room, 0.3, 1.0, 15.6, T.wall, 12.05, 0, -2.2);
     k.box(room, 0.3, 1.0, 1.2, T.wall, 12.05, 0, 9.4);
-    k.box(room, 24.2, 1.0, 0.3, T.wall, 0, 0, 10.05);
+    k.box(room, RW + 0.2, 1.0, 0.3, T.wall, RCX, 0, 10.05);
     for (const z of [5.6, 8.8]) k.box(room, 0.35, 3.4, 0.35, C.wood, 12.05, 0, z);
     k.box(room, 0.4, 0.5, 3.6, C.wood, 12.05, 3.4, 7.2);
     k.sign(room, T.openSign, 2.4, 0.5, 12.2, 2.7, 7.2, { bg: T.openBg, fg: '#fffdf7' }).rotation.y = Math.PI / 2;
@@ -369,7 +388,7 @@ export function createRestaurant(game, T = CANTINA) {
       k.box(room, x1 - x0, 1.6, 0.35, T.wall, (x0 + x1) / 2, 0, KZ);
       k.box(room, x1 - x0 + 0.02, 0.18, 0.45, T.trim, (x0 + x1) / 2, 1.6, KZ);
     };
-    wall(-12, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12);
+    wall(X0, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12);
     // the pass (server line)
     k.box(room, 9.55, 1.25, 0.9, C.wood, -2.825, 0, PASS_Z);
     k.box(room, 9.65, 0.12, 1.1, C.woodLight, -2.825, 1.25, PASS_Z);
@@ -389,6 +408,7 @@ export function createRestaurant(game, T = CANTINA) {
     k.box(room, 23.6, 1.3, 1.6, C.paper, 0, 0, COUNTER_Z);
     k.box(room, 23.7, 0.12, 1.7, C.steel, 0, 1.3, COUNTER_Z);
     T.stations(k, room, COUNTER_Z);
+    T.backRoom?.(k, room, X0, COUNTER_Z);
     // prep table, sink, shelves
     k.box(room, 1.8, 0.08, 1.0, 0xc89b6a, 6.0, 1.42, COUNTER_Z);
     k.box(room, 0.8, 0.12, 0.4, C.red, 5.8, 1.5, COUNTER_Z);
@@ -398,7 +418,7 @@ export function createRestaurant(game, T = CANTINA) {
     for (let y = 0; y < 3; y++) k.box(room, 1.4, 0.08, 0.7, C.steel, 6.0, 2.4 + y * 0.8, -9.7);
 
     // menu board on the left wall
-    menuBoard = k.box(room, 0.15, 2.0, 5.2, C.ink, -11.9, 1.9, 1.7);
+    menuBoard = k.box(room, 0.15, 2.0, 5.2, C.ink, X0 + 0.1, 1.9, T.menuZ ?? 1.7);
 
     // host stand, plants
     k.box(room, 1.0, 1.4, 0.8, C.wood, 9.2, 0, 8.6);
@@ -518,7 +538,7 @@ export function createRestaurant(game, T = CANTINA) {
 
   // ---------- tables and booths ----------
   const makeSeat = (kind, i, x, z) => {
-    const t = { kind, i, x, z, cap: kind === 'booth' ? T.boothCap : 2, group: null, cash: 0, tip: 0, dirty: false, plates: 0, food: [],
+    const t = { kind, i, x, z, cap: kind === 'long' ? 6 : kind === 'booth' ? 4 : 2, group: null, cash: 0, tip: 0, dirty: false, plates: 0, food: [],
       root: new THREE.Group(), hit: null, bus: { by: null } };
     t.root.position.set(x, 0, z);
     room.add(t.root);
@@ -530,14 +550,15 @@ export function createRestaurant(game, T = CANTINA) {
   };
   const tables = TABLES.map(([x, z], i) => makeSeat('table', i, x, z));
   const booths = BOOTHS.map(([x, z], i) => makeSeat('booth', i, x, z));
-  const seats = [...tables, ...booths];
-  const isOwned = t => t.i < (t.kind === 'booth' ? R.booths : R.tables);
+  const longs = LONGS.map(([x, z], i) => makeSeat('long', i, x, z));
+  const seats = [...tables, ...booths, ...longs];
+  const isOwned = t => t.i < (t.kind === 'long' ? R.longs : t.kind === 'booth' ? R.booths : R.tables);
   seats.forEach(buildSeat);
   function buildSeat(t) {
     [...t.root.children].forEach(c => { if (c !== t.cashTag) t.root.remove(c); });
     if (t.hit) { dropHit(t.hit); t.hit = null; }
     if (!isOwned(t)) {
-      const rug = k.box(t.root, t.kind === 'booth' ? (LONG ? 4.6 : 3.0) : 3.6, 0.04, t.kind === 'booth' ? (LONG ? 3.4 : 3.0) : 1.8, 0xc9a27a, 0, 0, 0, { edges: false });
+      const rug = k.box(t.root, t.kind === 'long' ? 4.6 : t.kind === 'booth' ? 3.0 : 3.6, 0.04, t.kind === 'long' ? 3.4 : t.kind === 'booth' ? 3.0 : 1.8, 0xc9a27a, 0, 0, 0, { edges: false });
       rug.material = rug.material.clone(); rug.material.transparent = true; rug.material.opacity = 0.45;
       rug.castShadow = false;
       return;
@@ -557,7 +578,7 @@ export function createRestaurant(game, T = CANTINA) {
         k.box(t.root, 0.12, 0.9, 0.7, T.cloth ? 0x5a3b22 : chair, s * 1.62, 0.6, 0);
       }
       t.hit = addHit(t.root, 3.8, 2.4, 2.2, 0, 1.2, 0.2, { type: 'table', t });
-    } else if (LONG) {
+    } else if (t.kind === 'long') {
       // a banquet table for six: white cloth, a red runner, candles
       for (const x of [-1.6, 1.6]) k.box(t.root, 0.25, 1.0, 0.9, 0x5a3b22, x, 0, 0);
       k.box(t.root, 4.0, 0.12, 1.4, 0x5a3b22, 0, 1.0, 0);
@@ -571,10 +592,11 @@ export function createRestaurant(game, T = CANTINA) {
       }
       t.hit = addHit(t.root, 4.4, 2.4, 3.6, 0, 1.2, 0, { type: 'table', t });
     } else {
-      const col = BOOTH_COLORS[t.i % BOOTH_COLORS.length];
+      const cols = T.boothColors || BOOTH_COLORS, col = cols[t.i % cols.length];
       k.box(t.root, 0.3, 1.0, 0.3, C.wood, 0, 0, 0);
-      k.box(t.root, 2.5, 0.12, 1.3, C.woodLight, 0, 1.0, 0);
-      k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
+      k.box(t.root, 2.5, 0.12, 1.3, T.cloth ? 0x5a3b22 : C.woodLight, 0, 1.0, 0);
+      if (T.cloth) { k.box(t.root, 2.6, 0.05, 1.4, C.paper, 0, 1.12, 0, { edges: false }); candle(0, 0); }
+      else k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
       for (const s of [-1, 1]) {
         k.box(t.root, 2.6, 0.6, 0.7, col, 0, 0, s * 1.15);
         k.box(t.root, 2.6, 1.0, 0.18, col, 0, 0.6, s * 1.55);
@@ -584,7 +606,7 @@ export function createRestaurant(game, T = CANTINA) {
     }
   }
   const tableFree = t => isOwned(t) && !t.group && !t.dirty && !t.cash;
-  const isLong = t => LONG && t.kind === 'booth';
+  const isLong = t => t.kind === 'long';
   const standAt = t => (isLong(t) ? V(t.x + 2.6, t.z) : t.kind === 'booth' ? V(t.x + 1.85, t.z) : V(t.x, t.z + 1.35));
   const seatPos = (t, j) => (isLong(t) ? V(t.x + (j % 3 - 1) * 1.2, t.z + (j < 3 ? -1.1 : 1.1)) : t.kind === 'booth' ? V(t.x + (j % 2 ? 0.6 : -0.6), t.z + (j < 2 ? -1.15 : 1.15)) : V(t.x + (j ? 1.3 : -1.3), t.z));
   const seatRot = (t, j) => (isLong(t) ? (j < 3 ? 0 : Math.PI) : t.kind === 'booth' ? (j < 2 ? 0 : Math.PI) : (j ? -Math.PI / 2 : Math.PI / 2));
@@ -688,7 +710,7 @@ export function createRestaurant(game, T = CANTINA) {
   let gid = 0;
   function pickType() {
     const ok = Object.entries(GUESTS).filter(([, t]) =>
-      (!t.needs || (t.needs === 'booth' ? R.booths > 0 : game.isUnlocked(t.needs))) && (!t.minDay || S.day >= t.minDay));
+      (!t.needs || (t.needs === 'booth' ? R.booths + R.longs > 0 : t.needs === 'long' ? R.longs > 0 : game.isUnlocked(t.needs))) && (!t.minDay || S.day >= t.minDay));
     let r = Math.random() * ok.reduce((a, [, t]) => a + t.w, 0);
     for (const [id, t] of ok) { r -= t.w; if (r <= 0) return id; }
     return 'regular';
@@ -1007,7 +1029,7 @@ export function createRestaurant(game, T = CANTINA) {
     for (const g of queue) {
       if (g.state !== 'queue') continue;
       const t = bestSeat(g);
-      if (t && !(t.kind === 'booth' && big)) { seatGroup(g, t); return true; } // don't give a big party's booth away
+      if (t && !(t.cap > 2 && big && big.size <= t.cap)) { seatGroup(g, t); return true; } // don't give a big party's seats away
     }
     return false;
   }
@@ -1239,6 +1261,7 @@ export function createRestaurant(game, T = CANTINA) {
   // ---------- player input ----------
   function click(hit) {
     const act = hit?.userData.act;
+    if (act?.type === 'door') { game.goVenue?.(T.sideDoor.go); return; }
     if (!act || !running) return;
     const a = player;
     if (a.queue.length >= 6) { toast('Your to-do list is full'); return; }
@@ -1251,9 +1274,9 @@ export function createRestaurant(game, T = CANTINA) {
       const t = act.t;
       if (!isOwned(t)) return;
       if (tableFree(t)) {
-        const g = selected || (t.kind === 'booth' && bigParty()) || queue.find(q => q.state === 'queue' && q.size <= t.cap);
+        const g = selected || (t.cap > 2 && queue.find(q => q.state === 'queue' && q.size > 2 && q.size <= t.cap)) || queue.find(q => q.state === 'queue' && q.size <= t.cap);
         if (!g) { toast(queue.length ? 'Nobody in line fits here' : 'No guests waiting yet'); return; }
-        if (g.size > t.cap) { toast(`A party of ${g.size} needs a ${BOOTH}`); return; }
+        if (g.size > t.cap) { toast(`A party of ${g.size} needs a ${g.size > 4 ? 'long table' : 'booth'}`); return; }
         seatGroup(g, t);
         return;
       }
@@ -1335,6 +1358,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (act.type === 'machine') { p = LOADER; s = 0.9; }
     if (act.type === 'bar') { p = V(act.s.x, STOOL_Z); s = 0.7; }
     if (act.type === 'wine') { p = WINE_PICK; s = 0.7; }
+    if (act.type === 'door') { p = V(X0 + 1.0, (T.sideDoor.z[0] + T.sideDoor.z[1]) / 2); s = 1.2; }
     if (act.type === 'group') { p = act.g.anchor.clone(); s = act.g.size > 1 ? 1.1 : 0.8; }
     ring.position.set(p.x, 0.03, p.z);
     ring.scale.setScalar(s);
@@ -1372,7 +1396,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + (T.boothCap / 2.5) * R.booths) * speed) / 36 * (1 + 0.05 * R.up.decor);
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor);
     const repFactor = 0.55 + 0.2 * S.rep;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1509,18 +1533,25 @@ export function createRestaurant(game, T = CANTINA) {
       ? `<div class="srow"><div class="grow"><b>${R.tables} tables</b><div class="sub">Every 2-seat table is in</div></div></div>`
       : `<div class="srow"><div class="grow"><b>${R.tables} of ${TABLES.length} tables</b><div class="sub">2 seats each</div></div>${rowBtn('table', tCost, `Add &middot; ${money(tCost)}`)}</div>`);
     rows.push(R.booths >= BOOTHS.length
-      ? `<div class="srow"><div class="grow"><b>${R.booths} ${BOOTH}s</b><div class="sub">Every ${BOOTH} is in</div></div></div>`
-      : `<div class="srow"><div class="grow"><b>${R.booths} of ${BOOTHS.length} ${BOOTH}s</b><div class="sub">Seat up to ${T.boothCap}: brings in ${LONG ? 'families and parties of 6' : 'families'}. Plates go out two at a time.</div></div>${rowBtn('booth', bCost, `Add &middot; ${money(bCost)}`)}</div>`);
+      ? `<div class="srow"><div class="grow"><b>${R.booths} booths</b><div class="sub">Every booth is in</div></div></div>`
+      : `<div class="srow"><div class="grow"><b>${R.booths} of ${BOOTHS.length} booths</b><div class="sub">Seat up to 4: brings in families. Plates go out two at a time.</div></div>${rowBtn('booth', bCost, `Add &middot; ${money(bCost)}`)}</div>`);
+    if (LONGS.length) {
+      const lCost = LONG_COST[R.longs];
+      rows.push(R.longs >= LONGS.length
+        ? `<div class="srow"><div class="grow"><b>${R.longs} long tables</b><div class="sub">Every long table is in</div></div></div>`
+        : `<div class="srow"><div class="grow"><b>${R.longs} of ${LONGS.length} long tables</b><div class="sub">Seat up to 6: brings in parties of 5 and 6</div></div>${rowBtn('long', lCost, `Add &middot; ${money(lCost)}`)}</div>`);
+    }
     $('rtables').innerHTML = rows.join('');
     $('rtables').querySelectorAll('.hire').forEach(b => b.onclick = () => {
-      const isBooth = b.dataset.id === 'booth';
-      const price = isBooth ? BOOTH_COST[R.booths] : TABLE_COST[R.tables];
+      const id = b.dataset.id;
+      const [cost, list, key] = id === 'long' ? [LONG_COST, longs, 'longs'] : id === 'booth' ? [BOOTH_COST, booths, 'booths'] : [TABLE_COST, tables, 'tables'];
+      const price = cost[R[key]];
       if (price == null || S.cash < price) return;
       S.cash -= price;
-      const t = isBooth ? booths[R.booths] : tables[R.tables];
-      if (isBooth) R.booths++; else R.tables++;
+      const t = list[R[key]];
+      R[key]++;
       buildSeat(t);
-      toast(isBooth ? `New ${BOOTH} added: parties of 3 to ${T.boothCap} can come now` : 'New table added');
+      toast(id === 'long' ? 'New long table added: parties of 5 and 6 can come now' : id === 'booth' ? 'New booth added: parties of 3 and 4 can come now' : 'New table added');
       game.refresh(); game.save(); renderPanel();
     });
 
@@ -1608,7 +1639,7 @@ export function createRestaurant(game, T = CANTINA) {
     const pct = Math.max(0, g.patience) * 100;
     const col = g.patience > 0.6 ? '#22c55e' : g.patience > 0.3 ? '#f59e0b' : '#f43f5e';
     let body = '', cls = 'gb';
-    if (g.state === 'queue' || g.state === 'enter') body = `<span class="pp">${'<i></i>'.repeat(g.size)}</span>${g.size > 2 ? (LONG ? 'Long table?' : 'Booth?') : queue[0] === g ? 'Table?' : ''}`;
+    if (g.state === 'queue' || g.state === 'enter') body = `<span class="pp">${'<i></i>'.repeat(g.size)}</span>${g.size > 4 ? 'Long table?' : g.size > 2 ? 'Booth?' : queue[0] === g ? 'Table?' : ''}`;
     else if (g.state === 'toTable') body = '';
     else if (g.state === 'menu') body = '<span class="dots"><i></i><i></i><i></i></span>';
     else if (g.state === 'ready') { body = 'Order!'; cls += ' ready'; }
@@ -1825,6 +1856,6 @@ export function createRestaurant(game, T = CANTINA) {
     return out;
   }
   return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly,
-    clockNow: () => clock, isOpen: () => open, title: T.title,
+    clockNow: () => clock, isOpen: () => open, title: T.title, fit: T.fit || [33, 27], center: V(RCX, 0),
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

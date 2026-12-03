@@ -29,7 +29,7 @@ const GUESTS = {
   senior:   { name: 'Seniors',     sizes: [2],    w: 2.5, drain: 0.55, tip: 1.2,  eat: 1.7 },
   critic:   { name: 'Food critic', sizes: [1],    w: 0.6, drain: 1.4,  tip: 1,    eat: 1 },
   tourist:  { name: 'Hotel guest', sizes: [1, 2], w: 7,   drain: 1,    tip: 1.4,  eat: 1 },
-  party:    { name: 'Party',       sizes: [5, 6], w: 2,   drain: 0.9,  tip: 1.3,  eat: 1.3, needs: 'booth' },
+  party:    { name: 'Party',       sizes: [5, 6], w: 2,   drain: 0.9,  tip: 1.3,  eat: 1.3, needs: 'long' },
 };
 const RECIPE_ORDER = ['espresso', 'cannoli', 'tiramisu', 'arancini', 'calamari', 'lasagna', 'risotto', 'ossobuco'];
 
@@ -67,11 +67,15 @@ const STAFF = [
   { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, pours wine, mixes drinks, cooks, buses, washes and reorders ingredients', cost: [3000], wage: 90, kind: 'boss', shirt: 0x14532d },
 ];
 
-// Four 2-seat tables on the left, two long tables for six on the right, the string trio in between.
+// The Trattoria is wider than the Cantina: x runs -20..12. Booths fill the new left wing by the
+// hotel door, then come the 2-seat tables, the string trio in the middle and two long tables for six.
+const ROOM = [-20, 12];
+const BOOTHS = [[-18.2, -3.0], [-14.6, -3.0], [-18.2, 1.6], [-14.6, 1.6]];
+const BOOTH_COST = [400, 600, 800, 1000];
 const TABLES = [[-9.4, -2.6], [-5.4, -2.6], [-9.4, 2.4], [-5.4, 2.4]];
 const TABLE_COST = [0, 0, 0, 300];
-const BOOTHS = [[3.4, -2.8], [3.4, 2.6]];
-const BOOTH_COST = [500, 900];
+const LONGS = [[3.4, -2.8], [3.4, 2.6]];
+const LONG_COST = [500, 900];
 const STAGE = { x: -1.2, z: -0.1 };
 
 const STOOLS = [4, 6, 8];
@@ -82,10 +86,10 @@ const EXTRA_UPGRADES = [
 
 const OLIVE = 0x7d8f5a, LEMON = 0xfde047, MARBLE = 0xf1f1ee;
 // The dining-room floor, drawn once onto a canvas: 64 px to a unit, 24 x 16 units.
-let floorMat = null;
-function marbleFloor() {
-  if (floorMat) return floorMat;
-  const U = 64, W = 24 * U, H = 16 * U;
+const floorMats = {};
+function marbleFloor(width) {
+  if (floorMats[width]) return floorMats[width];
+  const U = 64, W = width * U, H = 16 * U;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d');
@@ -117,8 +121,7 @@ function marbleFloor() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  floorMat = new THREE.MeshLambertMaterial({ map: tex });
-  return floorMat;
+  return (floorMats[width] = new THREE.MeshLambertMaterial({ map: tex }));
 }
 
 function potTree(k, g, x, z, s, fruit) {
@@ -131,22 +134,35 @@ function potTree(k, g, x, z, s, fruit) {
 
 export const TRATTORIA = {
   ...CANTINA,
-  id: 'trattoria', title: 'Trattoria', ownsDay: false, farm: false, bar: true,
+  id: 'trattoria', title: 'Trattoria', ownsDay: false, bar: true,
   store: S => (S.trattoria ||= { open: true }),
-  DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST,
-  long: true, boothName: 'long table', boothCap: 6, cloth: true, chairColors: [0x7f1d1d], courses: true, winePrice: 9,
+  DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
+  room: ROOM, fit: [39, 32], sideDoor: { z: [4.6, 7.4], label: 'HOTEL', go: 'hotel' },
+  cloth: true, chairColors: [0x7f1d1d], boothColors: [0x7f1d1d, 0x14532d], courses: true, winePrice: 9,
   decorNames: ['Lemon trees', 'Tricolore banners', 'Chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',
   buyCost: () => 30,
-  supplierNote: 'Fine Italian ingredients come from the city supplier',
+  supplierNote: 'Grow wheat and grapes at the farm: the Trucker brings them here as fresh ingredients',
   ceiling() {}, // a plain plaster ceiling
   // polished marble laid on the diagonal, framed by a dark green border
-  diningFloor(k, room) {
-    const m = k.box(room, 24, 0.3, 16, 0xe9e1cf, 0, -0.3, 2, { edges: false });
+  diningFloor(k, room, x0, x1) {
+    const m = k.box(room, x1 - x0, 0.3, 16, 0xe9e1cf, (x0 + x1) / 2, -0.3, 2, { edges: false });
     m.castShadow = false;
-    m.material = [m.material, m.material, marbleFloor(), m.material, m.material, m.material];
+    m.material = [m.material, m.material, marbleFloor(x1 - x0), m.material, m.material, m.material];
+  },
+  // the storeroom behind the kitchen wall, in the new left wing: flour sacks, grape crates, wine barrels
+  backRoom(k, room, x0, Z) {
+    k.box(room, 7.6, 1.3, 1.6, C.paper, x0 + 4, 0, Z);
+    k.box(room, 7.7, 0.12, 1.7, C.steel, x0 + 4, 1.3, Z);
+    for (let i = 0; i < 5; i++) k.cyl(room, 0.3, 0.34, 0.6, 0xe7d7b1, x0 + 1.2 + i * 0.7, 1.42, Z, 8);
+    for (let i = 0; i < 3; i++) {
+      k.box(room, 0.7, 0.4, 0.6, C.woodLight, x0 + 5.0 + i * 0.8, 1.42, Z);
+      for (const dx of [-0.15, 0.15]) k.ball(room, 0.14, 0x6b21a8, x0 + 5.0 + i * 0.8 + dx, 1.9, Z, { edges: false });
+    }
+    for (let i = 0; i < 3; i++) { const b = k.cyl(room, 0.5, 0.5, 1.1, 0x7c3a1d, x0 + 1.4 + i * 1.3, 0.5, -7.0, 12); b.rotation.z = Math.PI / 2; }
+    k.sign(room, 'DISPENSA', 2.2, 0.45, x0 + 4, 3.4, -9.95, { bg: '#4d6b2f', fg: '#fffdf7' });
   },
   stations(k, room, Z) {
     // wood-fired pizza oven
@@ -169,7 +185,8 @@ export const TRATTORIA = {
     k.box(room, 0.8, 0.22, 0.3, 0xe0a85a, 0.5, 1.5, Z + 0.25);
   },
   plants(k, room) {
-    potTree(k, room, -11.3, -5.2, 0.9);
+    potTree(k, room, ROOM[0] + 0.8, -5.2, 0.9);
+    potTree(k, room, ROOM[0] + 0.8, 8.9, 0.9);
     potTree(k, room, 11.4, -5.3, 0.9);
   },
   dish(k, g, d, roll) {
@@ -232,17 +249,17 @@ export const TRATTORIA = {
     return g;
   },
   decor(k, g, n) {
-    if (n >= 1) for (const x of [1.4, 4.4, 7.2]) potTree(k, g, x, 9.3, 0.85, LEMON);
+    if (n >= 1) for (const [x, z] of [[1.4, 9.3], [4.4, 9.3], [7.2, 9.3], [-12.2, 9.3], [-16.4, 9.3]]) potTree(k, g, x, z, 0.85, LEMON);
     if (n >= 2) {
       // green, white and red banners on the left wall
-      [-1.45, 8.8].forEach(z => {
-        [0x15803d, C.paper, C.redDark].forEach((c, i) => k.box(g, 0.06, 1.9, 0.3, c, -11.94, 2.3, z - 0.3 + i * 0.3, { edges: false }));
-        k.box(g, 0.08, 0.06, 1.0, C.wood, -11.92, 4.25, z, { edges: false });
+      [-5.0, 8.8].forEach(z => {
+        [0x15803d, C.paper, C.redDark].forEach((c, i) => k.box(g, 0.06, 1.9, 0.3, c, ROOM[0] + 0.06, 2.3, z - 0.3 + i * 0.3, { edges: false }));
+        k.box(g, 0.08, 0.06, 1.0, C.wood, ROOM[0] + 0.08, 4.25, z, { edges: false });
       });
     }
     if (n >= 3) {
       // brass chandeliers with candles over the tables
-      for (const [x, z] of [[-9.4, -2.6], [-5.4, -2.6], [-9.4, 2.4], [-5.4, 2.4], [3.4, -2.8], [3.4, 2.6]]) {
+      for (const [x, z] of [...BOOTHS, ...TABLES, ...LONGS]) {
         k.box(g, 0.03, 0.75, 0.03, C.ink, x, 3.85, z, { edges: false }); // hangs from the ceiling
         k.cyl(g, 0.55, 0.45, 0.08, C.gold, x, 3.8, z, 12);
         for (let i = 0; i < 6; i++) {

@@ -4,13 +4,16 @@ import { C, makeKit } from './kit.js';
 
 // ---------- crops ----------
 // seed = cost to plant one field, time = seconds to grow, yield = produce per harvest,
-// sell = market price per unit. Every crop counts as one fresh ingredient at the Cantina.
+// sell = market price per unit. Every crop counts as one fresh ingredient at its restaurant:
+// the Cantina's, or the Trattoria's for wheat and grapes (those unlock once the Trattoria opens).
 export const CROPS = {
   beans:    { name: 'Beans',    seed: 3,  time: 22, yield: 5, sell: 1.5, color: 0x6b8e23, fruit: 0x7cb342 },
   corn:     { name: 'Corn',     seed: 4,  time: 28, yield: 6, sell: 2.0, color: 0x3cb371, fruit: 0xf2c94c },
   tomatoes: { name: 'Tomatoes', seed: 5,  time: 34, yield: 6, sell: 2.8, color: 0x2a9459, fruit: 0xe5484d },
   peppers:  { name: 'Peppers',  seed: 6,  time: 40, yield: 6, sell: 3.5, color: 0x2a9459, fruit: 0xf97316 },
   avocados: { name: 'Avocados', seed: 10, time: 55, yield: 6, sell: 5.5, color: 0x3b7d3a, fruit: 0x365314 },
+  wheat:    { name: 'Wheat',    seed: 4,  time: 30, yield: 7, sell: 2.2, color: 0xc9a227, fruit: 0xf2c94c, for: 'trattoria' },
+  grapes:   { name: 'Grapes',   seed: 9,  time: 50, yield: 6, sell: 5.0, color: 0x3b7d3a, fruit: 0x6b21a8, for: 'trattoria' },
 };
 const CROP_KEYS = Object.keys(CROPS);
 const DRY_AFTER = 18;      // a watered field dries out after this many seconds; growth stops while dry
@@ -54,6 +57,19 @@ export function createFarm(game) {
   const plotCount = () => PLOT_SIZE[F.plots];
   const barnCap = () => BARN_SIZE[F.barnUp];
   const barnTotal = () => CROP_KEYS.reduce((a, c) => a + F.barn[c], 0);
+  // Which restaurant each crop feeds, and how much room each one has for fresh produce.
+  const forOf = c => CROPS[c].for || 'cantina';
+  const cropOn = c => forOf(c) !== 'trattoria' || !!S.trattoria?.open;
+  const DESTS = ['cantina', 'trattoria'], DEST_NAME = { cantina: 'Cantina', trattoria: 'Trattoria' };
+  const freshAt = d => (d === 'trattoria' ? S.trattoria?.fresh || 0 : S.fresh);
+  const roomAt = d => (d === 'trattoria' && !S.trattoria?.open ? 0 : FRESH_CAP - freshAt(d));
+  const destTotal = d => CROP_KEYS.reduce((a, c) => a + (forOf(c) === d ? F.barn[c] : 0), 0);
+  const haulable = d => Math.min(destTotal(d), Math.max(0, roomAt(d)));
+  const bestDest = () => (haulable('trattoria') > haulable('cantina') ? 'trattoria' : 'cantina');
+  function addFresh(d, n) {
+    if (d === 'trattoria') { if (S.trattoria) S.trattoria.fresh = Math.min(FRESH_CAP, (S.trattoria.fresh || 0) + n); }
+    else S.fresh = Math.min(FRESH_CAP, S.fresh + n);
+  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xcfe8f5);
@@ -181,6 +197,17 @@ export function createFarm(game) {
             k.cyl(g, 0.07, 0.09, 1.8, c.color, 0, 0, 0, 5);
             for (const s of [-1, 1]) { const l = k.box(g, 0.5, 0.05, 0.14, c.color, s * 0.25, 1.0, 0, { edges: false }); l.rotation.z = s * 0.5; }
             if (stage === 'ripe') k.cyl(g, 0.11, 0.11, 0.45, c.fruit, 0.14, 0.9, 0, 6);
+          } else if (f.crop === 'wheat') {
+            for (const [sx, sz] of [[-0.25, -0.2], [0.2, -0.25], [0, 0.2], [-0.3, 0.3], [0.3, 0.25]]) {
+              k.cyl(g, 0.03, 0.04, 1.2, c.color, sx, 0, sz, 4, { edges: false });
+              if (stage === 'ripe') k.cyl(g, 0.07, 0.05, 0.32, c.fruit, sx, 1.15, sz, 5, { edges: false });
+            }
+          } else if (f.crop === 'grapes') {
+            // a short trellis row of vines
+            k.cyl(g, 0.05, 0.05, 1.3, C.trunk, 0, 0, 0, 5);
+            k.box(g, 0.9, 0.05, 0.05, C.trunk, 0, 1.2, 0, { edges: false });
+            k.ball(g, 0.38, c.color, 0, 1.05, 0);
+            if (stage === 'ripe') for (const ax of [-0.3, 0.3]) { k.ball(g, 0.12, c.fruit, ax, 0.82, 0.2, { edges: false }); k.ball(g, 0.09, c.fruit, ax, 0.68, 0.2, { edges: false }); }
           } else if (f.crop === 'avocados') {
             k.cyl(g, 0.08, 0.1, 0.9, C.trunk, 0, 0, 0, 5);
             k.ball(g, 0.55, c.color, 0, 1.15, 0);
@@ -311,8 +338,12 @@ export function createFarm(game) {
   // The Foreman covers every field job, gives unplanned fields a crop, and drives loads with no Trucker.
   function foremanAI(a) {
     if (busy(a)) return;
-    for (const p of plots) if (plotOn(p) && !p.f.plan) p.f.plan = S.fresh < FRESH_CAP / 3 ? 'beans' : 'avocados'; // Cantina low: fast crops
-    if (!S.staff?.trucker && trip === 0 && barnTotal() >= 10 && S.fresh <= FRESH_CAP - 10) { startHaul(); return; }
+    for (const p of plots) if (plotOn(p) && !p.f.plan) {
+      // every third field feeds the Trattoria once it's open; a restaurant running low gets fast crops
+      if (S.trattoria?.open && p.i % 3 === 2) p.f.plan = freshAt('trattoria') < FRESH_CAP / 3 ? 'wheat' : 'grapes';
+      else p.f.plan = S.fresh < FRESH_CAP / 3 ? 'beans' : 'avocados';
+    }
+    if (!S.staff?.trucker && trip === 0 && haulable(bestDest()) >= 10) { startHaul(); return; }
     handAI(a);
   }
   // The Market vendor sells what the Cantina can't take.
@@ -323,9 +354,9 @@ export function createFarm(game) {
     vendT = VENDOR_EVERY;
     // the Cantina gets first pick: keep back what it has room for (two loads if hauling is automatic, one if you drive)
     const auto = S.staff?.trucker || crew.foreman;
-    const keep = Math.min(Math.max(0, FRESH_CAP - S.fresh), auto ? TRUCK_LOAD * 2 : TRUCK_LOAD);
-    if (barnTotal() <= keep) return;
-    const c = CROP_KEYS.filter(k => F.barn[k]).sort((x, y) => CROPS[y].sell - CROPS[x].sell)[0]; // dearest first
+    const keep = d => Math.min(Math.max(0, roomAt(d)), auto ? TRUCK_LOAD * 2 : TRUCK_LOAD);
+    const c = CROP_KEYS.filter(k => F.barn[k] && destTotal(forOf(k)) > keep(forOf(k))).sort((x, y) => CROPS[y].sell - CROPS[x].sell)[0]; // dearest first
+    if (!c) return;
     F.barn[c]--;
     vendBag += CROPS[c].sell;
     if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `+${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
@@ -334,19 +365,21 @@ export function createFarm(game) {
 
   // ---------- hauling and selling ----------
   // Take produce out of the barn, biggest piles first.
-  function takeFromBarn(n) {
+  function takeFromBarn(n, d) {
     let got = 0;
-    while (got < n && barnTotal() > 0) {
-      const c = CROP_KEYS.reduce((a, b) => (F.barn[b] > F.barn[a] ? b : a));
+    const mine = CROP_KEYS.filter(c => forOf(c) === d);
+    while (got < n && destTotal(d) > 0) {
+      const c = mine.reduce((a, b) => (F.barn[b] > F.barn[a] ? b : a));
       F.barn[c]--; got++;
     }
     return got;
   }
-  function startHaul() {
-    const room = FRESH_CAP - S.fresh;
-    if (trip > 0 || room <= 0 || !barnTotal()) return false;
-    const n = takeFromBarn(Math.min(TRUCK_LOAD, room));
+  function startHaul(d = bestDest()) {
+    const room = roomAt(d);
+    if (trip > 0 || room <= 0 || !destTotal(d)) return false;
+    const n = takeFromBarn(Math.min(TRUCK_LOAD, room), d);
     truck.userData.load = n;
+    truck.userData.dest = d;
     crates.clear();
     for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.box(crates, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
     trip = TRIP;
@@ -420,7 +453,7 @@ export function createFarm(game) {
     const plan = sel?.f.plan;
     $('fseltitle').textContent = sel ? `Field ${sel.i + 1}${sel.f.crop ? ` · growing ${CROPS[sel.f.crop].name.toLowerCase()}` : ' · empty'}` : 'Pick a field';
     $('fseeds').innerHTML = !sel ? '<div class="sub">Click a field to choose what it grows. Each field keeps its crop and gets replanted with it after every harvest.</div>'
-      : CROP_KEYS.map(id => {
+      : CROP_KEYS.filter(cropOn).map(id => {
       const c = CROPS[id];
       return `<button class="seed ${plan === id ? 'on' : ''}" data-seed="${id}" aria-pressed="${plan === id}">
         <i style="background:#${c.fruit.toString(16).padStart(6, '0')}"></i><b>${c.name}</b>
@@ -436,13 +469,13 @@ export function createFarm(game) {
       <div class="meter"><div style="width:${(barnTotal() / barnCap()) * 100}%"></div></div>
       ${CROP_KEYS.filter(c => F.barn[c]).map(c => `<div class="srow"><div class="grow"><b>${CROPS[c].name}</b> <span class="cnt">&times;${F.barn[c]}</span>
         <div class="sub">Market pays ${money(F.barn[c] * CROPS[c].sell)}</div></div><button class="hire" data-sell="${c}">Sell</button></div>`).join('')}
-      <div class="srow"><div class="grow"><b>At the Cantina</b> <span class="cnt">${S.fresh} / ${FRESH_CAP} fresh</span>
-        <div class="sub">Dishes cooked with farm produce sell for ${FRESH_BONUS * 100}% more</div></div>
+      ${DESTS.filter(d => d === 'cantina' || S.trattoria?.open).map(d => `<div class="srow"><div class="grow"><b>At the ${DEST_NAME[d]}</b> <span class="cnt">${freshAt(d)} / ${FRESH_CAP} fresh</span>
+        <div class="sub">${d === 'trattoria' ? 'Wheat and grapes. ' : ''}Dishes cooked with farm produce sell for ${FRESH_BONUS * 100}% more</div></div>
         ${S.staff?.trucker ? `<span class="hired">${trip ? 'Truck out' : 'Trucker hauls'}</span>`
-          : `<button class="hire" id="fhaul" ${trip || !barnTotal() || S.fresh >= FRESH_CAP ? 'disabled' : ''}>${trip ? `Back in ${Math.ceil(trip)}s` : 'Drive a load'}</button>`}</div>
-      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has produce and the Cantina has room.' : 'Hire the Trucker at the Cantina or City Hall to haul loads automatically.'}</div>`;
+          : `<button class="hire" data-haul="${d}" ${trip || !destTotal(d) || roomAt(d) <= 0 ? 'disabled' : ''}>${trip ? `Back in ${Math.ceil(trip)}s` : 'Drive a load'}</button>`}</div>`).join('')}
+      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has produce and a restaurant has room.' : 'Hire the Trucker at the Cantina or City Hall to haul loads automatically.'}</div>`;
     $('fbarn').querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b.dataset.sell));
-    if ($('fhaul')) $('fhaul').onclick = () => { if (startHaul()) toast('You drove a load to the Cantina'); };
+    $('fbarn').querySelectorAll('[data-haul]').forEach(b => b.onclick = () => { if (startHaul(b.dataset.haul)) toast(`You drove a load to the ${DEST_NAME[b.dataset.haul]}`); });
 
     $('fstaff').innerHTML = FARM_STAFF.map(s => {
       const n = F.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
@@ -536,14 +569,14 @@ export function createFarm(game) {
       truck.position.set(TRUCK_HOME.x + out * 9, 0, TRUCK_HOME.z);
       truck.rotation.y = trip > half ? 0 : Math.PI;
       if (trip <= half && truck.userData.load) {
-        S.fresh = Math.min(FRESH_CAP, S.fresh + truck.userData.load);
+        addFresh(truck.userData.dest, truck.userData.load);
         stats.hauled += truck.userData.load;
         truck.userData.load = 0; crates.clear();
       }
       if (trip <= 0) { trip = 0; truck.position.copy(TRUCK_HOME); truck.rotation.y = 0; renderPanel(); }
-    } else if (S.staff?.trucker && barnTotal() >= 5 && S.fresh <= FRESH_CAP - 5) startHaul();
+    } else if (S.staff?.trucker && haulable(bestDest()) >= 5) startHaul();
     truckTag.visible = trip > 0 && active;
-    if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? 'To the Cantina' : 'Coming back'}</div>`;
+    if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? `To the ${DEST_NAME[truck.userData.dest || 'cantina']}` : 'Coming back'}</div>`;
 
     for (const h of hands) handAI(h);
     if (dt > 0 && crew.foreman) foremanAI(crew.foreman);

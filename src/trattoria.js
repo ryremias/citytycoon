@@ -5,18 +5,21 @@ import { CANTINA } from './restaurant.js';
 // The Trattoria: the hotel's Italian restaurant with a cocktail bar. It plays like the Cantina
 // (same room, same jobs) and follows the city's day, which the Cantina keeps.
 
+// Guests order a starter first, then their main course.
 const DISHES = {
+  bruschetta: { name: 'Bruschetta', price: 8,  time: 3, station: 'cold',  w: 2, course: 'starter' },
+  arancini:   { name: 'Arancini',   price: 9,  time: 4, station: 'cold',  w: 2, course: 'starter', cost: 400, blurb: 'Starter: fried risotto balls' },
+  calamari:   { name: 'Calamari',   price: 11, time: 4, station: 'grill', w: 2, course: 'starter', cost: 500, blurb: 'Starter, off the grill' },
   margherita: { name: 'Margherita', price: 14, time: 6, station: 'pizza', w: 3 },
   spaghetti:  { name: 'Spaghetti',  price: 12, time: 5, station: 'pasta', w: 3 },
-  bruschetta: { name: 'Bruschetta', price: 8,  time: 3, station: 'cold',  w: 2 },
   lasagna:    { name: 'Lasagna',    price: 20, time: 8, station: 'pizza', w: 2,   cost: 600,  blurb: 'Baked in the wood oven' },
   risotto:    { name: 'Risotto',    price: 22, time: 9, station: 'pasta', w: 1.8, cost: 800,  blurb: 'Slow-stirred on the pasta range' },
   ossobuco:   { name: 'Ossobuco',   price: 32, time: 10, station: 'grill', w: 1.4, cost: 1200, blurb: 'Big ticket, braised on the grill' },
 };
 const ADDONS = {
   espresso: { name: 'Espresso',   price: 4, cost: 300, chance: 0.5,  blurb: 'Added to bills after the meal' },
-  tiramisu: { name: 'Tiramisu',   price: 7, cost: 450, chance: 0.35, blurb: 'Dessert add-on' },
-  wine:     { name: 'House wine', price: 9, cost: 700, chance: 0.3,  blurb: 'A glass of red with dinner' },
+  tiramisu: { name: 'Tiramisu',   price: 7, cost: 450, chance: 0.35, blurb: 'Dessert, added to the bill' },
+  cannoli:  { name: 'Cannoli',    price: 6, cost: 350, chance: 0.3,  blurb: 'Dessert, added to the bill' },
 };
 // Hotel guests come down to eat, so there are more of them here than at the Cantina.
 const GUESTS = {
@@ -26,11 +29,14 @@ const GUESTS = {
   senior:   { name: 'Seniors',     sizes: [2],    w: 2.5, drain: 0.55, tip: 1.2,  eat: 1.7 },
   critic:   { name: 'Food critic', sizes: [1],    w: 0.6, drain: 1.4,  tip: 1,    eat: 1 },
   tourist:  { name: 'Hotel guest', sizes: [1, 2], w: 7,   drain: 1,    tip: 1.4,  eat: 1 },
+  party:    { name: 'Party',       sizes: [5, 6], w: 2,   drain: 0.9,  tip: 1.3,  eat: 1.3, needs: 'booth' },
 };
-const RECIPE_ORDER = ['espresso', 'tiramisu', 'wine', 'lasagna', 'risotto', 'ossobuco'];
+const RECIPE_ORDER = ['espresso', 'cannoli', 'tiramisu', 'arancini', 'calamari', 'lasagna', 'risotto', 'ossobuco'];
 
 const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
 const ICON = {
+  arancini: svg('<circle cx="8" cy="13" r="4.2" fill="#e08a1e" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="16" cy="13" r="4.2" fill="#e08a1e" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="12" cy="8" r="4.2" fill="#f4a52a" stroke="#2f3b4a" stroke-width="1.5"/>'),
+  calamari: svg('<ellipse cx="12" cy="15" rx="9" ry="4.5" fill="#fffdf7" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="8.5" cy="13" r="2.4" fill="none" stroke="#e9c27a" stroke-width="2"/><circle cx="13" cy="12" r="2.4" fill="none" stroke="#e9c27a" stroke-width="2"/><circle cx="15.5" cy="15.5" r="2.2" fill="none" stroke="#e9c27a" stroke-width="2"/><path d="M17.5 10.5l2-1.5" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>'),
   margherita: svg('<circle cx="12" cy="12" r="9" fill="#f6c768" stroke="#2f3b4a" stroke-width="1.6"/><circle cx="12" cy="12" r="6.8" fill="#e5484d"/><circle cx="9.5" cy="10" r="1.6" fill="#fffdf7"/><circle cx="14.6" cy="13.5" r="1.6" fill="#fffdf7"/><path d="M13 8.6l2 1.2M9 14.6l1.8-.8" stroke="#3cb371" stroke-width="1.8" stroke-linecap="round"/>'),
   spaghetti: svg('<ellipse cx="12" cy="15" rx="9" ry="4.5" fill="#fffdf7" stroke="#2f3b4a" stroke-width="1.5"/><path d="M6.5 14.5c1.5-4 3-4 4.5 0s3 4 4.5 0 2-3 2.5-1" fill="none" stroke="#f2c94c" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="11.5" r="2.4" fill="#e5484d" stroke="#2f3b4a" stroke-width="1"/>'),
   bruschetta: svg('<rect x="3" y="9" width="18" height="7" rx="3" fill="#e0a85a" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="8" cy="11.6" r="1.5" fill="#e5484d"/><circle cx="12" cy="12.6" r="1.5" fill="#e5484d"/><circle cx="16" cy="11.6" r="1.5" fill="#e5484d"/><path d="M10 10.5l1.4.6M14.5 10.6l1.4-.4" stroke="#3cb371" stroke-width="1.4" stroke-linecap="round"/>'),
@@ -50,19 +56,23 @@ const STATIONS = [
 // The ids match the Cantina's, so every job works the same way; the bread station and the
 // violinist stand in for the salsa bar and the mariachis.
 const STAFF = [
-  { id: 'server', name: 'Waiter', role: 'Takes orders, carries plates out in pairs, collects cash', cost: [300, 600, 1000], wage: 25, kind: 'job', shirt: C.ink },
+  { id: 'server', name: 'Waiter', role: 'Takes orders, carries plates out in pairs, brings wine from the bar, collects cash', cost: [300, 600, 1000], wage: 25, kind: 'job', shirt: C.ink },
   { id: 'host', name: 'Maître d\'', role: 'Seats waiting guests at a table that fits', cost: [250], wage: 20, kind: 'job', shirt: 0x1e3a5f },
   { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [400, 800], wage: 30, kind: 'job', shirt: C.paper },
   { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [500], wage: 25, kind: 'support', after: 'cook', shirt: C.green },
   { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [300, 600], wage: 20, kind: 'job', shirt: 0x64748b },
   { id: 'bartender', name: 'Bartender', role: 'Mixes cocktails for everyone at the bar, a little faster than you', cost: [1200], wage: 35, kind: 'job', shirt: 0x7c2d12 },
   { id: 'salsa', name: 'Bread station', role: 'Support: warm focaccia and olive oil at every table make all sales 5% bigger, drinks included. Not needed for the manager', cost: [3500], wage: 50, kind: 'support', shirt: C.orange },
-  { id: 'mariachi', name: 'Violinist', role: 'Support: guests stay patient 30% longer', cost: [700], wage: 30, kind: 'support', shirt: C.ink },
-  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, mixes drinks, cooks, buses, washes and reorders ingredients', cost: [3000], wage: 90, kind: 'boss', shirt: 0x14532d },
+  { id: 'mariachi', name: 'String trio', role: 'Support: plays in the middle of the room, so guests stay patient 30% longer', cost: [1200], wage: 45, kind: 'support', shirt: C.ink },
+  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, pours wine, mixes drinks, cooks, buses, washes and reorders ingredients', cost: [3000], wage: 90, kind: 'boss', shirt: 0x14532d },
 ];
 
-const BOOTHS = [[5.0, -2.4], [5.0, 2.9]];
-const BOOTH_COST = [400, 700];
+// Four 2-seat tables on the left, two long tables for six on the right, the string trio in between.
+const TABLES = [[-9.4, -2.6], [-5.4, -2.6], [-9.4, 2.4], [-5.4, 2.4]];
+const TABLE_COST = [0, 0, 0, 300];
+const BOOTHS = [[3.4, -2.8], [3.4, 2.6]];
+const BOOTH_COST = [500, 900];
+const STAGE = { x: -1.2, z: -0.1 };
 
 const STOOLS = [4, 6, 8];
 const EXTRA_UPGRADES = [
@@ -71,6 +81,46 @@ const EXTRA_UPGRADES = [
 ];
 
 const OLIVE = 0x7d8f5a, LEMON = 0xfde047, MARBLE = 0xf1f1ee;
+// The dining-room floor, drawn once onto a canvas: 64 px to a unit, 24 x 16 units.
+let floorMat = null;
+function marbleFloor() {
+  if (floorMat) return floorMat;
+  const U = 64, W = 24 * U, H = 16 * U;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#1f3d2b'; x.fillRect(0, 0, W, H);
+  const b = 0.55 * U;
+  x.save();
+  x.beginPath(); x.rect(b, b, W - 2 * b, H - 2 * b); x.clip();
+  x.translate(W / 2, H / 2); x.rotate(Math.PI / 4);
+  const sq = 1.5 * U, n = Math.ceil(Math.hypot(W, H) / sq / 2) + 1;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    x.fillStyle = (i + j) % 2 ? '#e2dccd' : '#f4efe3';
+    x.fillRect(i * sq, j * sq, sq, sq);
+    x.strokeStyle = 'rgba(160,145,120,.55)'; x.lineWidth = 2;
+    x.strokeRect(i * sq, j * sq, sq, sq);
+  }
+  // faint veins
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  x.strokeStyle = 'rgba(150,140,125,.22)'; x.lineWidth = 1.5;
+  for (let v = 0; v < 160; v++) {
+    const px = (rnd() - 0.5) * 2 * n * sq, py = (rnd() - 0.5) * 2 * n * sq;
+    x.beginPath(); x.moveTo(px, py);
+    x.bezierCurveTo(px + rnd() * 50, py + rnd() * 30, px + rnd() * 70, py - rnd() * 30, px + 60 + rnd() * 50, py + (rnd() - 0.5) * 40);
+    x.stroke();
+  }
+  x.restore();
+  x.strokeStyle = '#c9a227'; x.lineWidth = 4;
+  x.strokeRect(b - 6, b - 6, W - 2 * b + 12, H - 2 * b + 12);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  floorMat = new THREE.MeshLambertMaterial({ map: tex });
+  return floorMat;
+}
+
 function potTree(k, g, x, z, s, fruit) {
   k.cyl(g, 0.38 * s, 0.3 * s, 0.5 * s, C.terracotta, x, 0, z, 8);
   k.cyl(g, 0.07 * s, 0.09 * s, 0.9 * s, C.trunk, x, 0.5 * s, z, 6);
@@ -83,21 +133,20 @@ export const TRATTORIA = {
   ...CANTINA,
   id: 'trattoria', title: 'Trattoria', ownsDay: false, farm: false, bar: true,
   store: S => (S.trattoria ||= { open: true }),
-  DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST,
+  DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST,
+  long: true, boothName: 'long table', boothCap: 6, cloth: true, chairColors: [0x7f1d1d], courses: true, winePrice: 9,
   decorNames: ['Lemon trees', 'Tricolore banners', 'Chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',
   buyCost: () => 30,
   supplierNote: 'Fine Italian ingredients come from the city supplier',
-  // a pergola of beams and vines over the dining room
-  ceiling(k, room) {
-    for (let x = -10.4; x <= 10.5; x += 3.5) k.box(room, 0.18, 0.18, 15.4, C.wood, x, 4.6, 2.2);
-    for (const z of [-3.2, 2.2, 7.4]) k.box(room, 23.4, 0.14, 0.14, C.woodLight, 0, 4.78, z);
-    for (let i = 0; i < 40; i++) {
-      const x = -10.4 + (i % 7) * 3.5, z = -4.5 + ((i * 37) % 140) / 10;
-      k.ball(room, 0.22 + (i % 3) * 0.06, i % 2 ? C.leaf : C.leafDark, x + ((i * 13) % 5 - 2) * 0.12, 4.62, z, { edges: false });
-    }
+  ceiling() {}, // a plain plaster ceiling
+  // polished marble laid on the diagonal, framed by a dark green border
+  diningFloor(k, room) {
+    const m = k.box(room, 24, 0.3, 16, 0xe9e1cf, 0, -0.3, 2, { edges: false });
+    m.castShadow = false;
+    m.material = [m.material, m.material, marbleFloor(), m.material, m.material, m.material];
   },
   stations(k, room, Z) {
     // wood-fired pizza oven
@@ -124,7 +173,12 @@ export const TRATTORIA = {
     potTree(k, room, 11.4, -5.3, 0.9);
   },
   dish(k, g, d, roll) {
-    if (d === 'margherita') {
+    if (d === 'arancini') {
+      for (const [x, z] of [[-0.12, -0.08], [0.12, -0.08], [0, 0.12]]) k.ball(g, 0.12, 0xe08a1e, x, 0.13, z, { edges: false });
+    } else if (d === 'calamari') {
+      for (const [x, z] of [[-0.12, 0], [0.1, -0.1], [0.08, 0.14]]) { const r = k.cyl(g, 0.1, 0.1, 0.05, 0xe9c27a, x, 0.04, z, 8, { edges: false }); r.rotation.x = 0.3; }
+      k.ball(g, 0.06, 0xfde047, 0.22, 0.08, 0.05, { edges: false });
+    } else if (d === 'margherita') {
       k.cyl(g, 0.34, 0.34, 0.06, 0xf6c768, 0, 0.04, 0, 14, { edges: false });
       k.cyl(g, 0.28, 0.28, 0.02, C.red, 0, 0.1, 0, 14, { edges: false });
       for (const [x, z] of [[-0.1, -0.08], [0.12, 0.06], [-0.02, 0.15]]) k.ball(g, 0.06, C.paper, x, 0.13, z, { edges: false });
@@ -158,15 +212,23 @@ export const TRATTORIA = {
     const p = person(def.shirt, { apron: true }); p.position.set(-0.85, 0, 0); p.rotation.y = Math.PI / 2; g.add(p);
     return { group: g, p };
   },
-  // a violinist on a little round stage by the windows
+  // a string trio on a round stage in the middle of the room
   music(k, person, def) {
     const g = new THREE.Group();
-    k.cyl(g, 0.8, 0.85, 0.25, C.wood, 0, 0, 0, 14);
-    const m = person(def.shirt, { tie: true, hair: 0x5a3b22 });
-    m.position.set(0, 0.25, 0); g.add(m);
-    const v = k.box(m, 0.18, 0.5, 0.12, 0x9a3412, 0.3, 1.55, 0.25); v.rotation.z = -0.9;
-    const bow = k.box(m, 0.03, 0.7, 0.03, C.paper, 0.05, 1.55, 0.4, { edges: false }); bow.rotation.z = 1.1;
-    g.position.set(-10.9, 0, 5.0); g.rotation.y = 0.9;
+    k.cyl(g, 1.15, 1.2, 0.25, 0x5a3b22, 0, 0, 0, 16);
+    k.cyl(g, 1.17, 1.17, 0.03, C.gold, 0, 0.25, 0, 16, { edges: false });
+    [[-0.55, -0.25, 0x1e293b], [0.55, -0.25, C.ink], [0, 0.45, 0x3b0764]].forEach(([x, z, shirt], i) => {
+      const m = person(shirt, { tie: true, hair: [0x5a3b22, C.ink, 0xc9a05a][i] });
+      m.position.set(x, 0.28, z); m.rotation.y = Math.atan2(-x, -z) + Math.PI; g.add(m);
+      if (i < 2) {
+        const v = k.box(m, 0.18, 0.5, 0.12, 0x9a3412, 0.3, 1.55, 0.25); v.rotation.z = -0.9;
+        const bow = k.box(m, 0.03, 0.7, 0.03, C.paper, 0.05, 1.55, 0.4, { edges: false }); bow.rotation.z = 1.1;
+      } else {
+        k.box(m, 0.45, 1.2, 0.25, 0x7c2d12, 0, 0.05, 0.45); // the cello
+        const bow = k.box(m, 0.7, 0.03, 0.03, C.paper, 0, 0.8, 0.62, { edges: false }); bow.rotation.z = 0.2;
+      }
+    });
+    g.position.set(STAGE.x, 0, STAGE.z);
     return g;
   },
   decor(k, g, n) {
@@ -180,8 +242,8 @@ export const TRATTORIA = {
     }
     if (n >= 3) {
       // brass chandeliers with candles over the tables
-      for (const [x, z] of [[-9.4, -0.1], [-4.8, -0.1], [-0.2, -0.1], [5.0, 0.25]]) {
-        k.box(g, 0.03, 0.75, 0.03, C.ink, x, 3.85, z, { edges: false });
+      for (const [x, z] of [[-9.4, -2.6], [-5.4, -2.6], [-9.4, 2.4], [-5.4, 2.4], [3.4, -2.8], [3.4, 2.6]]) {
+        k.box(g, 0.03, 0.75, 0.03, C.ink, x, 3.85, z, { edges: false }); // hangs from the ceiling
         k.cyl(g, 0.55, 0.45, 0.08, C.gold, x, 3.8, z, 12);
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;

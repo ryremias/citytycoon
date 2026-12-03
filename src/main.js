@@ -6,6 +6,7 @@ import { VENUES, ROADS, coastV, harborWeight } from './venues.js';
 import { BUILDERS, buildHouse } from './buildings.js';
 import { INTERIORS } from './interiors.js';
 import { createRestaurant } from './restaurant.js';
+import { createCityHall } from './cityhall.js';
 import { chooseSlot } from './home.js';
 import { saveSlot, flush } from './saves.js';
 
@@ -19,7 +20,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -612,8 +613,8 @@ function flash(msg) {
 // ---------- locked venue card ----------
 const panel = document.getElementById('panel');
 const zoomFor = v => THREE.MathUtils.clamp(20 / Math.max(...v.pad), 0.45, 1.5);
-const goalMet = v => (v.req.meals ? state.meals >= v.req.meals : false);
-const goalText = v => (v.req.meals ? `${Math.min(state.meals, v.req.meals)} / ${v.req.meals}` : 'Not yet');
+const goalMet = v => (v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
+const goalText = v => (v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
 const canUnlock = v => !v.unlocked && v.id !== 'busstation' && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v);
 
 function openPanel(v) {
@@ -700,9 +701,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // ---------- entering and leaving venues ----------
 const iris = document.getElementById('iris');
 const interiorCache = {};
-let saved = null, rotAngle = 0;
+let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
   state.busy = true;
@@ -734,8 +735,18 @@ async function enterVenue(v) {
   } else {
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
-    note.textContent = INTERIORS[v.id].note;
-    note.hidden = false;
+    if (v.id === 'cityhall') {
+      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant });
+      hall.render();
+      show('hallui', true);
+      note.hidden = true;
+      const side = innerWidth > 720 ? 318 : 0;
+      zoom = Math.min(3.3, ((innerWidth - side - 20) * VIEW) / (24 * innerHeight));
+      if (side) target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom);
+    } else {
+      note.textContent = INTERIORS[v.id].note;
+      note.hidden = false;
+    }
   }
   controls.target.copy(target);
   camera.position.copy(target).add(camOffset);
@@ -757,7 +768,7 @@ async function leaveVenue() {
   iris.classList.add('on');
   await sleep(450);
   if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-  show('restui', false);
+  show('restui', false); show('hallui', false);
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
@@ -841,6 +852,7 @@ function animate() {
     const s = activeScene.userData;
     (s.flags || []).forEach(f => { f.rotation.x = Math.sin(simTime * 3 + f.userData.phase) * 0.3; });
     if (s.spin) s.spin.rotation.y += dt * 0.8;
+    if (hall && state.mode === 'venue' && activeScene === interiorCache.cityhall) hall.update(dt);
   }
 
   // a managed restaurant keeps running while you are somewhere else

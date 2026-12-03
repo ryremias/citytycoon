@@ -18,7 +18,7 @@ export const VENUES = [
     connects: 'The Trucker hauls produce to the Cantina.' },
   { id: 'hotel', name: 'Hotel', level: 3, at: [24, 9], pad: [11, 11], rot: 225, color: '#2f80ed',
     adds: 'Check in guests, clean rooms and run room service. Opens together with the Bus Station.',
-    req: { money: 5000, rep: 3, goal: 'Serve 500 meals and hire a manager' },
+    req: { money: 5000, rep: 3, goal: 'Serve 500 meals and hire a manager', meals: 500, manager: true },
     connects: 'Out-of-town visitors arrive by bus and stay here. Guests eat at the Cantina.' },
   { id: 'busstation', name: 'Bus Station', level: 3, at: [41, 9], pad: [14, 11], rot: 225, color: '#0ea5a4',
     adds: 'Intercity buses bring visitors from out of town. Sell tickets and keep the buses on schedule.',

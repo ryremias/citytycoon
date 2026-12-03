@@ -1,0 +1,130 @@
+// City Hall: the city's control center. Buy permits, hire from the job board,
+// check city reputation and fund city-wide projects.
+import { VENUES } from './venues.js';
+
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const ORDINAL = ['1st', '2nd', '3rd'];
+
+// City projects. Timed ones count down at the end of each Cantina day.
+export const PROJECTS = [
+  { id: 'adDays', name: 'Advertising campaign', cost: 400, days: 3, blurb: '25% more guests at every venue for 3 days' },
+  { id: 'festival', name: 'Holiday festival', cost: 900, days: 1, blurb: 'Next day: 50% more guests and 20% bigger tips' },
+  { id: 'taxBreak', name: 'Small-business tax break', cost: 2500, blurb: 'Staff wages cost 15% less, for good' },
+];
+
+export function createCityHall(game, api) {
+  const S = game.state;
+  S.city ||= {};
+  const $ = id => document.getElementById(id);
+  let tab = 'permits';
+  let note = '', noteT = 0;
+  const say = msg => { note = msg; noteT = 3; render(); };
+
+  function stars(r) {
+    const full = Math.round(r * 2) / 2;
+    let h = '';
+    for (let i = 1; i <= 5; i++) h += `<i class="${full >= i ? 'on' : full >= i - 0.5 ? 'half' : ''}"></i>`;
+    return `<span class="stars" aria-label="${r.toFixed(1)} of 5 stars">${h}</span>`;
+  }
+
+  function permits() {
+    const open = VENUES.filter(v => v.level && v.unlocked);
+    const locked = VENUES.filter(v => v.level && !v.unlocked).sort((a, b) => a.level - b.level);
+    const next = locked.slice(0, 4);
+    const row = v => {
+      const r = v.req;
+      const checks = [
+        [S.cash >= r.money, money(r.money)],
+        [S.rep >= r.rep, `${r.rep.toFixed(1)}★`],
+        [api.goalMet(v), r.goal],
+      ];
+      const btn = v.id === 'busstation' ? '<span class="lockd">With the Hotel</span>'
+        : `<button class="hire" data-permit="${v.id}" ${api.canUnlock(v) ? '' : 'disabled'}>Buy</button>`;
+      return `<div class="srow"><div class="grow"><b>${v.name}</b> <span class="cnt">Lv ${v.level}</span>
+        <div class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : ''}">${t}</span>`).join('')}</div>
+        ${r.meals || r.manager ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
+    };
+    return `<section class="rcard frost"><h4>Next permits</h4>${next.map(row).join('') || '<div class="sub">Every permit is bought.</div>'}
+      ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>
+      <section class="rcard frost"><h4>Open venues</h4>
+      ${['Cantina', ...open.filter(v => v.id !== 'restaurant').map(v => v.name)].map((n, i) =>
+        `<div class="srow"><div class="grow"><b>${n}</b><div class="sub">${i === 0 ? (S.staff?.manager ? 'Managed: runs on its own' : 'You run it') : 'Gameplay comes in a later update'}</div></div><span class="hired">Open</span></div>`).join('')}
+      </section>`;
+  }
+
+  function jobs() {
+    const r = api.restaurant();
+    const list = r.jobs();
+    const wages = list.reduce((a, s) => a + s.wage * s.n, 0) * (S.city.taxBreak ? 0.85 : 1);
+    return `<section class="rcard frost"><h4>Job board &middot; Cantina</h4>
+      <div class="rsub" style="margin:0 0 4px">Team wages ${money(wages)}/day${S.city.taxBreak ? ' (tax break applied)' : ''}</div>
+      ${list.map(s => {
+        const max = s.cost.length;
+        const btn = s.n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>`
+          : s.lock ? `<span class="lockd">${s.lock}</span>`
+          : `<button class="hire" data-hire="${s.id}" ${S.cash < s.price ? 'disabled' : ''}>${s.n && max > 1 ? `${ORDINAL[s.n]} &middot; ` : ''}${money(s.price)}</button>`;
+        return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && s.n ? ` <span class="cnt">&times;${s.n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day</div></div>${btn}</div>`;
+      }).join('')}</section>
+      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the Farm, Hotel and the rest show up here once those venues are playable.</div></section>`;
+  }
+
+  function projects() {
+    return `<section class="rcard frost"><h4>City projects</h4>
+      ${PROJECTS.map(p => {
+        const v = S.city[p.id] || 0;
+        const active = p.days ? v > 0 : !!v;
+        const status = p.days ? (active ? `${v} day${v > 1 ? 's' : ''} left` : '') : (active ? 'In effect' : '');
+        const btn = !p.days && active ? '<span class="hired">Passed</span>'
+          : `<button class="hire" data-proj="${p.id}" ${S.cash < p.cost ? 'disabled' : ''}>${active ? 'Extend' : 'Fund'} &middot; ${money(p.cost)}</button>`;
+        return `<div class="srow"><div class="grow"><b>${p.name}</b>${status ? ` <span class="cnt">${status}</span>` : ''}<div class="sub">${p.blurb}</div></div>${btn}</div>`;
+      }).join('')}
+      <div class="rsub">Timed projects count down at the end of each Cantina day.</div></section>`;
+  }
+
+  function render() {
+    const open = VENUES.filter(v => v.level && v.unlocked).length;
+    const total = VENUES.filter(v => v.level).length;
+    const head = `<section class="rcard frost hallhead">
+        <div class="rtop"><b>City Hall</b><span>Day ${S.day || 1}</span></div>
+        <div class="repline">${stars(S.rep)}<b>${S.rep.toFixed(1)}</b><span class="rsub" style="margin:0">city reputation</span></div>
+        <div class="rsub">Built from how happy guests are at your venues. Raise it with fast, friendly service; it unlocks permits and brings more visitors.</div>
+        <div class="rsub">${open} of ${total} venues open${S.city.adDays > 0 ? ' &middot; ads running' : ''}${S.city.festival > 0 ? ' &middot; festival tomorrow' : ''}</div>
+        ${note ? `<div class="hallnote">${note}</div>` : ''}
+      </section>
+      <div class="tabs" role="tablist">
+        ${[['permits', 'Permits'], ['jobs', 'Job board'], ['projects', 'Projects']].map(([id, n]) =>
+          `<button role="tab" data-tab="${id}" aria-selected="${tab === id}">${n}</button>`).join('')}
+      </div>`;
+    const body = tab === 'permits' ? permits() : tab === 'jobs' ? jobs() : projects();
+    const el = $('hall');
+    el.innerHTML = head + body;
+    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+    el.querySelectorAll('[data-permit]').forEach(b => b.onclick = () => {
+      const v = VENUES.find(x => x.id === b.dataset.permit);
+      if (!api.canUnlock(v)) return;
+      api.unlockVenue(v);
+      say(`${v.name} permit bought!`);
+    });
+    el.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => {
+      const msg = api.restaurant().hire(b.dataset.hire);
+      if (msg) say(msg);
+    });
+    el.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => {
+      const p = PROJECTS.find(x => x.id === b.dataset.proj);
+      if (S.cash < p.cost) return;
+      S.cash -= p.cost;
+      S.city[p.id] = p.days ? (S.city[p.id] || 0) + p.days : 1;
+      game.save(); game.refresh();
+      say(`${p.name} funded`);
+    });
+    lastCash = S.cash;
+  }
+  let lastCash = null, t = 0;
+  // re-render when money moves (a managed Cantina keeps earning while you're here)
+  function update(dt) {
+    t -= dt;
+    if (noteT > 0) { noteT -= dt; if (noteT <= 0) { note = ''; render(); } }
+    if (t <= 0) { t = 0.5; if (S.cash !== lastCash) render(); }
+  }
+  return { render, update };
+}

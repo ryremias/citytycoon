@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -168,6 +168,19 @@
   #rauto .step button { width: 24px; height: 24px; border-radius: 50%; background: var(--jade-soft); color: var(--jade-dark); font-weight: 700; }
   #rauto .step b { min-width: 20px; text-align: center; }
   .ytag.mgr { background: #1e3a5f; }
+  /* ---------- city hall ---------- */
+  #hall .repline { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 20px; }
+  .stars { display: inline-flex; gap: 2px; }
+  .stars i { width: 18px; height: 18px; background: #d8dde5; clip-path: polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); }
+  .stars i.on { background: var(--marigold); }
+  .stars i.half { background: linear-gradient(90deg, var(--marigold) 50%, #d8dde5 50%); }
+  .hallnote { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: var(--jade-soft); color: var(--jade-dark); font-weight: 600; font-size: 13px; }
+  #hall .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.7); }
+  #hall .tabs button { flex: 1; padding: 7px 0; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); }
+  #hall .tabs button[aria-selected="true"] { background: var(--jade); color: #fff; }
+  #hall .checks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  #hall .checks span { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #eef0f3; color: var(--muted); }
+  #hall .checks span.ok { background: var(--jade-soft); color: var(--jade-dark); }
   .ytag { pointer-events: none; font-size: 11px; font-weight: 700; color: #fff; background: var(--coral); padding: 1px 7px; border-radius: 999px; }
   .pop { pointer-events: none; font-weight: 700; font-size: 17px; white-space: nowrap; text-shadow: 0 2px 0 #fff, 0 0 6px #fff; }
   .pop.good { color: var(--jade-dark); } .pop.bad { color: var(--coral); font-size: 14px; }
@@ -287,6 +300,7 @@
   <div id="rtoast" class="toast" hidden></div>
   <div id="daycard" hidden></div>
 </div>
+<div id="hallui" hidden><aside id="hall"></aside></div>
 <div id="hint" class="toast frost">Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom</div>
 
 <div id="iris"><div class="t"><div class="k" id="irisk">Heading to</div><div class="d" id="irisd"></div></div></div>

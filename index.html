@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #hotelp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #hotelp, #busp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -141,10 +141,11 @@
   .hroom.dirty { background: #b45309; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); } .hroom.cleaning { background: #14b8a6; }
   .hroom.claimed { opacity: .6; }
   .hroom.locked { background: #cbd5e1; color: #64748b; } .hroom.lux { box-shadow: inset 0 0 0 2px #f2c94c; } .hroom.suite { box-shadow: inset 0 0 0 2px #c084fc; }
+  .hroom.ph { box-shadow: inset 0 0 0 2px #f43f5e; font-weight: 700; }
   .hstar { color: #e0a400; letter-spacing: 1px; }
   .hkey { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .hkey i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-  #htoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  #htoast, #btoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
   #cashcap.full { color: var(--coral); font-weight: 600; }
   .bankbar { height: 10px; border-radius: 9px; background: #eef0f3; overflow: hidden; margin: 6px 0 2px; }
   .bankbar i { display: block; height: 100%; background: var(--marigold); }
@@ -282,7 +283,7 @@
   </div>
   <div class="stat frost" title="City reputation">
     <span class="ic star"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></span>
-    <span><div class="val" id="rep">1.0</div><div class="cap">Reputation</div></span>
+    <span><div class="val" id="rep">1.0</div><div class="cap">City reputation</div></span>
   </div>
   <div class="stat frost" title="Venues unlocked">
     <span class="ic key"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5M14 9l2 2"/></svg></span>
@@ -366,6 +367,16 @@
     <section class="rcard frost"><h4>Trattoria</h4><div id="htratt"></div></section>
   </aside>
   <div id="htoast" class="toast" hidden></div>
+</div>
+<div id="busui" hidden>
+  <aside id="busp">
+    <section class="rcard frost"><div class="rtop"><b>Bus Station</b><span id="bday"></span></div><div class="rsub" id="bsum"></div>
+      <div class="rsub" id="btotal"></div><div class="rsub" id="byou"></div>
+      <div class="rsub">Coaches pull in on a timer. Riders with a ticket board them; arriving riders head to the Hotel or into the city.</div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="bstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="bups"></div></section>
+  </aside>
+  <div id="btoast" class="toast" hidden></div>
 </div>
 <div id="hallui" hidden><aside id="hall"></aside></div>
 <div id="hint" class="toast frost">Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom</div>

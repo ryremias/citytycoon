@@ -35,13 +35,13 @@ export function createCityHall(game, api) {
       const r = v.req;
       const checks = [
         [S.cash >= r.money, money(r.money)],
-        [S.rep >= r.rep, `${r.rep.toFixed(1)}★`],
+        [S.rep >= r.rep, `City rep ${r.rep.toFixed(1)}★`],
         [api.goalMet(v), r.goal],
       ];
       const btn = `<button class="hire" data-permit="${v.id}" ${api.canUnlock(v) ? '' : 'disabled'}>Buy</button>`;
       return `<div class="srow"><div class="grow"><b>${v.name}</b> <span class="cnt">Lv ${v.level}</span>
         <div class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : ''}">${t}</span>`).join('')}</div>
-        ${r.meals || r.manager || r.hotelGoal ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
+        ${r.meals || r.manager || r.track ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
     };
     return `<section class="rcard frost"><h4>Next permits</h4>${next.map(row).join('') || '<div class="sub">Every permit is bought.</div>'}
       ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>

@@ -1595,9 +1595,11 @@ export function createRestaurant(game, T = CANTINA) {
     const farmWages = game.farm?.()?.wages() || 0;
     const hotelWages = game.hotel?.()?.wages() || 0;
     const trattWages = game.trattoria?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages) * (S.city.taxBreak ? 0.85 : 1));
+    const busWages = game.bus?.()?.wages() || 0;
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
+    const bs = game.bus?.()?.nightly(); // the bus station's tickets
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1605,13 +1607,14 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= bill;
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0);
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0);
     const dRep = S.rep - stats.rep0;
     const day = S.day;
     S.day++;
     game.save();
     setTimeout(() => { S.city.vaultLost = 0; }, 0); // shown on tonight's card, then reset
     lastDay = `Day ${day}: ${stats.meals} meals, profit ${money(net)}`;
+    S.bestDay = Math.max(S.bestDay || 0, Math.round(net)); // a permit goal counts the best day
     game.refresh();
     showCard(`
       <div class="dck">Day ${day} is done across the city</div>
@@ -1637,7 +1640,8 @@ export function createRestaurant(game, T = CANTINA) {
           <div><span>Trattoria tips</span><b>${money(ts.tips)}</b></div>
           <div><span>Cocktail bar: ${ts.drinks} drinks</span><b>${money(ts.bar)}</b></div>
           <div><span>Trattoria ingredients${ts.bill ? ' and credit' : ''}</span><b class="neg">-${money(ts.spent + ts.bill)}</b></div>` : ''}
-        <div><span>Staff wages${farmWages || hotelWages || trattWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
+        ${bs ? `<div><span>Bus Station: ${bs.sold} tickets, ${bs.riders} riders${bs.toHotel ? `, ${bs.toHotel} to the Hotel` : ''}</span><b>${money(bs.tickets + bs.tips)}</b></div>` : ''}
+        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>

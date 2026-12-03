@@ -142,6 +142,29 @@ export const BUILDERS = {
     k.cactus(g, -4.3, 0.9, 1.1);
     k.cactus(g, 4.3, 0.9, 0.9);
     k.cactus(g, -4.2, -4.3, 1.2);
+    // the back faces the camera on the city map: a painted mural, a back patio with papel picado and lights
+    const BZ = -3.92;
+    [[0xec4899, 0.4], [C.orange, 0.95], [C.gold, 1.5], [0x14b8a6, 2.05]].forEach(([c, y]) => k.box(g, 6.9, 0.55, 0.05, c, 0, y, BZ, { edges: false }));
+    const sun = k.cyl(g, 0.55, 0.55, 0.06, C.gold, -1.6, 2.45, BZ - 0.02, 14, { edges: false }); sun.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 8; i++) { const r = k.box(g, 0.12, 0.45, 0.05, C.orange, -1.6 + Math.sin(i * Math.PI / 4) * 0.8, 2.45 + Math.cos(i * Math.PI / 4) * 0.8 - 0.22, BZ - 0.03, { edges: false }); r.rotation.z = -i * Math.PI / 4; }
+    for (const [x, c] of [[0.9, C.red], [2.1, 0x1d4ed8], [3.0, C.green]]) { const p = k.cyl(g, 0.3, 0.3, 0.05, c, x, 2.6, BZ - 0.02, 12, { edges: false }); p.rotation.x = Math.PI / 2; }
+    k.sign(g, '¡FIESTA!', 2.4, 0.6, 1.9, 2.95, BZ - 0.05, { bg: '#e5484d', fg: '#fffdf7' }).rotation.y = Math.PI;
+    for (const x of [-4.4, 4.4]) k.cyl(g, 0.07, 0.07, 3.0, C.wood, x, 0, -5.4, 5);
+    k.box(g, 8.8, 0.03, 0.03, C.ink, 0, 2.95, -5.4, { edges: false });
+    for (let i = 0; i < 12; i++) {
+      const f = k.flag(g, 0.48, 0.5, flagColors[(i + 2) % flagColors.length], -3.85 + i * 0.7, 2.67, -5.4);
+      f.userData.phase = i * 0.9;
+      g.userData.flags.push(f);
+    }
+    for (let i = 0; i < 9; i++) k.ball(g, 0.1, [C.gold, C.red, 0x14b8a6][i % 3], -3.6 + i * 0.9, 3.25, -4.6, { edges: false, emissive: 0x553300 });
+    k.box(g, 8.8, 0.02, 0.02, C.ink, 0, 3.35, -4.6, { edges: false });
+    for (const x of [-1.6, 1.4]) {
+      k.cyl(g, 0.06, 0.06, 0.7, C.wood, x, 0, -5.0, 6);
+      k.cyl(g, 0.5, 0.5, 0.08, C.paper, x, 0.7, -5.0, 10);
+      k.cone(g, 0.85, 0.5, [C.red, C.green][x > 0 ? 1 : 0], x, 1.6, -5.0, 8);
+      k.cyl(g, 0.04, 0.04, 1.0, C.wood, x, 0.75, -5.0, 5);
+    }
+    k.cactus(g, 3.8, -4.9, 1.0); k.cactus(g, -3.6, -5.2, 0.8);
     return g;
   },
 
@@ -208,6 +231,11 @@ export const BUILDERS = {
       for (const dx of [-0.75, 0.75]) k.box(g, 0.35, 0.45, 0.35, 0x7f1d1d, x + dx, 0, 3.0);
     }
     k.tree(g, -3.4, -4.6, 0.6);
+    // a glass walkway on the left joins the Trattoria to the Hotel next door
+    k.box(g, 4.4, 2.6, 2.8, C.cream, -5.4, 0, -1.4);
+    k.box(g, 4.5, 0.25, 2.9, 0x4d6b2f, -5.4, 2.6, -1.4);
+    for (const x of [-6.6, -5.4, -4.2]) k.box(g, 0.9, 1.4, 0.08, C.glass, x, 0.7, 0.03);
+    k.sign(g, 'HOTEL', 1.6, 0.4, -5.4, 2.0, 0.1, { bg: '#1e3a5f', fg: '#f2c94c' });
     return g;
   },
 

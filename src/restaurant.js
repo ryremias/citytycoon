@@ -1479,7 +1479,8 @@ export function createRestaurant(game, T = CANTINA) {
           <div><span>Seeds bought</span><b class="neg">-${money(fs.spent)}</b></div>` : ''}
         ${hs ? `<div><span>Hotel: ${hs.checkins} checked in, ${hs.checkouts} checked out${hs.lost ? `, ${hs.lost} left upset` : ''}</span><b></b></div>
           <div><span>Hotel rooms: ${hs.nights} night${hs.nights === 1 ? '' : 's'} billed</span><b>${money(hs.bill)}</b></div>
-          <div><span>Hotel tips</span><b>${money(hs.tips)}</b></div>` : ''}
+          <div><span>Hotel tips</span><b>${money(hs.tips)}</b></div>
+          ${hs.stars ? `<div><span>Hotel rating</span><b class="${hs.stars < hs.starsWas - 0.005 ? 'neg' : ''}">${hs.stars.toFixed(1)}&#9733; (${hs.stars >= hs.starsWas ? '+' : ''}${(hs.stars - hs.starsWas).toFixed(1)})</b></div>` : ''}` : ''}
         ${ts ? `<div><span>Trattoria: ${ts.meals} meals${ts.lost ? `, ${ts.lost} left upset` : ''}</span><b>${money(ts.revenue)}</b></div>
           <div><span>Trattoria tips</span><b>${money(ts.tips)}</b></div>
           <div><span>Cocktail bar: ${ts.drinks} drinks</span><b>${money(ts.bar)}</b></div>

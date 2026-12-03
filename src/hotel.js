@@ -6,8 +6,11 @@ import { C, makeKit } from './kit.js';
 // The lobby is how you run the hotel: guests check in at reception, ride the elevator up,
 // stay one or more city days, then come back down to check out. Rooms are shown on the
 // room board instead of being drawn one by one. A room can only be sold once it is clean.
-const FLOORS = 10, PER_FLOOR = 3, ROOMS = FLOORS * PER_FLOOR;
-const RATE = 45;                       // per night, billed at the end of each city day
+const FLOORS = 10, PER_FLOOR = 3, ROOMS = FLOORS * PER_FLOOR; // the Standard floors
+const DELUXE_FLOORS = 5, TOP = FLOORS + DELUXE_FLOORS, ALL_ROOMS = TOP * PER_FLOOR;
+const RATE = 45, DELUXE_RATE = 90;     // per night, billed at the end of each city day
+const DELUXE_COST = 15000, DELUXE_STARS = 3, ELEV2_COST = 3000;
+const DELUXE_CLEAN = 1.35;             // a deluxe room takes longer to make up
 const CHECKIN = 4, CHECKOUT = 3;       // seconds at the desk
 const CLEAN_YOU = 12, CLEAN_MAID = 16; // seconds to clean a room
 const QUEUE = 4, WAIT_SEATS = 6;
@@ -16,6 +19,8 @@ const FLOOR_T = [0.6, 0.4, 0.25], MOTOR_COST = [2000, 5000]; // seconds per floo
 const CARGO_FT = 0.3;
 const WASH = { load: [6, 12], time: [15, 9] }, WASHER_COST = 1500;
 const LINEN_START = 12, LINEN_STEP = 6, LINEN_COST = 300, LINEN_MAX = 4;
+const isDeluxe = i => i >= ROOMS;
+const rateOf = i => (isDeluxe(i) ? DELUXE_RATE : RATE);
 const UPS = { waiting: 1000, lounge: 2500, cargo: 2500 };
 const TRATT_COST = 8000;
 export const HOTEL_STAFF = [
@@ -26,31 +31,32 @@ export const HOTEL_STAFF = [
 ];
 // guest types: party size, nights, how fast they lose patience, how often they come
 const GUESTS = {
-  tourist:  { name: 'Tourist',           size: 2, nights: [2, 3], drain: 1,   w: 4, shirt: 0x22d3ee, hat: 'sun' },
-  business: { name: 'Business traveler', size: 1, nights: [1, 1], drain: 1.5, w: 3, shirt: 0x334155, tie: true },
-  family:   { name: 'Family',            size: 3, nights: [2, 2], drain: 0.8, w: 2, shirt: 0xf97316 },
-  couple:   { name: 'Couple',            size: 2, nights: [1, 3], drain: 1,   w: 2, shirt: 0xec4899 },
+  tourist:  { name: 'Tourist',           size: 2, nights: [2, 3], drain: 1,   w: 4, shirt: 0x22d3ee, hat: 'sun', lux: 0.2 },
+  business: { name: 'Business traveler', size: 1, nights: [1, 1], drain: 1.5, w: 3, shirt: 0x334155, tie: true, lux: 0.6 },
+  family:   { name: 'Family',            size: 3, nights: [2, 2], drain: 0.8, w: 2, shirt: 0xf97316, lux: 0.15 },
+  couple:   { name: 'Couple',            size: 2, nights: [1, 3], drain: 1,   w: 2, shirt: 0xec4899, lux: 0.5 },
 };
 
 const V = (x, z) => new THREE.Vector3(x, 0, z);
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const roomName = r => `${Math.floor(r / PER_FLOOR) + 1}0${(r % PER_FLOOR) + 1}`;
+const starText = v => { const n = Math.round(v); return '&#9733;'.repeat(n) + '<span style="opacity:.3">' + '&#9733;'.repeat(5 - n) + '</span>'; };
 const floorOf = r => Math.floor(r / PER_FLOOR) + 1;
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 // where things are in the lobby
 const DOOR = V(6.5, 11.5), INSIDE = V(6.5, 8.2);
-const ELEV = V(3, -9.2), ELEV_WAIT = V(3, -7.2);
+const ELEV = V(3, -9.2), ELEV2 = V(6.3, -9.2), ELEV_WAIT = V(3, -7.2);
 const CARGO = V(9.2, -9.2);
 const TRATT_DOOR = V(12.9, -5.5); // the archway through to the Trattoria
 const SPOT_X = [-7, -5, -3];
 const STAFF_Z = -5.7, FRONT_Z = -3.1;
 const BELL = V(0.6, -2.6);
 const WASHER = V(-11.4, -7.6), BIN = V(-8.9, -8.2), CLOSET = V(-7.4, -8.4);
-const BOARD = { x0: -6.2, dx: 1.35, y0: 2.0, dy: 0.4, z: -9.75 };
-const STATE_COL = { clean: 0x22c55e, occ: 0x3b82f6, due: 0xf59e0b, dirty: 0xb45309, cleaning: 0x14b8a6 };
-const STATE_NAME = { clean: 'Clean', occ: 'Occupied', due: 'Checks out today', dirty: 'Dirty', cleaning: 'Cleaning' };
+const BOARD = { x0: -6.2, dx: 1.35, y0: 1.6, dy: 0.28, z: -9.75 };
+const STATE_COL = { clean: 0x22c55e, occ: 0x3b82f6, due: 0xf59e0b, dirty: 0xb45309, cleaning: 0x14b8a6, locked: 0x64748b };
+const STATE_NAME = { locked: 'Not open yet', clean: 'Clean', occ: 'Occupied', due: 'Checks out today', dirty: 'Dirty', cleaning: 'Cleaning' };
 
 function label(html, cls) {
   const el = document.createElement('div');
@@ -63,14 +69,17 @@ export function createHotel(game) {
   const S = game.state;
   S.hotel = { rooms: [], staff: {}, up: {}, linen: LINEN_START, dirtyLinen: 0, ...(S.hotel || {}) };
   const H = S.hotel;
-  while (H.rooms.length < ROOMS) H.rooms.push({ s: 'clean', n: 0, stay: 0, mood: 1, bell: 0 });
+  H.stars ??= 2; // the hotel's rating, 1 to 5 stars
+  while (H.rooms.length < ALL_ROOMS) H.rooms.push({ s: H.up?.deluxe || H.rooms.length < ROOMS ? 'clean' : 'locked', n: 0, stay: 0, mood: 1, bell: 0 });
   for (const s of HOTEL_STAFF) H.staff[s.id] ??= 0;
-  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen']) H.up[id] ??= 0;
+  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen', 'elev2', 'deluxe']) H.up[id] ??= 0;
   for (const r of H.rooms) if (r.s === 'cleaning') r.s = 'dirty'; // nobody is mid-clean after a reload
   const rooms = H.rooms;
   // who is cleaning which room, and how far along: kept out of the save
   const roomBy = [], roomProg = [];
   const count = s => rooms.filter(r => r.s === s).length;
+  const nRooms = () => (H.up.deluxe ? ALL_ROOMS : ROOMS);
+  const topFloor = () => (H.up.deluxe ? TOP : FLOORS);
   const linenTotal = () => LINEN_START + LINEN_STEP * H.up.linen;
 
   // ---------- scene ----------
@@ -96,7 +105,8 @@ export function createHotel(game) {
     return m;
   };
   const decor = {};
-  let doorL, doorR, cargoGroup, floorTag;
+  let cargoGroup;
+  const lifts = []; // the guest elevators' doors and floor signs
   const tiles = [];
 
   (function buildLobby() {
@@ -125,8 +135,9 @@ export function createHotel(game) {
     addHit(7.6, 2, 2.4, -5, 1, -4.4, { type: 'desk' });
 
     // room board behind the desk: one tile per room, top floor at the top
-    k.box(world, PER_FLOOR * BOARD.dx + 0.5, FLOORS * BOARD.dy + 0.5, 0.12, 0x1f2937, BOARD.x0 + BOARD.dx, BOARD.y0 - 0.3, -9.95);
-    for (let r = 0; r < ROOMS; r++) {
+    k.box(world, PER_FLOOR * BOARD.dx + 0.5, TOP * BOARD.dy + 0.5, 0.12, 0x1f2937, BOARD.x0 + BOARD.dx, BOARD.y0 - 0.3, -9.95);
+    k.box(world, PER_FLOOR * BOARD.dx + 0.3, 0.04, 0.05, C.gold, BOARD.x0 + BOARD.dx, BOARD.y0 + (FLOORS - 0.5) * BOARD.dy - 0.02, -9.86, { edges: false });
+    for (let r = 0; r < ALL_ROOMS; r++) {
       const f = floorOf(r) - 1, c = r % PER_FLOOR;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.dx - 0.18, BOARD.dy - 0.1), new THREE.MeshBasicMaterial({ color: STATE_COL.clean }));
       m.position.set(BOARD.x0 + c * BOARD.dx, BOARD.y0 + f * BOARD.dy, -9.87);
@@ -135,15 +146,20 @@ export function createHotel(game) {
       addHit(BOARD.dx - 0.1, BOARD.dy - 0.05, 0.3, m.position.x, m.position.y, -9.8, { type: 'room', r });
     }
 
-    // guest elevator
-    k.box(world, 2.8, 3.6, 0.3, C.gold, ELEV.x, 0, -9.95);
-    k.box(world, 2.2, 3.1, 0.3, 0x374151, ELEV.x, 0, -9.85);
-    doorL = k.box(world, 1.05, 3.0, 0.12, 0xcbd5e1, ELEV.x - 0.55, 0, -9.68);
-    doorR = k.box(world, 1.05, 3.0, 0.12, 0xcbd5e1, ELEV.x + 0.55, 0, -9.68);
-    floorTag = label('', 'sb');
-    floorTag.position.set(ELEV.x, 4.4, -9.6);
-    world.add(floorTag);
-    k.cyl(world, 0.12, 0.12, 0.08, C.paper, ELEV.x + 1.7, 1.4, -9.95, 10).rotation.x = Math.PI / 2;
+    // guest elevators: the second one is an upgrade
+    for (const at of [ELEV, ELEV2]) {
+      const g = new THREE.Group();
+      k.box(g, 2.8, 3.6, 0.3, C.gold, at.x, 0, -9.95);
+      k.box(g, 2.2, 3.1, 0.3, 0x374151, at.x, 0, -9.85);
+      const doorL = k.box(g, 1.05, 3.0, 0.12, 0xcbd5e1, at.x - 0.55, 0, -9.68);
+      const doorR = k.box(g, 1.05, 3.0, 0.12, 0xcbd5e1, at.x + 0.55, 0, -9.68);
+      const tag = label('', 'sb');
+      tag.position.set(at.x, 4.4, -9.6);
+      g.add(tag);
+      k.cyl(g, 0.12, 0.12, 0.08, C.paper, at.x + 1.6, 1.4, -9.95, 10).rotation.x = Math.PI / 2;
+      world.add(g);
+      lifts.push({ g, doorL, doorR, tag, x: at.x });
+    }
 
     // cargo elevator (staff only), shown once bought
     cargoGroup = new THREE.Group();
@@ -197,7 +213,11 @@ export function createHotel(game) {
     world.add(decor.lounge);
 
     // plants, columns and the front doors
-    for (const [x, z] of [[-1.2, -9.2], [6.4, -9.2], [12, -9], [-12.2, 9]]) {
+    decor.plant2 = new THREE.Group(); // stands where the 2nd elevator goes
+    k.cyl(decor.plant2, 0.45, 0.35, 0.7, C.terracotta, 6.4, 0, -9.2, 8);
+    k.ball(decor.plant2, 0.7, C.leaf, 6.4, 1.2, -9.2);
+    world.add(decor.plant2);
+    for (const [x, z] of [[-1.2, -9.2], [12, -9], [-12.2, 9]]) {
       k.cyl(world, 0.45, 0.35, 0.7, C.terracotta, x, 0, z, 8);
       k.ball(world, 0.7, C.leaf, x, 1.2, z);
     }
@@ -221,6 +241,8 @@ export function createHotel(game) {
     decor.waiting.visible = !!H.up.waiting;
     decor.lounge.visible = !!H.up.lounge;
     cargoGroup.visible = !!H.up.cargo;
+    lifts[1].g.visible = !!H.up.elev2; decor.plant2.visible = !H.up.elev2;
+    tiles.forEach((t, i) => { t.visible = !isDeluxe(i) || !!H.up.deluxe; });
     decor.washer.clear();
     const n = H.up.washer ? 2 : 1;
     for (let i = 0; i < n; i++) {
@@ -299,33 +321,37 @@ export function createHotel(game) {
   function* work(e, dur, onTick) { let t = 0; yield () => { t += e.dt; onTick?.(t / dur); e.working = true; return t >= dur; }; e.working = false; }
 
   // ---------- elevators ----------
-  const car = { state: 'open', t: 0, dur: 0, board: 0, up: [], down: [], max: 1, waiting: [], calls: [] };
+  // riders wait in one line for whichever car opens first
+  const lift = { waiting: [], calls: [] };
+  const cars = lifts.map(l => ({ x: l.x, state: 'open', t: 0, dur: 0, board: 0, up: [], down: [], max: 1 }));
+  const nCars = () => (H.up.elev2 ? 2 : 1);
+  const waitX = () => (H.up.elev2 ? (ELEV.x + ELEV2.x) / 2 : ELEV_WAIT.x);
   const carCap = () => CAR_CAP[H.up.cars];
   const floorT = () => FLOOR_T[H.up.motors];
   // ask for a ride up from the lobby (rider is already standing at the doors)
-  function callUp(e, floor, seats = 1) { const r = { e, floor, seats, arrived: false }; car.waiting.push(r); return r; }
+  function callUp(e, floor, seats = 1) { const r = { e, floor, seats, arrived: false }; lift.waiting.push(r); return r; }
   // ask for a ride down from a floor
-  function callDown(e, floor, seats = 1) { const r = { e, floor, seats, arrived: false }; car.calls.push(r); return r; }
-  function updateCar(dt) {
+  function callDown(e, floor, seats = 1) { const r = { e, floor, seats, arrived: false }; lift.calls.push(r); return r; }
+  function updateCar(car, dt) {
     if (car.state === 'open') {
-      if (!car.waiting.length && !car.calls.length) { car.board = 0; return; }
+      if (!lift.waiting.length && !lift.calls.length) { car.board = 0; return; }
       car.board += dt;
       if (car.board < 1.2) return;
       // board as many lobby riders as fit, then pick up calls on the way back down
       let room = carCap();
       car.up = [];
-      for (const r of [...car.waiting]) {
+      for (const r of [...lift.waiting]) {
         if (r.seats > room) continue;
         room -= r.seats; car.up.push(r);
-        car.waiting.splice(car.waiting.indexOf(r), 1);
+        lift.waiting.splice(lift.waiting.indexOf(r), 1);
         hide(r.e);
       }
       room = carCap();
       car.down = [];
-      for (const r of [...car.calls]) {
+      for (const r of [...lift.calls]) {
         if (r.seats > room) continue;
         room -= r.seats; car.down.push(r);
-        car.calls.splice(car.calls.indexOf(r), 1);
+        lift.calls.splice(lift.calls.indexOf(r), 1);
       }
       if (!car.up.length && !car.down.length) { car.board = 0; return; }
       const stops = new Set([...car.up, ...car.down].map(r => r.floor));
@@ -337,13 +363,13 @@ export function createHotel(game) {
       car.t += dt;
       if (car.up.length && car.t >= car.dur / 2) { for (const r of car.up) r.arrived = true; car.up = []; }
       if (car.t >= car.dur) {
-        car.down.forEach((r, i) => { show(r.e, V(ELEV.x - 0.8 + (i % 3) * 0.8, ELEV.z + 0.6)); r.arrived = true; });
+        car.down.forEach((r, i) => { show(r.e, V(car.x - 0.8 + (i % 3) * 0.8, ELEV.z + 0.6)); r.arrived = true; });
         car.down = [];
         car.state = 'open';
       }
     }
   }
-  const carFloor = () => {
+  const carFloor = car => {
     if (car.state === 'open') return 0;
     const half = car.dur / 2, x = car.t < half ? car.t / half : (car.dur - car.t) / half;
     return Math.max(0, Math.round(x * car.max));
@@ -355,7 +381,7 @@ export function createHotel(game) {
       hide(e);
       let t = 0; yield () => (t += e.dt) >= floor * CARGO_FT + 0.6;
     } else {
-      yield* walk(e, V(ELEV_WAIT.x + (Math.random() - 0.5) * 2, ELEV_WAIT.z));
+      yield* walk(e, V(waitX() + (Math.random() - 0.5) * 2, ELEV_WAIT.z));
       const r = callUp(e, floor, seats);
       yield () => r.arrived;
     }
@@ -376,9 +402,11 @@ export function createHotel(game) {
   const queueCap = () => QUEUE + (H.up.waiting ? WAIT_SEATS : 0);
   const SEATS = [V(-11.6, 0.9), V(-11.6, 1.8), V(-11.6, 2.7), V(-10.1, 6.6), V(-9.2, 6.6), V(-8.3, 6.6)];
   const slotPos = i => (i >= QUEUE && H.up.waiting && SEATS[i - QUEUE]) || V(-5 + (i % 2) * 0.2, -1.6 + Math.min(i, 9) * 1.15);
-  const cleanRoom = () => rooms.findIndex(r => r.s === 'clean');
+  const freeIn = (a, b) => { for (let i = a; i < b; i++) if (rooms[i].s === 'clean') return i; return -1; };
+  // deluxe guests want a deluxe room but will settle for a standard one; everyone else books standard
+  const roomFor = g => { const d = g.lux ? freeIn(ROOMS, ALL_ROOMS) : -1; return d >= 0 ? d : freeIn(0, ROOMS); };
   // the first guest in line the desk can help: check-outs always, check-ins only with a clean room
-  const serviceable = () => queue.find(g => g.out || cleanRoom() >= 0);
+  const serviceable = () => queue.find(g => g.out || roomFor(g) >= 0);
   function* serve(w, spot) {
     yield* walk(w, spot.staff);
     w.mesh.rotation.y = 0;
@@ -386,7 +414,7 @@ export function createHotel(game) {
     if (!g) return;
     queue.splice(queue.indexOf(g), 1);
     g.spot = spot; spot.guest = g;
-    if (!g.out) { g.room = cleanRoom(); rooms[g.room].s = 'occ'; rooms[g.room].n = g.nights; }
+    if (!g.out) { g.room = roomFor(g); rooms[g.room].s = 'occ'; rooms[g.room].n = g.nights; }
     yield () => g.ready || g.gone;
     if (!g.gone) yield* work(w, g.out ? CHECKOUT : CHECKIN, p => { g.prog = p; });
     g.done = true; spot.guest = null;
@@ -424,7 +452,7 @@ export function createHotel(game) {
   function makeGuest(type, out, room) {
     const t = GUESTS[type];
     const g = makeEnt(guestMesh(type), out ? ELEV : DOOR, 2.6, {
-      guest: true, type, out, room, patience: 1, nights: rand(...t.nights), drain: t.drain,
+      guest: true, type, out, room, lux: !out && !!H.up.deluxe && Math.random() < t.lux, patience: 1, nights: rand(...t.nights), drain: t.drain,
       bags: true, spot: null, ready: false, done: false, prog: 0, gone: false });
     g.tag = label('', 'sb');
     g.tag.position.set(0, 2.9, 0);
@@ -475,8 +503,10 @@ export function createHotel(game) {
     yield () => g.done;
     const room = rooms[g.room];
     stats.checkins++;
-    room.mood = g.patience; room.stay = g.nights; room.bell = 0; room.type = g.type;
-    popup(g.mesh.position, `Room ${roomName(g.room)} · ${g.nights} night${g.nights > 1 ? 's' : ''}`, 'good');
+    // a deluxe guest put in a standard room is let down
+    const settled = g.lux && !isDeluxe(g.room);
+    room.mood = g.patience * (settled ? 0.75 : 1); room.stay = g.nights; room.bell = 0; room.type = g.type;
+    popup(g.mesh.position, `${isDeluxe(g.room) ? '&#9733; Deluxe ' : settled ? 'No deluxe free: ' : 'Room '}${roomName(g.room)} · ${g.nights} night${g.nights > 1 ? 's' : ''}`, settled ? 'bad' : 'good');
     // a free bellhop takes the bags
     const bh = bellhops.find(b => !b.job);
     if (bh) {
@@ -484,7 +514,7 @@ export function createHotel(game) {
       yield () => !g.bags;
       room.bell = 1;
     }
-    yield* walk(g, V(ELEV_WAIT.x + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
+    yield* walk(g, V(waitX() + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
     const r = callUp(g, floorOf(g.room), g.bags ? 2 : 1);
     yield () => { g.patience = Math.max(0, g.patience - g.dt * lobbyDrain() / 120); return r.arrived; };
     room.mood = (room.mood + g.patience) / 2;
@@ -500,11 +530,12 @@ export function createHotel(game) {
     g.ready = true;
     yield () => g.done;
     const room = rooms[g.room];
-    const tip = Math.round(RATE * room.stay * 0.2 * (0.3 + room.mood * 0.7) * (0.5 + g.patience * 0.5) * (room.bell ? 1.15 : 1));
+    const tip = Math.round(rateOf(g.room) * room.stay * 0.2 * (0.3 + room.mood * 0.7) * (0.5 + g.patience * 0.5) * (room.bell ? 1.15 : 1));
     S.cash += tip; stats.tips += tip;
     if (!active) game.income?.(tip, 'Hotel');
     popup(g.mesh.position, tip ? `Tip +${money(tip)}` : 'Checked out', 'good');
     if (room.mood > 0.55 && g.patience > 0.4) S.rep = Math.min(5, S.rep + 0.006);
+    stats.sat += room.mood * 0.6 + g.patience * 0.4; stats.satN++;
     Object.assign(room, { s: 'dirty', n: 0, stay: 0 });
     stats.checkouts++;
     game.refresh();
@@ -524,9 +555,10 @@ export function createHotel(game) {
   }
   function arrivalGap() {
     const st = H.staff;
-    const perDay = (6 + 2.5 * st.receptionist + 1.5 * st.bellhop + 1.6 * S.rep + (H.up.lounge ? 2 : 0) + (H.up.waiting ? 1 : 0))
+    const perDay = (6 + 2.5 * st.receptionist + 1.5 * st.bellhop + 1.6 * S.rep + (H.up.lounge ? 2 : 0) + (H.up.waiting ? 1 : 0)
+      + 1.5 * (H.stars - 2) + (H.up.deluxe ? 5 : 0))
       * (S.city?.adDays > 0 ? 1.25 : 1) * (S.city?.festival > 0 ? 1.5 : 1);
-    const free = rooms.filter(r => r.s !== 'occ' && r.s !== 'due').length;
+    const free = rooms.filter(r => r.s !== 'occ' && r.s !== 'due' && r.s !== 'locked').length;
     const roomFactor = Math.min(1, free / 6);
     return (150 / Math.max(0.5, perDay * roomFactor)) * (0.6 + Math.random() * 0.8);
   }
@@ -573,7 +605,7 @@ export function createHotel(game) {
     H.linen--; drawLinen();
     yield* goUp(w, floorOf(i));
     room.s = 'cleaning'; roomProg[i] = 0;
-    yield* work(w, dur, p => { roomProg[i] = p; });
+    yield* work(w, dur * (isDeluxe(i) ? DELUXE_CLEAN : 1), p => { roomProg[i] = p; });
     room.s = 'clean'; roomBy[i] = null;
     stats.cleaned++;
     yield* goDown(w, floorOf(i));
@@ -585,7 +617,8 @@ export function createHotel(game) {
       yield* walk(w, w.home);
       w.mesh.rotation.y = Math.PI;
       yield () => nextDirty() >= 0 && H.linen > 0;
-      yield* cleanRoom_(w, nextDirty(), CLEAN_MAID);
+      const i = nextDirty(); // another maid may have taken the last one since we looked
+      if (i >= 0) yield* cleanRoom_(w, i, CLEAN_MAID);
     }
   }
   function* bellLoop(w) {
@@ -708,7 +741,7 @@ export function createHotel(game) {
 
   // ---------- panel ----------
   let stats;
-  const resetStats = () => { stats = { checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, cleaned: 0, rides: 0 }; };
+  const resetStats = () => { stats = { sat: 0, satN: 0, checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, cleaned: 0, rides: 0 }; };
   resetStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
@@ -716,12 +749,12 @@ export function createHotel(game) {
     if (!$('hboard')) return;
     // room board, top floor first
     let html = '';
-    for (let f = FLOORS; f >= 1; f--) {
+    for (let f = TOP; f >= 1; f--) {
       html += `<span class="hfl">${f}</span>`;
       for (let c = 0; c < PER_FLOOR; c++) {
         const i = (f - 1) * PER_FLOOR + c, r = rooms[i];
         const claimed = r.s === 'dirty' && roomBy[i];
-        html += `<button class="hroom ${r.s}${claimed ? ' claimed' : ''}" data-room="${i}" title="Room ${roomName(i)}: ${STATE_NAME[r.s]}${r.s === 'occ' ? `, ${r.n} more night${r.n === 1 ? '' : 's'}` : ''}" aria-label="Room ${roomName(i)}, ${STATE_NAME[r.s]}">${roomName(i)}</button>`;
+        html += `<button class="hroom ${r.s}${claimed ? ' claimed' : ''}${isDeluxe(i) ? ' lux' : ''}" data-room="${i}" title="Room ${roomName(i)}: ${STATE_NAME[r.s]}${r.s === 'occ' ? `, ${r.n} more night${r.n === 1 ? '' : 's'}` : ''}" aria-label="Room ${roomName(i)}, ${STATE_NAME[r.s]}">${roomName(i)}</button>`;
       }
     }
     $('hboard').innerHTML = html;
@@ -743,12 +776,13 @@ export function createHotel(game) {
 
     const ups = upList();
     $('hups').innerHTML = ups.map(u => `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>
-      ${u.price == null ? '<span class="hired">Done</span>' : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
+      ${u.price == null ? '<span class="hired">Done</span>' : u.lock ? `<span class="lockd">${u.lock}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
     $('hups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const u = upList().find(x => x.id === b.dataset.up);
-      if (!u || u.price == null || S.cash < u.price) return;
+      if (!u || u.price == null || u.lock || S.cash < u.price) return;
       S.cash -= u.price;
       H.up[u.id]++;
+      if (u.id === 'deluxe') for (let i = ROOMS; i < ALL_ROOMS; i++) if (rooms[i].s === 'locked') rooms[i].s = 'clean';
       drawUpgrades(); drawLinen();
       if (u.id === 'linen') H.linen += LINEN_STEP;
       drawLinen();
@@ -776,6 +810,9 @@ export function createHotel(game) {
     const u = H.up;
     return [
       { id: 'waiting', name: 'Waiting area', price: u.waiting ? null : UPS.waiting, sub: `Seats ${WAIT_SEATS} more guests in line; seated guests lose patience slower` },
+      { id: 'elev2', name: 'Second guest elevator', price: u.elev2 ? null : ELEV2_COST, sub: 'Two cars share the line: whichever opens first takes the next riders' },
+      { id: 'deluxe', name: 'Deluxe floors 11&ndash;15', price: u.deluxe ? null : DELUXE_COST, lock: deluxeLock(),
+        sub: `${DELUXE_FLOORS * PER_FLOOR} rooms at ${money(DELUXE_RATE)} a night. Business travelers and couples ask for them; they take longer to clean` },
       { id: 'cargo', name: 'Cargo elevator', price: u.cargo ? null : UPS.cargo, sub: 'Maids and bellhops ride it, leaving the guest car to guests' },
       { id: 'cars', name: 'Bigger elevator car', price: CAR_COST[u.cars] ?? null, sub: `Holds ${carCap()}${u.cars < 2 ? ` &middot; next: ${CAR_CAP[u.cars + 1]}` : ''}` },
       { id: 'motors', name: 'Faster elevator', price: MOTOR_COST[u.motors] ?? null, sub: `${floorT()}s per floor${u.motors < 2 ? ` &middot; next: ${FLOOR_T[u.motors + 1]}s` : ''}` },
@@ -783,6 +820,12 @@ export function createHotel(game) {
       { id: 'washer', name: 'Industrial washer', price: u.washer ? null : WASHER_COST, sub: `${WASH.load[1]} sets a load in ${WASH.time[1]}s` },
       { id: 'linen', name: 'More linen', price: u.linen < LINEN_MAX ? LINEN_COST : null, sub: `${LINEN_STEP} more sets &middot; you own ${linenTotal()}` },
     ];
+  }
+  function deluxeLock() {
+    if (H.up.deluxe) return '';
+    if (H.stars < DELUXE_STARS - 0.05) return `Needs ${DELUXE_STARS}&#9733; rating`;
+    if (!H.up.elev2) return 'Needs a 2nd elevator';
+    return '';
   }
   function hire(id) {
     const s = HOTEL_STAFF.find(x => x.id === id);
@@ -801,10 +844,12 @@ export function createHotel(game) {
     if (!$('hsum')) return;
     const occ = count('occ') + count('due'), clean = count('clean'), dirty = count('dirty') + count('cleaning');
     $('hday').textContent = `Day ${S.day}`;
-    $('hsum').innerHTML = `<b>${occ}</b> of ${ROOMS} rooms taken &middot; ${clean} clean &middot; ${dirty ? `<b style="color:var(--coral)">${dirty} to clean</b>` : '0 to clean'}`;
-    $('hnight').textContent = `Tonight's room bill: ${money(occ * RATE)} (${money(RATE)} a night per room)`;
+    $('hstars').innerHTML = `<span class="hstar">${starText(H.stars)}</span> ${H.stars.toFixed(1)} rating &middot; happy guests, short waits and clean rooms raise it`;
+    $('hsum').innerHTML = `<b>${occ}</b> of ${nRooms()} rooms taken &middot; ${clean} clean &middot; ${dirty ? `<b style="color:var(--coral)">${dirty} to clean</b>` : '0 to clean'}`;
+    const bill = rooms.reduce((a, r, i) => a + (r.s === 'occ' || r.s === 'due' ? rateOf(i) : 0), 0);
+    $('hnight').textContent = `Tonight's room bill: ${money(bill)} (${money(RATE)} a night${H.up.deluxe ? `, deluxe ${money(DELUXE_RATE)}` : ' per room'})`;
     const waitIn = queue.filter(g => !g.out).length, waitOut = queue.filter(g => g.out).length;
-    $('hline').textContent = `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line` + (car.calls.length ? ` · ${car.calls.length} waiting upstairs` : '');
+    $('hline').textContent = `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '');
     $('hyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Click a guest or the desk to check them in';
     const sig = rooms.map((r, i) => r.s + (roomBy[i] ? 1 : 0)).join('');
     if (S.cash !== lastCash || sig !== lastBoard) { lastBoard = sig; renderPanel(); }
@@ -817,7 +862,7 @@ export function createHotel(game) {
       if (g.spot && g.ready && !g.done) html = `<div class="sc">${g.out ? 'Checking out' : 'Checking in'}<div class="bar"><i style="width:${g.prog * 100}%;background:var(--sky)"></i></div></div>`;
       else if (!g.done && !g.spot && queue.includes(g)) {
         const col = g.patience < 0.3 ? 'var(--coral)' : g.patience < 0.6 ? 'var(--marigold)' : 'var(--jade)';
-        html = `<div class="sc">${g.out ? 'Out' : ''}<div class="bar"><i style="width:${g.patience * 100}%;background:${col}"></i></div></div>`;
+        html = `<div class="sc">${g.out ? 'Out' : g.lux ? '&#9733;' : ''}<div class="bar"><i style="width:${g.patience * 100}%;background:${col}"></i></div></div>`;
       }
     }
     g.tag.visible = !!html;
@@ -830,24 +875,32 @@ export function createHotel(game) {
 
   // ---------- the night: called by the Cantina when the city day ends ----------
   function nightly() {
+    // the rating: how today's guests felt, anyone lost, rooms left dirty, and the amenities
+    const left = rooms.filter(r => r.s === 'dirty' || r.s === 'cleaning').length / nRooms();
+    const before = H.stars;
+    if (stats.satN || stats.lost || stats.turned) {
+      const sat = stats.satN ? stats.sat / stats.satN : 0.6;
+      const amen = 0.2 * H.up.lounge + 0.1 * H.up.waiting + 0.2 * H.up.elev2 + (S.trattoria?.open ? 0.3 : 0);
+      const today = Math.max(1, Math.min(5, 0.6 + 4.2 * sat - 0.3 * stats.lost - 0.12 * stats.turned - 1.6 * left + amen));
+      H.stars = Math.max(1, Math.min(5, H.stars * 0.7 + today * 0.3));
+    }
     // anyone still due out is checked out by the night clerk; their room needs cleaning
     for (const r of rooms) if (r.s === 'due') Object.assign(r, { s: 'dirty', n: 0, stay: 0 });
     // the lobby empties: guests still in line are checked in by the night clerk if a room is clean
     for (const g of [...ents.filter(e => e.guest)]) {
       if (!g.out && g.room < 0) {
-        const i = cleanRoom();
+        const i = roomFor(g);
         if (i >= 0) { Object.assign(rooms[i], { s: 'occ', n: g.nights, stay: g.nights, mood: g.patience * 0.7, bell: 0 }); stats.checkins++; }
       }
       dropGuest(g);
     }
-    queue = []; car.waiting = car.waiting.filter(r => !r.e.guest); car.calls = car.calls.filter(r => !r.e.guest);
+    queue = []; lift.waiting = lift.waiting.filter(r => !r.e.guest); lift.calls = lift.calls.filter(r => !r.e.guest);
     spots.forEach(s => { s.guest = null; if (s.by === player) s.by = null; });
     // rooms taken tonight pay a night; a guest whose last night this is comes down tomorrow
-    let nights = 0;
-    for (const r of rooms) if (r.s === 'occ') { nights++; r.n--; if (r.n <= 0) r.s = 'due'; }
-    const bill = nights * RATE;
+    let nights = 0, bill = 0;
+    rooms.forEach((r, i) => { if (r.s === 'occ') { nights++; bill += rateOf(i); r.n--; if (r.n <= 0) r.s = 'due'; } });
     S.cash += bill;
-    const s = { ...stats, nights, bill };
+    const s = { ...stats, nights, bill, stars: H.stars, starsWas: before };
     resetStats();
     plannedDay = -1;
     game.save();
@@ -877,7 +930,7 @@ export function createHotel(game) {
         spawnT -= dt;
         if (spawnT <= 0) { spawnT = arrivalGap(); spawnGuest(); }
       }
-      updateCar(dt);
+      for (let c = 0; c < nCars(); c++) updateCar(cars[c], dt);
       if (washer.n) {
         washer.t += dt;
         if (washer.t >= WASH.time[H.up.washer]) { H.linen += washer.n; washer.n = 0; washer.t = 0; drawLinen(); if (active) renderPanel(); }
@@ -900,11 +953,14 @@ export function createHotel(game) {
     for (const e of ents) if (e.guest) guestTag(e);
     youTag.visible = player.mesh.visible;
     rooms.forEach((r, i) => tiles[i].material.color.setHex(STATE_COL[r.s]));
-    const gap = car.state === 'open' ? 0.95 : 0;
-    doorL.position.x += (ELEV.x - 0.55 - gap - doorL.position.x) * 0.15;
-    doorR.position.x += (ELEV.x + 0.55 + gap - doorR.position.x) * 0.15;
-    const fl = carFloor();
-    setTag(floorTag, `<div class="sn">${car.state === 'open' ? 'Lobby' : `${car.t < car.dur / 2 ? '&#9650;' : '&#9660;'} ${fl || 'L'}`}${car.waiting.length ? ` <span class="q">${car.waiting.length}</span>` : ''}</div>`);
+    for (let c = 0; c < nCars(); c++) {
+      const car = cars[c], l = lifts[c];
+      const gap = car.state === 'open' ? 0.95 : 0;
+      l.doorL.position.x += (car.x - 0.55 - gap - l.doorL.position.x) * 0.15;
+      l.doorR.position.x += (car.x + 0.55 + gap - l.doorR.position.x) * 0.15;
+      const fl = carFloor(car), q = c === 0 && lift.waiting.length;
+      setTag(l.tag, `<div class="sn">${car.state === 'open' ? 'Lobby' : `${car.t < car.dur / 2 ? '&#9650;' : '&#9660;'} ${fl || 'L'}`}${q ? ` <span class="q">${q}</span>` : ''}</div>`);
+    }
     setTag(washerTag, washer.n ? `<div class="sc">Washing<div class="bar"><i style="width:${(washer.t / WASH.time[H.up.washer]) * 100}%"></i></div></div>`
       : H.dirtyLinen >= 4 && !laundry.length ? '<div class="sn">Load the washer</div>' : '');
     washerTag.element.classList.toggle('want', !washer.n && H.dirtyLinen >= 4 && !laundry.length);
@@ -923,5 +979,5 @@ export function createHotel(game) {
   const dayStats = () => stats;
   return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, zoom: 2.0,
     // for tests
-    _t: { rooms, queue: () => queue, car, player, spawnGuest, ents, washer, H, cleanJob, deskJob } };
+    _t: { rooms, queue: () => queue, cars, lift, player, spawnGuest, ents, washer, H, cleanJob, deskJob } };
 }

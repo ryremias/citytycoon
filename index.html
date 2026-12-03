@@ -140,6 +140,8 @@
   .hroom.clean { background: #22c55e; } .hroom.occ { background: #3b82f6; } .hroom.due { background: #f59e0b; }
   .hroom.dirty { background: #b45309; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); } .hroom.cleaning { background: #14b8a6; }
   .hroom.claimed { opacity: .6; }
+  .hroom.locked { background: #cbd5e1; color: #64748b; } .hroom.lux { box-shadow: inset 0 0 0 2px #f2c94c; }
+  .hstar { color: #e0a400; letter-spacing: 1px; }
   .hkey { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .hkey i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
   #htoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
@@ -353,7 +355,7 @@
 </div>
 <div id="hotelui" hidden>
   <aside id="hotelp">
-    <section class="rcard frost"><div class="rtop"><b>Hotel lobby</b><span id="hday"></span></div><div class="rsub" id="hsum"></div>
+    <section class="rcard frost"><div class="rtop"><b>Hotel lobby</b><span id="hday"></span></div><div class="rsub" id="hstars"></div><div class="rsub" id="hsum"></div>
       <div class="rsub" id="hnight"></div><div class="rsub" id="hline"></div><div class="rsub" id="hyou"></div>
       <div class="rsub">Click a guest or the desk to check them in or out. Click a dirty room to clean it.</div></section>
     <section class="rcard frost"><h4>Room board</h4><div id="hboard"></div>

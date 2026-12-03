@@ -1151,7 +1151,7 @@ export function createHotel(game) {
     if (stats.satN || stats.lost || stats.turned) {
       const sat = stats.satN ? stats.sat / stats.satN : 0.6;
       const amen = 0.2 * H.up.lounge + 0.1 * H.up.waiting + 0.2 * H.up.elev2 + (S.trattoria?.open ? 0.3 : 0)
-        + 0.2 * H.up.skyview + 0.2 * H.up.luxury + 0.1 * H.up.minibar + 0.1 * (H.staff.doorman > 0) + 0.1 * (H.staff.security > 0) - (stats.trouble || 0) * 0.3 + (concs.length ? 0.15 : 0) + (runners.length ? 0.15 : 0);
+        + 0.2 * H.up.skyview + 0.2 * H.up.luxury + 0.1 * H.up.minibar + 0.1 * (H.staff.doorman > 0) + 0.1 * (H.staff.security > 0) - (stats.trouble || 0) * 0.3 + (concs.length ? 0.15 : 0) + (runners.length ? 0.15 : 0) + (game.garage?.()?.valet?.() ? 0.1 : 0);
       const today = Math.max(1, Math.min(5, 0.6 + 4.2 * sat - 0.3 * stats.lost - 0.12 * stats.turned - 1.6 * left + amen));
       H.stars = Math.max(1, Math.min(5, H.stars * 0.7 + today * 0.3));
     }

@@ -11,6 +11,7 @@ import { createCityHall } from './cityhall.js';
 import { createFarm } from './farm.js';
 import { createHotel } from './hotel.js';
 import { createBusStation } from './busstation.js';
+import { createGarage } from './garage.js';
 import { chooseSlot } from './home.js';
 import { saveSlot, flush } from './saves.js';
 
@@ -24,7 +25,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'bus', 'bestDay'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'bus', 'bestDay', 'garage'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -120,7 +121,7 @@ const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 
 let activeScene = city;
 let activeGame = null;
-let restaurant = null, farm = null, hotel = null, trattoria = null, bus = null;
+let restaurant = null, farm = null, hotel = null, trattoria = null, bus = null, garage = null;
 let pickables = [];
 const venueGroups = new Map();
 const animated = { flags: [], boats: [] };
@@ -726,17 +727,18 @@ function unlockVenue(v) {
   if (v.id === 'farm') farm ||= createFarm(game);
   if (v.id === 'hotel') hotel ||= createHotel(game);
   if (v.id === 'busstation') bus ||= createBusStation(game);
+  if (v.id === 'parking') garage ||= createGarage(game);
   closePanel();
   refreshHUD();
   save();
-  flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
+  flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
 }
 function onVenueClick(v) {
   if (state.busy || state.mode !== 'city') return;
   if (v.id === 'trattoria' && !v.unlocked) { flash(state.unlocked.includes('hotel') ? `Open the Trattoria from the Hotel lobby` : 'The Trattoria opens with the Hotel: unlock the Hotel first'); return; }
   if (v.id === 'trattoria') { game.goTrattoria(); return; }
   if (!v.unlocked) { openPanel(v); return; }
-  if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || INTERIORS[v.id]) enterVenue(v);
+  if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || v.id === 'parking' || INTERIORS[v.id]) enterVenue(v);
   else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
 }
 
@@ -769,7 +771,7 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, bus: () => bus,
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, bus: () => bus, garage: () => garage,
   openTrattoria() {
     state.trattoria = { open: true }; trattoria ||= createRestaurant(game, TRATTORIA);
     const v = VENUES.find(x => x.id === 'trattoria'); v.unlocked = true; rebuildVenue(v); // its building on the map lights up
@@ -792,7 +794,7 @@ async function enterVenue(v) {
   await sleep(450);
   if (hop) {
     if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false);
+    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false);
   }
   state.mode = 'venue';
   limits = VENUE_LIMITS; applyLimits();
@@ -847,6 +849,17 @@ async function enterVenue(v) {
     gameLabels.domElement.style.display = '';
     note.hidden = true;
     bus.enter();
+  } else if (v.id === 'parking') {
+    garage ||= createGarage(game);
+    activeGame = garage;
+    activeScene = garage.scene;
+    const side = innerWidth > 720 ? 318 : 0;
+    zoom = Math.min(garage.zoom, ((innerWidth - side - 20) * VIEW) / (40 * innerHeight), ((innerHeight - 90) * VIEW) / (32 * innerHeight));
+    if (side) target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom);
+    show('garageui', true);
+    gameLabels.domElement.style.display = '';
+    note.hidden = true;
+    garage.enter();
   } else {
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
@@ -883,7 +896,7 @@ async function leaveVenue() {
   iris.classList.add('on');
   await sleep(450);
   if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-  show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false);
+  show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false);
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
@@ -980,6 +993,7 @@ function animate() {
   // the Trattoria follows the Cantina's day
   if (trattoria && activeGame !== trattoria) safely(trattoria, sdt);
   if (bus && activeGame !== bus) safely(bus, sdt);
+  if (garage && activeGame !== garage) safely(garage, sdt);
 
   checkVault(dt);
   controls.update();
@@ -1014,6 +1028,7 @@ function safely(v, dt) {
   if (state.unlocked.includes('hotel')) hotel = createHotel(game);
   if (state.trattoria?.open) trattoria = createRestaurant(game, TRATTORIA);
   if (state.unlocked.includes('busstation')) bus = createBusStation(game);
+  if (state.unlocked.includes('parking')) garage = createGarage(game);
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

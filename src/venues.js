@@ -29,7 +29,7 @@ export const VENUES = [
     connects: 'Brings out-of-town visitors to the Hotel and every open venue.' },
   { id: 'parking', name: 'Parking Garage', level: 4, at: [51, -9], pad: [12, 11], rot: 45, color: '#64748b',
     adds: 'More cars can arrive, so more customers reach every venue.',
-    req: { money: 8000, rep: 3, goal: 'Have 10 hotel rooms taken at once', track: 'hotelPeak', need: 10 },
+    req: { money: 8000, rep: 3, goal: 'Move 150 riders through the Bus Station', track: 'busRiders', need: 150 },
     connects: 'Raises the customer cap at every venue.' },
   { id: 'aquarium', name: 'Aquarium', level: 5, at: [-22, -52], pad: [17, 14], rot: 45, color: '#0ea5e9',
     adds: 'Feed fish, clean tanks, sell tickets and run feeding shows.',

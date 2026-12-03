@@ -1561,7 +1561,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
     const repFactor = 0.55 + 0.2 * S.rep;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1596,10 +1596,12 @@ export function createRestaurant(game, T = CANTINA) {
     const hotelWages = game.hotel?.()?.wages() || 0;
     const trattWages = game.trattoria?.()?.wages() || 0;
     const busWages = game.bus?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages) * (S.city.taxBreak ? 0.85 : 1));
+    const garageWages = game.garage?.()?.wages() || 0;
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages + garageWages) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const bs = game.bus?.()?.nightly(); // the bus station's tickets
+    const gs = game.garage?.()?.nightly(); // parking fees
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1607,7 +1609,7 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= bill;
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0);
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0);
     const dRep = S.rep - stats.rep0;
     const day = S.day;
     S.day++;
@@ -1641,7 +1643,9 @@ export function createRestaurant(game, T = CANTINA) {
           <div><span>Cocktail bar: ${ts.drinks} drinks</span><b>${money(ts.bar)}</b></div>
           <div><span>Trattoria ingredients${ts.bill ? ' and credit' : ''}</span><b class="neg">-${money(ts.spent + ts.bill)}</b></div>` : ''}
         ${bs ? `<div><span>Bus Station: ${bs.sold} tickets, ${bs.riders} riders${bs.toHotel ? `, ${bs.toHotel} to the Hotel` : ''}</span><b>${money(bs.tickets + bs.tips)}</b></div>` : ''}
-        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
+        ${gs ? `<div><span>Parking Garage: ${gs.cars} cars${gs.turned ? `, ${gs.turned} drove on` : ''}</span><b>${money(gs.fees + gs.fines + gs.tips)}</b></div>
+          <div><span>Garage rating</span><b class="${gs.stars < gs.starsWas - 0.005 ? 'neg' : ''}">${gs.stars.toFixed(1)}&#9733; (${gs.stars >= gs.starsWas ? '+' : ''}${(gs.stars - gs.starsWas).toFixed(1)})</b></div>` : ''}
+        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages || garageWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station', garageWages && 'garage'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>

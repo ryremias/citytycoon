@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #hotelp, #busp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #hotelp, #busp, #garagep { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -145,7 +145,10 @@
   .hstar { color: #e0a400; letter-spacing: 1px; }
   .hkey { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .hkey i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-  #htoast, #btoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  .gfl { display: flex; align-items: center; gap: 6px; margin: 3px 0; } .gfl.locked { opacity: .45; } .gfn { width: 14px; font-size: 11px; font-weight: 700; color: #64748b; }
+  .gbays { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; } .gbays i { height: 14px; border-radius: 3px; background: #cbd5e1; }
+  .gbays i.free { background: #22c55e; } .gbays i.taken { background: #3b82f6; } .gbays i.over { background: #f59e0b; } .gtr, .gclean { min-width: 48px; font-size: 11px; text-align: center; }
+  #htoast, #btoast, #gtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
   #cashcap.full { color: var(--coral); font-weight: 600; }
   .bankbar { height: 10px; border-radius: 9px; background: #eef0f3; overflow: hidden; margin: 6px 0 2px; }
   .bankbar i { display: block; height: 100%; background: var(--marigold); }
@@ -377,6 +380,19 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="bups"></div></section>
   </aside>
   <div id="btoast" class="toast" hidden></div>
+</div>
+<div id="garageui" hidden>
+  <aside id="garagep">
+    <section class="rcard frost"><div class="rtop"><b>Parking Garage</b><span id="gday"></span></div><div class="rsub" id="gstars"></div><div class="rsub" id="gsum"></div>
+      <div class="rsub" id="gyou"></div>
+      <div class="rsub">Click the toll booth to take payments, a broken-down car to push it, trash to pick it up, or a prowler to walk them out.</div></section>
+    <section class="rcard frost"><h4>Floors</h4><div id="gfloors"></div>
+      <div class="hkey"><span><i style="background:#22c55e"></i>Free</span><span><i style="background:#3b82f6"></i>Parked</span><span><i style="background:#f59e0b"></i>Overstayed</span></div></section>
+    <section class="rcard frost"><h4>Fee</h4><div id="gfee"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="gstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="gups"></div></section>
+  </aside>
+  <div id="gtoast" class="toast" hidden></div>
 </div>
 <div id="hallui" hidden><aside id="hall"></aside></div>
 <div id="hint" class="toast frost">Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom</div>

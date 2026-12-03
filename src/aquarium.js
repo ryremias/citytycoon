@@ -54,6 +54,7 @@ const SPECIES = {
     { id: 'star', name: 'Starfish', price: 800, draw: 0.8 },
     { id: 'hermit', name: 'Hermit crab', price: 1200, draw: 1 },
     { id: 'horseshoe', name: 'Horseshoe crab', price: 2000, draw: 1.3, cond: 'Aquarium rated 3.5★ or more', buy: A => A.stars >= 3.5, live: A => A.stars >= 3, liveText: 'Aquarium rating 3★ or more' },
+    { id: 'lobster', name: 'Blue lobster', price: 3000, draw: 1.8, cond: 'Turns up in a fish delivery (1 truck in 4)', buy: A => !!A.lobsterReady },
     { id: 'ray', name: 'Stingray', price: 5000, draw: 2.2, cond: 'A Security guard hired and the Zoo unlocked', zoo: true, buy: A => A.staff.security > 0 },
   ],
   jelly: [
@@ -82,6 +83,8 @@ const SPECIES = {
     { id: 'manta', name: 'Manta ray', price: 10000, draw: 3 },
     { id: 'mola', name: 'Ocean sunfish', price: 12000, draw: 3.2, cond: 'A Tour guide hired', buy: A => A.staff.guide > 0 },
     { id: 'grouper', name: 'Giant grouper', price: 14000, draw: 3.4, cond: 'Every other exhibit owned', buy: A => ['reef', 'touch', 'jelly', 'cold', 'shark'].every(id => A.ex[id]) },
+    { id: 'angler', name: 'Anglerfish', price: 9000, draw: 2.8, cond: 'Deep hall water above 70% for 3 days', buy: A => A.days.deep?.w70 >= 3, live: A => A.tank.deep.water > 0.4, liveText: 'Deep hall water above 40%' },
+    { id: 'squid', name: 'Giant squid', price: 22000, draw: 4.2, cond: '1,000 visitors through the Deep ocean hall', buy: A => (A.seen.deep || 0) >= 1000 },
     { id: 'whale', name: 'Whale shark', price: 30000, draw: 5, cond: 'The Zoo unlocked and a 4.5★ Aquarium', zoo: true, buy: A => A.stars >= 4.5, live: A => A.stars >= 4, liveText: 'Aquarium rating 4★ or more' },
   ],
   ship: [
@@ -94,6 +97,7 @@ const SPECIES = {
   show: [
     { id: 'sealion', name: 'Sea lion', price: 6000, draw: 2, performer: true },
     { id: 'dolphin', name: 'Bottlenose dolphin', price: 15000, draw: 3.5, cond: 'A Show host hired', buy: A => A.staff.host > 0, performer: true },
+    { id: 'orca', name: 'Orca', price: 40000, draw: 5.5, cond: 'Dolphins owned and the Zoo unlocked', zoo: true, buy: A => !!A.sp.dolphin, performer: true },
   ],
 };
 const SP = {}; for (const ex in SPECIES) SPECIES[ex].forEach((s, i) => { s.ex = ex; s.starter = i === 0; SP[s.id] = s; });
@@ -292,6 +296,9 @@ export function createAquarium(game) {
     if (kind === 'turtle') { const b = k.ball(g, 0.8 * size, 0x65a30d, 0, 0, 0, flat); b.scale.set(1.3, 0.45, 1); k.ball(g, 0.3 * size, 0xa3e635, 1.1 * size, 0, 0, flat); for (const s of [-1, 1]) { const f = k.box(g, 0.5 * size, 0.08, 0.9 * size, 0xa3e635, 0.4 * size, 0, s * 0.9 * size, flat); f.rotation.y = s * 0.5; } g.userData.flap = true; return g; }
     if (kind === 'eel') { for (let i = 0; i < 7; i++) k.ball(g, (0.28 - i * 0.02) * size, color, -i * 0.42 * size, Math.sin(i) * 0.1, 0, flat); return g; }
     if (kind === 'barra') { const b = k.ball(g, 0.3 * size, color, 0, 0, 0, flat); b.scale.set(4, 1, 0.8); const t = k.cone(g, 0.3 * size, 0.5 * size, color, -1.4 * size, -0.25 * size, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
+    if (kind === 'orca') { const b = k.ball(g, 0.9, 0x111827, 0, 0, 0, flat); b.scale.set(2.4, 0.75, 0.8); const w = k.ball(g, 0.6, 0xf8fafc, 0.5, -0.25, 0, flat); w.scale.set(2.2, 0.5, 0.95);
+      for (const z of [-0.55, 0.55]) k.ball(g, 0.18, 0xf8fafc, 1.3, 0.25, z, flat);
+      k.cone(g, 0.35, 1.6, 0x111827, -0.2, 1.2, 0, 3, flat); const t = k.cone(g, 0.6, 0.7, 0x111827, -2.3, 0, 0, 3, flat); t.rotation.z = Math.PI / 2; t.scale.z = 0.3; return g; }
     if (kind === 'dolphin') { const b = k.ball(g, 0.6, 0x64748b, 0, 0, 0, flat); b.scale.set(2.2, 0.7, 0.7); k.cone(g, 0.3, 0.6, 0x64748b, 0, 0.35, 0, 3, flat); const t = k.cone(g, 0.4, 0.5, 0x64748b, -1.5, -0.25, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
     const b = k.ball(g, 0.36 * size, color, 0, 0, 0, flat); b.scale.set(1.6, 1, 0.55);
     const tail = k.cone(g, 0.28 * size, 0.42 * size, color, -0.7 * size, -0.2 * size, 0, 3, flat); tail.rotation.z = Math.PI / 2;
@@ -771,6 +778,9 @@ export function createAquarium(game) {
     sp('star', () => { for (let i = 0; i < 9; i++) k.cone(world, 0.38, 0.12, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], cx - 5 + i * 1.25, 0.95, cz + Math.sin(i * 1.7) * 2, 5, flat); });
     sp('hermit', () => { for (let i = 0; i < 5; i++) { const g = new THREE.Group(); world.add(g); const s = k.cone(g, 0.25, 0.4, 0xfde68a, 0, 0, 0, 6, flat); s.rotation.z = 1.2; k.box(g, 0.3, 0.12, 0.3, 0xdc2626, 0.2, 0, 0, flat); const ph = i * 1.3; animate(t => { const a = t * 0.15 + ph; g.position.set(cx + Math.cos(a) * 4, 0.95, cz + Math.sin(a) * 1.8); g.rotation.y = -a; }); } });
     sp('horseshoe', () => { for (let i = 0; i < 3; i++) { const g = new THREE.Group(); world.add(g); const d = k.dome(g, 0.6, 0x78350f, 0, 0, 0, 10); d.scale.y = 0.4; k.cyl(g, 0.04, 0.04, 0.8, 0x78350f, -0.8, 0.05, 0, 4, flat).rotation.z = Math.PI / 2; const ph = i * 2; animate(t => { const a = -t * 0.1 + ph; g.position.set(cx + Math.cos(a) * 6, 0.95, cz + Math.sin(a) * 2.8); g.rotation.y = -a + Math.PI; }); } });
+    sp('lobster', () => { const g = new THREE.Group(); world.add(g); const b = k.ball(g, 0.3, 0x2563eb, 0, 0, 0, flat); b.scale.set(2.2, 0.8, 1); const t = k.cone(g, 0.3, 0.6, 0x1d4ed8, -0.85, 0, 0, 4, flat); t.rotation.z = Math.PI / 2;
+      for (const z of [-0.35, 0.35]) { k.cyl(g, 0.05, 0.05, 0.6, 0x2563eb, 0.75, 0, z, 4, flat).rotation.z = Math.PI / 2; const c = k.ball(g, 0.2, 0x3b82f6, 1.15, 0, z * 1.4, flat); c.scale.set(1.6, 0.6, 0.9); k.cyl(g, 0.015, 0.015, 1.2, 0x93c5fd, 0.9, 0.35, z * 0.4, 3, flat).rotation.z = -0.9; }
+      animate(tt => { const a = tt * 0.15; g.position.set(cx + Math.cos(a) * 3.6, 0.98, cz + Math.sin(a) * 1.6); g.rotation.y = -a - Math.PI / 2; }); });
     sp('ray', () => { const ray = new THREE.Group(); world.add(ray); const b = k.cone(ray, 1, 0.2, 0x57534e, 0, 0, 0, 4, flat); b.rotation.y = Math.PI / 4; b.scale.z = 0.7; k.box(ray, 1.2, 0.05, 0.08, 0x57534e, -1.1, 0, 0, flat);
       animate(t => { const a = t * 0.4; ray.position.set(cx + Math.cos(a) * 6, 0.85, cz + Math.sin(a) * 3.2); ray.rotation.y = -a; ray.rotation.z = Math.sin(t * 3) * 0.15; }); });
     for (let i = 0; i < 10; i++) { const a = Math.PI * (0.08 + i * 0.093); stool(i < 5 ? 0 : 1, cx + Math.cos(a) * 10.6, cz + Math.sin(a) * 6.2, Math.atan2(-Math.cos(a), -Math.sin(a) * 1.7), [0xfacc15, 0x38bdf8, 0xf472b6][i % 3]); }
@@ -893,6 +903,13 @@ export function createAquarium(game) {
     sp('mola', () => school(0, -6, 9, 3, 4, 6, 1, [0], { kind: 'mola', size: 0.9, speed: 0.08, one: true }));
     sp('grouper', () => school(0, -8, 10, 3, 1.6, 2.6, 2, [0x78350f], { size: 3, speed: 0.1, one: true }));
     sp('whale', () => school(0, -7.5, 9, 3, 5, 5.5, 1, [0], { kind: 'whaleshark', size: 0.85, speed: 0.1, one: true }));
+    sp('angler', () => { for (const [x, z, ph] of [[-8, -9.5, 0], [6, -10.5, 2]]) { const g = new THREE.Group(); world.add(g); const b = k.ball(g, 0.6, 0x1c1917, 0, 0, 0, flat); b.scale.set(1.2, 1, 0.9);
+      const jaw = k.cone(g, 0.45, 0.4, 0xe7e5e4, 0.65, -0.15, 0, 6, flat); jaw.rotation.z = -Math.PI / 2; k.cyl(g, 0.03, 0.03, 0.9, 0x44403c, 0.3, 0.8, 0, 4, flat).rotation.z = -0.6;
+      k.ball(g, 0.16, 0xfef08a, 0.75, 1.2, 0, { edges: false, emissive: 0xfde047 }); const t = k.cone(g, 0.4, 0.5, 0x1c1917, -0.85, 0, 0, 3, flat); t.rotation.z = Math.PI / 2;
+      animate(tt => { g.position.set(x + Math.sin(tt * 0.12 + ph) * 3, 1.4 + Math.sin(tt * 0.5 + ph) * 0.2, z); g.rotation.y = Math.cos(tt * 0.12 + ph) > 0 ? 0 : Math.PI; }); } });
+    sp('squid', () => { const g = new THREE.Group(); world.add(g); const b = k.cone(g, 0.8, 4.2, 0xb91c1c, 0, 0, 0, 8, flat); b.rotation.z = Math.PI / 2; b.position.x = 1.6; k.ball(g, 0.35, 0xfef3c7, -0.2, 0.3, 0.55, flat);
+      const arms = []; for (let i = 0; i < 8; i++) { const a = k.cyl(g, 0.07, 0.03, 3.4 + (i < 2 ? 2 : 0), 0x991b1b, -2, 0, 0, 5, flat); a.rotation.z = Math.PI / 2; a.position.set(-1.8 - (i < 2 ? 1 : 0), Math.sin(i) * 0.35, Math.cos(i) * 0.35); arms.push(a); }
+      animate(tt => { const a = tt * 0.05; g.position.set(Math.cos(a) * 9, 3.2 + Math.sin(tt * 0.3) * 0.6, -8 + Math.sin(a) * 2.5); g.rotation.y = -a - Math.PI / 2; arms.forEach((m, i) => { m.rotation.y = Math.sin(tt * 1.2 + i) * 0.15; }); }); });
     // stepped seating facing the window: one row per seating level
     for (let s = 0; s < 3; s++) {
       const g = seatLevel(s), w = world; world = g;
@@ -943,11 +960,13 @@ export function createAquarium(game) {
       const b = k.ball(s, 0.55, 0x78350f, 0, 0.65, 0, flat); b.scale.set(0.8, 1.6, 0.8); k.ball(s, 0.38, 0x78350f, 0, 1.7, 0.18, flat); rec.perf.push([s, dx]); }
       const ball = k.ball(world, 0.4, 0xef4444, cx, 4, Z0 + 2.4); rec.ball = ball; });
     sp('dolphin', () => { rec.dol = []; for (let i = 0; i < 2; i++) { const d = fishMesh(0, 1, 'dolphin'); world.add(d); rec.dol.push(d); } });
+    sp('orca', () => { rec.orca = fishMesh(0, 1, 'orca'); world.add(rec.orca); });
     animate(t => {
       const on = showOn > 0, sp2 = on ? 2.4 : 0.6;
       rec.perf.forEach(([s, dx]) => { s.rotation.y = Math.sin(t * 1.4 * sp2 + dx) * 0.6; s.position.y = 1.4 + Math.abs(Math.sin(t * 2 * sp2 + dx)) * (on ? 0.9 : 0.15); });
       if (rec.ball) rec.ball.position.set(cx + Math.sin(t * 1.5) * 2.5, 4 + Math.abs(Math.cos(t * 3)) * (on ? 2 : 0.4), Z0 + 2.4);
       (rec.dol || []).forEach((d, i) => { const p = (t * (on ? 0.4 : 0.15) + i * 0.5) % 1; d.position.set(cx - 8 + p * 16, 0.6 + (on ? Math.max(0, Math.sin(p * Math.PI * 2)) * 4 : 0), cz + (i ? 1.4 : -1.4)); d.rotation.z = on ? Math.cos(p * Math.PI * 2) * 0.9 : 0; });
+      if (rec.orca) { const p = (t * (on ? 0.25 : 0.08)) % 1, a = p * Math.PI * 2; rec.orca.position.set(cx + Math.cos(a) * 6.5, 0.85 + (on ? Math.max(0, Math.sin(a * 2)) * 3.2 : 0), cz + Math.sin(a) * 2.2); rec.orca.rotation.y = Math.atan2(-Math.cos(a) * 2.2, Math.sin(a) * 6.5) - Math.PI / 2; rec.orca.rotation.z = on ? Math.cos(a * 2) * 0.7 : 0; }
     });
     for (let s = 0; s < 4; s++) {
       const lv = s < 2 ? 0 : s - 1, g = seatLevel(lv), w = world; world = g;
@@ -1198,6 +1217,7 @@ export function createAquarium(game) {
       if (w.bucket) w.bucket.visible = false;
     }
     if (truck) { truck.phase = 'out'; truck.t = 0; }
+    if (owned('touch') && !A.sp.lobster && !A.lobsterReady && Math.random() < 0.25) { A.lobsterReady = true; toast('A rare blue lobster came in with the fish! Buy it in the Touch pool book'); renderPanel(); }
     unloadBy = null;
   }
   const stockMax = () => (A.up.freezer ? STOCK_BIG : STOCK_MAX);

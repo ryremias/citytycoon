@@ -605,9 +605,20 @@ function refreshHUD() {
   const d = restaurant?.dayInfo();
   if (d) {
     document.getElementById('dayval').textContent = `Day ${d.day}`;
-    document.getElementById('daytime').textContent = d.away ? `${d.text} · doors held` : d.text;
+    document.getElementById('daytime').textContent = d.text;
     document.getElementById('daystart').hidden = d.phase !== 'morning';
   }
+}
+// Money earned at a venue you're not in floats up under the cash counter.
+function income(amount, from) {
+  const box = document.getElementById('income');
+  const chip = document.createElement('div');
+  chip.className = 'inc';
+  chip.textContent = `+${money(amount)} · ${from}`;
+  box.appendChild(chip);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => chip.remove(), 2200);
+  refreshHUD();
 }
 let flashT = null;
 function flash(msg) {
@@ -712,7 +723,7 @@ const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
 const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm,
-  dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+  dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
   state.busy = true;
@@ -903,7 +914,6 @@ function animate() {
   buildCountryside();
   buildCars();
   restaurant = createRestaurant(game); // its day is the city's day
-  restaurant.autostart();
   refreshHUD();
   if (state.unlocked.includes('farm')) farm = createFarm(game);
   document.getElementById('loading').hidden = true;

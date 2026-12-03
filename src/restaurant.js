@@ -87,7 +87,7 @@ export const STAFF = [
   { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: free chips and salsa, guests in line slowly regain patience', cost: [250], wage: 15, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [240], wage: 20, kind: 'support', shirt: C.ink },
   { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina, and supplier orders cost 40% less', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
-  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and restocks. Keeps the restaurant open while you are away', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
+  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
 const UPGRADES = [
   { id: 'pass', name: 'Longer server line', cost: [200, 450], sub: n => `Holds ${PASS_SIZE[n]} plates`, next: n => `${PASS_SIZE[n + 1]} plates` },
@@ -738,6 +738,7 @@ export function createRestaurant(game) {
     stats.revenue += t.cash - (t.tip || 0);
     stats.tips += t.tip || 0;
     popup(V(t.x, t.z), `+${money(t.cash)}`, 'good');
+    if (!here) game.income?.(t.cash, 'Cantina'); // money still comes in while you're elsewhere
     t.cash = 0; t.tip = 0;
     game.refresh();
   }
@@ -1112,13 +1113,6 @@ export function createRestaurant(game) {
     S.day++;
     game.save();
     lastDay = `Day ${day}: ${stats.meals} meals, profit ${money(net)}`;
-    if (managed()) {
-      // the manager closes up and opens again in the morning
-      toast(`${lastDay}. Your manager opened day ${S.day}.`);
-      game.flash?.(`Cantina · ${lastDay}`);
-      startDay();
-      return;
-    }
     game.refresh();
     showCard(`
       <div class="dck">Day ${day} is done across the city</div>
@@ -1171,8 +1165,7 @@ export function createRestaurant(game) {
     S.cash -= price; S.staff[s.id]++;
     spawnStaff(s.id);
     game.refresh(); game.save(); renderPanel();
-    if (s.id === 'manager') autostart();
-    return s.id === 'manager' ? 'Manager hired: the Cantina now runs while you are away' : `${s.name} hired for the Cantina`;
+    return s.id === 'manager' ? 'Manager hired: they fill in on every job and reorder ingredients' : `${s.name} hired for the Cantina`;
   }
   function renderPanel() {
     const farm = game.isUnlocked('farm');
@@ -1272,7 +1265,7 @@ export function createRestaurant(game) {
     $('rday').textContent = `Day ${S.day}`;
     $('rclock').textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
     $('rdaybar').style.width = `${Math.min(100, (clock / DAY_LEN) * 100)}%`;
-    $('rdoors').textContent = (open && !here && !managed() ? 'Doors held while you are away' : open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
+    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
       + (lastDay && managed() ? ` · ${lastDay}` : '');
     const goal = Math.min(S.meals, 100);
     $('rgoal').textContent = `${goal} / 100`;
@@ -1345,7 +1338,6 @@ export function createRestaurant(game) {
     if (open) {
       clock += dt;
       spawnT -= dt;
-      if (spawnT <= 0 && !here && !managed()) spawnT = 1; // nobody's minding the door: no new guests
       if (spawnT <= 0) {
         spawnGroup();
         spawnT = nextArrival();
@@ -1458,7 +1450,6 @@ export function createRestaurant(game) {
   // The Cantina's day is the city's day: it keeps running wherever you are.
   // While you're away, staff keep serving whoever is inside, but new guests only come in if a manager runs it.
   function leave() { here = false; ring.visible = false; }
-  function autostart() { if (managed() && !running && card.hidden) { if (clock === 0 && !open) startDay(); else running = true; } }
   const notStarted = () => clock === 0 && !open;
   function startFromHud() { if (notStarted() && card.hidden) startDay(); }
   function timeText() {
@@ -1470,10 +1461,10 @@ export function createRestaurant(game) {
     const phase = !card.hidden ? 'paused' : notStarted() ? 'morning' : open ? 'open' : 'closing';
     const text = phase === 'morning' ? 'Not open yet' : phase === 'paused' ? (clock >= DAY_LEN ? 'Night' : 'Paused')
       : phase === 'closing' ? (groups.length ? 'Closing' : 'Clearing tables') : timeText();
-    return { day: S.day, phase, text, away: !here && !managed() && open };
+    return { day: S.day, phase, text };
   }
 
   const jobs = () => STAFF.map(s => ({ ...s, n: S.staff[s.id], price: s.cost[S.staff[s.id]], lock: lockReason(s) }));
-  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, autostart, hire, jobs, dayInfo, startFromHud,
+  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud,
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

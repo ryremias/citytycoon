@@ -134,6 +134,9 @@ export function createFarm(game) {
 
   // ---------- fields ----------
   while (F.fields.length < PLOTS.length) F.fields.push({ crop: null, t: 0, water: 0, ripe: 0 });
+  // each field has its own crop plan: what gets (re)planted there
+  for (const f of F.fields) f.plan ??= f.crop || null;
+  let sel = null; // the selected field
   const plots = PLOTS.map(([x, z], i) => {
     const p = { i, x, z, f: F.fields[i], root: new THREE.Group(), plants: new THREE.Group(), hit: null, by: null, key: '' };
     p.root.position.set(x, 0, z);
@@ -280,7 +283,7 @@ export function createFarm(game) {
   }
   const busy = a => a.cur || a.queue.length;
 
-  // Farmhands: harvest first, then water, then replant with your chosen seed.
+  // Farmhands: harvest first, then water, then replant each field with its own crop.
   function handAI(a) {
     if (busy(a)) return;
     const free = p => plotOn(p) && !p.by;
@@ -288,8 +291,8 @@ export function createFarm(game) {
     if (p) return enqueue(a, actHarvest(p));
     p = !F.sprinkler && plots.find(p => free(p) && p.f.crop && !p.f.ripe && p.f.water <= 2);
     if (p) return enqueue(a, actWater(p));
-    p = plots.find(p => free(p) && !p.f.crop);
-    if (p && S.cash >= CROPS[F.seed].seed + 20) enqueue(a, actPlant(p, F.seed)); // keeps a little cash back
+    p = plots.find(p => free(p) && !p.f.crop && p.f.plan && S.cash >= CROPS[p.f.plan].seed + 20); // keeps a little cash back
+    if (p) enqueue(a, actPlant(p, p.f.plan));
   }
 
   // ---------- hauling and selling ----------
@@ -330,19 +333,30 @@ export function createFarm(game) {
     if (!daytime()) { toast(game.dayInfo?.().phase === 'morning' ? 'The day has not started: press Start day at the top' : 'The farm rests until the next day starts'); return; }
     if (player.queue.length >= 6) { toast('Your to-do list is full'); return; }
     const p = a.p, f = p.f;
+    select(p);
     if (!f.crop) {
-      const c = CROPS[F.seed];
+      if (!f.plan) { toast(`Pick a crop for field ${p.i + 1} in the panel`); return; }
+      const c = CROPS[f.plan];
       if (S.cash < c.seed) { toast(`${c.name} seed costs ${money(c.seed)}`); return; }
-      enqueue(player, actPlant(p, F.seed));
+      enqueue(player, actPlant(p, f.plan));
     } else if (f.ripe) {
       if (barnTotal() >= barnCap()) { toast('The barn is full: sell produce or haul it to the Cantina'); return; }
       enqueue(player, actHarvest(p));
     } else if (!F.sprinkler && f.water <= DRY_AFTER * 0.5) enqueue(player, actWater(p));
     else toast(`${CROPS[f.crop].name}: ${Math.round((f.t / CROPS[f.crop].time) * 100)}% grown`);
   }
+  function select(p) { sel = p; selRing.visible = true; selRing.position.set(p.x, 0.28, p.z); renderPanel(); }
+  // Set what a field grows; an empty field gets planted right away.
+  function setPlan(p, crop) {
+    p.f.plan = crop;
+    game.save();
+    if (!p.f.crop && daytime() && S.cash >= CROPS[crop].seed && !p.by) enqueue(player, actPlant(p, crop));
+  }
   const ringGeo = new THREE.RingGeometry(1.9, 2.15, 40); ringGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
   ring.visible = false; scene.add(ring);
+  const selRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.45, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0f9d8a }));
+  selRing.visible = false; scene.add(selRing);
   function hover(hit) {
     const a = hit?.userData.act;
     ring.visible = !!a;
@@ -366,13 +380,20 @@ export function createFarm(game) {
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   function renderPanel() {
     if (!$('fseeds')) return;
-    $('fseeds').innerHTML = CROP_KEYS.map(id => {
+    const plan = sel?.f.plan;
+    $('fseltitle').textContent = sel ? `Field ${sel.i + 1}${sel.f.crop ? ` · growing ${CROPS[sel.f.crop].name.toLowerCase()}` : ' · empty'}` : 'Pick a field';
+    $('fseeds').innerHTML = !sel ? '<div class="sub">Click a field to choose what it grows. Each field keeps its crop and gets replanted with it after every harvest.</div>'
+      : CROP_KEYS.map(id => {
       const c = CROPS[id];
-      return `<button class="seed ${F.seed === id ? 'on' : ''}" data-seed="${id}" aria-pressed="${F.seed === id}">
+      return `<button class="seed ${plan === id ? 'on' : ''}" data-seed="${id}" aria-pressed="${plan === id}">
         <i style="background:#${c.fruit.toString(16).padStart(6, '0')}"></i><b>${c.name}</b>
         <span>${money(c.seed)} seed &middot; ${c.time}s &middot; ${c.yield} at $${c.sell.toFixed(c.sell % 1 ? 1 : 0)}</span></button>`;
-    }).join('');
-    $('fseeds').querySelectorAll('[data-seed]').forEach(b => b.onclick = () => { F.seed = b.dataset.seed; game.save(); renderPanel(); });
+      }).join('') + `<button class="hire allf" id="fall" ${plan ? '' : 'disabled'}>Grow ${plan ? CROPS[plan].name.toLowerCase() : 'this'} in every field</button>`;
+    $('fseeds').querySelectorAll('[data-seed]').forEach(b => b.onclick = () => { setPlan(sel, b.dataset.seed); renderPanel(); });
+    if ($('fall')) $('fall').onclick = () => {
+      plots.filter(plotOn).forEach(p => { p.f.plan = plan; });
+      game.save(); toast(`Every field will grow ${CROPS[plan].name.toLowerCase()} from its next planting`); renderPanel();
+    };
 
     $('fbarn').innerHTML = `<div class="rrow"><span class="grow">In the barn</span><b>${barnTotal()} / ${barnCap()}</b></div>
       <div class="meter"><div style="width:${(barnTotal() / barnCap()) * 100}%"></div></div>
@@ -438,6 +459,7 @@ export function createFarm(game) {
   function plotTag(p) {
     const f = p.f, el = p.tag.element;
     let html = '';
+    if (plotOn(p) && !f.crop) html = `<div class="sn">${f.plan ? `Field ${p.i + 1} · ${CROPS[f.plan].name}` : `Field ${p.i + 1} · pick a crop`}</div>`;
     if (plotOn(p) && f.crop) {
       const c = CROPS[f.crop];
       if (f.ripe) html = `<div class="sn">${c.name} ready</div>${f.ripe > SPOIL_AFTER * 0.6 ? `<div class="sc full">Spoils in ${Math.ceil(SPOIL_AFTER - f.ripe)}s</div>` : ''}`;

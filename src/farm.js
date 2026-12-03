@@ -6,25 +6,29 @@ import { C, makeKit } from './kit.js';
 // seed = cost to plant one field, time = seconds to grow, yield = produce per harvest,
 // sell = market price per unit. Every crop counts as one fresh ingredient at the Cantina.
 export const CROPS = {
-  beans:    { name: 'Beans',    seed: 3,  time: 22, yield: 5, sell: 1.2, color: 0x6b8e23, fruit: 0x7cb342 },
-  corn:     { name: 'Corn',     seed: 4,  time: 28, yield: 6, sell: 1.5, color: 0x3cb371, fruit: 0xf2c94c },
-  tomatoes: { name: 'Tomatoes', seed: 5,  time: 34, yield: 6, sell: 2.0, color: 0x2a9459, fruit: 0xe5484d },
-  peppers:  { name: 'Peppers',  seed: 6,  time: 40, yield: 6, sell: 2.5, color: 0x2a9459, fruit: 0xf97316 },
-  avocados: { name: 'Avocados', seed: 10, time: 55, yield: 6, sell: 4.0, color: 0x3b7d3a, fruit: 0x365314 },
+  beans:    { name: 'Beans',    seed: 3,  time: 22, yield: 5, sell: 1.5, color: 0x6b8e23, fruit: 0x7cb342 },
+  corn:     { name: 'Corn',     seed: 4,  time: 28, yield: 6, sell: 2.0, color: 0x3cb371, fruit: 0xf2c94c },
+  tomatoes: { name: 'Tomatoes', seed: 5,  time: 34, yield: 6, sell: 2.8, color: 0x2a9459, fruit: 0xe5484d },
+  peppers:  { name: 'Peppers',  seed: 6,  time: 40, yield: 6, sell: 3.5, color: 0x2a9459, fruit: 0xf97316 },
+  avocados: { name: 'Avocados', seed: 10, time: 55, yield: 6, sell: 5.5, color: 0x3b7d3a, fruit: 0x365314 },
 };
 const CROP_KEYS = Object.keys(CROPS);
 const DRY_AFTER = 18;      // a watered field dries out after this many seconds; growth stops while dry
 const SPOIL_AFTER = 45;    // ripe crops rot if nobody harvests them
 const PLOTS = [];          // 3 rows of 4 fields
 for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLOTS.push([-9 + c * 4.2, -5.6 + r * 4.4]);
-const PLOT_SIZE = [4, 8, 12], PLOT_COST = [500, 1200];
-const BARN_SIZE = [60, 150], BARN_COST = [500];
-const SPRINKLER_COST = 800;
+// Prices are set against a maxed Cantina, which makes about $1,500 a day.
+const PLOT_SIZE = [4, 8, 12], PLOT_COST = [1500, 3500];
+const BARN_SIZE = [60, 150], BARN_COST = [1200];
+const SPRINKLER_COST = 2000;
+const VENDOR_EVERY = 1.0;  // seconds per unit the market vendor sells
 const TRUCK_LOAD = 10, TRIP = 14;
 export const FRESH_CAP = 60;   // fresh ingredients the Cantina can keep
 export const FRESH_BONUS = 0.15;
 export const FARM_STAFF = [
-  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants with your chosen seed', cost: [150, 300], wage: 15, kind: 'job' },
+  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 900], wage: 20, kind: 'job' },
+  { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [2500], wage: 40, kind: 'job' },
+  { id: 'foreman', name: 'Foreman', role: 'Runs the farm: plants, waters and harvests, picks crops for unplanned fields, and drives loads when there is no Trucker', cost: [4000], wage: 70, kind: 'boss' },
 ];
 const BARN = new THREE.Vector3(8.6, 0, -2.2), MARKET = new THREE.Vector3(8.6, 0, 5.6);
 const TRUCK_HOME = new THREE.Vector3(12.4, 0, 1.4);
@@ -226,9 +230,18 @@ export function createFarm(game) {
   const youTag = label('You', 'ytag');
   youTag.position.set(0, 2.8, 0);
   player.mesh.add(youTag);
-  const hands = [];
-  const spawnHand = () => hands.push(makeActor(person(0x14b8a6, C.gold), V(6, -4 + hands.length * 2.2), 3.8, 'Farmhand'));
-  for (let n = 0; n < F.staff.farmhand; n++) spawnHand();
+  const hands = [], crew = { vendor: null, foreman: null };
+  F.staff.vendor ??= 0; F.staff.foreman ??= 0;
+  function spawnStaff(id) {
+    if (id === 'farmhand') hands.push(makeActor(person(0x14b8a6, C.gold), V(6, -4 + hands.length * 2.2), 3.8, 'Farmhand'));
+    if (id === 'vendor') crew.vendor = makeActor(person(C.pink, C.red), V(11.4, 5.6), 3, 'Vendor');
+    if (id === 'foreman') {
+      crew.foreman = makeActor(person(C.paper, 0x6b3f1f), V(6, 6.5), 4.4, 'Foreman');
+      const tag = label('Foreman', 'ytag mgr'); tag.position.set(0, 2.8, 0); crew.foreman.mesh.add(tag);
+    }
+  }
+  for (const s of FARM_STAFF) for (let n = 0; n < F.staff[s.id]; n++) spawnStaff(s.id);
+  const lockReason = s => (s.id === 'foreman' && !FARM_STAFF.every(x => x.id === 'foreman' || F.staff[x.id] >= x.cost.length) ? 'Hire everyone else first' : '');
 
   function step(obj, target, dist) {
     const dx = target.x - obj.position.x, dz = target.z - obj.position.z;
@@ -294,6 +307,30 @@ export function createFarm(game) {
     p = plots.find(p => free(p) && !p.f.crop && p.f.plan && S.cash >= CROPS[p.f.plan].seed + 20); // keeps a little cash back
     if (p) enqueue(a, actPlant(p, p.f.plan));
   }
+
+  // The Foreman covers every field job, gives unplanned fields a crop, and drives loads with no Trucker.
+  function foremanAI(a) {
+    if (busy(a)) return;
+    for (const p of plots) if (plotOn(p) && !p.f.plan) p.f.plan = S.fresh < FRESH_CAP / 3 ? 'beans' : 'avocados'; // Cantina low: fast crops
+    if (!S.staff?.trucker && trip === 0 && barnTotal() >= 10 && S.fresh <= FRESH_CAP - 10) { startHaul(); return; }
+    handAI(a);
+  }
+  // The Market vendor sells what the Cantina can't take.
+  let vendT = 0;
+  function vendorSell(dt) {
+    vendT -= dt;
+    if (vendT > 0) return;
+    vendT = VENDOR_EVERY;
+    // the Cantina gets first pick: keep back what it has room for (two loads if hauling is automatic, one if you drive)
+    const auto = S.staff?.trucker || crew.foreman;
+    const keep = Math.min(Math.max(0, FRESH_CAP - S.fresh), auto ? TRUCK_LOAD * 2 : TRUCK_LOAD);
+    if (barnTotal() <= keep) return;
+    const c = CROP_KEYS.filter(k => F.barn[k]).sort((x, y) => CROPS[y].sell - CROPS[x].sell)[0]; // dearest first
+    F.barn[c]--;
+    vendBag += CROPS[c].sell;
+    if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `+${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
+  }
+  let vendBag = 0;
 
   // ---------- hauling and selling ----------
   // Take produce out of the barn, biggest piles first.
@@ -408,9 +445,9 @@ export function createFarm(game) {
     if ($('fhaul')) $('fhaul').onclick = () => { if (startHaul()) toast('You drove a load to the Cantina'); };
 
     $('fstaff').innerHTML = FARM_STAFF.map(s => {
-      const n = F.staff[s.id], max = s.cost.length, price = s.cost[n];
-      return `<div class="srow"><div class="grow"><b>${s.name}</b>${n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day each</div></div>
-        ${n >= max ? '<span class="hired">Full team</span>' : btn(`data-hire="${s.id}"`, price)}</div>`;
+      const n = F.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
+      return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ' each' : ''}</div></div>
+        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lock ? `<span class="lockd">${lock}</span>` : btn(`data-hire="${s.id}"`, price, `${max > 1 && n ? '2nd &middot; ' : ''}${money(price)}`)}</div>`;
     }).join('');
     $('fstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
 
@@ -436,13 +473,13 @@ export function createFarm(game) {
   function hire(id) {
     const s = FARM_STAFF.find(x => x.id === id);
     const price = s.cost[F.staff[id]];
-    if (price == null || S.cash < price) return '';
+    if (price == null || S.cash < price || lockReason(s)) return '';
     S.cash -= price; F.staff[id]++;
-    spawnHand();
+    spawnStaff(id);
     game.refresh(); game.save(); renderPanel();
     return `${s.name} hired for the Farm`;
   }
-  const jobs = () => FARM_STAFF.map(s => ({ ...s, n: F.staff[s.id], price: s.cost[F.staff[s.id]], lock: '' }));
+  const jobs = () => FARM_STAFF.map(s => ({ ...s, n: F.staff[s.id], price: s.cost[F.staff[s.id]], lock: lockReason(s) }));
   function takeDayStats() { const s = stats; stats = { harvested: 0, sold: 0, spent: 0, hauled: 0 }; return s; }
   const wages = () => FARM_STAFF.reduce((a, s) => a + s.wage * F.staff[s.id], 0);
   let lastCash = null, uiT = 0;
@@ -509,6 +546,8 @@ export function createFarm(game) {
     if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? 'To the Cantina' : 'Coming back'}</div>`;
 
     for (const h of hands) handAI(h);
+    if (dt > 0 && crew.foreman) foremanAI(crew.foreman);
+    if (dt > 0 && crew.vendor) vendorSell(dt);
     for (const a of actors) updActor(a, dt);
     if (!active) return;
     for (const p of plots) { drawPlants(p); plotTag(p); }

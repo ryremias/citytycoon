@@ -25,6 +25,16 @@
   #note { position: fixed; left: 14px; bottom: 14px; max-width: 420px; background: rgba(255,255,255,.94); border-radius: 16px; padding: 12px 16px; font-size: 13.5px; line-height: 1.4; box-shadow: 0 6px 18px rgba(0,0,0,.3); z-index: 5; }
   #note h3 { margin: 0 0 4px; font-size: 16px; }
   #hint { position: fixed; right: 14px; bottom: 14px; background: rgba(15,42,68,.85); color: #fff; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; z-index: 5; }
+  .pin { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; transform: translateY(-6px); transition: transform .15s; }
+  .pin:hover { transform: translateY(-9px) scale(1.06); }
+  .pin b { background: #fff; color: #0f2a44; font-size: 14px; font-weight: 700; padding: 4px 13px; border-radius: 999px; box-shadow: 0 6px 16px rgba(2,8,23,.4); white-space: nowrap; border: 2px solid var(--jade); }
+  .pin i { font-style: normal; font-size: 11px; font-weight: 600; color: #fff; background: rgba(15,42,68,.88); padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .pin i.lock { background: #b45309; }
+  .pin.door b { background: var(--jade); color: #fff; border-color: #fff; font-size: 13px; }
+  #note .nav { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  #note .nav button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: #e2e8f0; color: #0f2a44; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+  #note .nav button.main { background: var(--deep); color: #fff; }
+  #fade { position: fixed; inset: 0; background: #06121f; opacity: 0; pointer-events: none; transition: opacity .22s; z-index: 4; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -37,6 +47,7 @@
 <div id="app"></div>
 <div id="top"><div class="brand">City Aquarium &middot; art preview</div><div class="rooms" id="rooms"></div></div>
 <div id="note"></div>
+<div id="fade"></div>
 <div id="hint">Drag to pan &middot; right-drag to turn &middot; scroll to zoom</div>
 <script type="module">
 import * as THREE from 'three';
@@ -79,7 +90,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e3a5f, 1.55));
+const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e3a5f, 1.55); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(30, 60, 40); sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -88,8 +99,9 @@ sun.shadow.normalBias = 0.04;
 scene.add(sun);
 
 const k = makeKit(false);
-const world = new THREE.Group(); scene.add(world);
-const anim = []; // per-frame animators: (t, dt) => void
+let world = scene, root = scene; // builders add to `world`; `root` is the map or interior being built
+const anim = []; // per-frame animators, run only while their map or room is showing
+const animate = fn => anim.push({ root, fn });
 const V2 = (x, z) => new THREE.Vector2(x, z);
 
 // ---------- shape helpers: curved, not boxy ----------
@@ -169,7 +181,7 @@ function school(cx, cz, rx, rz, y0, y1, n, colors, opts = {}) {
     world.add(f);
     const ph = Math.random() * Math.PI * 2, sp = (opts.speed || 0.35) * (0.8 + Math.random() * 0.4) * (i % 2 && !opts.one ? -1 : 1);
     const yy = y0 + Math.random() * (y1 - y0), rr = 0.55 + Math.random() * 0.45;
-    anim.push(t => {
+    animate(t => {
       const a = ph + t * sp;
       const x = cx + Math.cos(a) * rx * rr, z = cz + Math.sin(a) * rz * rr;
       f.position.set(x, yy + Math.sin(t * 1.3 + ph) * 0.25, z);
@@ -184,7 +196,7 @@ function jelly(x, y, z, color, s = 1) {
   const bell = k.dome(g, 0.5 * s, color, 0, 0, 0, 10, { edges: false, emissive: color });
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.cyl(g, 0.03, 0.03, 1.1 * s, color, Math.cos(a) * 0.3 * s, -1.1 * s, Math.sin(a) * 0.3 * s, 4, flat); }
   const ph = Math.random() * 6;
-  anim.push(t => { const p = Math.sin(t * 2.2 + ph); bell.scale.set(1 + p * 0.12, 1 - p * 0.15, 1 + p * 0.12); g.position.y = y + Math.sin(t * 0.6 + ph) * 0.6; });
+  animate(t => { const p = Math.sin(t * 2.2 + ph); bell.scale.set(1 + p * 0.12, 1 - p * 0.15, 1 + p * 0.12); g.position.y = y + Math.sin(t * 0.6 + ph) * 0.6; });
 }
 function penguin(x, z, rot = 0) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
@@ -193,7 +205,7 @@ function penguin(x, z, rot = 0) {
   k.ball(g, 0.27, 0x1f2937, 0, 1.18, 0, flat);
   k.cone(g, 0.08, 0.26, 0xf59e0b, 0, 1.1, 0.25, 4, flat).rotation.x = Math.PI / 2;
   const ph = Math.random() * 6;
-  anim.push(t => { g.rotation.z = Math.sin(t * 4 + ph) * 0.08; });
+  animate(t => { g.rotation.z = Math.sin(t * 4 + ph) * 0.08; });
   return g;
 }
 const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];
@@ -216,16 +228,9 @@ function seated(x, z, rot, kid) {
   return p;
 }
 
-// ---------- the building ----------
-// floor: one big rounded footprint in navy, with a lighter winding visitor path
-slab([[-46, -34], [44, -34], [48, -30], [48, 30], [44, 34], [4, 34], [0, 24], [-46, 24], [-50, 20], [-50, -30]], 0.3, 0x173a5e, -0.3, flat).receiveShadow = true;
-// the curving visitor path, entrance to exit, as a ribbon
-const route = new THREE.CatmullRomCurve3([
-  [-4, 46], [-8, 36], [-14, 27], [-15, 17], [-19, 10], [-26, 8.5], [-33.8, 4.2], [-40.2, 4.9], [-44.6, 0.2], [-44, -7], [-40, -14], [-35, -18.5],
-  [-28, -18], [-20, -17.5], [-10, -17.5], [-4, -17], [3, -14], [10, -10], [16, -6], [20, -1], [26, -6], [33, -5], [40, -6], [46, 3],
-  [44.5, 8], [40.5, 13], [34, 15], [27.5, 13], [23, 8], [12, 11], [3, 14], [0, 22], [-1, 30.5]
-].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.35);
-function ribbon(curve, w, color, y, n = 600) {
+// ---------- more helpers ----------
+const path = (pts, closed = false, tension = 0.4) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'catmullrom', tension);
+function ribbon(curve, w, color, y, n = 400) {
   const pos = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), nx = -t.z, nz = t.x, l = Math.hypot(nx, nz) || 1;
@@ -237,293 +242,576 @@ function ribbon(curve, w, color, y, n = 600) {
   const m = new THREE.Mesh(geo, mat(color, false, { side: THREE.DoubleSide })); m.receiveShadow = true; world.add(m);
   return m;
 }
-ribbon(route, 4.6, 0x2c5f8d, 0.02);
-ribbon(route, 0.25, 0x7dd3fc, 0.04); // a glowing center line of floor lights
-for (let i = 0; i < 90; i++) { const p = route.getPointAt(i / 90); k.cyl(world, 0.12, 0.12, 0.06, 0xbae6fd, p.x, 0.03, p.z, 6, { edges: false, emissive: 0x7dd3fc }); }
-
-// back walls with a wave mural band, curved corner
-slab([[-50, -34], [48, -34], [48, -33.2], [-50, -33.2]], 6, 0x1e4a76, 0);
-slab([[-50.8, -34], [-50, -34], [-50, 20], [-50.8, 20]], 6, 0x1e4a76, 0);
-for (let x = -48; x < 46; x += 4) { const w = k.cone(world, 1.6, 1.4, 0x38bdf8, x, 4.2, -33.1, 3, flat); w.rotation.x = Math.PI / 2; w.scale.z = 0.2; }
-k.box(world, 98, 0.5, 0.8, 0x0ea5e9, -1, 6, -33.6, flat);
-
-// ---------- 1. entrance: a wave arch, ticket kiosks, whale-tail fountain ----------
-slab(blob(-14, 34, 16, 9, 30), 0.3, 0xe7e2d6, -0.28, flat); // the plaza
-const arch = new THREE.Group(); arch.position.set(-14, 0, 24); world.add(arch);
-// a wave-shaped arch: a torus half with a curling crest
-const archRing = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.9, 10, 40, Math.PI), mat(0x0ea5e9)); archRing.castShadow = true; arch.add(archRing);
-for (let i = 0; i < 7; i++) { const a = Math.PI * (0.1 + i * 0.13); const c = k.cone(arch, 0.9, 1.6, i % 2 ? 0x7dd3fc : 0xe0f2fe, Math.cos(a) * 6.5, Math.sin(a) * 6.5 + 0.5, 0, 5, flat); c.rotation.z = a - Math.PI / 2 - 0.6; }
-k.sign(arch, 'CITY AQUARIUM', 8, 1.3, 0, 7.6, 0.6, { bg: '#0f2a44', fg: '#7dd3fc' });
-// glass entrance hall: a curved glass front under a shell roof
-glassArc(-14, 18, 8, Math.PI * 0.1, Math.PI * 0.9, 5);
-sector(-14, 18, 7.6, 8.8, Math.PI * 0.05, Math.PI * 0.95, 0.4, 0xe2e8f0, 5);
-for (const [kx, kz] of [[-23, 29], [-25, 34.5]]) { // round ticket kiosks
-  k.cyl(world, 1.3, 1.4, 2.2, 0xf8fafc, kx, 0, kz, 16); k.cone(world, 1.8, 1.1, 0x0ea5e9, kx, 2.2, kz, 16);
-  k.sign(world, 'TICKETS', 1.8, 0.45, kx, 1.5, kz + 1.35, { bg: '#0ea5e9', fg: '#ffffff' }); }
-// whale-tail fountain
-k.cyl(world, 3.2, 3.4, 0.7, 0x94a3b8, -14, 0, 40, 24);
-{ const w = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.1, 24), waterMat(0x38bdf8, 0.85)); w.position.set(-14, 0.68, 40); world.add(w);
-  const tail = new THREE.Group(); tail.position.set(-14, 0.7, 40); world.add(tail);
-  k.cyl(tail, 0.35, 0.55, 2.4, 0x1e3a8a, 0, 0, 0, 8);
-  for (const s of [-1, 1]) { const f = k.cone(tail, 0.9, 2.2, 0x1e3a8a, s * 0.9, 2.6, 0, 3, flat); f.rotation.z = -s * 1.1; f.scale.z = 0.3; }
-  const spray = []; for (let i = 0; i < 10; i++) { const d = k.ball(world, 0.16, 0xbae6fd, -14, 1, 40, { edges: false, emissive: 0x38bdf8 }); spray.push(d); }
-  anim.push(t => spray.forEach((d, i) => { const p = (t * 0.6 + i / 10) % 1, a = i * 2.4; d.position.set(-14 + Math.cos(a) * p * 2.6, 3.2 + p * 2 - p * p * 4, 40 + Math.sin(a) * p * 2.6); })); }
-for (const [x, z] of [[-29, 39], [-30, 28], [-8, 30], [-20, 46]]) { k.cyl(world, 1, 0.8, 0.9, 0xc7643a, x, 0, z, 10); k.ball(world, 0.9, C.leaf, x, 1.3, z); }
-for (const [x, z, r] of [[-21, 41, 0.5], [-7, 41, -0.5]]) { const b = sector(-14, 40, 5, 5.9, Math.PI * (r > 0 ? 0.55 : 0.15), Math.PI * (r > 0 ? 0.85 : 0.45), 0.55, C.woodLight); }
-seated(-19.3, 44.2, Math.PI * 0.8); seated(-9, 44.4, -Math.PI * 0.8, true);
-label('<b>Entrance plaza</b><i>tickets &middot; whale-tail fountain</i>', -14, 10, 30);
-
-// ---------- 2. lobby: a whale hanging over a round info desk ----------
-{
-  k.cyl(world, 2.2, 2.2, 1.1, 0xf8fafc, -8.5, 0, 13.5, 24); k.cyl(world, 2.4, 2.4, 0.12, 0x0ea5e9, -8.5, 1.1, 13.5, 24);
-  const whale = new THREE.Group(); whale.position.set(-8.5, 5.6, 13.5); whale.scale.setScalar(0.5); world.add(whale);
-  const body = k.ball(whale, 1.6, 0x5b7a99, 0, 0, 0, flat); body.scale.set(3.4, 0.95, 1.2);
+function walkway(curve, w = 4.2, y = 0.02) { // a visitor path with a line of floor lights
+  ribbon(curve, w, 0x2c5f8d, y);
+  ribbon(curve, 0.22, 0x7dd3fc, y + 0.02);
+}
+function walkersOn(curve, n, spread = 2.4, sp = 0.03, y = 0.05) {
+  const ws = [];
+  for (let i = 0; i < n; i++) ws.push({ p: person(SHIRTS[i % SHIRTS.length], Math.random() < 0.25), u: (i + Math.random() * 0.5) / n, off: (Math.random() - 0.5) * spread, sp: sp * (0.8 + Math.random() * 0.4) });
+  animate((t, dt) => {
+    for (const w of ws) {
+      w.u = (w.u + w.sp * dt) % 1;
+      const p = curve.getPointAt(w.u), tg = curve.getTangentAt(w.u);
+      w.p.position.set(p.x - tg.z * w.off, y, p.z + tg.x * w.off);
+      w.p.rotation.y = Math.atan2(tg.x, tg.z);
+      w.p.userData.body.position.y = Math.abs(Math.sin(t * 9 + w.off * 5)) * 0.07;
+    }
+  });
+}
+const rrect = (x0, z0, x1, z1, r, n = 6) => {
+  const p = [];
+  for (const [cx, cz, a] of [[x1 - r, z1 - r, 0], [x0 + r, z1 - r, 0.5], [x0 + r, z0 + r, 1], [x1 - r, z0 + r, 1.5]])
+    for (let i = 0; i <= n; i++) { const t = Math.PI * (a + i / n * 0.5); p.push([cx + r * Math.cos(t), cz + r * Math.sin(t)]); }
+  return p;
+};
+// a glass link like the Trattoria-to-Hotel walkway: cream floor, glass sides, tinted glass roof. Runs along local +x.
+const roofMats = {};
+function glassLink(g, len, roof = 0x0ea5e9) {
+  k.box(g, len, 0.3, 3.6, C.cream, 0, 0, 0);
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(len, 2.4, 0.08), glassMat); p.position.set(0, 1.5, s * 1.7); g.add(p);
+    k.box(g, len, 0.18, 0.24, 0x0f172a, 0, 0.3, s * 1.7, flat);
+    k.box(g, len, 0.2, 0.3, C.cream, 0, 2.7, s * 1.75, flat);
+    const n = Math.max(1, Math.round(len / 3));
+    for (let i = 0; i <= n; i++) k.box(g, 0.2, 2.4, 0.2, C.cream, -len / 2 + i * len / n, 0.3, s * 1.7, flat);
+  }
+  const rm = (roofMats[roof] ||= new THREE.MeshLambertMaterial({ color: roof, transparent: true, opacity: 0.5, depthWrite: false }));
+  const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 3.6), rm); r.position.y = 2.85; g.add(r);
+}
+// a tank set into a back wall: dark back panel, lit water, a few fish
+function wallTank(x, z, w, h, color, fish, y = 1.2) {
+  k.box(world, w + 0.8, h + 0.8, 0.3, 0x0f172a, x, y - 0.4, z - 0.15);
+  k.box(world, w + 0.8, 0.4, 1.3, 0x0f172a, x, y - 0.4, z + 0.5);
+  k.box(world, w + 0.8, 0.3, 1.3, 0x0f172a, x, y + h, z + 0.5);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.1), waterMat(color, 0.6)); m.position.set(x, y + h / 2, z + 0.55); m.renderOrder = 2; world.add(m);
+  for (let i = 0; i < Math.round(w / 1.5); i++) k.cone(world, 0.2, 0.6 + Math.random() * 0.8, [0xf472b6, 0xfb923c, 0x34d399][i % 3], x - w / 2 + 0.6 + i * 1.5, y, z + 0.4, 5, flat);
+  if (fish) school(x, z + 0.55, w / 2 - 0.5, 0.25, y + 0.6, y + h - 0.5, Math.round(w * 0.9), fish, { speed: 0.5, size: 0.7 });
+}
+function curvedBench(cx, cz, r, a0, a1, color = 0x0ea5e9, people = []) {
+  sector(cx, cz, r - 0.5, r + 0.5, a0, a1, 0.55, color);
+  for (const [f, kid] of people) { const A = a0 + (a1 - a0) * f; seated(cx + r * Math.cos(A), cz + r * Math.sin(A), Math.atan2(-Math.cos(A), -Math.sin(A)), kid); }
+}
+function whaleModel(parent, s, color = 0x5b7a99) {
+  const whale = new THREE.Group(); whale.scale.setScalar(s); parent.add(whale);
+  const body = k.ball(whale, 1.6, color, 0, 0, 0, flat); body.scale.set(3.4, 0.95, 1.2);
   const belly = k.ball(whale, 1.3, 0xcbd5e1, 0.6, -0.5, 0, flat); belly.scale.set(3.0, 0.5, 1.0);
-  for (const s of [-1, 1]) { const f = k.cone(whale, 0.5, 2.4, 0x5b7a99, 1.5, -0.6, s * 1.6, 3, flat); f.rotation.x = s * 1.3; }
+  for (const s2 of [-1, 1]) { const f = k.cone(whale, 0.5, 2.4, color, 1.5, -0.6, s2 * 1.6, 3, flat); f.rotation.x = s2 * 1.3; }
   const fl = new THREE.Group(); fl.position.set(-5.4, 0.2, 0); whale.add(fl);
-  for (const s of [-1, 1]) { const f = k.cone(fl, 0.8, 2.2, 0x5b7a99, -0.6, 0, s * 1.0, 3, flat); f.rotation.x = s * 1.4; f.scale.y = 0.4; }
-  for (const x of [-1.5, 1.5]) k.cyl(world, 0.03, 0.03, 4, 0xcbd5e1, -8.5 + x, 6.2, 13.5, 4, flat);
-  anim.push(t => { whale.rotation.y = Math.sin(t * 0.2) * 0.15; fl.rotation.z = Math.sin(t * 0.8) * 0.25; whale.position.y = 5.6 + Math.sin(t * 0.5) * 0.2; });
-  label('<b>Lobby</b><i>info desk &middot; humpback model</i>', -7, 4, 15);
+  for (const s2 of [-1, 1]) { const f = k.cone(fl, 0.8, 2.2, color, -0.6, 0, s2 * 1.0, 3, flat); f.rotation.x = s2 * 1.4; f.scale.y = 0.4; }
+  whale.userData.fluke = fl;
+  return whale;
+}
+function whaleTail(parent, x, y, z, s = 1, color = 0x1e3a8a) {
+  const tail = new THREE.Group(); tail.position.set(x, y, z); tail.scale.setScalar(s); parent.add(tail);
+  k.cyl(tail, 0.35, 0.55, 2.4, color, 0, 0, 0, 8);
+  for (const sd of [-1, 1]) { const f = k.cone(tail, 0.9, 2.2, color, sd * 0.9, 2.6, 0, 3, flat); f.rotation.z = -sd * 1.1; f.scale.z = 0.3; }
+  return tail;
+}
+function pin(html, x, y, z, onClick, cls = '') {
+  const el = document.createElement('div'); el.className = 'pin ' + cls; el.innerHTML = html;
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+  const o = new CSS2DObject(el); o.position.set(x, y, z); world.add(o); return o;
+}
+function newRoot() { const g = new THREE.Group(); g.visible = false; scene.add(g); world = root = g; return g; }
+
+// ---------- the tour, in order. Each exhibit is its own building on the map and its own room inside ----------
+const TOUR = [
+  { id: 'lobby', name: 'Entrance hall', sub: 'tickets & the humpback', a: 45, rb: 6.5, roof: 0x0ea5e9,
+    note: 'The way in. Turnstiles, an info desk under a hanging humpback whale, and wall tanks to set the mood. The door on the left leads back out to the plaza.' },
+  { id: 'reef', name: 'Reef gallery', sub: 'clownfish, tangs, seahorses', a: 82, rb: 5.5, roof: 0xf472b6,
+    note: 'A round coral-pink building with porthole windows. Inside, a floor-to-ceiling column tank you walk around, curved benches facing the glass, and a seahorse wall.' },
+  { id: 'touch', name: 'Touch pool', sub: 'starfish, crabs, stingrays', a: 116, rb: 5, roof: 0xfb923c,
+    note: 'A scallop-shell pavilion. Inside, a big kidney-shaped shallow pool ringed with step stools so kids can reach in, plus a hand-wash station by the exit.' },
+  { id: 'jelly', name: 'Jellyfish tower', sub: 'glowing tubes in the dark', a: 150, rb: 4.6, roof: 0xa78bfa,
+    note: 'A tall purple tower with glowing bands and a jelly-dome roof. Inside, the lights are low: a ring of colored tube tanks, a moon-jelly column in the middle, and ottomans to sit and stare.' },
+  { id: 'cold', name: 'Cold waters', sub: 'penguins, puffins, sea otters', a: 185, rb: 5.5, roof: 0x7dd3fc,
+    note: 'A faceted iceberg building with a penguin statue out front. Inside, an ice shelf full of penguins over a pool behind curved glass, puffin rocks and an otter pool.' },
+  { id: 'shark', name: 'Shark tunnel', sub: 'walk under the sharks', a: 222, rb: 7.5, roof: 0x1d4ed8,
+    note: 'A long navy building with a shark fin on the roof. Inside, the path runs straight through an acrylic tunnel in the big tank, so sharks and turtles swim over your head.' },
+  { id: 'deep', name: 'Deep ocean hall', sub: 'manta rays & whale shark', a: 262, rb: 7, roof: 0x1e40af,
+    note: 'A big round hall with a whale tail on the roof. Inside, a giant curved window onto the ocean tank, with stepped seating that faces it like a theater.' },
+  { id: 'ship', name: 'Shipwreck Lagoon', sub: 'lionfish, barracuda, octopus', a: 300, rb: 7.5, roof: 0x92400e, lock: 'Unlocks with the Cruise Port',
+    note: 'The final exhibit, unlocked with the Cruise Port. The building is a galleon sitting in its own lagoon. Inside, a half-sunk wreck seen from a curved ship-deck boardwalk.' },
+  { id: 'show', name: 'Show arena', sub: 'sea lion shows', a: 336, rb: 6, roof: 0xf97316, lock: 'Unlocks with the Stadium',
+    note: 'An open-air bowl with flags. Inside, a performance pool and stage at the back with the stands facing it. Unlocks with the Stadium.' },
+  { id: 'gift', name: 'Gift shop', sub: 'plush & the exit', a: 12, rb: 4, roof: 0xf472b6,
+    note: 'The last stop: shelves of plush, a whale display and the checkout, then out to the plaza.' },
+];
+const R = 28;
+for (const b of TOUR) { const a = b.a * Math.PI / 180; b.x = R * Math.cos(a); b.z = R * Math.sin(a); b.ang = a; }
+const byId = Object.fromEntries(TOUR.map(b => [b.id, b]));
+const VIEWS = {}; // id -> { root, at, zoom, light }
+
+// =====================================================================
+// THE MAP: an island campus, buildings round a garden courtyard, linked by glass walkways
+// =====================================================================
+const MAP = newRoot();
+VIEWS.map = { root: MAP, at: [1, 1], zoom: 0.94, light: [1.55, 1.5], bg: 0x0f4c75 };
+{
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(400, 48), mat(0x1e6f9f, false)); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7; MAP.add(sea);
+  slab(blob(3, 3, 52, 52, 56, 0.03), 0.9, 0xe7d6a8, -1.0, flat); // beach edge
+  slab(blob(3, 3, 50, 50, 56, 0.03), 0.6, C.grass, -0.6, flat).receiveShadow = true;
+  // courtyard garden: paving, a pond with a dolphin fountain, the reef cafe terrace
+  slab(blob(0, 0, 15, 15, 40), 0.1, 0xe7e2d6, 0, flat);
+  sector(0, 0, 15, 15.6, 0, Math.PI * 2, 0.35, 0x94a3b8);
+  slab(blob(-3, 3, 6.5, 4.6, 32, 0.12), 0.5, 0x94a3b8, 0, flat);
+  waterVolume(blob(-3, 3, 5.8, 3.9, 32, 0.12), 0.15, 0x38bdf8, 0.4);
+  { const d = new THREE.Group(); d.position.set(-3, 0.5, 3); MAP.add(d);
+    k.cyl(d, 0.5, 0.7, 1.2, 0x94a3b8, 0, 0, 0, 10);
+    const dol = k.ball(d, 0.8, 0x64748b, 0, 2.2, 0, flat); dol.scale.set(1.8, 0.7, 0.6); dol.rotation.z = 0.9;
+    k.cone(d, 0.3, 0.7, 0x64748b, -0.7, 2.6, 0, 3, flat);
+    const spray = []; for (let i = 0; i < 8; i++) spray.push(k.ball(MAP, 0.14, 0xbae6fd, -3, 2, 3, { edges: false, emissive: 0x38bdf8 }));
+    animate(t => spray.forEach((s, i) => { const p = (t * 0.7 + i / 8) % 1, a = i * 2.4; s.position.set(-3 + Math.cos(a) * p * 2.2, 3.6 + p * 1.6 - p * p * 3.4, 3 + Math.sin(a) * p * 2.2); })); }
+  { const cx = 6, cz = -5; // reef cafe kiosk and umbrella tables
+    k.cyl(MAP, 1.9, 2.1, 2.4, 0xfef3c7, cx + 2.5, 0, cz - 2.5, 20); k.dome(MAP, 2.3, 0x14b8a6, cx + 2.5, 2.4, cz - 2.5, 14);
+    const UMB = [0xf472b6, 0xfacc15, 0x38bdf8, 0xfb923c];
+    [[cx - 3, cz + 1], [cx, cz + 3.5], [cx + 3.4, cz + 1.6], [cx - 1, cz - 2]].forEach(([x, z], i) => {
+      k.cyl(MAP, 0.8, 0.8, 0.12, C.paper, x, 0.9, z, 14); k.cyl(MAP, 0.1, 0.1, 0.9, 0x334155, x, 0, z, 6);
+      k.cyl(MAP, 0.05, 0.05, 2.4, 0xe2e8f0, x, 0.9, z, 4, flat); k.cone(MAP, 1.5, 0.6, UMB[i], x, 3.1, z, 8);
+      seated(x + 1.2, z, -Math.PI / 2, i === 1); });
+    label('<b>Reef caf&eacute;</b><i>courtyard terrace</i>', cx + 1, 5.5, cz);
+  }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.2; k.tree(MAP, 17.5 * Math.cos(a) * 0.82, 17.5 * Math.sin(a) * 0.82, 1.2, 0.1); }
+  const ring = path(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [10.5 * Math.cos(a), 10.5 * Math.sin(a)]; }), true);
+  ribbon(ring, 2.4, 0xd6cfc0, 0.12);
+  walkersOn(ring, 9, 1.6, 0.012, 0.12);
+  // trees and bushes out on the lawn
+  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + 0.11, r = 41 + (i % 3) * 2.5; const x = 3 + r * Math.cos(a), z = 3 + r * Math.sin(a); if (Math.hypot(x - 28, z - 28) < 14 || Math.hypot(x - 38, z - 16) < 6) continue; k.tree(MAP, x, z, 1.4 + (i % 2) * 0.4); }
+
+  // --- each exhibit's building: local +x points away from the courtyard ---
+  const EXT = {
+    lobby(g) {
+      k.cyl(g, 6.5, 6.5, 0.3, 0xe7e2d6, 0, 0, 0, 32, flat);
+      sector(0, 0, 6, 6.6, Math.PI * 0.3, Math.PI * 1.7, 4.4, C.cream);
+      glassArc(0, 0, 6.3, -Math.PI * 0.3, Math.PI * 0.3, 4.4);
+      k.cyl(g, 2, 2, 1.1, 0xf8fafc, 1, 0.3, 0, 20); // the desk, seen through the glass
+      const w = whaleModel(g, 0.42); w.position.set(1, 3.4, 0);
+      const roof = k.dome(g, 7, 0x0ea5e9, 0, 4.4, 0, 28); roof.scale.y = 0.42;
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; const c = k.cone(g, 0.8, 1.5, i % 2 ? 0x7dd3fc : 0xe0f2fe, Math.cos(a) * 6.6, 4.1, Math.sin(a) * 6.6, 5, flat); c.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
+      const s = k.sign(g, 'CITY AQUARIUM', 6, 1.1, 6.9, 5.2, 0, { bg: '#0f2a44', fg: '#7dd3fc' }); s.rotation.y = Math.PI / 2;
+    },
+    reef(g) {
+      k.cyl(g, 5.5, 5.5, 4, 0xfda4af, 0, 0, 0, 32);
+      k.cyl(g, 5.65, 5.65, 0.5, 0xf472b6, 0, 3.2, 0, 32);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, p = new THREE.Group(); p.rotation.y = -a; g.add(p);
+        const w = k.cyl(p, 0.65, 0.65, 0.2, 0x0f172a, 5.5, 1.2, 0, 14); w.rotation.z = Math.PI / 2; w.position.y = 1.8;
+        const gl = k.cyl(p, 0.5, 0.5, 0.22, 0x38bdf8, 5.52, 1.2, 0, 14, { edges: false, emissive: 0x0ea5e9 }); gl.rotation.z = Math.PI / 2; gl.position.y = 1.8; }
+      k.dome(g, 5.6, 0xf9a8d4, 0, 3.7, 0, 22);
+      const COR = [0xfb923c, 0xa78bfa, 0xfacc15, 0xf43f5e, 0x34d399];
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, r = i ? 2.4 : 0, x = r * Math.cos(a), z = r * Math.sin(a), y = 3.7 + Math.sqrt(31 - r * r) - 0.4;
+        if (i % 2) k.cone(g, 0.6, 2 + (i % 3) * 0.5, COR[i % 5], x, y, z, 6, flat); else { k.cyl(g, 0.15, 0.25, 1.6, COR[i % 5], x, y, z, 5, flat); k.ball(g, 0.6, COR[i % 5], x, y + 1.9, z, flat); } }
+    },
+    touch(g) {
+      k.cyl(g, 5, 5.2, 1.1, 0xfde68a, 0, 0, 0, 24);
+      glassArc(0, 0, 4.9, 0, Math.PI * 2, 2.4, 1.1);
+      k.cyl(g, 3.6, 3.6, 0.4, 0x5eead4, 0, 0.9, 0, 24, flat);
+      const shell = k.dome(g, 5.6, 0xfdba74, 0, 3.5, 0, 18); shell.scale.y = 0.5;
+      for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, rib = new THREE.Group(); rib.rotation.y = -a; rib.position.y = 3.5; g.add(rib);
+        const b = k.box(rib, 5.4, 0.3, 0.35, 0xf97316, 2.6, 1.2, 0, flat); b.rotation.z = -0.42; }
+      k.ball(g, 0.7, 0xfff7ed, 0, 6.1, 0, flat);
+    },
+    jelly(g) {
+      k.cyl(g, 4.2, 4.6, 9, 0x4c1d95, 0, 0, 0, 24);
+      const bands = [[2.2, 0xf472b6], [4.6, 0x22d3ee], [7, 0xa78bfa]].map(([y, c]) => k.cyl(g, 4.45, 4.5, 0.4, c, 0, y, 0, 24, { edges: false, emissive: c }));
+      const d = k.dome(g, 4.6, 0xf9a8d4, 0, 9, 0, 20, { edges: false, emissive: 0xdb2777 }); d.material = d.material.clone(); d.material.transparent = true; d.material.opacity = 0.85;
+      const tent = [];
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; tent.push(k.cyl(g, 0.08, 0.05, 2.4, 0xf9a8d4, 4.5 * Math.cos(a), 6.6, 4.5 * Math.sin(a), 4, { edges: false, emissive: 0xdb2777 })); }
+      animate(t => { const p = Math.sin(t * 1.6); d.scale.set(1 + p * 0.04, 1 - p * 0.08, 1 + p * 0.04); bands.forEach((b, i) => b.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2 + i)); tent.forEach((x, i) => x.rotation.z = Math.sin(t * 2 + i) * 0.12); });
+    },
+    cold(g) {
+      k.cone(g, 5.6, 7, 0xe0f2fe, 0, 0, 0, 5);
+      k.cone(g, 3.6, 9.5, 0xf8fafc, -1.4, 0, 1.6, 4);
+      k.cone(g, 3.2, 6.2, 0xbae6fd, 1.6, 0, -2.2, 5);
+      k.cone(g, 2.4, 4.4, 0xf1f5f9, 2.6, 0, 2.6, 4);
+      k.box(g, 0.3, 2.6, 2.6, 0x0c4a6e, 4.4, 0, 0);
+      const p = penguin(7.4, 0, Math.PI / 2); p.scale.setScalar(2.2);
+      k.cyl(g, 1.1, 1.2, 0.4, 0x94a3b8, 7.4, 0, 0, 12); p.position.y = 0.4;
+    },
+    shark(g) {
+      slab(blob(0, 0, 5, 7.6, 32), 4.2, 0x1e3a8a);
+      slab(blob(0, 0, 5.1, 7.7, 32), 0.5, 0xe0f2fe, 2.6, flat);
+      const r = k.dome(g, 5, 0x1d4ed8, 0, 4.2, 0, 22); r.scale.set(1, 0.45, 1.52);
+      const fin = k.cone(g, 2.4, 4.4, 0x64748b, 0, 5.6, 0.6, 3, flat); fin.scale.x = 0.3; fin.rotation.x = -0.35;
+      for (let i = 0; i < 5; i++) { const z = -5 + i * 2.5; k.box(g, 0.2, 1.4, 1.4, 0x38bdf8, 4.95, 1, z, { edges: false, emissive: 0x0ea5e9 }); }
+    },
+    deep(g) {
+      k.cyl(g, 7, 7.4, 5, 0x1e40af, 0, 0, 0, 36);
+      sector(0, 0, 7.05, 7.45, -Math.PI * 0.32, Math.PI * 0.32, 2.6, 0x38bdf8, 1, { edges: false, emissive: 0x0369a1 });
+      for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; const c = k.cone(g, 1.0, 1.2, 0xe0f2fe, 7.1 * Math.cos(a), 4.1, 7.1 * Math.sin(a), 4, flat); c.rotation.y = -a; c.scale.z = 0.3; }
+      k.cyl(g, 7.2, 7.2, 0.4, 0x0f2a44, 0, 5, 0, 36);
+      whaleTail(g, 0, 5.4, 0, 1.6, 0x0f172a);
+    },
+    ship(g) {
+      slab(blob(3, 0, 9, 11.5, 34, 0.08), 0.25, 0x0d9488, 0, flat);
+      const hs = new THREE.Shape();
+      hs.moveTo(-6.5, 5.4); hs.lineTo(-7, 1.6); hs.quadraticCurveTo(-5, -0.1, 0, -0.1); hs.quadraticCurveTo(5, -0.1, 7.2, 2.2); hs.lineTo(8.6, 5.8); hs.lineTo(5.2, 4.8); hs.lineTo(-4, 4.8); hs.lineTo(-4.4, 5.4); hs.closePath();
+      const hg = new THREE.ExtrudeGeometry(hs, { depth: 6, bevelEnabled: false }); hg.translate(0, 0, -3);
+      const hull = k.mesh(g, hg, 0x7c4a2d, 0, 0.2, 0); hull.rotation.y = Math.PI / 2;
+      k.box(g, 6.2, 0.3, 11, 0xc89b6a, 0, 4.8, 0.5, flat); // deck
+      k.box(g, 6.2, 1.8, 2.6, 0x92400e, 0, 5, 5.2); // stern castle
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.cyl(g, 0.32, 0.32, 0.2, 0xfacc15, s * 3.05, 2.6, -3.6 + i * 2.4, 10, { edges: false, emissive: 0xb45309 }).rotation.z = Math.PI / 2;
+      for (const [z, h] of [[-2.4, 7.5], [2, 8.5]]) { k.cyl(g, 0.18, 0.24, h, 0x5b3a22, 0, 4.8, z, 6); k.flag(g, 4.6, 2.6, 0xf5f5f4, 0, 4.8 + h * 0.55, z); k.flag(g, 3.4, 1.8, 0xf5f5f4, 0, 4.8 + h * 0.85, z); }
+      k.flag(g, 1.2, 0.7, 0x111827, 0, 13.6, 2).position.x = 0.6;
+    },
+    show(g) {
+      [[5.4, 6.2, 2.8, 0xf97316], [4.6, 5.4, 2, 0xfb923c], [3.8, 4.6, 1.2, 0xfdba74]].forEach(([a, b, h, c]) => sector(0, 0, a, b, 0, Math.PI * 2, h, c));
+      k.cyl(g, 3.8, 3.8, 0.3, 0x94a3b8, 0, 0, 0, 24, flat);
+      waterVolume(blob(0, 0, 3.4, 3.4, 24), 0.25, 0x22d3ee, 0.3);
+      const flags = [];
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = 6 * Math.cos(a), z = 6 * Math.sin(a); k.cyl(g, 0.07, 0.07, 3, 0xe2e8f0, x, 2.8, z, 4, flat); flags.push(k.flag(g, 1.2, 0.7, [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399][i % 4], x + 0.6, 5.4, z)); }
+      const ball = k.ball(g, 0.45, 0xef4444, 0, 1.5, 0);
+      animate(t => { ball.position.y = 1 + Math.abs(Math.sin(t * 2.4)) * 2.4; flags.forEach((f, i) => f.rotation.y = Math.sin(t * 2 + i) * 0.3); });
+    },
+    gift(g) {
+      k.cyl(g, 4, 4.2, 3.2, 0xfef3c7, 0, 0, 0, 24); k.dome(g, 4.3, 0xf472b6, 0, 3.2, 0, 16);
+      const s = k.sign(g, 'GIFT SHOP', 3.6, 0.7, 4.3, 2.3, 0, { bg: '#f472b6', fg: '#ffffff' }); s.rotation.y = Math.PI / 2;
+      for (let i = 0; i < 3; i++) k.ball(g, 0.5, [0x38bdf8, 0xfacc15, 0xa78bfa][i], 4.5, 0.6, -1.6 + i * 1.6, flat);
+    },
+  };
+  const pickables = [];
+  for (const b of TOUR) {
+    const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = -b.ang; MAP.add(g);
+    world = g; EXT[b.id](g); world = MAP;
+    g.userData.room = b.id; pickables.push(g);
+    const top = { lobby: 8, reef: 11, touch: 8, jelly: 15, cold: 11, shark: 10, deep: 10, ship: 15, show: 8, gift: 9 }[b.id];
+    pin(`<b>${b.name}</b><i>${b.sub}</i>${b.lock ? `<i class="lock">${b.lock}</i>` : ''}`, b.x, top, b.z, () => go(b.id));
+  }
+  VIEWS.map.pickables = pickables;
+  // glass walkways joining each exhibit to the next, like the Trattoria-to-Hotel link
+  const loop = new THREE.CurvePath();
+  for (let i = 0; i < TOUR.length - 1; i++) {
+    const a = TOUR[i], b = TOUR[i + 1], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+    const s = a.rb - 0.6, e = L - b.rb + 0.6, len = e - s;
+    const g = new THREE.Group(); g.position.set(a.x + ux * (s + len / 2), 0, a.z + uz * (s + len / 2)); g.rotation.y = Math.atan2(-uz, ux); MAP.add(g);
+    glassLink(g, len, a.roof);
+    loop.add(new THREE.LineCurve3(new THREE.Vector3(a.x, 0, a.z), new THREE.Vector3(b.x, 0, b.z)));
+  }
+  // entrance plaza in front of the hall: wave arch, kiosks, whale-tail fountain
+  const P = { x: 39 * Math.SQRT1_2, z: 39 * Math.SQRT1_2 };
+  slab(blob(P.x, P.z, 9, 9, 32), 0.3, 0xe7e2d6, 0, flat);
+  const plaza = new THREE.Group(); plaza.position.set(P.x, 0.3, P.z); plaza.rotation.y = -Math.PI / 4; MAP.add(plaza);
+  world = plaza;
+  const arch = new THREE.Group(); arch.position.set(7.2, 0, 0); arch.rotation.y = Math.PI / 2; plaza.add(arch);
+  const archRing = new THREE.Mesh(new THREE.TorusGeometry(5, 0.8, 10, 40, Math.PI), mat(0x0ea5e9)); archRing.castShadow = true; arch.add(archRing);
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (0.1 + i * 0.13); const c = k.cone(arch, 0.8, 1.4, i % 2 ? 0x7dd3fc : 0xe0f2fe, Math.cos(a) * 5, Math.sin(a) * 5 + 0.4, 0, 5, flat); c.rotation.z = a - Math.PI / 2 - 0.6; }
+  k.sign(arch, 'CITY AQUARIUM', 6.4, 1.1, 0, 6, 0.6, { bg: '#0f2a44', fg: '#7dd3fc' });
+  for (const z of [-6, 6]) { k.cyl(plaza, 1.2, 1.3, 2.1, 0xf8fafc, 3.4, 0, z, 16); k.cone(plaza, 1.7, 1, 0x0ea5e9, 3.4, 2.1, z, 16); }
+  k.cyl(plaza, 2.6, 2.8, 0.6, 0x94a3b8, 0, 0, 0, 24);
+  { const w = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.1, 24), waterMat(0x38bdf8, 0.85)); w.position.y = 0.6; plaza.add(w); }
+  whaleTail(plaza, 0, 0.6, 0, 0.8);
+  curvedBench(0, 0, 5, Math.PI * 0.6, Math.PI * 0.9, C.woodLight, [[0.5, true]]);
+  curvedBench(0, 0, 5, Math.PI * 1.1, Math.PI * 1.4, C.woodLight, [[0.4, false]]);
+  for (let i = 0; i < 4; i++) seated(3.4 + 1.8, -1.6 + i * 1.1, -Math.PI / 2, i === 2).position.y = 0; // the ticket queue
+  world = MAP;
+  pin('<b>Entrance plaza</b><i>wave arch &middot; whale-tail fountain</i>', P.x + 3, 8, P.z + 3, () => go('lobby'));
+  // the way out: gift shop back round to the plaza
+  const out = path([[byId.gift.x, byId.gift.z], [36, 9], [40, 20], [P.x + 2, P.z - 1], [byId.lobby.x, byId.lobby.z]], false, 0.5);
+  ribbon(out, 3, 0xe7e2d6, 0.06);
+  loop.add(out);
+  walkersOn(loop, 40, 1.8, 0.006, 0.3);
 }
 
-// ---------- 3. reef gallery: a floor-to-ceiling column tank you walk around ----------
-{
-  const cx = -38, cz = -2, r = 5;
+// =====================================================================
+// THE ROOMS: each exhibit's inside, built around (0, 0). You come in the door on the left wall and leave by the glass link on the right
+// =====================================================================
+const W = 38, D = 28, X0 = -W / 2, X1 = W / 2, Z0 = -D / 2, Z1 = D / 2;
+function room(id, o, build) {
+  const i = TOUR.findIndex(b => b.id === id), prev = TOUR[i - 1], next = TOUR[i + 1];
+  newRoot();
+  VIEWS[id] = { root, at: o.at || [-2.5, -2.5], zoom: o.zoom || 1.75, light: o.light || [1.55, 1.5], bg: 0x0b1f35 };
+  const { floor = 0x173a5e, wall = 0x1e4a76, band = 0x0ea5e9, h = 7, door = 5, exit = 5, mural = 0x38bdf8 } = o;
+  const r = 5;
+  slab(rrect(X0 - 0.8, Z0 - 0.8, X1 + 0.4, Z1 + 0.4, 3.6), 1, 0x0f172a, -1.3, flat);
+  slab(rrect(X0, Z0, X1, Z1, 3), 0.3, floor, -0.3, flat).receiveShadow = true;
+  k.box(world, W - r, h, 0.8, wall, (X0 + r + X1) / 2, 0, Z0 - 0.4);
+  k.box(world, 0.8, h, D - r, wall, X0 - 0.4, 0, (Z0 + r + Z1) / 2);
+  sector(X0 + r, Z0 + r, r, r + 0.8, Math.PI, Math.PI * 1.5, h, wall);
+  k.box(world, W - r, 0.45, 1.1, band, (X0 + r + X1) / 2, h, Z0 - 0.4, flat);
+  k.box(world, 1.1, 0.45, D - r, band, X0 - 0.4, h, (Z0 + r + Z1) / 2, flat);
+  sector(X0 + r, Z0 + r, r - 0.15, r + 0.95, Math.PI, Math.PI * 1.5, 0.45, band, h, flat);
+  for (let x = X0 + r + 1; x < X1 - 1; x += 4) { const w = k.cone(world, 1.4, 1.2, mural, x, h - 1.6, Z0 + 0.05, 3, flat); w.rotation.x = Math.PI / 2; w.scale.z = 0.2; }
+  // the door in from the last exhibit
+  k.box(world, 0.3, 4.6, 4.6, 0xe2e8f0, X0 + 0.1, 0, door);
+  k.box(world, 0.34, 3.9, 3.6, 0x0b1630, X0 + 0.14, 0, door, flat);
+  const back = prev ? [`&#9664; ${prev.name}`, () => go(prev.id)] : ['&#9664; Out to the plaza', () => go('map')];
+  pin(`<b>${back[0]}</b>`, X0 + 0.6, 5.6, door, back[1], 'door');
+  // the glass link out to the next exhibit
+  const lg = new THREE.Group(); lg.position.set(X1 + 2.6, 0, exit); root.add(lg); glassLink(lg, 6.4, byId[id].roof);
+  const fwd = next ? [`${next.name} &#9654;`, () => go(next.id)] : ['Exit to the plaza &#9654;', () => go('map')];
+  pin(`<b>${fwd[0]}</b>`, X1 + 3, 4.6, exit, fwd[1], 'door');
+  build();
+  if (o.route) {
+    const c = path([[X0 - 0.2, door], ...o.route, [X1 + 5.5, exit]], false, 0.45);
+    if (!o.noPath) walkway(c, 4, 0.02);
+    walkersOn(c, o.walkers ?? 10, 2.2, 0.035, o.walkY ?? 0.05);
+    return c;
+  }
+}
+
+// ---------- entrance hall ----------
+room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, route: [[-12, 6.5], [-4, 7.5], [4, 6.5], [11, 4]] }, () => {
+  k.cyl(world, 3, 3, 1.15, 0xf8fafc, 0, 0, -1.5, 28); k.cyl(world, 3.2, 3.2, 0.14, 0x0ea5e9, 0, 1.15, -1.5, 28);
+  seated(0, -3.6, 0, false).position.y = 0.05; // the info desk clerk
+  const whale = whaleModel(world, 0.75); whale.position.set(0, 7.6, -1.5);
+  for (const x of [-2.6, 2.6]) k.cyl(world, 0.03, 0.03, 4, 0xcbd5e1, x, 8.4, -1.5, 4, flat);
+  animate(t => { whale.rotation.y = Math.sin(t * 0.2) * 0.2; whale.userData.fluke.rotation.z = Math.sin(t * 0.8) * 0.25; whale.position.y = 7.6 + Math.sin(t * 0.5) * 0.25; });
+  for (let i = 0; i < 4; i++) { const z = 3.6 + i * 1.6; k.box(world, 1.4, 1, 0.3, 0x94a3b8, -14, 0, z); k.box(world, 0.15, 0.1, 1.1, 0xfacc15, -14.2, 0.9, z + 0.7, flat); }
+  wallTank(-6, Z0 + 0.8, 8, 4, 0x22d3ee, [0xfb923c, 0x2563eb, 0xfacc15]);
+  wallTank(8, Z0 + 0.8, 8, 4, 0x38bdf8, [0xf8fafc, 0x94a3b8]);
+  curvedBench(0, -1.5, 9, Math.PI * 0.62, Math.PI * 0.9, 0x0ea5e9, [[0.3, false], [0.7, true]]);
+  curvedBench(0, -1.5, 9, Math.PI * 0.1, Math.PI * 0.38, 0x0ea5e9, [[0.5, false]]);
+  for (const [x, z] of [[-16, -10], [16, -10], [16, 10]]) { k.cyl(world, 1, 0.8, 0.9, 0xc7643a, x, 0, z, 10); k.ball(world, 0.9, C.leaf, x, 1.3, z); }
+  const s = k.sign(world, 'WELCOME', 4, 0.8, 0, 1.2, 1.55, { bg: '#0ea5e9', fg: '#ffffff' }); s.scale.z = 0.5;
+  label('<b>Info desk</b><i>under a humpback model</i>', 0, 11, -1.5);
+});
+
+// ---------- reef gallery ----------
+room('reef', { floor: 0x173a5e, wall: 0x9d174d, band: 0xf472b6, mural: 0xf9a8d4, door: 5, exit: 6, route: [[-12, 7], [-3, 8.2], [5, 6], [8.5, 0], [12, 4]] }, () => {
+  const cx = -3, cz = -3, r = 6;
   k.cyl(world, r + 0.4, r + 0.4, 0.6, 0x0f172a, cx, 0, cz, 40);
   const water = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 7, 40, 1, true), waterMat(0x22d3ee, 0.42)); water.position.set(cx, 3.6, cz); world.add(water);
-  const waterTop = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(0x67e8f9, 0.5)); waterTop.rotation.x = -Math.PI / 2; waterTop.position.set(cx, 7.1, cz); world.add(waterTop);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(0x67e8f9, 0.5)); top.rotation.x = -Math.PI / 2; top.position.set(cx, 7.1, cz); world.add(top);
   k.cyl(world, r + 0.5, r + 0.5, 0.5, 0x0f172a, cx, 7.1, cz, 40);
   k.cyl(world, r - 0.2, r - 0.2, 0.3, C.sand, cx, 0.6, cz, 30, flat);
   const COR = [0xf472b6, 0xfb923c, 0xa78bfa, 0xfacc15, 0xf43f5e, 0x34d399];
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = 1 + Math.random() * 3.2, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, c = COR[i % COR.length];
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, rr = 1 + Math.random() * 3.8, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, c = COR[i % COR.length];
     if (i % 3 === 0) { k.cyl(world, 0.12, 0.2, 1.6, c, x, 0.9, z, 5, flat); k.ball(world, 0.35, c, x, 2.6, z, flat); }
     else if (i % 3 === 1) k.cone(world, 0.5, 1.4 + Math.random(), c, x, 0.9, z, 6, flat);
     else k.ball(world, 0.55, c, x, 1.0, z, flat); }
-  k.ball(world, 1.4, 0x64748b, cx + 0.5, 1.0, cz - 0.5, flat).scale.set(1.3, 0.8, 1);
-  school(cx, cz, r - 0.8, r - 0.8, 1.5, 6.4, 26, [0xfb923c, 0x2563eb, 0xfacc15, 0xf43f5e], { kind: 'stripe', speed: 0.45 });
-  // curved benches facing the tank
-  for (const [a0, a1] of [[0.25, 0.55], [0.75, 1.1], [1.3, 1.6]]) sector(cx, cz, 9.6, 10.6, Math.PI * a0, Math.PI * a1, 0.55, 0x0ea5e9);
-  for (const [a, kid] of [[0.4, false], [0.92, true], [1.45, false]]) { const A = Math.PI * a; seated(cx + 10.1 * Math.cos(A), cz + 10.1 * Math.sin(A), Math.atan2(-Math.cos(A), -Math.sin(A)), kid); }
-  label('<b>Reef gallery</b><i>column tank &middot; clownfish, tangs, seahorses</i>', cx, 10, cz);
-}
-
-// ---------- 4. touch pool: a kidney-shaped shallow pool with rocks ----------
-{
-  const cx = -22, cz = 2;
-  const outline = blob(cx, cz, 6.5, 3.6, 32, 0.18);
-  slab(outline, 0.9, 0x94a3b8, 0, flat);
-  const inner = blob(cx, cz, 5.8, 3.0, 32, 0.18);
-  slab(inner, 0.2, 0x0891b2, 0.75, flat);
-  waterVolume(inner, 0.12, 0x5eead4, 0.95);
-  for (let i = 0; i < 6; i++) { const a = i * 1.1; k.ball(world, 0.6 + Math.random() * 0.4, 0x78716c, cx + Math.cos(a) * 3.6, 0.6, cz + Math.sin(a) * 1.8, flat); }
-  for (let i = 0; i < 6; i++) { const s = k.cone(world, 0.35, 0.12, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], cx - 3 + i * 1.2, 0.95, cz + Math.sin(i) * 1.3, 5, flat); }
-  // little step stools for kids, low rail
-  for (let i = 0; i < 5; i++) { const a = Math.PI * (0.15 + i * 0.17); k.cyl(world, 0.45, 0.45, 0.35, 0xfacc15, cx + Math.cos(a) * 7.6, 0, cz + Math.sin(a) * 4.4, 10); }
-  seated(cx + 2, cz + 4.8, Math.PI, true); seated(cx - 2.6, cz + 4.6, Math.PI, true);
-  label('<b>Touch pool</b><i>starfish, hermit crabs, stingrays</i>', cx - 4, 3, cz - 3);
-}
-
-// ---------- 5. jellyfish room: a dark nook of glowing tube tanks ----------
-{
-  slab(blob(-38, -24, 9, 7, 30, 0.05), 0.06, 0x0b1630, 0.01, flat);
-  sector(-38, -24, 9.4, 10, Math.PI * 0.95, Math.PI * 1.95, 4, 0x1e1b4b);
-  const tubes = [[-43.5, -27.5, 0xf472b6], [-39, -30, 0xa78bfa], [-34, -28.5, 0x38bdf8], [-45, -21.5, 0x22d3ee], [-30.5, -26.5, 0xf472b6]];
-  for (const [x, z, c] of tubes) {
-    k.cyl(world, 1.55, 1.55, 0.6, 0x0f172a, x, 0, z, 24);
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 5.6, 24, 1, true), waterMat(c, 0.35)); w.position.set(x, 3.4, z); world.add(w);
-    k.cyl(world, 1.55, 1.55, 0.4, 0x0f172a, x, 6.2, z, 24);
-    for (let j = 0; j < 4; j++) jelly(x + (Math.random() - 0.5) * 1.4, 2.4 + j * 1.0, z + (Math.random() - 0.5) * 1.4, c, 0.75);
-  }
-  // round ottomans
-  for (const [x, z] of [[-39.5, -25], [-37, -25.5], [-41.5, -23.6]]) k.cyl(world, 0.8, 0.8, 0.5, 0x7c3aed, x, 0, z, 16);
-  seated(-39.5, -25, Math.PI * 0.8); seated(-37, -25.5, -2.6, true);
-  label('<b>Jellyfish room</b><i>glowing tubes in the dark</i>', -38, 9, -25);
-}
-
-// ---------- 6. cold waters: icy rocks, a penguin beach and a curved glass front ----------
-{
-  const cx = -14, cz = -29;
-  slab(blob(cx, cz, 9, 4.5, 30), 1.1, 0x0369a1, 0, flat);
-  waterVolume(blob(cx, cz + 1, 8, 3.2, 30), 2.6, 0x7dd3fc, 0.2);
-  // ice shelf and rocks with snow caps
-  slab([[cx - 9, cz - 3.6], [cx + 9, cz - 3.6], [cx + 7, cz - 1.4], [cx + 2, cz - 0.6], [cx - 3, cz - 1.8], [cx - 8, cz - 1.2]], 2.8, 0xf1f5f9, 0, flat);
-  for (const [x, h] of [[cx - 6, 4.2], [cx + 5, 5], [cx + 1, 3.4]]) { k.cone(world, 2.2, h, 0x94a3b8, x, 2.6, cz - 2.8, 6, flat); k.cone(world, 1.0, h * 0.35, 0xffffff, x, 2.6 + h * 0.65, cz - 2.8, 6, flat); }
-  for (let i = 0; i < 7; i++) penguin(cx - 6 + i * 1.6, cz - 2.2 + (i % 2) * 0.5, Math.random() - 0.5).position.y = 2.8;
-  school(cx, cz + 1, 6, 2, 0.7, 2.2, 4, [0x1f2937], { speed: 0.6 }); // swimming penguins read as dark darts
-  glassArc(cx, cz - 3, 7.6, Math.PI * 0.12, Math.PI * 0.88, 3.2);
-  // a curved viewing bench
-  sector(cx, cz - 3, 10, 11, Math.PI * 0.3, Math.PI * 0.7, 0.55, 0x0ea5e9);
-  for (const [a, kid] of [[0.42, false], [0.5, true], [0.58, false]]) { const A = Math.PI * a; seated(cx + 10.5 * Math.cos(A), cz - 3 + 10.5 * Math.sin(A), Math.atan2(-Math.cos(A), -Math.sin(A)), kid); }
-  label('<b>Cold waters</b><i>penguins, puffins, sea otters</i>', cx, 9, cz);
-}
-
-// ---------- 7. shark tunnel: an acrylic tube that bends under a big tank ----------
-{
-  const tank = smooth([[-2, -32.6], [20, -32.6], [22, -26], [20, -5], [12, -2.5], [4, -8], [-4, -20], [-6, -28]], 70);
-  slab(tank, 0.5, 0x0f172a, 0, flat);
-  waterVolume(tank, 5.2, 0x0891b2, 0.5);
-  ribbon(new THREE.CatmullRomCurve3(tank.map(([x, z]) => new THREE.Vector3(x, 0, z)), true), 0.5, 0x0f172a, 5.72, 200);
-  for (let i = 0; i < 10; i++) { const x = 1 + Math.random() * 16, z = -30 + Math.random() * 6; k.ball(world, 0.8 + Math.random() * 0.8, 0x57534e, x, 0.6, z, flat); }
-  for (let i = 0; i < 8; i++) { const x = 0 + Math.random() * 18, z = -31 + Math.random() * 4; k.cyl(world, 0.08, 0.12, 2 + Math.random() * 3, 0x16a34a, x, 0.5, z, 4, flat); }
-  // tunnel: half-ring arches following the path where it crosses the tank
-  const inside = (x, z) => { let c = false; for (let i = 0, j = tank.length - 1; i < tank.length; j = i++) { const [xi, zi] = tank[i], [xj, zj] = tank[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
-  for (let u = 0; u <= 1; u += 0.0035) {
-    const p = route.getPointAt(u); if (!inside(p.x, p.z)) continue;
-    const t = route.getTangentAt(u), h = Math.atan2(t.x, t.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.07, 4, 16, Math.PI), mat(0xe0f2fe));
-    ring.position.set(p.x, 0.3, p.z); ring.rotation.y = h; world.add(ring);
-    const pane = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.75, 16, 1, true, -Math.PI / 2, Math.PI), glassMat);
-    pane.rotation.order = 'YXZ'; pane.rotation.set(-Math.PI / 2, h, 0); pane.position.set(p.x, 0.3, p.z); world.add(pane);
-  }
-  school(8, -18, 9, 9, 3.4, 4.9, 5, [0], { kind: 'shark', size: 0.9, speed: 0.22, one: true });
-  school(8, -18, 7, 7, 1.5, 3, 3, [0x65a30d], { kind: 'fish', size: 2.2, speed: 0.15, one: true }); // sea turtles stand-in
-  label('<b>Shark tunnel</b><i>walk under the sharks</i>', 8, 10, -18);
-}
-
-// ---------- 8. deep ocean hall: a giant curved window with stepped seating ----------
-{
-  const cx = 34, cz = -16, r = 12;
-  // the ocean tank behind the window
-  const ocean = [];
-  for (let i = 0; i <= 24; i++) { const a = Math.PI * (1.15 + i / 24 * 0.85); ocean.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); }
-  ocean.push([cx + 14, -33], [cx - 14, -33]);
-  slab(ocean, 0.5, 0x0f172a, 0, flat);
-  waterVolume(ocean, 8.5, 0x1d4ed8, 0.5);
-  glassArc(cx, cz, r, Math.PI * 1.15, Math.PI * 2.0, 9);
-  school(cx, cz - 9, 9, 4, 3, 7, 3, [0], { kind: 'manta', size: 0.9, speed: 0.18, one: true });
-  school(cx, cz - 9, 7, 3, 4.5, 5, 1, [0], { kind: 'whaleshark', size: 0.8, speed: 0.12, one: true });
-  school(cx, cz - 9, 10, 4, 1.5, 7.5, 22, [0xcbd5e1, 0x94a3b8], { speed: 0.5, size: 0.8 });
-  // amphitheater steps facing the window
-  for (let s = 0; s < 3; s++) sector(cx, cz, r - 4.2 - s * 1.6, r - 3 - s * 1.6, Math.PI * 1.25, Math.PI * 1.9, 0.5 + s * 0.5, [0x0ea5e9, 0x0284c7, 0x0369a1][s]);
-  for (let i = 0; i < 12; i++) { const s = i % 3, a = Math.PI * (1.3 + (i / 12) * 0.55), rr = r - 3.6 - s * 1.6; const p = seated(cx + rr * Math.cos(a), cz + rr * Math.sin(a), Math.atan2(Math.cos(a), Math.sin(a)), i % 4 === 0); p.position.y = 0.5 + s * 0.5; }
-  label('<b>Deep ocean hall</b><i>manta rays &middot; whale shark</i>', cx, 12, cz - 8);
-}
-
-// ---------- 9. shipwreck lagoon (Cruise Port): a half-sunk galleon seen from a ship deck ----------
-{
-  const cx = 34, cz = 4;
-  slab(blob(cx, cz, 9, 5.5, 34, 0.08), 0.6, 0x57534e, 0, flat);
-  waterVolume(blob(cx, cz, 8.2, 4.8, 34, 0.08), 1.6, 0x0d9488, 0.2);
-  // the hull: an extruded ship profile, tipped over
-  const hs = new THREE.Shape();
-  hs.moveTo(-4.5, 1.2); hs.lineTo(4.2, 1.2); hs.lineTo(5.4, 2.6); hs.lineTo(3.8, 0); hs.quadraticCurveTo(0, -1.4, -3.6, 0); hs.lineTo(-5, 2.2); hs.closePath();
-  const hg = new THREE.ExtrudeGeometry(hs, { depth: 3, bevelEnabled: false }); hg.translate(0, 0, -1.5);
-  const hull = k.mesh(world, hg, 0x7c4a2d, cx + 1, 0.4, cz - 0.6); hull.rotation.set(0.1, -0.3, 0.35);
-  const mast = k.cyl(world, 0.15, 0.18, 6, 0x5b3a22, cx + 0.6, 1.6, cz - 0.4, 6); mast.rotation.z = 0.5;
-  const sail = k.flag(world, 2.4, 1.8, 0xf5f5f4, cx - 0.9, 4.3, cz - 0.4); sail.rotation.set(0, -0.3, 0.5);
-  k.box(world, 1.0, 0.7, 0.7, 0xb45309, cx - 4, 0.5, cz + 2); k.box(world, 1.0, 0.12, 0.72, 0xfacc15, cx - 4, 1.2, cz + 2); // treasure chest
-  for (let i = 0; i < 4; i++) k.cyl(world, 0.05, 0.07, 2.2, 0x0f766e, cx - 6 + i * 3.4, 0.5, cz + 3, 4, flat);
-  school(cx, cz, 7, 3.6, 0.8, 1.6, 12, [0xdc2626, 0xf8fafc, 0x94a3b8], { speed: 0.45 });
-  // the ship-deck boardwalk with rope rail and porthole pillars
-  sector(cx, cz, 9.6, 12.4, Math.PI * -0.02, Math.PI * 1.02, 0.3, C.woodLight);
-  for (let i = 0; i <= 14; i++) { const a = Math.PI * (-0.02 + i * 0.074); k.cyl(world, 0.1, 0.1, 1.1, 0x5b3a22, cx + 9.7 * Math.cos(a), 0.3, cz + 9.7 * Math.sin(a), 6); }
-  sector(cx, cz, 9.66, 9.74, Math.PI * -0.02, Math.PI * 1.02, 0.08, 0xd6b98c, 1.25, flat); // the rope rail
-  for (const [a0, a1] of [[0.18, 0.36], [0.64, 0.82]]) sector(cx, cz, 12.6, 13.4, Math.PI * a0, Math.PI * a1, 0.55, 0x9a6236);
-  for (const a of [0.24, 0.3, 0.7, 0.76]) { const A = Math.PI * a; const p = seated(cx + 13 * Math.cos(A), cz + 13 * Math.sin(A), Math.atan2(-Math.cos(A), -Math.sin(A)), a === 0.3); }
-  label('<b>Shipwreck Lagoon</b><i>lionfish, barracuda, giant octopus</i><i class="lock">Unlocks with the Cruise Port</i>', cx, 8, cz);
-}
-
-// ---------- 10. show arena (Stadium): curved stands around a performance pool ----------
-{
-  const cx = 14, cz = 27, r = 5;
-  slab(blob(cx, cz - 1, 6.5, 3.6, 30), 0.6, 0x94a3b8, 0, flat);
-  waterVolume(blob(cx, cz - 1, 5.8, 3, 30), 0.9, 0x22d3ee, 0.2);
-  k.cyl(world, 1.6, 1.8, 1.3, 0xe2e8f0, cx, 0, cz + 3.4, 16); // the stage rock
-  for (const dx of [-1, 1]) { const s = new THREE.Group(); s.position.set(cx + dx * 0.7, 1.3, cz + 3.4); world.add(s);
-    const b = k.ball(s, 0.5, 0x78350f, 0, 0.6, 0, flat); b.scale.set(0.8, 1.6, 0.8); k.ball(s, 0.36, 0x78350f, 0, 1.6, 0.15, flat);
-    anim.push(t => { s.rotation.y = Math.sin(t * 1.4 + dx) * 0.6; s.position.y = 1.3 + Math.abs(Math.sin(t * 2 + dx)) * 0.3; }); }
-  const ball = k.ball(world, 0.35, 0xef4444, cx, 4, cz + 3.4);
-  anim.push(t => { ball.position.set(cx + Math.sin(t * 2) * 0.7, 3.6 + Math.abs(Math.cos(t * 2)) * 1.2, cz + 3.4); });
-  for (let s = 0; s < 3; s++) sector(cx, cz - 1, 8 + s * 1.5, 9.3 + s * 1.5, Math.PI * 1.05, Math.PI * 1.95, 0.5 + s * 0.55, [0xf97316, 0xfb923c, 0xfdba74][s]);
-  for (let i = 0; i < 12; i++) { const s = i % 3, a = Math.PI * (1.12 + (i / 12) * 0.76), rr = 8.7 + s * 1.5; const p = seated(cx + rr * Math.cos(a), cz - 1 + rr * Math.sin(a), Math.atan2(-Math.cos(a), -Math.sin(a)), i % 5 === 0); p.position.y = 0.5 + s * 0.55; }
-  label('<b>Show arena</b><i>sea lion shows</i><i class="lock">Unlocks with the Stadium</i>', cx, 9, cz);
-}
-
-// ---------- 11. gift shop and exit ----------
-{
-  k.cyl(world, 4, 4.2, 3.2, 0xfef3c7, 0, 0, 35, 24); k.dome(world, 4.3, 0xf472b6, 0, 3.2, 35, 16);
-  k.sign(world, 'GIFT SHOP', 3.6, 0.7, 0, 2.4, 39.2, { bg: '#f472b6', fg: '#ffffff' });
-  for (let i = 0; i < 3; i++) k.ball(world, 0.5, [0x38bdf8, 0xfacc15, 0xa78bfa][i], -1.6 + i * 1.6, 1.0, 39.6, flat); // plush displays
-  label('<b>Gift shop &amp; exit</b>', 0, 9, 35);
-}
-
-// ---------- reef café: round tables under shell umbrellas, between the arena and the lagoon ----------
-{
-  const cx = 32, cz = 26;
-  slab(blob(cx, cz, 9, 6, 30, 0.06), 0.08, 0x0e7490, 0.01, flat);
-  k.cyl(world, 2.2, 2.4, 2.4, 0xfef3c7, cx + 6, 0, cz - 2.5, 20); k.dome(world, 2.6, 0x14b8a6, cx + 6, 2.4, cz - 2.5, 14);
-  k.sign(world, 'REEF CAFE', 2.8, 0.55, cx + 6, 1.6, cz - 0.2, { bg: '#14b8a6', fg: '#ffffff' });
-  const UMB = [0xf472b6, 0xfacc15, 0x38bdf8, 0xfb923c];
-  [[cx - 4, cz - 2], [cx - 1, cz + 2.5], [cx + 2, cz - 1], [cx - 5.5, cz + 2.5], [cx + 3, cz + 3.5]].forEach(([x, z], i) => {
-    k.cyl(world, 0.9, 0.9, 0.12, C.paper, x, 0.9, z, 14); k.cyl(world, 0.1, 0.1, 0.9, 0x334155, x, 0, z, 6);
-    k.cyl(world, 0.05, 0.05, 2.6, 0xe2e8f0, x, 0.9, z, 4, flat); k.cone(world, 1.6, 0.7, UMB[i % 4], x, 3.2, z, 8);
-    for (const a of [0.4, 2.5, 4.4]) { k.cyl(world, 0.35, 0.35, 0.5, 0x1e293b, x + Math.cos(a) * 1.4, 0, z + Math.sin(a) * 1.4, 10); if ((i + a) % 2 < 1.2) seated(x + Math.cos(a) * 1.4, z + Math.sin(a) * 1.4, Math.atan2(-Math.cos(a), -Math.sin(a)), a > 4); }
-  });
-  label('<b>Reef caf&eacute;</b>', cx, 7, cz);
-}
-
-// planters with kelp-like grasses along the path, and lamp posts
-for (let i = 0; i < 26; i++) {
-  const u = (i + 0.5) / 26, p = route.getPointAt(u), t = route.getTangentAt(u), s = i % 2 ? 1 : -1;
-  const x = p.x - t.z * 3.4 * s, z = p.z + t.x * 3.4 * s;
-  if (i % 3 === 0) { k.cyl(world, 0.08, 0.08, 3.2, 0x0f172a, x, 0, z, 6); k.ball(world, 0.35, 0xbae6fd, x, 3.3, z, { edges: false, emissive: 0x7dd3fc }); }
-}
-
-// visitors walking the route
-const walkers = [];
-for (let i = 0; i < 46; i++) {
-  const kid = Math.random() < 0.25;
-  const p = person(SHIRTS[i % SHIRTS.length], kid);
-  walkers.push({ p, u: i / 46, off: (Math.random() - 0.5) * 3, sp: 0.006 + Math.random() * 0.004 });
-}
-anim.push((t, dt) => {
-  for (const w of walkers) {
-    w.u = (w.u + w.sp * dt) % 1;
-    const p = route.getPointAt(w.u), tg = route.getTangentAt(w.u);
-    w.p.position.set(p.x - tg.z * w.off, 0.05, p.z + tg.x * w.off);
-    w.p.rotation.y = Math.atan2(tg.x, tg.z);
-    w.p.userData.body.position.y = Math.abs(Math.sin(t * 9 + w.off * 5)) * 0.07;
-  }
+  k.ball(world, 1.6, 0x64748b, cx + 0.5, 1.0, cz - 0.5, flat).scale.set(1.3, 0.8, 1);
+  school(cx, cz, r - 0.8, r - 0.8, 1.5, 6.4, 32, [0xfb923c, 0x2563eb, 0xfacc15, 0xf43f5e], { kind: 'stripe', speed: 0.45 });
+  curvedBench(cx, cz, 9.6, Math.PI * 0.62, Math.PI * 0.95, 0x0ea5e9, [[0.3, false], [0.75, true]]);
+  curvedBench(cx, cz, 9.6, Math.PI * 1.05, Math.PI * 1.3, 0x0ea5e9, [[0.5, false]]);
+  wallTank(10.5, Z0 + 0.8, 10, 4, 0x2dd4bf, [0xfacc15, 0xfb923c]);
+  label('<b>Column tank</b><i>walk all the way round</i>', cx, 10, cz);
+  label('<b>Seahorse wall</b>', 10.5, 7.4, Z0 + 1);
 });
 
-// ---------- rooms: pan the camera between them ----------
-const ROOMS = [
-  { id: 'all', name: 'Whole aquarium', at: [0, 2], zoom: 0.62, note: 'The complete aquarium as a cutaway: one curving route from the wave arch to the gift shop. In the game the camera pans between these rooms.' },
-  { id: 'ent', name: 'Entrance', at: [-14, 30], zoom: 1.6, note: 'A wave-shaped arch, round ticket kiosks, a whale-tail fountain with benches, and a curved glass front into the lobby.' },
-  { id: 'lobby', name: 'Lobby', at: [-13, 12], zoom: 2.1, note: 'A round info desk under a hanging humpback whale model. The path starts to curve into the exhibits from here.' },
-  { id: 'reef', name: 'Reef gallery', at: [-36, 0], zoom: 1.8, note: 'A floor-to-ceiling column tank of coral and reef fish. The path wraps around it, with curved benches facing the glass.' },
-  { id: 'touch', name: 'Touch pool', at: [-22, 3], zoom: 2.2, note: 'A kidney-shaped shallow pool with rocks and starfish, ringed by step stools for kids.' },
-  { id: 'jelly', name: 'Jellyfish room', at: [-38, -24], zoom: 2.0, note: 'A dark nook of glowing tube tanks, each a different color, with round ottomans in the middle.' },
-  { id: 'cold', name: 'Cold waters', at: [-14, -24], zoom: 1.9, note: 'An ice shelf with snow-capped rocks and penguins, a pool below, and a curved glass front with a viewing bench.' },
-  { id: 'shark', name: 'Shark tunnel', at: [8, -15], zoom: 1.7, note: 'The path bends through an acrylic tunnel under a big tank, so sharks circle overhead.' },
-  { id: 'deep', name: 'Deep ocean', at: [33, -14], zoom: 1.5, note: 'A giant curved window onto the ocean tank, with manta rays and a whale shark, and stepped seating facing it.' },
-  { id: 'ship', name: 'Shipwreck Lagoon', at: [34, 8], zoom: 1.7, note: 'The final exhibit, unlocked with the Cruise Port: a half-sunk galleon in an open lagoon, seen from a curved ship-deck boardwalk.' },
-  { id: 'cafe', name: 'Reef caf\u00e9', at: [32, 26], zoom: 2.0, note: 'Round tables under shell-colored umbrellas, a domed coffee kiosk, and a place to rest between the arena and the lagoon.' },
-  { id: 'show', name: 'Show arena', at: [14, 24], zoom: 1.8, note: 'Curved stands around a performance pool where the sea lions play. Unlocks with the Stadium.' },
-];
-const roomsEl = document.getElementById('rooms'), noteEl = document.getElementById('note');
-let fly = null;
-function go(r) {
-  roomsEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === r.id));
-  noteEl.innerHTML = `<h3>${r.name}</h3>${r.note}`;
-  fly = { from: controls.target.clone(), to: new THREE.Vector3(r.at[0], 0, r.at[1]), z0: camera.zoom, z1: r.zoom, t: 0 };
+// ---------- touch pool ----------
+room('touch', { floor: 0x115e59, wall: 0xc2410c, band: 0xfdba74, mural: 0xfed7aa, door: 7, exit: 7, route: [[-12, 8], [-3, 9], [6, 8.5], [12, 7]] }, () => {
+  const cx = -1, cz = -2;
+  slab(blob(cx, cz, 9.5, 5.2, 36, 0.16), 0.9, 0x94a3b8, 0, flat);
+  const inner = blob(cx, cz, 8.7, 4.5, 36, 0.16);
+  slab(inner, 0.2, 0x0891b2, 0.75, flat);
+  waterVolume(inner, 0.12, 0x5eead4, 0.95);
+  for (let i = 0; i < 8; i++) { const a = i * 0.8; k.ball(world, 0.6 + Math.random() * 0.5, 0x78716c, cx + Math.cos(a) * 5.4, 0.6, cz + Math.sin(a) * 2.6, flat); }
+  for (let i = 0; i < 9; i++) k.cone(world, 0.35, 0.12, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], cx - 5 + i * 1.25, 0.95, cz + Math.sin(i * 1.7) * 2, 5, flat);
+  { const ray = new THREE.Group(); world.add(ray); const b = k.cone(ray, 1, 0.2, 0x57534e, 0, 0, 0, 4, flat); b.rotation.y = Math.PI / 4; b.scale.z = 0.7;
+    animate(t => { const a = t * 0.4; ray.position.set(cx + Math.cos(a) * 6, 0.85, cz + Math.sin(a) * 3.2); ray.rotation.y = -a; ray.rotation.z = Math.sin(t * 3) * 0.15; }); }
+  for (let i = 0; i < 9; i++) { const a = Math.PI * (0.08 + i * 0.105); const x = cx + Math.cos(a) * 10.6, z = cz + Math.sin(a) * 6.2; k.cyl(world, 0.5, 0.5, 0.4, 0xfacc15, x, 0, z, 10);
+    if (i % 2) { const p = seated(x, z, Math.atan2(-Math.cos(a), -Math.sin(a) * 1.7), true); p.position.y = 0.45; } }
+  wallTank(-8, Z0 + 0.8, 7, 3.6, 0x5eead4, [0xfacc15, 0xf43f5e]);
+  wallTank(6, Z0 + 0.8, 7, 3.6, 0x5eead4, [0x38bdf8]);
+  k.box(world, 2.6, 1.1, 1.2, 0xe2e8f0, 15.5, 0, -3); k.box(world, 0.7, 0.4, 0.15, 0x94a3b8, 15.5, 1.1, -3.3, flat); // hand-wash station
+  label('<b>Hand-wash</b>', 15.5, 3.4, -3);
+  label('<b>Touch pool</b><i>starfish &middot; hermit crabs &middot; a stingray</i>', cx, 4, cz);
+});
+
+// ---------- jellyfish tower ----------
+room('jelly', { floor: 0x0b1630, wall: 0x1e1b4b, band: 0xa78bfa, mural: 0x6d28d9, door: 6, exit: 6, light: [0.55, 0.45], route: [[-12, 7], [-4, 7.5], [4, 7.5], [12, 6]] }, () => {
+  slab(blob(0, 0, 15, 11, 40, 0.04), 0.04, 0x1e1b4b, 0.01, flat);
+  const T = [0xf472b6, 0xa78bfa, 0x38bdf8, 0x22d3ee, 0xf472b6, 0xa78bfa, 0x38bdf8];
+  T.forEach((c, i) => {
+    const a = Math.PI * (1.08 + i / (T.length - 1) * 0.84), x = 13 * Math.cos(a), z = 3 + 13 * Math.sin(a) * 0.85;
+    k.cyl(world, 1.6, 1.6, 0.6, 0x0f172a, x, 0, z, 24);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 5.8, 24, 1, true), waterMat(c, 0.35)); w.position.set(x, 3.5, z); world.add(w);
+    k.cyl(world, 1.6, 1.6, 0.4, 0x0f172a, x, 6.4, z, 24);
+    k.cyl(world, 1.4, 1.4, 0.08, c, x, 0.62, z, 24, { edges: false, emissive: c });
+    for (let j = 0; j < 4; j++) jelly(x + (Math.random() - 0.5) * 1.4, 2.4 + j * 1.0, z + (Math.random() - 0.5) * 1.4, c, 0.75);
+  });
+  // a big moon-jelly column in the middle
+  k.cyl(world, 2.9, 2.9, 0.6, 0x0f172a, 0, 0, -1, 32);
+  const w = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 6.2, 32, 1, true), waterMat(0xe0e7ff, 0.3)); w.position.set(0, 3.7, -1); world.add(w);
+  k.cyl(world, 2.9, 2.9, 0.4, 0x0f172a, 0, 6.8, -1, 32);
+  for (let j = 0; j < 9; j++) jelly((Math.random() - 0.5) * 3, 2.2 + (j % 4) * 1.1, -1 + (Math.random() - 0.5) * 3, 0xe0e7ff, 0.9);
+  for (const [x, z] of [[-5, 2.5], [-2, 3.8], [2, 3.8], [5, 2.5]]) k.cyl(world, 0.8, 0.8, 0.5, 0x7c3aed, x, 0, z, 16);
+  seated(-5, 2.5, Math.PI * 0.85); seated(2, 3.8, Math.PI, true); seated(5, 2.5, -Math.PI * 0.85);
+  label('<b>Moon jelly column</b>', 0, 9.5, -1);
+});
+
+// ---------- cold waters ----------
+room('cold', { floor: 0x0c4a6e, wall: 0x7dd3fc, band: 0xffffff, mural: 0xe0f2fe, door: 7, exit: 8, route: [[-12, 8], [-5, 7.8], [3, 8.4], [12, 8]] }, () => {
+  const cx = -1, cz = -9.5, r = 10.4;
+  const arc = [];
+  for (let i = 0; i <= 30; i++) { const a = Math.PI * (0.1 + i / 30 * 0.8); arc.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); }
+  const pool = [...arc, [cx - r, Z0 + 0.2], [cx + r, Z0 + 0.2]].reverse();
+  slab([...arc, [cx - r - 0.6, Z0 + 0.2], [cx + r + 0.6, Z0 + 0.2]].reverse(), 0.6, 0x0f172a, 0, flat);
+  waterVolume(pool, 2.6, 0x7dd3fc, 0.5);
+  slab([[cx - 11, Z0 + 0.2], [cx + 11, Z0 + 0.2], [cx + 9, Z0 + 2.8], [cx + 3, Z0 + 3.6], [cx - 3, Z0 + 2.4], [cx - 9, Z0 + 3.2]], 2.9, 0xf1f5f9, 0, flat);
+  for (const [x, h] of [[cx - 7, 4.4], [cx + 6, 5.2], [cx + 1, 3.6]]) { k.cone(world, 2.4, h, 0x94a3b8, x, 2.9, Z0 + 1.4, 6, flat); k.cone(world, 1.1, h * 0.35, 0xffffff, x, 2.9 + h * 0.65, Z0 + 1.4, 6, flat); }
+  for (let i = 0; i < 9; i++) penguin(cx - 7.5 + i * 1.8, Z0 + 2.4 + (i % 2) * 0.5, Math.random() - 0.5).position.y = 2.9;
+  school(cx, cz + 4.5, 7, 2.2, 0.9, 2.6, 5, [0x1f2937], { speed: 0.6 });
+  glassArc(cx, cz, r, Math.PI * 0.1, Math.PI * 0.9, 3.4);
+  curvedBench(cx, cz, 14.2, Math.PI * 0.36, Math.PI * 0.64, 0x0ea5e9, [[0.25, false], [0.5, true], [0.75, false]]);
+  // puffin rocks on the left, an otter pool on the right
+  for (const [x, z, s] of [[-15.5, -6, 1.6], [-14, -3, 1.1], [-16.5, -2, 0.9]]) k.ball(world, s, 0x78716c, x, s * 0.6, z, flat);
+  for (const [x, z] of [[-15.4, -6], [-14.2, -3]]) { const p = penguin(x, z, 0.6); p.scale.setScalar(0.6); p.position.y = 2; k.cone(p, 0.18, 0.3, 0xf97316, 0, 1.0, 0.3, 4, flat).rotation.x = Math.PI / 2; }
+  slab(blob(14, -6, 3.6, 3, 24), 0.7, 0x94a3b8, 0, flat); waterVolume(blob(14, -6, 3.1, 2.5, 24), 0.2, 0x38bdf8, 0.55);
+  { const ot = new THREE.Group(); world.add(ot); const b = k.ball(ot, 0.45, 0x78350f, 0, 0, 0, flat); b.scale.set(2, 0.6, 0.8); k.ball(ot, 0.3, 0xd6b98c, 0.9, 0.15, 0, flat);
+    animate(t => { const a = t * 0.5; ot.position.set(14 + Math.cos(a) * 1.6, 0.85, -6 + Math.sin(a) * 1.2); ot.rotation.y = -a - Math.PI / 2; }); }
+  label('<b>Penguin shelf</b><i>behind curved glass</i>', cx, 9, cz + 1);
+  label('<b>Puffins</b>', -15, 5, -4); label('<b>Sea otters</b>', 14, 4, -6);
+});
+
+// ---------- shark tunnel ----------
+room('shark', { floor: 0x0f2a44, wall: 0x1e3a8a, band: 0x38bdf8, door: 1, exit: 6, walkers: 12, route: [[-12, -2.5], [-4, -6], [4, -4.5], [10, 1], [14, 5]] }, () => {
+  const tank = smooth([[-17.5, -13], [14, -13], [18, -8], [17.5, 2], [13, 9.5], [3, 10], [-8, 8], [-16, 6], [-18.2, -4]], 80);
+  slab(tank, 0.5, 0x0f172a, 0, flat);
+  waterVolume(tank, 6, 0x0891b2, 0.5);
+  ribbon(new THREE.CatmullRomCurve3(tank.map(([x, z]) => new THREE.Vector3(x, 0, z)), true), 0.5, 0x0f172a, 6.52, 200);
+  for (let i = 0; i < 14; i++) k.ball(world, 0.8 + Math.random() * 0.9, 0x57534e, -14 + Math.random() * 28, 0.6, -12 + Math.random() * 4, flat);
+  for (let i = 0; i < 12; i++) k.cyl(world, 0.08, 0.12, 2 + Math.random() * 3.5, 0x16a34a, -15 + Math.random() * 30, 0.5, -12.5 + Math.random() * 3, 4, flat);
+  for (let i = 0; i < 6; i++) k.ball(world, 0.7 + Math.random() * 0.6, 0x57534e, -14 + i * 5, 0.6, 8 - Math.random() * 1.5, flat);
+  school(0, -3, 13, 7, 4.2, 5.6, 6, [0], { kind: 'shark', size: 0.95, speed: 0.2, one: true });
+  school(0, -3, 10, 5, 1.6, 3, 3, [0x65a30d], { size: 2.2, speed: 0.14, one: true });
+  school(-2, -4, 12, 6, 1, 5, 18, [0xcbd5e1, 0xfacc15], { size: 0.7, speed: 0.5 });
+  // benches along the front of the tank
+  slab(rrect(-14, 11.4, 10, 12.6, 0.5), 0.55, 0x0ea5e9);
+  for (const x of [-11, -5, 2, 7]) seated(x, 12, Math.PI, x === 2);
+  label('<b>Acrylic tunnel</b><i>sharks pass overhead</i>', 2, 10, -4);
+});
+{ // the tunnel itself follows the shark room's path while it is under water
+  const v = VIEWS.shark; world = root = v.root;
+  const c = path([[X0 - 0.2, 1], [-12, -2.5], [-4, -6], [4, -4.5], [10, 1], [14, 5], [X1 + 5.5, 6]], false, 0.45);
+  const tank = smooth([[-17.5, -13], [14, -13], [18, -8], [17.5, 2], [13, 9.5], [3, 10], [-8, 8], [-16, 6], [-18.2, -4]], 80);
+  const inside = (x, z) => { let ins = false; for (let i = 0, j = tank.length - 1; i < tank.length; j = i++) { const [xi, zi] = tank[i], [xj, zj] = tank[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
+  for (let u = 0; u <= 1; u += 0.006) {
+    const p = c.getPointAt(u); if (!inside(p.x, p.z)) continue;
+    const t = c.getTangentAt(u), hd = Math.atan2(t.x, t.z);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.07, 4, 16, Math.PI), mat(0xe0f2fe)); ring.position.set(p.x, 0.3, p.z); ring.rotation.y = hd; world.add(ring);
+    const pane = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.65, 16, 1, true, -Math.PI / 2, Math.PI), glassMat);
+    pane.rotation.order = 'YXZ'; pane.rotation.set(-Math.PI / 2, hd, 0); pane.position.set(p.x, 0.3, p.z); world.add(pane);
+  }
 }
-roomsEl.innerHTML = ROOMS.map(r => `<button data-id="${r.id}">${r.name}</button>`).join('');
-roomsEl.querySelectorAll('button').forEach(b => b.onclick = () => go(ROOMS.find(r => r.id === b.dataset.id)));
-controls.target.set(0, 0, 2); camera.position.copy(controls.target).add(camOffset);
-go(ROOMS[0]); fly.t = 1;
+
+// ---------- deep ocean hall ----------
+room('deep', { floor: 0x0b1f35, wall: 0x172554, band: 0x1d4ed8, mural: 0x1e40af, door: 6, exit: 6, light: [1.0, 0.85], route: [[-12, 8], [-4, 10.6], [4, 10.6], [12, 8]] }, () => {
+  const cx = 0, cz = 8, r = 15;
+  const ocean = [];
+  for (let i = 0; i <= 30; i++) { const a = Math.PI * (1.12 + i / 30 * 0.76); ocean.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); }
+  ocean.push([cx + 17.5, Z0 + 0.2], [cx - 17.5, Z0 + 0.2]);
+  slab(ocean, 0.5, 0x0f172a, 0, flat);
+  waterVolume(ocean, 9, 0x1d4ed8, 0.5);
+  glassArc(cx, cz, r, Math.PI * 1.12, Math.PI * 1.88, 9.4);
+  school(0, -7, 11, 3.5, 3, 7.5, 3, [0], { kind: 'manta', size: 0.95, speed: 0.18, one: true });
+  school(0, -7.5, 9, 3, 5, 5.5, 1, [0], { kind: 'whaleshark', size: 0.85, speed: 0.1, one: true });
+  school(0, -7, 13, 4, 1.5, 8.5, 30, [0xcbd5e1, 0x94a3b8], { speed: 0.5, size: 0.8 });
+  for (let i = 0; i < 8; i++) k.ball(world, 1 + Math.random(), 0x334155, -14 + i * 4, 0.6, -12.5 + Math.random() * 2, flat);
+  // amphitheater steps facing the window
+  for (let s = 0; s < 3; s++) sector(cx, cz, r - 4.6 - s * 1.7, r - 3.4 - s * 1.7, Math.PI * 1.22, Math.PI * 1.78, 0.5 + s * 0.5, [0x0ea5e9, 0x0284c7, 0x0369a1][s]);
+  for (let i = 0; i < 15; i++) { const s = i % 3, a = Math.PI * (1.26 + (i / 15) * 0.48), rr = r - 4 - s * 1.7; const p = seated(cx + rr * Math.cos(a), cz + rr * Math.sin(a), Math.atan2(Math.cos(a), Math.sin(a)), i % 4 === 0); p.position.y = 0.5 + s * 0.5; }
+  label('<b>Ocean window</b><i>manta rays &middot; whale shark</i>', 0, 12, -6);
+});
+
+// ---------- shipwreck lagoon ----------
+room('ship', { floor: 0x1e3a5a, wall: 0x0f766e, band: 0x5eead4, mural: 0x2dd4bf, door: 2, exit: 2, noPath: true, walkY: 0.35, route: [[-15.5, 0.5], [-12.4, 6], [-6, 10.2], [1, 11.4], [8, 10], [13.4, 5.6], [15.5, 0.5]] }, () => {
+  const cx = 0, cz = -4;
+  slab(blob(cx, cz, 13, 8.5, 40, 0.08), 0.6, 0x57534e, 0, flat);
+  waterVolume(blob(cx, cz, 12.2, 7.8, 40, 0.08), 2, 0x0d9488, 0.2);
+  const hs = new THREE.Shape();
+  hs.moveTo(-4.5, 1.2); hs.lineTo(4.2, 1.2); hs.lineTo(5.4, 2.6); hs.lineTo(3.8, 0); hs.quadraticCurveTo(0, -1.4, -3.6, 0); hs.lineTo(-5, 2.2); hs.closePath();
+  const hg = new THREE.ExtrudeGeometry(hs, { depth: 3, bevelEnabled: false }); hg.translate(0, 0, -1.5); hg.scale(1.6, 1.6, 1.6);
+  const hull = k.mesh(world, hg, 0x7c4a2d, cx + 1, 0.4, cz - 1); hull.rotation.set(0.1, -0.3, 0.35);
+  const mast = k.cyl(world, 0.2, 0.25, 9, 0x5b3a22, cx + 0.6, 2, cz - 0.8, 6); mast.rotation.z = 0.5;
+  const sail = k.flag(world, 3.6, 2.6, 0xf5f5f4, cx - 1.8, 6.4, cz - 0.8); sail.rotation.set(0, -0.3, 0.5);
+  k.box(world, 1.4, 0.9, 1, 0xb45309, cx - 6, 0.5, cz + 3); k.box(world, 1.4, 0.15, 1.02, 0xfacc15, cx - 6, 1.4, cz + 3);
+  for (let i = 0; i < 6; i++) k.cyl(world, 0.05, 0.07, 2.6, 0x0f766e, cx - 9 + i * 3.6, 0.5, cz + 4.5, 4, flat);
+  { const oct = new THREE.Group(); oct.position.set(cx + 7, 0.8, cz + 2); world.add(oct); const hd = k.ball(oct, 0.8, 0xc2410c, 0, 0.6, 0, flat); hd.scale.y = 1.3;
+    const arms = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, arm = k.cyl(oct, 0.12, 0.06, 1.6, 0xc2410c, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, 4, flat); arm.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); arms.push(arm); }
+    animate(t => arms.forEach((a, i) => a.rotation.y = Math.sin(t * 1.5 + i) * 0.3)); }
+  school(cx, cz, 10, 6, 0.8, 1.9, 16, [0xdc2626, 0xf8fafc, 0x94a3b8], { speed: 0.45 });
+  school(cx, cz, 9, 5, 1.2, 1.8, 3, [0x94a3b8], { size: 2, speed: 0.3, one: true }); // barracuda
+  // ship-deck boardwalk with rope rail
+  sector(cx, cz, 13.4, 17.2, Math.PI * -0.04, Math.PI * 1.04, 0.35, C.woodLight);
+  for (let i = 0; i <= 18; i++) { const a = Math.PI * (-0.04 + i * 0.0578); k.cyl(world, 0.12, 0.12, 1.2, 0x5b3a22, cx + 13.5 * Math.cos(a), 0.35, cz + 13.5 * Math.sin(a), 6); }
+  sector(cx, cz, 13.46, 13.56, Math.PI * -0.04, Math.PI * 1.04, 0.1, 0xd6b98c, 1.4, flat);
+  for (const [a0, a1] of [[0.2, 0.36], [0.64, 0.8]]) curvedBench(cx, cz, 16.6, Math.PI * a0, Math.PI * a1, 0x9a6236, [[0.3, false], [0.7, a0 > 0.5]]);
+  label('<b>Shipwreck Lagoon</b><i>lionfish &middot; barracuda &middot; giant octopus</i><i class="lock">Unlocks with the Cruise Port</i>', cx, 10, cz);
+});
+
+// ---------- show arena ----------
+room('show', { floor: 0x1e3a5f, wall: 0x0369a1, band: 0xf97316, mural: 0x38bdf8, door: 6, exit: 6, route: [[-13, 9.5], [-5, 12], [5, 12], [13, 9.5]] }, () => {
+  const cx = 0, cz = -7;
+  slab(blob(cx, cz, 11, 4.6, 36), 0.6, 0x94a3b8, 0, flat);
+  waterVolume(blob(cx, cz, 10.2, 3.9, 36), 0.9, 0x22d3ee, 0.2);
+  slab(blob(cx, Z0 + 2.2, 7, 2, 24), 1.4, 0xe2e8f0, 0, flat); // the stage behind the pool
+  const lions = [];
+  for (const dx of [-2.5, 0, 2.5]) { const s = new THREE.Group(); s.position.set(cx + dx, 1.4, Z0 + 2.4); world.add(s);
+    const b = k.ball(s, 0.55, 0x78350f, 0, 0.65, 0, flat); b.scale.set(0.8, 1.6, 0.8); k.ball(s, 0.38, 0x78350f, 0, 1.7, 0.18, flat); lions.push([s, dx]); }
+  const ball = k.ball(world, 0.4, 0xef4444, cx, 4, Z0 + 2.4);
+  animate(t => { lions.forEach(([s, dx]) => { s.rotation.y = Math.sin(t * 1.4 + dx) * 0.6; s.position.y = 1.4 + Math.abs(Math.sin(t * 2 + dx)) * 0.3; }); ball.position.set(cx + Math.sin(t * 1.5) * 2.5, 4 + Math.abs(Math.cos(t * 3)) * 1.2, Z0 + 2.4); });
+  { const dol = new THREE.Group(); world.add(dol); const b = k.ball(dol, 0.6, 0x64748b, 0, 0, 0, flat); b.scale.set(2.2, 0.7, 0.7);
+    animate(t => { const p = (t * 0.35) % 1; dol.position.set(cx - 8 + p * 16, 0.6 + Math.max(0, Math.sin(p * Math.PI * 2)) * 3.5, cz); dol.rotation.z = Math.cos(p * Math.PI * 2) * 0.9; }); }
+  const sg = k.sign(world, 'SEA LION SPLASH', 9, 1.6, cx, 4.2, Z0 + 0.1, { bg: '#f97316', fg: '#ffffff' });
+  for (let s = 0; s < 4; s++) sector(cx, cz, 8 + s * 1.5, 9.3 + s * 1.5, Math.PI * 0.1, Math.PI * 0.9, 0.5 + s * 0.55, [0xf97316, 0xfb923c, 0xfdba74, 0xfed7aa][s]);
+  for (let i = 0; i < 20; i++) { const s = i % 4, a = Math.PI * (0.14 + (i / 20) * 0.72), rr = 8.7 + s * 1.5; const p = seated(cx + rr * Math.cos(a), cz + rr * Math.sin(a), Math.atan2(-Math.cos(a), -Math.sin(a)), i % 5 === 0); p.position.y = 0.5 + s * 0.55; }
+  label('<b>Show arena</b><i>sea lion shows</i><i class="lock">Unlocks with the Stadium</i>', cx, 9, cz);
+});
+
+// ---------- gift shop ----------
+room('gift', { floor: 0xfef3c7, wall: 0xdb2777, band: 0xf9a8d4, mural: 0xfbcfe8, door: 6, exit: 6, route: [[-12, 6.5], [-4, 8.5], [4, 4.5], [12, 6]] }, () => {
+  const PL = [0x38bdf8, 0xfacc15, 0xa78bfa, 0xf472b6, 0x34d399, 0xfb923c];
+  for (let x = -12; x <= 12; x += 6) { k.box(world, 5, 3.6, 1.2, C.woodLight, x, 0, Z0 + 0.7); for (let row = 0; row < 3; row++) { k.box(world, 5, 0.12, 1.3, C.wood, x, 0.6 + row * 1.1, Z0 + 0.8, flat); for (let j = 0; j < 4; j++) k.ball(world, 0.32, PL[(j + row + x / 6 + 6) % 6], x - 1.8 + j * 1.2, 1.05 + row * 1.1, Z0 + 1.1, flat); } }
+  for (const [x, z] of [[-8, -3], [0, -4], [7, -2.5]]) { k.cyl(world, 2, 2.2, 1, 0xf8fafc, x, 0, z, 20); for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2; k.ball(world, 0.4, PL[j], x + Math.cos(a) * 1.1, 1.35, z + Math.sin(a) * 1.1, flat); } }
+  const w = whaleModel(world, 0.4, 0x60a5fa); w.position.set(0, 2.4, -4);
+  const pg = penguin(7, -2.5, 0.4); pg.scale.setScalar(1.4); pg.position.y = 1;
+  k.box(world, 4.5, 1.2, 1.4, 0xf472b6, 13, 0, 1); k.box(world, 0.8, 0.5, 0.6, 0x1f2937, 12.2, 1.2, 1, flat); seated(13, -0.4, 0, false);
+  label('<b>Plush wall</b>', 0, 5.6, Z0 + 1); label('<b>Checkout</b>', 13, 4, 1);
+});
+
+// =====================================================================
+// moving between the map and the rooms
+// =====================================================================
+const roomsEl = document.getElementById('rooms'), noteEl = document.getElementById('note'), fadeEl = document.getElementById('fade');
+roomsEl.innerHTML = `<button data-id="map">&#9873; Map</button>` + TOUR.map(b => `<button data-id="${b.id}">${b.name}</button>`).join('');
+roomsEl.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.id));
+let cur = null, fly = null;
+function show(id) {
+  cur = id;
+  const v = VIEWS[id];
+  for (const k2 in VIEWS) VIEWS[k2].root.visible = k2 === id;
+  hemi.intensity = v.light[0]; sun.intensity = v.light[1]; scene.background.set(v.bg);
+  roomsEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  const i = TOUR.findIndex(b => b.id === id), b = TOUR[i];
+  if (id === 'map') noteEl.innerHTML = `<h3>City Aquarium campus</h3>Each exhibit is its own building round a garden courtyard, joined in tour order by glass walkways. Click a building or its pin to walk inside.`;
+  else noteEl.innerHTML = `<h3>${b.name}${b.lock ? ' <small style="color:#b45309">&middot; ' + b.lock + '</small>' : ''}</h3>${b.note}<div class="nav">${i ? `<button data-g="${TOUR[i - 1].id}">&#9664; ${TOUR[i - 1].name}</button>` : ''}<button class="main" data-g="map">Back to map</button>${i < TOUR.length - 1 ? `<button data-g="${TOUR[i + 1].id}">${TOUR[i + 1].name} &#9654;</button>` : ''}</div>`;
+  noteEl.querySelectorAll('[data-g]').forEach(el => el.onclick = () => go(el.dataset.g));
+  const to = new THREE.Vector3(v.at[0], 0, v.at[1]);
+  controls.target.copy(to); camera.position.copy(to).add(camOffset);
+  camera.zoom = v.zoom * 0.82; camera.updateProjectionMatrix();
+  fly = { z0: camera.zoom, z1: v.zoom, t: 0 };
+}
+function go(id) {
+  if (id === cur) return;
+  fadeEl.style.opacity = 1;
+  setTimeout(() => { show(id); fadeEl.style.opacity = 0; }, 220);
+}
+// click a building on the map to go in (a short click, not a drag)
+const ray = new THREE.Raycaster(), down = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', e => { down.x = e.clientX; down.y = e.clientY; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (cur !== 'map' || e.button !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObjects(VIEWS.map.pickables, true)[0];
+  let o = hit?.object; while (o && !o.userData.room) o = o.parent;
+  if (o) go(o.userData.room);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (cur !== 'map') { renderer.domElement.style.cursor = ''; return; }
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  renderer.domElement.style.cursor = ray.intersectObjects(VIEWS.map.pickables, true).length ? 'pointer' : '';
+});
+show('map');
 
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  for (const a of anim) a(t, dt);
+  for (const a of anim) if (a.root.visible) a.fn(t, dt);
   if (fly && fly.t < 1) {
-    fly.t = Math.min(1, fly.t + dt / 0.9);
-    const e = fly.t < 0.5 ? 2 * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 2) / 2;
-    const off = camera.position.clone().sub(controls.target);
-    controls.target.lerpVectors(fly.from, fly.to, e);
-    camera.position.copy(controls.target).add(off);
+    fly.t = Math.min(1, fly.t + dt / 0.7);
+    const e = 1 - Math.pow(1 - fly.t, 3);
     camera.zoom = fly.z0 + (fly.z1 - fly.z0) * e; camera.updateProjectionMatrix();
   }
   controls.update();
@@ -532,7 +820,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-window.__go = id => { go(ROOMS.find(r => r.id === id)); fly.t = 0.9999; };
+window.__go = id => { show(id); fly.t = 0.9999; };
 </script>
 </body>
 </html>

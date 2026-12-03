@@ -66,7 +66,9 @@ export function createCityHall(game, api) {
     const farmList = farm ? farm.jobs() : [];
     const hotel = api.hotel?.();
     const hotelList = hotel ? hotel.jobs() : [];
-    const wages = [...list, ...farmList, ...hotelList].reduce((a, s) => a + s.wage * s.n, 0) * (S.city.taxBreak ? 0.85 : 1);
+    const tratt = api.trattoria?.();
+    const trattList = tratt ? tratt.jobs() : [];
+    const wages = [...list, ...farmList, ...hotelList, ...trattList].reduce((a, s) => a + s.wage * s.n, 0) * (S.city.taxBreak ? 0.85 : 1);
     return `<section class="rcard frost"><h4>Job board &middot; Cantina</h4>
       <div class="rsub" style="margin:0 0 4px">All wages ${money(wages)}/day${S.city.taxBreak ? ' (tax break applied)' : ''}</div>
       ${list.map(s => {
@@ -78,7 +80,8 @@ export function createCityHall(game, api) {
       }).join('')}</section>
       ${farm ? `<section class="rcard frost"><h4>Job board &middot; Farm</h4>${farmList.map(s => jobRow(s, 'data-fhire')).join('')}</section>` : ''}
       ${hotel ? `<section class="rcard frost"><h4>Job board &middot; Hotel</h4>${hotel.jobs().map(s => jobRow(s, 'data-hhire')).join('')}</section>` : ''}
-      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}${hotel ? '' : 'Hotel, '}Trattoria and the rest show up here once those venues are playable.</div></section>`;
+      ${tratt ? `<section class="rcard frost"><h4>Job board &middot; Trattoria</h4>${trattList.map(s => jobRow(s, 'data-thire')).join('')}</section>` : ''}
+      <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}${hotel ? '' : 'Hotel, '}${tratt ? '' : 'Trattoria, '}Arcade and the rest show up here once those venues are playable.</div></section>`;
   }
 
   // The bank vault: the most cash the city can hold until the next venue opens.
@@ -148,6 +151,10 @@ export function createCityHall(game, api) {
     });
     el.querySelectorAll('[data-hhire]').forEach(b => b.onclick = () => {
       const msg = api.hotel?.()?.hire(b.dataset.hhire);
+      if (msg) say(msg);
+    });
+    el.querySelectorAll('[data-thire]').forEach(b => b.onclick = () => {
+      const msg = api.trattoria?.()?.hire(b.dataset.thire);
       if (msg) say(msg);
     });
     el.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => {

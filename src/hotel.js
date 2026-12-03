@@ -17,6 +17,7 @@ const CARGO_FT = 0.3;
 const WASH = { load: [6, 12], time: [15, 9] }, WASHER_COST = 1500;
 const LINEN_START = 12, LINEN_STEP = 6, LINEN_COST = 300, LINEN_MAX = 4;
 const UPS = { waiting: 1000, lounge: 2500, cargo: 2500 };
+const TRATT_COST = 8000;
 export const HOTEL_STAFF = [
   { id: 'receptionist', name: 'Receptionist', role: 'Checks guests in and out at their own desk spot', cost: [600, 1400, 2800], wage: 30, kind: 'job' },
   { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 900, 1500, 2500], wage: 25, kind: 'job' },
@@ -741,6 +742,21 @@ export function createHotel(game) {
       toast(`${u.name}: done`);
       game.refresh(); game.save(); renderPanel();
     });
+    // the hotel's restaurant
+    const tr = S.trattoria?.open;
+    if ($('htratt')) {
+      $('htratt').innerHTML = `<div class="srow"><div class="grow"><b>${tr ? 'Trattoria' : 'Open the Trattoria'}</b>
+        <div class="sub">${tr ? 'Italian restaurant and cocktail bar, open during the city day' : 'An Italian restaurant with a cocktail bar, for your hotel guests and the town'}</div></div>
+        ${tr ? '<button class="hire" id="htgo">Go</button>' : btn('id="htbuy"', TRATT_COST)}</div>`;
+      if ($('htgo')) $('htgo').onclick = () => game.goTrattoria();
+      if ($('htbuy')) $('htbuy').onclick = () => {
+        if (S.cash < TRATT_COST) return;
+        S.cash -= TRATT_COST;
+        game.openTrattoria();
+        toast('The Trattoria is open! Find it with the Go button');
+        renderPanel();
+      };
+    }
     lastCash = S.cash;
   }
   function upList() {

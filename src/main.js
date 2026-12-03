@@ -6,6 +6,7 @@ import { VENUES, ROADS, coastV, harborWeight } from './venues.js';
 import { BUILDERS, buildHouse } from './buildings.js';
 import { INTERIORS } from './interiors.js';
 import { createRestaurant } from './restaurant.js';
+import { TRATTORIA } from './trattoria.js';
 import { createCityHall } from './cityhall.js';
 import { createFarm } from './farm.js';
 import { createHotel } from './hotel.js';
@@ -22,7 +23,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -117,7 +118,7 @@ const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 
 let activeScene = city;
 let activeGame = null;
-let restaurant = null, farm = null, hotel = null;
+let restaurant = null, farm = null, hotel = null, trattoria = null;
 let pickables = [];
 const venueGroups = new Map();
 const animated = { flags: [], boats: [] };
@@ -746,18 +747,25 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel,
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria,
+  openTrattoria() { state.trattoria = { open: true }; trattoria ||= createRestaurant(game, TRATTORIA); save(); refreshHUD(); },
+  goTrattoria: () => enterVenue({ id: 'trattoria', name: 'Trattoria', at: VENUES.find(v => v.id === 'hotel').at }),
   dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
+  if (state.busy) return;
   state.busy = true;
-  closePanel(); setHover(null);
-  saved = { target: controls.target.clone(), zoom: camera.zoom };
+  const hop = state.mode === 'venue'; // straight from one venue to another, e.g. the Hotel to its Trattoria
+  if (!hop) { closePanel(); setHover(null); saved = { target: controls.target.clone(), zoom: camera.zoom }; }
   document.getElementById('irisk').textContent = 'Heading into';
   document.getElementById('irisd').textContent = v.name;
-  await flyTo(W(v.at[0], v.at[1]), 4, 650);
+  if (!hop) await flyTo(W(v.at[0], v.at[1]), 4, 650);
   iris.classList.add('on');
   await sleep(450);
+  if (hop) {
+    if (activeGame) { activeGame.leave(); activeGame = null; save(); }
+    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false);
+  }
   state.mode = 'venue';
   limits = VENUE_LIMITS; applyLimits();
   // The Cantina and the Farm share one label layer: drop the last venue's labels
@@ -765,12 +773,12 @@ async function enterVenue(v) {
   gameLabels.domElement.replaceChildren();
   let zoom = 3.3, target = new THREE.Vector3();
   const note = document.getElementById('venuenote');
-  if (v.id === 'restaurant') {
-    restaurant ||= createRestaurant(game);
-    activeGame = restaurant;
-    activeScene = restaurant.scene;
+  if (v.id === 'restaurant' || v.id === 'trattoria') {
+    const r = v.id === 'trattoria' ? (trattoria ||= createRestaurant(game, TRATTORIA)) : (restaurant ||= createRestaurant(game));
+    activeGame = r;
+    activeScene = r.scene;
     const side = innerWidth > 720 ? 318 : 0;
-    zoom = Math.min(restaurant.zoom, ((innerWidth - side - 20) * VIEW) / (33 * innerHeight), ((innerHeight - 90) * VIEW) / (27 * innerHeight));
+    zoom = Math.min(r.zoom, ((innerWidth - side - 20) * VIEW) / (33 * innerHeight), ((innerHeight - 90) * VIEW) / (27 * innerHeight));
     if (side) {
       const shift = side / 2 * (VIEW / innerHeight) / zoom;
       target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(shift);
@@ -778,7 +786,7 @@ async function enterVenue(v) {
     show('restui', true);
     gameLabels.domElement.style.display = '';
     note.hidden = true;
-    restaurant.enter();
+    r.enter();
   } else if (v.id === 'farm') {
     farm ||= createFarm(game);
     activeGame = farm;
@@ -805,7 +813,7 @@ async function enterVenue(v) {
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
     if (v.id === 'cityhall') {
-      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, bankCap, capFor, nextPermit });
+      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, bankCap, capFor, nextPermit });
       hall.render();
       show('hallui', true);
       note.hidden = true;
@@ -931,6 +939,8 @@ function animate() {
   if (farm && activeGame !== farm) farm.update(sdt);
   // hotel guests keep checking in and out too
   if (hotel && activeGame !== hotel) hotel.update(sdt);
+  // the Trattoria follows the Cantina's day
+  if (trattoria && activeGame !== trattoria) trattoria.update(sdt);
 
   checkVault(dt);
   controls.update();
@@ -956,6 +966,7 @@ function animate() {
   refreshHUD();
   if (state.unlocked.includes('farm')) farm = createFarm(game);
   if (state.unlocked.includes('hotel')) hotel = createHotel(game);
+  if (state.trattoria?.open) trattoria = createRestaurant(game, TRATTORIA);
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

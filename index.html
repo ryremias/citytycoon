@@ -316,11 +316,11 @@
 <div id="restui" hidden>
   <aside id="rest">
     <section class="rcard frost">
-      <div class="rtop"><b id="rday">Day 1</b><span id="rclock">11:00 am</span></div>
+      <div class="rtop"><b><span id="rtitle">Cantina</span> &middot; <span id="rday">Day 1</span></b><span id="rclock">11:00 am</span></div>
       <div class="meter"><div id="rdaybar" style="width:0%;background:var(--jade)"></div></div>
       <div class="rsub" id="rdoors">Closed</div>
     </section>
-    <section class="rcard frost">
+    <section class="rcard frost" id="rgoalsec">
       <h4>Goal</h4>
       <div class="rrow"><span class="grow">Serve 100 meals to unlock the Farm</span><b id="rgoal">0 / 100</b></div>
       <div class="meter"><div id="rgoalbar" style="width:0%"></div></div>
@@ -361,6 +361,7 @@
     <section class="rcard frost"><h4>Laundry</h4><div id="hlinen"></div></section>
     <section class="rcard frost"><h4>Staff</h4><div id="hstaff"></div></section>
     <section class="rcard frost"><h4>Upgrades</h4><div id="hups"></div></section>
+    <section class="rcard frost"><h4>Trattoria</h4><div id="htratt"></div></section>
   </aside>
   <div id="htoast" class="toast" hidden></div>
 </div>

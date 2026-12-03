@@ -535,6 +535,96 @@ export function createRestaurant(game, T = CANTINA) {
     return inDoorway ? far : near;
   }
 
+  // ---------- walking around the furniture ----------
+  // The dining room is a grid of half-unit cells; owned tables, booths and long tables (with their
+  // chairs, plus room for a body) block cells. Staff walk an A* path between them, smoothed into
+  // straight legs, instead of cutting straight through the furniture.
+  const CELL = 0.5, GZ0 = KZ + 0.25, GZ1 = 11.5;
+  const GW = Math.ceil((X1 - X0) / CELL), GH = Math.ceil((GZ1 - GZ0) / CELL);
+  let blocked = null, blockSig = '';
+  const FOOT = { table: [1.75, 0.95], long: [2.05, 1.6], booth: [1.35, 1.7] };
+  function blockGrid() {
+    const sig = `${R.tables},${R.booths},${R.longs}`;
+    if (blocked && sig === blockSig) return blocked;
+    blockSig = sig;
+    blocked = new Uint8Array(GW * GH);
+    for (const t of seats) {
+      if (!isOwned(t)) continue;
+      const [hx, hz] = FOOT[t.kind], m = 0.3;
+      for (let i = 0; i < GW; i++) for (let j = 0; j < GH; j++) {
+        const x = X0 + (i + 0.5) * CELL, z = GZ0 + (j + 0.5) * CELL;
+        if (Math.abs(x - t.x) < hx + m && Math.abs(z - t.z) < hz + m) blocked[j * GW + i] = 1;
+      }
+    }
+    return blocked;
+  }
+  const cellOf = p => [Math.max(0, Math.min(GW - 1, Math.floor((p.x - X0) / CELL))), Math.max(0, Math.min(GH - 1, Math.floor((p.z - GZ0) / CELL)))];
+  const cellPt = (i, j) => V(X0 + (i + 0.5) * CELL, GZ0 + (j + 0.5) * CELL);
+  // is the straight line a to b clear of blocked cells (the cells a and b stand in don't count)?
+  function clear(a, b, B) {
+    const [ai, aj] = cellOf(a), [bi, bj] = cellOf(b);
+    const n = Math.ceil(a.distanceTo(b) / (CELL * 0.4));
+    for (let s = 1; s < n; s++) {
+      const x = a.x + (b.x - a.x) * s / n, z = a.z + (b.z - a.z) * s / n;
+      const [i, j] = cellOf({ x, z });
+      if ((i === ai && j === aj) || (i === bi && j === bj)) continue;
+      if (B[j * GW + i]) return false;
+    }
+    return true;
+  }
+  function findPath(a, b) {
+    const B = blockGrid();
+    if (clear(a, b, B)) return [b];
+    const [si, sj] = cellOf(a), [ti, tj] = cellOf(b);
+    const N = GW * GH, start = sj * GW + si, goal = tj * GW + ti;
+    const g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+    const open = [start]; g[start] = 0;
+    const h = c => Math.hypot((c % GW) - ti, Math.floor(c / GW) - tj);
+    while (open.length) {
+      let bi = 0;
+      for (let q = 1; q < open.length; q++) if (g[open[q]] + h(open[q]) < g[open[bi]] + h(open[bi])) bi = q;
+      const c = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+      if (c === goal) break;
+      if (done[c]) continue;
+      done[c] = 1;
+      const ci = c % GW, cj = Math.floor(c / GW);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        if (!di && !dj) continue;
+        const ni = ci + di, nj = cj + dj;
+        if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
+        const nc = nj * GW + ni;
+        if (B[nc] && nc !== goal) continue;
+        if (di && dj && (B[cj * GW + ni] || B[nj * GW + ci])) continue; // no squeezing past corners
+        const ng = g[c] + (di && dj ? 1.414 : 1);
+        if (ng < g[nc]) { g[nc] = ng; from[nc] = c; open.push(nc); }
+      }
+    }
+    if (from[goal] < 0) return [b]; // boxed in: walk straight rather than freeze
+    const cells = [];
+    for (let c = from[goal]; c >= 0 && c !== start; c = from[c]) cells.unshift(cellPt(c % GW, Math.floor(c / GW)));
+    // smooth: from each point jump to the furthest point still in a clear straight line
+    const pts = [...cells, b], out = [];
+    let cur = a;
+    for (let q = 0; q < pts.length;) {
+      let far = q;
+      for (let r = pts.length - 1; r > q; r--) if (clear(cur, pts[r], B)) { far = r; break; }
+      out.push(pts[far]); cur = pts[far]; q = far + 1;
+    }
+    return out;
+  }
+  const inDining = p => !inKitchen(p) && !behindBar(p) && !inGap(p) && p.z < GZ1;
+  // the next point to walk to on the way to target, around the furniture
+  function route(a, target) {
+    const p = a.mesh.position, wp = waypoint(p, target);
+    blockGrid();
+    if (!inDining(p) || !inDining(wp)) { a.path = null; return wp; }
+    if (!a.path || !a.pathTo || a.pathTo.distanceToSquared(wp) > 0.0025 || a.pathSig !== blockSig) {
+      a.path = findPath(p, wp); a.pathTo = wp.clone(); a.pathSig = blockSig;
+    }
+    while (a.path.length > 1 && Math.hypot(a.path[0].x - p.x, a.path[0].z - p.z) < 0.05) a.path.shift();
+    return a.path.length > 1 ? a.path[0] : wp;
+  }
+
   function dishMesh(d) {
     const g = new THREE.Group();
     k.cyl(g, 0.36, 0.3, 0.06, C.paper, 0, 0, 0, 12, { edges: false });
@@ -690,6 +780,27 @@ export function createRestaurant(game, T = CANTINA) {
     actors.push(a);
     return a;
   }
+  // the farm truck driver: walks in the front door with crates, drops them in the storeroom, leaves
+  const drivers = [];
+  function delivery(n) {
+    if (!T.dispensa) return;
+    const mesh = person(0x4d6b2f, { hat: 'cap' });
+    const crate = k.box(mesh, 0.8, 0.5, 0.6, C.woodLight, 0, 1.05, 0.45);
+    mesh.position.copy(EXIT);
+    scene.add(mesh);
+    drivers.push({ mesh, crate, n, speed: 3.8, leg: 0 });
+  }
+  function updDrivers(dt) {
+    for (const d of [...drivers]) {
+      const target = d.leg === 0 ? V(...T.dispensa) : EXIT;
+      const wp = route(d, target);
+      const arrived = step(d.mesh, wp, d.speed * Math.max(dt, 0)) && wp === target;
+      bob(d.mesh, !arrived && dt > 0, clockT);
+      if (!arrived) continue;
+      if (d.leg === 0) { d.crate.visible = false; d.leg = 1; popup(d.mesh.position, `+${d.n} fresh from the farm`, 'good'); }
+      else { scene.remove(d.mesh); drivers.splice(drivers.indexOf(d), 1); }
+    }
+  }
   const player = makeActor(person(C.red, { apron: true, skin: 0xe0ac69, hair: C.ink }), null, 4.6, 'You');
   player.mesh.position.set(7.0, 0, 0.2);
   const youTag = label('You', 'ytag');
@@ -703,7 +814,7 @@ export function createRestaurant(game, T = CANTINA) {
     const at = (list, i) => V(...list[Math.min(i, list.length - 1)]);
     if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(9.2, 7.5), 3, 'Host'));
     if (id === 'cook') workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), at(COOK_HOMES, workers.cook.length), 4.0, 'Cook'));
-    if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(SERVER_HOMES, workers.server.length), 4.2, 'Server'));
+    if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, workers.server.length), 4.2, 'Server'));
     if (id === 'busboy') workers.busboy.push(makeActor(person(def.shirt, { hat: 'cap', towel: true }), at(BUSBOY_HOMES, workers.busboy.length), 4.3, 'Busboy'));
     if (id === 'manager') {
       const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0), 4.6, 'Manager');
@@ -1021,7 +1132,7 @@ export function createRestaurant(game, T = CANTINA) {
     }
     const target = a.cur ? a.cur.at : a.home;
     if (!target) { bob(a.mesh, false, 0); return; }
-    const wp = waypoint(a.mesh.position, target);
+    const wp = route(a, target);
     const arrived = step(a.mesh, wp, a.speed * dt) && wp === target;
     bob(a.mesh, !arrived, clockT);
     if (!a.cur || !arrived) return;
@@ -1616,7 +1727,7 @@ export function createRestaurant(game, T = CANTINA) {
     $('rbuy').disabled = onCredit && R.credit + cost > CREDIT_LIMIT;
     $('rfresh').textContent = farm ? `Fresh from the farm: ${R.fresh} (dishes sell for ${FRESH_BONUS * 100}% more)` : '';
     $('rtruck').textContent = R.credit ? `Owed to supplier: ${money(R.credit)} (paid at closing)`
-      : T.supplierNote ? T.supplierNote : R.staff.trucker ? 'Trucker delivers from the Farm' : farm ? 'Hire the Trucker for cheaper farm produce' : 'Short on cash? The supplier gives credit.';
+      : T.supplierNote ? T.supplierNote(R) : R.staff.trucker ? 'Trucker delivers from the Farm' : farm ? 'Hire the Trucker for cheaper farm produce' : 'Short on cash? The supplier gives credit.';
     $('rauto').innerHTML = managed()
       ? `<label class="auto"><input type="checkbox" id="rautoon" ${R.autoBuy.on ? 'checked' : ''}> Manager reorders when below</label>
          <span class="step"><button data-d="-5" aria-label="Lower">&minus;</button><b>${R.autoBuy.below}</b><button data-d="5" aria-label="Raise">+</button></span>`
@@ -1800,6 +1911,7 @@ export function createRestaurant(game, T = CANTINA) {
     rackTag();
     staffAI(dt);
     for (const a of actors) updActor(a, dt);
+    updDrivers(dt);
     if (selected) { selRing.visible = true; selRing.position.set(selected.anchor.x, 0.025, selected.anchor.z); selRing.scale.setScalar(selected.size > 1 ? 1.1 : 0.8); }
     else selRing.visible = false;
     for (const t of seats) {
@@ -1872,7 +1984,7 @@ export function createRestaurant(game, T = CANTINA) {
     game.save();
     return out;
   }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly,
+  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery,
     clockNow: () => clock, isOpen: () => open, title: T.title, fit: T.fit || [33, 27], center: V(RCX, 0),
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

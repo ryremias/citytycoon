@@ -35,6 +35,7 @@ export const FARM_STAFF = [
 ];
 const BARN = new THREE.Vector3(8.6, 0, -2.2), MARKET = new THREE.Vector3(8.6, 0, 5.6);
 const TRUCK_HOME = new THREE.Vector3(12.4, 0, 1.4);
+const TRUCK2_HOME = new THREE.Vector3(12.4, 0, 3.8); // the Trattoria's own truck, once it hires a driver
 const V = (x, z) => new THREE.Vector3(x, 0, z);
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -65,7 +66,8 @@ export function createFarm(game) {
   const roomAt = d => (d === 'trattoria' && !S.trattoria?.open ? 0 : FRESH_CAP - freshAt(d));
   const destTotal = d => CROP_KEYS.reduce((a, c) => a + (forOf(c) === d ? F.barn[c] : 0), 0);
   const haulable = d => Math.min(destTotal(d), Math.max(0, roomAt(d)));
-  const bestDest = () => (haulable('trattoria') > haulable('cantina') ? 'trattoria' : 'cantina');
+  // with its own driver the Trattoria is served by its own truck, so the Cantina's truck keeps to the Cantina
+  const bestDest = () => (!S.trattoria?.staff?.trucker && haulable('trattoria') > haulable('cantina') ? 'trattoria' : 'cantina');
   function addFresh(d, n) {
     if (d === 'trattoria') { if (S.trattoria) S.trattoria.fresh = Math.min(FRESH_CAP, (S.trattoria.fresh || 0) + n); }
     else S.fresh = Math.min(FRESH_CAP, S.fresh + n);
@@ -150,6 +152,21 @@ export function createFarm(game) {
   const truckTag = label('', 'sb');
   truckTag.position.set(0, 2.6, 0);
   truck.add(truckTag);
+  // the Trattoria's truck: green, with its own driver; it only carries wheat and grapes
+  const truck2 = new THREE.Group();
+  k.box(truck2, 2.8, 1.3, 1.6, 0x4d6b2f, -0.3, 0.4, 0);
+  k.box(truck2, 1.1, 1.0, 1.5, 0x4d6b2f, 1.6, 0.4, 0);
+  k.box(truck2, 0.06, 0.6, 1.2, C.glass, 2.16, 0.8, 0, { edges: false });
+  k.box(truck2, 2.0, 0.08, 1.62, 0xb91c1c, -0.3, 1.2, 0, { edges: false });
+  for (const [x, z] of [[-1.1, 0.8], [-1.1, -0.8], [1.5, 0.8], [1.5, -0.8]]) { const w = k.cyl(truck2, 0.36, 0.36, 0.25, C.ink, x, 0.36, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.36; }
+  const crates2 = new THREE.Group(); truck2.add(crates2);
+  truck2.position.copy(TRUCK2_HOME);
+  scene.add(truck2);
+  const truck2Tag = label('', 'sb');
+  truck2Tag.position.set(0, 2.6, 0);
+  truck2.add(truck2Tag);
+  const tt = { trip: 0, load: 0 };
+  const trattDriver = () => !!S.trattoria?.open && !!S.trattoria?.staff?.trucker;
   let trip = 0; // seconds left on the current haul, 0 = parked
 
   // ---------- fields ----------
@@ -471,9 +488,10 @@ export function createFarm(game) {
         <div class="sub">Market pays ${money(F.barn[c] * CROPS[c].sell)}</div></div><button class="hire" data-sell="${c}">Sell</button></div>`).join('')}
       ${DESTS.filter(d => d === 'cantina' || S.trattoria?.open).map(d => `<div class="srow"><div class="grow"><b>At the ${DEST_NAME[d]}</b> <span class="cnt">${freshAt(d)} / ${FRESH_CAP} fresh</span>
         <div class="sub">${d === 'trattoria' ? 'Wheat and grapes. ' : ''}Dishes cooked with farm produce sell for ${FRESH_BONUS * 100}% more</div></div>
-        ${S.staff?.trucker ? `<span class="hired">${trip ? 'Truck out' : 'Trucker hauls'}</span>`
+        ${d === 'trattoria' && trattDriver() ? `<span class="hired">${tt.trip ? 'Truck out' : 'Driver hauls'}</span>`
+          : S.staff?.trucker ? `<span class="hired">${trip ? 'Truck out' : 'Trucker hauls'}</span>`
           : `<button class="hire" data-haul="${d}" ${trip || !destTotal(d) || roomAt(d) <= 0 ? 'disabled' : ''}>${trip ? `Back in ${Math.ceil(trip)}s` : 'Drive a load'}</button>`}</div>`).join('')}
-      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has produce and a restaurant has room.' : 'Hire the Trucker at the Cantina or City Hall to haul loads automatically.'}</div>`;
+      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has produce and a restaurant has room.' : 'Hire the Trucker at the Cantina or City Hall to haul loads automatically.'}${S.trattoria?.open && !trattDriver() ? ' The Trattoria can hire its own truck driver too.' : ''}</div>`;
     $('fbarn').querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b.dataset.sell));
     $('fbarn').querySelectorAll('[data-haul]').forEach(b => b.onclick = () => { if (startHaul(b.dataset.haul)) toast(`You drove a load to the ${DEST_NAME[b.dataset.haul]}`); });
 
@@ -575,6 +593,30 @@ export function createFarm(game) {
       }
       if (trip <= 0) { trip = 0; truck.position.copy(TRUCK_HOME); truck.rotation.y = 0; renderPanel(); }
     } else if (S.staff?.trucker && haulable(bestDest()) >= 5) startHaul();
+    // the Trattoria's driver
+    truck2.visible = trattDriver() || tt.trip > 0;
+    if (tt.trip > 0) {
+      tt.trip -= dt;
+      const half = TRIP / 2, out = tt.trip > half ? (TRIP - tt.trip) / half : tt.trip / half;
+      truck2.position.set(TRUCK2_HOME.x + out * 9, 0, TRUCK2_HOME.z);
+      truck2.rotation.y = tt.trip > half ? 0 : Math.PI;
+      if (tt.trip <= half && tt.load) {
+        addFresh('trattoria', tt.load);
+        stats.hauled += tt.load;
+        game.trattoria?.()?.delivery?.(tt.load); // the driver carries the crates into the dispensa
+        tt.load = 0; crates2.clear();
+      }
+      if (tt.trip <= 0) { tt.trip = 0; truck2.position.copy(TRUCK2_HOME); truck2.rotation.y = 0; renderPanel(); }
+    } else if (dt > 0 && trattDriver() && haulable('trattoria') >= 5) {
+      const n = takeFromBarn(Math.min(TRUCK_LOAD, roomAt('trattoria')), 'trattoria');
+      if (n) {
+        tt.load = n; tt.trip = TRIP;
+        for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.box(crates2, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
+        renderPanel();
+      }
+    }
+    truck2Tag.visible = tt.trip > 0 && active;
+    if (truck2Tag.visible) truck2Tag.element.innerHTML = `<div class="sn">${tt.trip > TRIP / 2 ? 'To the Trattoria' : 'Coming back'}</div>`;
     truckTag.visible = trip > 0 && active;
     if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? `To the ${DEST_NAME[truck.userData.dest || 'cantina']}` : 'Coming back'}</div>`;
 

@@ -56,15 +56,16 @@ const STATIONS = [
 // The ids match the Cantina's, so every job works the same way; the bread station and the
 // violinist stand in for the salsa bar and the mariachis.
 const STAFF = [
-  { id: 'server', name: 'Waiter', role: 'Takes orders, carries plates out in pairs, brings wine from the bar, collects cash', cost: [300, 600, 1000], wage: 25, kind: 'job', shirt: C.ink },
-  { id: 'host', name: 'Maître d\'', role: 'Seats waiting guests at a table that fits', cost: [250], wage: 20, kind: 'job', shirt: 0x1e3a5f },
-  { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [400, 800], wage: 30, kind: 'job', shirt: C.paper },
-  { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [500], wage: 25, kind: 'support', after: 'cook', shirt: C.green },
-  { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [300, 600], wage: 20, kind: 'job', shirt: 0x64748b },
-  { id: 'bartender', name: 'Bartender', role: 'Mixes cocktails for everyone at the bar, a little faster than you', cost: [1200], wage: 35, kind: 'job', shirt: 0x7c2d12 },
-  { id: 'salsa', name: 'Bread station', role: 'Support: warm focaccia and olive oil at every table make all sales 5% bigger, drinks included. Not needed for the manager', cost: [3500], wage: 50, kind: 'support', shirt: C.orange },
-  { id: 'mariachi', name: 'String trio', role: 'Support: plays in the middle of the room, so guests stay patient 30% longer', cost: [1200], wage: 45, kind: 'support', shirt: C.ink },
-  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, pours wine, mixes drinks, cooks, buses, washes and reorders ingredients', cost: [3000], wage: 90, kind: 'boss', shirt: 0x14532d },
+  { id: 'server', name: 'Waiter', role: 'Takes orders, carries plates out in pairs, brings wine from the bar, collects cash', cost: [450, 850, 1400], wage: 32, kind: 'job', shirt: C.ink },
+  { id: 'host', name: 'Maître d\'', role: 'Seats waiting guests at a table that fits', cost: [400], wage: 26, kind: 'job', shirt: 0x1e3a5f },
+  { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [600, 1100], wage: 38, kind: 'job', shirt: C.paper },
+  { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [750], wage: 32, kind: 'support', after: 'cook', shirt: C.green },
+  { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [450, 850], wage: 26, kind: 'job', shirt: 0x64748b },
+  { id: 'bartender', name: 'Bartender', role: 'Mixes cocktails for everyone at the bar, a little faster than you', cost: [1600], wage: 42, kind: 'job', shirt: 0x7c2d12 },
+  { id: 'trucker', name: 'Truck driver', role: 'Support: drives the Trattoria\'s own farm truck with wheat and grapes and carries the crates in; supplier orders cost 30% less', cost: [1000], wage: 32, kind: 'support', needs: 'farm', shirt: 0x4d6b2f },
+  { id: 'salsa', name: 'Bread station', role: 'Support: warm focaccia and olive oil at every table make all sales 5% bigger, drinks included. Not needed for the manager', cost: [4200], wage: 58, kind: 'support', shirt: C.orange },
+  { id: 'mariachi', name: 'String trio', role: 'Support: plays in the middle of the room, so guests stay patient 30% longer', cost: [1600], wage: 55, kind: 'support', shirt: C.ink },
+  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, pours wine, mixes drinks, cooks, buses, washes and reorders ingredients', cost: [4000], wage: 110, kind: 'boss', shirt: 0x14532d },
 ];
 
 // The Trattoria is wider than the Cantina: x runs -20..12. Booths fill the new left wing by the
@@ -139,15 +140,17 @@ export const TRATTORIA = {
   id: 'trattoria', title: 'Trattoria', ownsDay: false, bar: true,
   store: S => (S.trattoria ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
+  serverHomes: [[1.0, -4.6], [-0.2, -4.6], [-1.4, -4.6]], // the Cantina's spots are under a long table here
   room: ROOM, fit: [39, 32], sideDoor: { z: [4.6, 7.4], label: 'HOTEL', go: 'hotel' },
   cloth: true, chairColors: [0x7f1d1d], boothColors: [0x7f1d1d, 0x14532d], courses: true, winePrice: 9,
   decorNames: ['Lemon trees', 'Tricolore banners', 'Chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',
-  buyCost: () => 30,
+  buyCost: R => (R.staff.trucker ? 21 : 30),
+  dispensa: [-14.2, -7.6], // where the truck driver sets the crates down
   demand: R => 1 + 0.05 * (R.up.vines || 0) + 0.04 * (R.up.busts || 0),
-  supplierNote: 'Grow wheat and grapes at the farm: the Trucker brings them here as fresh ingredients',
+  supplierNote: R => (R.staff.trucker ? 'Your truck driver brings wheat and grapes from the farm' : 'Grow wheat and grapes at the farm. Hire the Truck driver to bring them here (and cut supplier prices)'),
   ceiling() {}, // a plain plaster ceiling
   // polished marble laid on the diagonal, framed by a dark green border
   diningFloor(k, room, x0, x1) {

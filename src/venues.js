@@ -8,7 +8,7 @@ export const VENUES = [
   { id: 'cityhall', name: 'City Hall', level: null, at: [0, 0], pad: [12, 11], rot: 45, unlocked: true, icon: 'hall',
     adds: 'Buy permits, hire from the job board, and track city reputation.',
     connects: 'Every venue.' },
-  { id: 'restaurant', name: 'Cantina', level: 1, at: [26, -9], pad: [12, 12], rot: 45, unlocked: true, icon: 'store',
+  { id: 'restaurant', name: 'Cantina', level: 1, at: [24, 9], pad: [12, 12], rot: 225, unlocked: true, icon: 'store',
     adds: 'Your Mexican restaurant. Seat guests, cook tacos and chimichangas, and grow it into a town favorite.',
     connects: 'Supplies food to most venues. Gets fresh produce from the Farm.' },
 
@@ -16,7 +16,7 @@ export const VENUES = [
     adds: 'Grow corn, beans, tomatoes, avocados and peppers. Cheaper, fresher ingredients.',
     req: { money: 1500, rep: 2, goal: 'Serve 100 meals at the Cantina', meals: 100 },
     connects: 'The Trucker hauls produce to the Cantina.' },
-  { id: 'hotel', name: 'Hotel', level: 3, at: [24, 9], pad: [11, 11], rot: 225, color: '#2f80ed',
+  { id: 'hotel', name: 'Hotel', level: 3, at: [26, -9], pad: [11, 11], rot: 45, color: '#2f80ed',
     adds: 'Check in guests, clean rooms and run room service. Opens together with the Bus Station.',
     req: { money: 5000, rep: 3, goal: 'Serve 500 meals and hire a manager', meals: 500, manager: true },
     connects: 'Out-of-town visitors arrive by bus and stay here. Guests eat at the Cantina.' },

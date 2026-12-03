@@ -84,12 +84,15 @@ export const STAFF = [
   { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [140, 320], wage: 20, kind: 'job', shirt: C.paper },
   { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [180], wage: 15, kind: 'support', after: 'cook', shirt: C.orange },
   { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [100, 240], wage: 12, kind: 'job', shirt: 0x64748b },
-  { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: free chips and salsa, guests in line slowly regain patience', cost: [250], wage: 15, kind: 'support', shirt: C.red },
+  { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger. Not needed for the manager', cost: [2500], wage: 40, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [240], wage: 20, kind: 'support', shirt: C.ink },
   { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina, and supplier orders cost 40% less', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
   { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
+// Decorations: each level brings 5% more guests.
+const DECOR = ['Cactus garden', 'Fiesta banners', 'String lights and a piñata'];
 const UPGRADES = [
+  { id: 'decor', name: 'Decorations', cost: [500, 1200, 2500], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: ${n * 5}% more guests` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, +5% guests` },
   { id: 'pass', name: 'Longer server line', cost: [200, 450], sub: n => `Holds ${PASS_SIZE[n]} plates`, next: n => `${PASS_SIZE[n + 1]} plates` },
   { id: 'wait', name: 'Waiting area', cost: [150], sub: n => (n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: () => '8 in line' },
   { id: 'rack', name: 'Bigger dish rack', cost: [200], sub: n => `Holds ${RACK_SIZE[n]} dirty plates`, next: n => `${RACK_SIZE[n + 1]} plates` },
@@ -152,7 +155,7 @@ export function createRestaurant(game) {
   S.stock ??= 30;
   S.fresh ??= 0; // farm produce hauled in by truck
   S.credit ??= 0; // owed to the supplier, paid back at the end of the day
-  S.up = { pass: 0, wait: 0, rack: 0, machine: 0, ...(S.up || {}) };
+  S.up = { pass: 0, wait: 0, rack: 0, machine: 0, decor: 0, ...(S.up || {}) };
   if (S.staff.dishwasher) { S.up.machine = 1; delete S.staff.dishwasher; } // the dishwasher used to be a worker
   S.city ||= {};
   S.recipes ??= S.meals > 0 ? ['chimichanga'] : []; // chimichangas were on the menu in older saves
@@ -321,7 +324,37 @@ export function createRestaurant(game) {
       }
     }
   }
-  buildPassDecor(); buildWaitDecor();
+  // decorations bought as upgrades
+  const decorGroup = new THREE.Group();
+  room.add(decorGroup);
+  function buildDecor() {
+    decorGroup.clear();
+    const n = S.up.decor;
+    if (n >= 1) for (const [x, z, s] of [[-11.3, 4.6, 1.1], [-4.3, 9.4, 0.9], [2.6, 9.4, 1.0], [7.4, 9.4, 0.8]]) k.cactus(decorGroup, x, z, s);
+    if (n >= 2) {
+      // striped serape banners on the left wall
+      const stripes = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
+      [-1.45, 4.85, 8.8].forEach((z, j) => {
+        for (let i = 0; i < 7; i++) k.box(decorGroup, 0.06, 0.3, 0.9, stripes[(i + j * 2) % 7], -11.94, 2.3 + i * 0.3, z, { edges: false });
+        k.box(decorGroup, 0.08, 0.06, 1.0, C.wood, -11.92, 4.4, z, { edges: false });
+      });
+    }
+    if (n >= 3) {
+      // string lights between the papel picado lines, and a star piñata
+      const bulbs = [C.gold, C.red, C.green, C.blue];
+      for (const z of [-0.5, 4.8]) {
+        k.box(decorGroup, 23.4, 0.02, 0.02, C.ink, 0, 4.25, z, { edges: false });
+        for (let i = 0; i < 24; i++) k.ball(decorGroup, 0.09, bulbs[i % 4], -11.3 + i * 0.98, 4.12 + (i % 2) * 0.06, z, { edges: false, emissive: 0x553300 });
+      }
+      k.box(decorGroup, 0.02, 1.0, 0.02, C.ink, -4.8, 3.3, -0.1, { edges: false });
+      k.ball(decorGroup, 0.45, C.pink, -4.8, 3.0, -0.1);
+      for (const [dx, dy] of [[0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]]) {
+        const c = k.cone(decorGroup, 0.16, 0.5, [C.gold, C.blue, C.green, C.orange][Math.abs(dx * 4 + dy * 2) % 4 | 0], -4.8 + dx, 3.0 + dy - 0.25, -0.1, 6);
+        c.rotation.z = dx > 0 ? -Math.PI / 2 : dx < 0 ? Math.PI / 2 : dy < 0 ? Math.PI : 0;
+      }
+    }
+  }
+  buildPassDecor(); buildWaitDecor(); buildDecor();
 
   // ---------- people ----------
   function person(shirt, { apron = false, hat = null, skin, hair, tie = false, towel = false, small = false } = {}) {
@@ -706,7 +739,7 @@ export function createRestaurant(game) {
     const t = g.table;
     const food = Math.round(g.orders.reduce((s, d) => s + DISHES[d].price, 0) + g.bonus);
     const extras = g.extras.reduce((s, x) => s + ADDONS[x].price, 0);
-    const total = food + extras;
+    const total = Math.round((food + extras) * (S.staff.salsa ? 1.05 : 1)); // the salsa bar lifts every bill
     const tip = Math.round(total * 0.4 * g.patience * g.kind.tip * (S.city.festival > 0 ? 1.2 : 1));
     t.cash = total + tip;
     t.tip = tip;
@@ -1067,7 +1100,7 @@ export function createRestaurant(game) {
   function nextArrival() {
     const st = S.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * S.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((S.tables + 1.6 * S.booths) * speed) / 36;
+    const groupsPerSec = ((S.tables + 1.6 * S.booths) * speed) / 36 * (1 + 0.05 * S.up.decor);
     const repFactor = 0.55 + 0.2 * S.rep;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1114,6 +1147,7 @@ export function createRestaurant(game) {
     const day = S.day;
     S.day++;
     game.save();
+    setTimeout(() => { S.city.vaultLost = 0; }, 0); // shown on tonight's card, then reset
     lastDay = `Day ${day}: ${stats.meals} meals, profit ${money(net)}`;
     game.refresh();
     showCard(`
@@ -1134,6 +1168,7 @@ export function createRestaurant(game) {
           <div><span>Hotel tips</span><b>${money(hs.tips)}</b></div>` : ''}
         <div><span>Staff wages${farmWages || hotelWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel'].filter(Boolean).join(' and ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
+        ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>
         <div><span>Dishes washed</span><b>${stats.washed}</b></div>
         <div><span>Guests who left upset</span><b>${stats.lost}</b></div>
@@ -1154,7 +1189,7 @@ export function createRestaurant(game) {
     return true;
   }
   $('rbuy').onclick = () => buy();
-  const othersHired = () => STAFF.every(s => s.id === 'manager' || S.staff[s.id] >= s.cost.length);
+  const othersHired = () => STAFF.every(s => s.id === 'manager' || s.id === 'salsa' || S.staff[s.id] >= s.cost.length);
   function lockReason(s) {
     if (s.needs && !game.isUnlocked(s.needs)) return 'Needs the Farm';
     if (s.after && !S.staff[s.after]) return 'Hire a cook first';
@@ -1221,6 +1256,7 @@ export function createRestaurant(game) {
       if (u.id === 'pass') buildPassDecor();
       if (u.id === 'wait') buildWaitDecor();
       if (u.id === 'machine') buildMachine();
+      if (u.id === 'decor') buildDecor();
       toast(`${u.name} upgraded`);
       game.refresh(); game.save(); renderPanel();
     });
@@ -1357,8 +1393,7 @@ export function createRestaurant(game) {
         case 'enter': if (moveGroup(g, queueSpot(qi), dt)) g.state = 'queue'; break;
         case 'queue':
           moveGroup(g, queueSpot(qi), dt);
-          if (S.staff.salsa) g.patience = Math.min(1, g.patience + 0.004 * dt); // chips and salsa while they wait
-          else drain(g, lineDrain * g.kind.drain * dt);
+          drain(g, lineDrain * g.kind.drain * dt);
           break;
         case 'toTable':
           if (moveGroup(g, standAt(g.table), dt)) {

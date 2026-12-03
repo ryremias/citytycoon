@@ -596,10 +596,32 @@ function setHover(v) {
   renderer.domElement.style.cursor = v ? 'pointer' : '';
 }
 
+// ---------- the bank ----------
+// City Hall's bank vault caps how much cash the city can hold. The cap is twice the next
+// permit's price (at least $5,000), so it rises with every venue you open.
+const nextPermit = () => VENUES.filter(v => v.level && !v.unlocked && v.id !== 'busstation').sort((a, b) => a.req.money - b.req.money)[0];
+const capFor = v => (v ? Math.max(5000, Math.ceil((v.req.money * 2) / 1000) * 1000) : Infinity);
+const bankCap = () => capFor(nextPermit());
+let vaultNoteT = 0;
+function checkVault(dt) {
+  const cap = bankCap();
+  vaultNoteT -= dt;
+  if (state.cash <= cap) return;
+  const over = state.cash - cap;
+  state.city ||= {};
+  state.city.vaultLost = (state.city.vaultLost || 0) + over;
+  state.cash = cap;
+  if (vaultNoteT <= 0) { vaultNoteT = 20; flash(`The bank vault is full at ${money(cap)}: spend it or open the next venue to raise the limit`); }
+  refreshHUD();
+}
+
 // ---------- HUD ----------
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 function refreshHUD() {
   document.getElementById('cash').textContent = money(state.cash);
+  const cap = bankCap(), capEl = document.getElementById('cashcap');
+  capEl.textContent = cap === Infinity ? 'Cash' : state.cash >= cap ? `Vault full · ${money(cap)}` : `Cash · max ${money(cap)}`;
+  capEl.classList.toggle('full', state.cash >= cap);
   document.getElementById('rep').textContent = state.rep.toFixed(1);
   const lv = VENUES.filter(v => v.level);
   document.getElementById('unlocked').textContent = `${lv.filter(v => v.unlocked).length} / ${lv.length}`;
@@ -783,7 +805,7 @@ async function enterVenue(v) {
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
     if (v.id === 'cityhall') {
-      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel });
+      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, bankCap, capFor, nextPermit });
       hall.render();
       show('hallui', true);
       note.hidden = true;
@@ -910,6 +932,7 @@ function animate() {
   // hotel guests keep checking in and out too
   if (hotel && activeGame !== hotel) hotel.update(sdt);
 
+  checkVault(dt);
   controls.update();
   renderer.render(activeScene, camera);
   if (state.mode === 'city') labelRenderer.render(city, camera);
@@ -928,6 +951,7 @@ function animate() {
   buildHouses();
   buildCountryside();
   buildCars();
+  if (state.cash > bankCap()) state.cash = bankCap(); // older saves: trim to the vault without counting it as lost
   restaurant = createRestaurant(game); // its day is the city's day
   refreshHUD();
   if (state.unlocked.includes('farm')) farm = createFarm(game);

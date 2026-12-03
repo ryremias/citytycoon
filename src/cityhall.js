@@ -81,6 +81,26 @@ export function createCityHall(game, api) {
       <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}${hotel ? '' : 'Hotel, '}Trattoria and the rest show up here once those venues are playable.</div></section>`;
   }
 
+  // The bank vault: the most cash the city can hold until the next venue opens.
+  function bank() {
+    const cap = api.bankCap();
+    if (cap === Infinity) return '<section class="rcard frost"><h4>City bank</h4><div class="sub">Every venue is open: the vault has no limit.</div></section>';
+    const pct = Math.min(100, (S.cash / cap) * 100), full = S.cash >= cap;
+    const next = api.nextPermit();
+    const later = VENUES.filter(v => v.level && !v.unlocked && v.id !== 'busstation' && v !== next).sort((a, b) => a.req.money - b.req.money).slice(0, 3);
+    return `<section class="rcard frost"><h4>City bank</h4>
+        <div class="rrow"><span class="grow">In the vault</span><b>${money(S.cash)} / ${money(cap)}</b></div>
+        <div class="bankbar"><i class="${full ? 'full' : ''}" style="width:${pct}%"></i></div>
+        <div class="rsub">${full ? '<b style="color:var(--coral)">The vault is full.</b> New earnings are lost until you spend some.' : `Room for ${money(cap - S.cash)} more.`}</div>
+        <div class="rsub">The vault holds twice the price of the next permit, so saving up is for your next venue, not for sitting on.</div>
+        ${S.city.vaultLost ? `<div class="rsub" style="color:var(--coral)">Lost today to a full vault: ${money(S.city.vaultLost)}</div>` : ''}
+      </section>
+      <section class="rcard frost"><h4>Vault limit</h4>
+        <div class="srow"><div class="grow"><b>Now</b><div class="sub">Until the ${next.name} opens (${money(next.req.money)} permit)</div></div><b>${money(cap)}</b></div>
+        ${later.map((v, i) => `<div class="srow"><div class="grow"><b>After the ${(i ? later[i - 1] : next).name}</b><div class="sub">Next up: ${v.name}</div></div><b>${money(api.capFor(v))}</b></div>`).join('')}
+      </section>`;
+  }
+
   function projects() {
     return `<section class="rcard frost"><h4>City projects</h4>
       ${PROJECTS.map(p => {
@@ -105,10 +125,10 @@ export function createCityHall(game, api) {
         ${note ? `<div class="hallnote">${note}</div>` : ''}
       </section>
       <div class="tabs" role="tablist">
-        ${[['permits', 'Permits'], ['jobs', 'Job board'], ['projects', 'Projects']].map(([id, n]) =>
+        ${[['permits', 'Permits'], ['bank', 'Bank'], ['jobs', 'Job board'], ['projects', 'Projects']].map(([id, n]) =>
           `<button role="tab" data-tab="${id}" aria-selected="${tab === id}">${n}</button>`).join('')}
       </div>`;
-    const body = tab === 'permits' ? permits() : tab === 'jobs' ? jobs() : projects();
+    const body = tab === 'permits' ? permits() : tab === 'bank' ? bank() : tab === 'jobs' ? jobs() : projects();
     const el = $('hall');
     el.innerHTML = head + body;
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });

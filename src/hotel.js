@@ -23,11 +23,16 @@ const isDeluxe = i => i >= ROOMS;
 const rateOf = i => (isDeluxe(i) ? DELUXE_RATE : RATE);
 const UPS = { waiting: 1000, lounge: 2500, cargo: 2500 };
 const TRATT_COST = 8000;
+const SKYVIEW_COST = 15000, SKY_TICKET = 12, SKY_STAY = 22; // the roof deck: anyone in the city can buy a ticket
+const RS_MARKUP = 1.3;  // room service is billed at 30% over the Trattoria's menu price
+const TOUR = { tourist: 18, family: 15, couple: 12, business: 8 }; // what the concierge earns on a city tour
 export const HOTEL_STAFF = [
   { id: 'receptionist', name: 'Receptionist', role: 'Checks guests in and out at their own desk spot', cost: [600, 1400, 2800], wage: 30, kind: 'job' },
   { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 900, 1500, 2500], wage: 25, kind: 'job' },
   { id: 'bellhop', name: 'Bellhop', role: 'Takes guests\' bags up, so they take one elevator spot and tip 15% more', cost: [800, 1800], wage: 25, kind: 'job' },
   { id: 'laundry', name: 'Laundry attendant', role: 'Loads the washer whenever dirty linen piles up', cost: [1200], wage: 25, kind: 'job' },
+  { id: 'concierge', name: 'Concierge', role: 'Sells city tours to guests after check-in, and sends hotel guests to your restaurants (+10% guests there)', cost: [3500], wage: 50, kind: 'job' },
+  { id: 'runner', name: 'Room-service runner', role: 'Guests order Trattoria dishes to their rooms; a runner takes them up, billed at +30%', cost: [1200, 2400], wage: 30, kind: 'job', needs: 'trattoria' },
 ];
 // guest types: party size, nights, how fast they lose patience, how often they come
 const GUESTS = {
@@ -49,6 +54,8 @@ const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const DOOR = V(6.5, 11.5), INSIDE = V(6.5, 8.2);
 const ELEV = V(3, -9.2), ELEV2 = V(6.3, -9.2), ELEV_WAIT = V(3, -7.2);
 const CARGO = V(9.2, -9.2);
+const CONC = V(-11.2, -3.0);         // the concierge desk, by the left wall
+const RS_HOME = V(10.6, -7.0), RS_PICK = V(11.2, -5.5); // runners wait by the Trattoria archway
 const TRATT_DOOR = V(12.9, -5.5); // the archway through to the Trattoria
 const SPOT_X = [-7, -5, -3];
 const STAFF_Z = -5.7, FRONT_Z = -3.1;
@@ -72,7 +79,7 @@ export function createHotel(game) {
   H.stars ??= 2; // the hotel's rating, 1 to 5 stars
   while (H.rooms.length < ALL_ROOMS) H.rooms.push({ s: H.up?.deluxe || H.rooms.length < ROOMS ? 'clean' : 'locked', n: 0, stay: 0, mood: 1, bell: 0 });
   for (const s of HOTEL_STAFF) H.staff[s.id] ??= 0;
-  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen', 'elev2', 'deluxe']) H.up[id] ??= 0;
+  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen', 'elev2', 'deluxe', 'skyview']) H.up[id] ??= 0;
   for (const r of H.rooms) if (r.s === 'cleaning') r.s = 'dirty'; // nobody is mid-clean after a reload
   const rooms = H.rooms;
   // who is cleaning which room, and how far along: kept out of the save
@@ -190,6 +197,19 @@ export function createHotel(game) {
     addHit(2.4, 2.4, 2.4, WASHER.x, 1, WASHER.z - 0.6, { type: 'washer' });
     addHit(2, 2, 1.8, BIN.x, 1, BIN.z - 0.6, { type: 'washer' });
 
+    // the concierge desk (shown once hired) and the Skyview sign over the elevators (once built)
+    decor.conc = new THREE.Group();
+    k.box(decor.conc, 1.0, 1.15, 2.4, 0x7c4a2a, CONC.x, 0, CONC.z);
+    k.box(decor.conc, 1.2, 0.1, 2.6, 0xf2e8d5, CONC.x, 1.15, CONC.z);
+    k.ball(decor.conc, 0.13, C.gold, CONC.x, 1.3, CONC.z + 0.8);
+    k.box(decor.conc, 0.08, 0.8, 0.6, 0x0f766e, CONC.x + 0.1, 1.25, CONC.z - 0.6); // a rack of city brochures
+    const cs = k.sign(decor.conc, 'CONCIERGE', 2.4, 0.5, -12.95, 3.4, CONC.z, { bg: '#1e3a5f', fg: '#f2c94c' });
+    cs.rotation.y = Math.PI / 2;
+    world.add(decor.conc);
+    decor.sky = new THREE.Group();
+    k.sign(decor.sky, 'SKYVIEW · ROOF DECK', 4.6, 0.6, (ELEV.x + ELEV2.x) / 2, 5.0, -9.95, { bg: '#0ea5e9', fg: '#fffdf7' });
+    world.add(decor.sky);
+
     // the waiting area and the lounge are upgrades
     decor.waiting = new THREE.Group();
     for (const [x, z, r] of [[-11.6, 1.8, Math.PI / 2], [-9.2, 6.6, Math.PI]]) {
@@ -242,6 +262,7 @@ export function createHotel(game) {
     decor.lounge.visible = !!H.up.lounge;
     cargoGroup.visible = !!H.up.cargo;
     lifts[1].g.visible = !!H.up.elev2; decor.plant2.visible = !H.up.elev2;
+    decor.conc.visible = H.staff.concierge > 0; decor.sky.visible = !!H.up.skyview;
     tiles.forEach((t, i) => { t.visible = !isDeluxe(i) || !!H.up.deluxe; });
     decor.washer.clear();
     const n = H.up.washer ? 2 : 1;
@@ -514,6 +535,19 @@ export function createHotel(game) {
       yield () => !g.bags;
       room.bell = 1;
     }
+    // the concierge sells most guests a city tour on their way up
+    const cg = concs[0];
+    if (cg && Math.random() < (g.type === 'business' ? 0.35 : 0.7) && !cg.busy) {
+      cg.busy = true;
+      yield* walk(g, V(CONC.x + 1.3, CONC.z + 0.2));
+      g.mesh.rotation.y = -Math.PI / 2;
+      let t = 0; yield () => (t += g.dt) >= 2.2;
+      cg.busy = false;
+      const fee = TOUR[g.type] || 12;
+      S.cash += fee; stats.tours += fee;
+      if (!active) game.income?.(fee, 'Hotel');
+      popup(g.mesh.position, `City tour +${money(fee)}`, 'good');
+    }
     yield* walk(g, V(waitX() + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
     const r = callUp(g, floorOf(g.room), g.bags ? 2 : 1);
     yield () => { g.patience = Math.max(0, g.patience - g.dt * lobbyDrain() / 120); return r.arrived; };
@@ -568,7 +602,8 @@ export function createHotel(game) {
   const youTag = label('You', 'ytag');
   youTag.position.set(0, 2.8, 0);
   player.mesh.add(youTag);
-  const receps = [], maids = [], bellhops = [], laundry = [];
+  const receps = [], maids = [], bellhops = [], laundry = [], concs = [], runners = [];
+  let orders = []; // room-service orders waiting for a runner
   function spawnStaff(id) {
     if (id === 'receptionist') {
       const spot = spots[receps.length];
@@ -585,6 +620,16 @@ export function createHotel(game) {
       const w = makeEnt(person(C.red, { hat: 'pill', hatCol: C.red, pants: 0x111827 }), V(BELL.x + bellhops.length * 0.8, BELL.z), 4.2, { name: 'Bellhop', job: null });
       w.home = w.mesh.position.clone(); bellhops.push(w);
       w.task = bellLoop(w);
+    }
+    if (id === 'concierge') {
+      const w = makeEnt(person(0x1e3a5f, { vest: 0x0f766e, pants: 0x111827, tie: true }), V(CONC.x - 0.9, CONC.z), 3.8, { name: 'Concierge', busy: false });
+      w.mesh.rotation.y = Math.PI / 2;
+      concs.push(w);
+    }
+    if (id === 'runner') {
+      const w = makeEnt(person(C.paper, { vest: 0x7f1d1d, pants: 0x111827 }), V(RS_HOME.x - runners.length * 0.8, RS_HOME.z), 4.2, { name: 'Runner' });
+      w.home = w.mesh.position.clone(); runners.push(w);
+      w.task = runnerLoop(w);
     }
     if (id === 'laundry') {
       const w = makeEnt(person(0x93c5fd, { pants: 0x475569 }), V(BIN.x + 1, BIN.z + 1.4), 3.6, { name: 'Laundry' });
@@ -640,6 +685,81 @@ export function createHotel(game) {
       w.job = null;
     }
   }
+  // room service: fetch the plate at the Trattoria archway, take it up, bill the room
+  function* runnerLoop(w) {
+    for (;;) {
+      yield* walk(w, w.home);
+      w.mesh.rotation.y = Math.PI;
+      yield () => orders.length > 0;
+      const o = orders.shift();
+      if (!o) continue;
+      yield* walk(w, RS_PICK);
+      w.mesh.rotation.y = Math.PI / 2;
+      w.label = 'Waiting for the kitchen';
+      yield* work(w, 4);
+      w.label = '';
+      const tray = k.box(w.mesh, 0.7, 0.08, 0.5, C.steel, 0, 1.35, 0.45);
+      k.cyl(tray, 0.22, 0.22, 0.25, C.paper, 0, 0.05, 0, 10);
+      const floor = floorOf(o.i);
+      yield* goUp(w, floor);
+      yield* work(w, 1.2);
+      w.mesh.remove(tray);
+      const room = rooms[o.i];
+      if (room.s === 'occ' || room.s === 'due') {
+        const bill = Math.round(o.price * RS_MARKUP);
+        S.cash += bill; stats.rs += bill; stats.rsN++;
+        if (!active) game.income?.(bill, 'Hotel');
+        room.mood = Math.min(1, room.mood + 0.1);
+      }
+      yield* goDown(w, floor);
+    }
+  }
+  function orderRoomService(dt) {
+    if (!runners.length || !S.trattoria?.open || orders.length >= 4 + runners.length * 2) return;
+    const kitchen = game.trattoria?.();
+    if (!kitchen?.roomService) return;
+    rooms.forEach((r, i) => {
+      if (r.s !== 'occ' || orders.some(o => o.i === i)) return;
+      const want = (r.type === 'business' ? 1.4 : r.type === 'couple' ? 1.2 : 0.8) * (isDeluxe(i) ? 1.5 : 1);
+      if (Math.random() > dt * want / 160) return;
+      const d = kitchen.roomService();
+      if (!d) return;
+      orders.push({ i, ...d });
+    });
+  }
+  // ---------- the Skyview: day visitors ride all the way up ----------
+  const roofFloor = () => topFloor() + 1;
+  let skyT = 8;
+  function* skyVisit(v) {
+    yield* walk(v, INSIDE);
+    if (lift.waiting.length > 8) { stats.skyLost++; popup(v.mesh.position, 'Line too long', 'bad'); yield* walk(v, DOOR); dropGuest(v); return; }
+    const fee = SKY_TICKET * v.size;
+    S.cash += fee; stats.sky += fee;
+    if (!active) game.income?.(fee, 'Hotel');
+    popup(v.mesh.position, `Skyview +${money(fee)}`, 'good');
+    yield* walk(v, V(waitX() + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + 0.4 + Math.random()));
+    const up = callUp(v, roofFloor(), v.size);
+    yield () => up.arrived;
+    let t = 0; yield () => (t += v.dt) >= SKY_STAY;
+    const down = callDown(v, roofFloor(), v.size);
+    yield () => down.arrived;
+    yield* walk(v, INSIDE);
+    yield* walk(v, DOOR);
+    dropGuest(v);
+  }
+  function spawnVisitor() {
+    const size = Math.random() < 0.5 ? 1 : 2;
+    const g = new THREE.Group();
+    for (let j = 0; j < size; j++) {
+      const p = person(SHIRTS_SKY[(Math.random() * SHIRTS_SKY.length) | 0], { skin: SKINS[(Math.random() * 4) | 0], hat: Math.random() < 0.3 ? 'sun' : undefined });
+      p.position.set((j - (size - 1) / 2) * 0.7, 0, 0);
+      g.add(p);
+    }
+    g.userData.body = g.children[0].userData.body;
+    const v = makeEnt(g, DOOR, 2.8, { guest: true, visitor: true, size, out: false, room: -2, patience: 1, gone: false });
+    v.task = skyVisit(v);
+  }
+  const SHIRTS_SKY = [0x0ea5e9, 0x84cc16, 0xf43f5e, 0xa855f7, 0xf59e0b];
   function* loadWasher(w) {
     yield* walk(w, V(BIN.x, BIN.z + 0.7));
     yield* work(w, 0.6);
@@ -658,7 +778,7 @@ export function createHotel(game) {
     }
   }
   for (const s of HOTEL_STAFF) for (let n = 0; n < H.staff[s.id]; n++) spawnStaff(s.id);
-  const lockReason = () => '';
+  const lockReason = s => (s?.needs === 'trattoria' && !S.trattoria?.open ? 'Needs the Trattoria' : '');
 
   // ---------- your own to-do list ----------
   function* playerLoop() {
@@ -741,7 +861,7 @@ export function createHotel(game) {
 
   // ---------- panel ----------
   let stats;
-  const resetStats = () => { stats = { sat: 0, satN: 0, checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, cleaned: 0, rides: 0 }; };
+  const resetStats = () => { stats = { tours: 0, rs: 0, rsN: 0, sky: 0, skyLost: 0, sat: 0, satN: 0, checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, cleaned: 0, rides: 0 }; };
   resetStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
@@ -770,7 +890,7 @@ export function createHotel(game) {
     $('hstaff').innerHTML = HOTEL_STAFF.map(s => {
       const n = H.staff[s.id], max = s.cost.length, price = s.cost[n];
       return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ' each' : ''}</div></div>
-        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : btn(`data-hire="${s.id}"`, price, `${max > 1 && n ? `${['', '2nd', '3rd', '4th'][n]} &middot; ` : ''}${money(price)}`)}</div>`;
+        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lockReason(s) ? `<span class="lockd">${lockReason(s)}</span>` : btn(`data-hire="${s.id}"`, price, `${max > 1 && n ? `${['', '2nd', '3rd', '4th'][n]} &middot; ` : ''}${money(price)}`)}</div>`;
     }).join('');
     $('hstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
 
@@ -813,6 +933,8 @@ export function createHotel(game) {
       { id: 'elev2', name: 'Second guest elevator', price: u.elev2 ? null : ELEV2_COST, sub: 'Two cars share the line: whichever opens first takes the next riders' },
       { id: 'deluxe', name: 'Deluxe floors 11&ndash;15', price: u.deluxe ? null : DELUXE_COST, lock: deluxeLock(),
         sub: `${DELUXE_FLOORS * PER_FLOOR} rooms at ${money(DELUXE_RATE)} a night. Business travelers and couples ask for them; they take longer to clean` },
+      { id: 'skyview', name: 'Skyview roof deck', price: u.skyview ? null : SKYVIEW_COST,
+        sub: `Day visitors from all over the city buy ${money(SKY_TICKET)} tickets and ride the guest elevators to the roof` },
       { id: 'cargo', name: 'Cargo elevator', price: u.cargo ? null : UPS.cargo, sub: 'Maids and bellhops ride it, leaving the guest car to guests' },
       { id: 'cars', name: 'Bigger elevator car', price: CAR_COST[u.cars] ?? null, sub: `Holds ${carCap()}${u.cars < 2 ? ` &middot; next: ${CAR_CAP[u.cars + 1]}` : ''}` },
       { id: 'motors', name: 'Faster elevator', price: MOTOR_COST[u.motors] ?? null, sub: `${floorT()}s per floor${u.motors < 2 ? ` &middot; next: ${FLOOR_T[u.motors + 1]}s` : ''}` },
@@ -830,9 +952,9 @@ export function createHotel(game) {
   function hire(id) {
     const s = HOTEL_STAFF.find(x => x.id === id);
     const price = s.cost[H.staff[id]];
-    if (price == null || S.cash < price) return '';
+    if (price == null || S.cash < price || lockReason(s)) return '';
     S.cash -= price; H.staff[id]++;
-    spawnStaff(id);
+    spawnStaff(id); drawUpgrades();
     game.refresh(); game.save(); renderPanel();
     return `${s.name} hired for the Hotel`;
   }
@@ -849,7 +971,7 @@ export function createHotel(game) {
     const bill = rooms.reduce((a, r, i) => a + (r.s === 'occ' || r.s === 'due' ? rateOf(i) : 0), 0);
     $('hnight').textContent = `Tonight's room bill: ${money(bill)} (${money(RATE)} a night${H.up.deluxe ? `, deluxe ${money(DELUXE_RATE)}` : ' per room'})`;
     const waitIn = queue.filter(g => !g.out).length, waitOut = queue.filter(g => g.out).length;
-    $('hline').textContent = `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '');
+    $('hline').textContent = `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '') + (orders.length ? ` · ${orders.length} room-service order${orders.length > 1 ? 's' : ''}` : '');
     $('hyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Click a guest or the desk to check them in';
     const sig = rooms.map((r, i) => r.s + (roomBy[i] ? 1 : 0)).join('');
     if (S.cash !== lastCash || sig !== lastBoard) { lastBoard = sig; renderPanel(); }
@@ -880,7 +1002,8 @@ export function createHotel(game) {
     const before = H.stars;
     if (stats.satN || stats.lost || stats.turned) {
       const sat = stats.satN ? stats.sat / stats.satN : 0.6;
-      const amen = 0.2 * H.up.lounge + 0.1 * H.up.waiting + 0.2 * H.up.elev2 + (S.trattoria?.open ? 0.3 : 0);
+      const amen = 0.2 * H.up.lounge + 0.1 * H.up.waiting + 0.2 * H.up.elev2 + (S.trattoria?.open ? 0.3 : 0)
+        + 0.2 * H.up.skyview + (concs.length ? 0.15 : 0) + (runners.length ? 0.15 : 0);
       const today = Math.max(1, Math.min(5, 0.6 + 4.2 * sat - 0.3 * stats.lost - 0.12 * stats.turned - 1.6 * left + amen));
       H.stars = Math.max(1, Math.min(5, H.stars * 0.7 + today * 0.3));
     }
@@ -888,12 +1011,13 @@ export function createHotel(game) {
     for (const r of rooms) if (r.s === 'due') Object.assign(r, { s: 'dirty', n: 0, stay: 0 });
     // the lobby empties: guests still in line are checked in by the night clerk if a room is clean
     for (const g of [...ents.filter(e => e.guest)]) {
-      if (!g.out && g.room < 0) {
+      if (!g.visitor && !g.out && g.room < 0) {
         const i = roomFor(g);
         if (i >= 0) { Object.assign(rooms[i], { s: 'occ', n: g.nights, stay: g.nights, mood: g.patience * 0.7, bell: 0 }); stats.checkins++; }
       }
       dropGuest(g);
     }
+    orders = []; concs.forEach(c => { c.busy = false; });
     queue = []; lift.waiting = lift.waiting.filter(r => !r.e.guest); lift.calls = lift.calls.filter(r => !r.e.guest);
     spots.forEach(s => { s.guest = null; if (s.by === player) s.by = null; });
     // rooms taken tonight pay a night; a guest whose last night this is comes down tomorrow
@@ -929,6 +1053,11 @@ export function createHotel(game) {
       if (game.dayInfo?.()?.phase === 'open') {
         spawnT -= dt;
         if (spawnT <= 0) { spawnT = arrivalGap(); spawnGuest(); }
+        if (H.up.skyview) {
+          skyT -= dt;
+          if (skyT <= 0) { skyT = (150 / (9 + 1.5 * S.rep + 2 * H.stars)) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.6 : 1); spawnVisitor(); }
+        }
+        orderRoomService(dt);
       }
       for (let c = 0; c < nCars(); c++) updateCar(cars[c], dt);
       if (washer.n) {
@@ -950,7 +1079,7 @@ export function createHotel(game) {
     }
     if (!active) return;
     // visuals
-    for (const e of ents) if (e.guest) guestTag(e);
+    for (const e of ents) if (e.guest && e.tag) guestTag(e);
     youTag.visible = player.mesh.visible;
     rooms.forEach((r, i) => tiles[i].material.color.setHex(STATE_COL[r.s]));
     for (let c = 0; c < nCars(); c++) {
@@ -977,7 +1106,8 @@ export function createHotel(game) {
   function enter() { active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; toastEl.hidden = true; game.save(); }
   const dayStats = () => stats;
-  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, zoom: 2.0,
+  const diners = () => (concs.length ? 1.1 : 1); // the concierge sends hotel guests to your restaurants
+  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, zoom: 2.0,
     // for tests
-    _t: { rooms, queue: () => queue, cars, lift, player, spawnGuest, ents, washer, H, cleanJob, deskJob } };
+    _t: { orders: () => orders, spawnVisitor, concs, runners, rooms, queue: () => queue, cars, lift, player, spawnGuest, ents, washer, H, cleanJob, deskJob } };
 }

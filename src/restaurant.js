@@ -1523,7 +1523,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1); // decorations, and any add-ons the theme has
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
     const repFactor = 0.55 + 0.2 * S.rep;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1591,6 +1591,9 @@ export function createRestaurant(game, T = CANTINA) {
         ${hs ? `<div><span>Hotel: ${hs.checkins} checked in, ${hs.checkouts} checked out${hs.lost ? `, ${hs.lost} left upset` : ''}</span><b></b></div>
           <div><span>Hotel rooms: ${hs.nights} night${hs.nights === 1 ? '' : 's'} billed</span><b>${money(hs.bill)}</b></div>
           <div><span>Hotel tips</span><b>${money(hs.tips)}</b></div>
+          ${hs.tours ? `<div><span>Concierge city tours</span><b>${money(hs.tours)}</b></div>` : ''}
+          ${hs.rsN ? `<div><span>Room service: ${hs.rsN} order${hs.rsN > 1 ? 's' : ''}</span><b>${money(hs.rs)}</b></div>` : ''}
+          ${hs.sky ? `<div><span>Skyview tickets</span><b>${money(hs.sky)}</b></div>` : ''}
           ${hs.stars ? `<div><span>Hotel rating</span><b class="${hs.stars < hs.starsWas - 0.005 ? 'neg' : ''}">${hs.stars.toFixed(1)}&#9733; (${hs.stars >= hs.starsWas ? '+' : ''}${(hs.stars - hs.starsWas).toFixed(1)})</b></div>` : ''}` : ''}
         ${ts ? `<div><span>Trattoria: ${ts.meals} meals${ts.lost ? `, ${ts.lost} left upset` : ''}</span><b>${money(ts.revenue)}</b></div>
           <div><span>Trattoria tips</span><b>${money(ts.tips)}</b></div>
@@ -1984,7 +1987,14 @@ export function createRestaurant(game, T = CANTINA) {
     game.save();
     return out;
   }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery,
+  // a room-service order from the hotel: one main off the menu, from the same pantry
+  function roomService() {
+    if (R.stock + R.fresh <= 0 || !menu().length) return null;
+    const d = pickDish(T.courses ? 'main' : undefined);
+    if (R.fresh > 0) R.fresh--; else R.stock--;
+    return { dish: d, name: DISHES[d].name, price: DISHES[d].price };
+  }
+  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
     clockNow: () => clock, isOpen: () => open, title: T.title, fit: T.fit || [33, 27], center: V(RCX, 0),
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

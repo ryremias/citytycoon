@@ -847,11 +847,15 @@ export function createRestaurant(game) {
 
   // ---------- staff AI ----------
   let hostT = 0, mgrSeatT = 0, mgrBuyT = 0;
+  // Parties of 3 or 4 get a free booth first, even if smaller parties are ahead of them in line.
+  const bigParty = () => queue.find(g => g.state === 'queue' && g.size > 2);
   function seatSomeone() {
+    const big = bigParty(), booth = big && bestSeat(big);
+    if (booth) { seatGroup(big, booth); return true; }
     for (const g of queue) {
       if (g.state !== 'queue') continue;
       const t = bestSeat(g);
-      if (t) { seatGroup(g, t); return true; }
+      if (t && !(t.kind === 'booth' && big)) { seatGroup(g, t); return true; } // don't give a big party's booth away
     }
     return false;
   }
@@ -951,7 +955,7 @@ export function createRestaurant(game) {
       const t = act.t;
       if (!isOwned(t)) return;
       if (tableFree(t)) {
-        const g = selected || queue.find(q => q.state === 'queue' && q.size <= t.cap);
+        const g = selected || (t.kind === 'booth' && bigParty()) || queue.find(q => q.state === 'queue' && q.size <= t.cap);
         if (!g) { toast(queue.length ? 'Nobody in line fits here' : 'No guests waiting yet'); return; }
         if (g.size > t.cap) { toast(`A party of ${g.size} needs a booth`); return; }
         seatGroup(g, t);
@@ -1082,6 +1086,8 @@ export function createRestaurant(game) {
     resetStats();
     clock = 0; open = true; running = true; spawnT = 1.5;
   }
+  // The day closes once the last guest has left and every table's cash and dirty plates are collected.
+  const tablesCleared = () => seats.every(t => !t.cash && !t.dirty) && actors.every(a => !a.dirty);
   function endDay() {
     open = false;
     seats.forEach(t => { if (t.cash) collect(t); if (t.dirty) clearPlates(t); }); // the night crew tidies up
@@ -1258,7 +1264,7 @@ export function createRestaurant(game) {
     $('rday').textContent = `Day ${S.day}`;
     $('rclock').textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
     $('rdaybar').style.width = `${Math.min(100, (clock / DAY_LEN) * 100)}%`;
-    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : 'Closed')
+    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
       + (lastDay && managed() ? ` · ${lastDay}` : '');
     const goal = Math.min(S.meals, 100);
     $('rgoal').textContent = `${goal} / 100`;
@@ -1335,7 +1341,7 @@ export function createRestaurant(game) {
         spawnGroup();
         spawnT = nextArrival();
       }
-      if (clock >= DAY_LEN) { open = false; toast('Closing time: finish serving your guests'); }
+      if (clock >= DAY_LEN) { open = false; toast('Closing time: finish serving, then clear every table'); }
     }
     const pm = S.staff.mariachi ? 0.7 : 1;
     const lineDrain = 0.016 * pm * (S.up.wait ? 0.75 : 1);
@@ -1414,7 +1420,7 @@ export function createRestaurant(game) {
         if (t.cashTag.element.innerHTML !== h) t.cashTag.element.innerHTML = h;
       }
     }
-    if (!open && clock >= DAY_LEN && groups.length === 0) endDay();
+    if (!open && clock >= DAY_LEN && groups.length === 0 && tablesCleared()) endDay();
     uiT -= dt;
     if (uiT <= 0) { uiT = 0.2; updatePanel(); game.refresh(); }
   }

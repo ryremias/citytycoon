@@ -1,49 +1,89 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { C, makeKit, textMaterial } from './kit.js';
+import { C, makeKit } from './kit.js';
 
-// ---------- menu, layout and staff ----------
+// ---------- menu ----------
+// Dishes with a cost are recipes you buy; the rest are on the menu from day one.
 export const DISHES = {
-  taco:        { name: 'Tacos',       price: 8,  time: 4, station: 'comal' },
-  quesadilla:  { name: 'Quesadilla',  price: 9,  time: 5, station: 'comal' },
-  burrito:     { name: 'Burrito',     price: 12, time: 6, station: 'wrap' },
-  chimichanga: { name: 'Chimichanga', price: 15, time: 8, station: 'fryer' },
+  taco:        { name: 'Tacos',       price: 8,  time: 4, station: 'comal', w: 3 },
+  quesadilla:  { name: 'Quesadilla',  price: 9,  time: 5, station: 'comal', w: 2 },
+  burrito:     { name: 'Burrito',     price: 12, time: 6, station: 'wrap',  w: 2.5 },
+  enchiladas:  { name: 'Enchiladas',  price: 13, time: 7, station: 'oven',  w: 2,   cost: 300, blurb: 'Baked in the oven' },
+  chimichanga: { name: 'Chimichanga', price: 15, time: 8, station: 'fryer', w: 2.5, cost: 400, blurb: 'A fried burrito' },
+  tamales:     { name: 'Tamales',     price: 12, time: 8, station: 'oven',  w: 1.8, cost: 500, blurb: 'Steamed in the oven' },
+  fajitas:     { name: 'Sizzling fajitas', price: 18, time: 9, station: 'comal', w: 1.6, cost: 800, blurb: 'Big ticket, cooked on the comal' },
 };
-const DISH_KEYS = Object.keys(DISHES);
-const DISH_WEIGHTS = [3, 2, 2.5, 2.5];
+// Add-ons need no cooking: guests add them to their bill.
+export const ADDONS = {
+  agua:    { name: 'Aguas frescas', price: 3, cost: 150, chance: 0.5,  blurb: 'Horchata and jamaica, added to bills' },
+  guac:    { name: 'Guacamole',     price: 3, cost: 200, chance: 0.4,  blurb: 'Side add-on for any meal' },
+  churros: { name: 'Churros',       price: 5, cost: 250, chance: 0.35, blurb: 'Dessert add-on' },
+};
+const RECIPE_ORDER = ['agua', 'guac', 'churros', 'enchiladas', 'chimichanga', 'tamales', 'fajitas'];
 
+const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
 const ICON = {
-  taco: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 17a9 9 0 0 1 18 0z" fill="#f2c94c" stroke="#2f3b4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.6 14c1.5-1.6 3.3-2.4 5.4-2.4s3.9.8 5.4 2.4" fill="none" stroke="#3cb371" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="12.9" r="1.1" fill="#e5484d"/><circle cx="14.2" cy="12.9" r="1.1" fill="#e5484d"/></svg>',
-  quesadilla: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 18.5L12 5l8 13.5z" fill="#f6c768" stroke="#2f3b4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.4 15h7.2M10.2 12h3.6" stroke="#e08a1e" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  burrito: '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="2.5" y="8" width="19" height="8.5" rx="4.2" fill="#ecd3a0" stroke="#2f3b4a" stroke-width="1.6"/><path d="M9 8.3l-2.2 8M14.5 8.3l-2.2 8" stroke="#c89b6a" stroke-width="1.5"/><circle cx="19" cy="12.2" r="1.6" fill="#3cb371"/></svg>',
-  chimichanga: '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="2.5" y="8" width="19" height="8.5" rx="4.2" fill="#e08a1e" stroke="#2f3b4a" stroke-width="1.6"/><circle cx="8" cy="11" r=".9" fill="#fde68a"/><circle cx="12" cy="13.4" r=".9" fill="#fde68a"/><circle cx="16" cy="10.8" r=".9" fill="#fde68a"/><path d="M10 6.2c1.4-1 3-1 4.2 0" stroke="#fffdf7" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
+  taco: svg('<path d="M3 17a9 9 0 0 1 18 0z" fill="#f2c94c" stroke="#2f3b4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.6 14c1.5-1.6 3.3-2.4 5.4-2.4s3.9.8 5.4 2.4" fill="none" stroke="#3cb371" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="12.9" r="1.1" fill="#e5484d"/><circle cx="14.2" cy="12.9" r="1.1" fill="#e5484d"/>'),
+  quesadilla: svg('<path d="M4 18.5L12 5l8 13.5z" fill="#f6c768" stroke="#2f3b4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.4 15h7.2M10.2 12h3.6" stroke="#e08a1e" stroke-width="1.6" stroke-linecap="round"/>'),
+  burrito: svg('<rect x="2.5" y="8" width="19" height="8.5" rx="4.2" fill="#ecd3a0" stroke="#2f3b4a" stroke-width="1.6"/><path d="M9 8.3l-2.2 8M14.5 8.3l-2.2 8" stroke="#c89b6a" stroke-width="1.5"/><circle cx="19" cy="12.2" r="1.6" fill="#3cb371"/>'),
+  chimichanga: svg('<rect x="2.5" y="8" width="19" height="8.5" rx="4.2" fill="#e08a1e" stroke="#2f3b4a" stroke-width="1.6"/><circle cx="8" cy="11" r=".9" fill="#fde68a"/><circle cx="12" cy="13.4" r=".9" fill="#fde68a"/><circle cx="16" cy="10.8" r=".9" fill="#fde68a"/><path d="M10 6.2c1.4-1 3-1 4.2 0" stroke="#fffdf7" stroke-width="1.8" stroke-linecap="round" fill="none"/>'),
+  enchiladas: svg('<rect x="3" y="7" width="18" height="4.6" rx="2.3" fill="#f6dca0" stroke="#2f3b4a" stroke-width="1.5"/><rect x="3" y="12.4" width="18" height="4.6" rx="2.3" fill="#f6dca0" stroke="#2f3b4a" stroke-width="1.5"/><path d="M4 9.2c3-1.6 6 1.4 9 0s5-1 7 0M4 14.6c3-1.6 6 1.4 9 0s5-1 7 0" stroke="#e5484d" stroke-width="2" fill="none" stroke-linecap="round"/>'),
+  tamales: svg('<path d="M5 18L12 4l7 14z" fill="#d9c27a" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.5 13h7" stroke="#f2c94c" stroke-width="3" stroke-linecap="round"/><path d="M12 4v14" stroke="#9c8a4a" stroke-width="1"/>'),
+  fajitas: svg('<ellipse cx="11" cy="13.5" rx="8.5" ry="5" fill="#3a3a3a" stroke="#2f3b4a" stroke-width="1.5"/><path d="M19 13.5h3.5" stroke="#2f3b4a" stroke-width="2.2" stroke-linecap="round"/><path d="M6.5 13l3-1.5M9 15l3.5-2M12.5 12l3 1.5M7.5 11l2 .5" stroke="#e5484d" stroke-width="1.6" stroke-linecap="round"/><path d="M10 15.5l4-1" stroke="#3cb371" stroke-width="1.6" stroke-linecap="round"/><path d="M8 6c0-1.5 1-1.5 1-3M12 6c0-1.5 1-1.5 1-3" stroke="#94a3b8" stroke-width="1.2" fill="none" stroke-linecap="round"/>'),
 };
 
-const TABLES = [[-6, -1], [-1.5, -1], [-6, 4.5], [-1.5, 4.5], [3.6, 0.6], [3.6, 5.2]];
-const TABLE_COST = [0, 0, 0, 150, 300, 500];
-const CHAIR_COLORS = [C.red, C.green, C.orange, C.blue, C.purple, C.gold];
-const STATIONS = [
-  { id: 'comal', name: 'Comal', x: -7.2, dishes: 'Tacos, quesadillas' },
-  { id: 'wrap', name: 'Burrito bar', x: -3.8, dishes: 'Burritos' },
-  { id: 'fryer', name: 'Fryer', x: -0.4, dishes: 'Chimichangas' },
-];
-const COUNTER_Z = -6.8, STAND_Z = -5.2;
-const PASS_X = [3.2, 4.4, 5.6];
-const EXIT = new THREE.Vector3(13, 0, 6.6);
+// ---------- layout ----------
+// The room runs x -12..12, z -10..10. The kitchen is walled off behind z = -6:
+// food comes out through the pass, dirty plates go in through the dish window,
+// and anyone else walks through the kitchen door.
+const KZ = -6;                              // the kitchen wall
+const COUNTER_Z = -9.1, STAND_Z = -7.6;     // the cook line and where cooks stand
+const PASS_Z = KZ, PICK_Z = -5.0;           // pass counter and the dining-room side of it
+const PASS_X = Array.from({ length: 8 }, (_, i) => -6.85 + i * 1.15);
+const PASS_SIZE = [4, 6, 8];
+const DOOR_X = 4.0, DOOR_IN = new THREE.Vector3(DOOR_X, 0, -7.0), DOOR_OUT = new THREE.Vector3(DOOR_X, 0, -5.0);
+const DISH_X = 7.6, DROP = new THREE.Vector3(DISH_X, 0, PICK_Z);
+const SINK_X = 8.6, WASH = new THREE.Vector3(SINK_X, 0, STAND_Z);
+const RACK_SIZE = [6, 10];
+const EXIT = new THREE.Vector3(15, 0, 7.2);
 const DAY_LEN = 150;
-const MAX_QUEUE = 4;
+const QUEUE_SIZE = [4, 8];
+const SALSA = { x: 8.9, z: 0.6 };
+
+const TABLES = [[-9.4, -2.6], [-4.8, -2.6], [-0.2, -2.6], [-9.4, 2.4], [-4.8, 2.4], [-0.2, 2.4]];
+const TABLE_COST = [0, 0, 0, 150, 300, 500];
+const BOOTHS = [[5.0, -2.4], [5.0, 2.9], [-7.2, 7.4], [-1.6, 7.4]];
+const BOOTH_COST = [250, 400, 600, 800];
+const CHAIR_COLORS = [C.red, C.green, C.orange, C.blue, C.purple, C.gold];
+const BOOTH_COLORS = [C.redDark, 0x14b8a6, C.blue, C.greenDark];
+const STATIONS = [
+  { id: 'comal', name: 'Comal', x: -9.4 },
+  { id: 'wrap', name: 'Burrito bar', x: -6.2 },
+  { id: 'fryer', name: 'Fryer', x: -3.0 },
+  { id: 'oven', name: 'Oven', x: 0.2 },
+];
 
 export const STAFF = [
   // cost = price of the 1st, 2nd, 3rd hire; wage is per worker per day
-  { id: 'server', name: 'Server', role: 'Takes orders, serves food, collects cash', cost: [90, 220, 400], wage: 15, kind: 'job', shirt: C.green },
-  { id: 'host', name: 'Host', role: 'Seats waiting guests for you', cost: [80], wage: 10, kind: 'job', shirt: C.purple },
+  { id: 'server', name: 'Server', role: 'Takes orders, carries plates out in pairs, collects cash', cost: [90, 220, 400], wage: 15, kind: 'job', shirt: C.green },
+  { id: 'host', name: 'Host', role: 'Seats waiting guests at a table that fits', cost: [80], wage: 10, kind: 'job', shirt: C.purple },
   { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [140, 320], wage: 20, kind: 'job', shirt: C.paper },
-  { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [180], wage: 15, kind: 'support', shirt: C.orange },
+  { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [180], wage: 15, kind: 'support', after: 'cook', shirt: C.orange },
+  { id: 'busboy', name: 'Busboy', role: 'Clears tables and takes dirty plates to the dish window', cost: [100, 240], wage: 12, kind: 'job', shirt: 0x14b8a6 },
+  { id: 'dishwasher', name: 'Dishwasher', role: 'Washes the dirty plates at the sink', cost: [150], wage: 15, kind: 'job', shirt: C.blue },
+  { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: free chips and salsa, guests in line slowly regain patience', cost: [250], wage: 15, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [240], wage: 20, kind: 'support', shirt: C.ink },
   { id: 'trucker', name: 'Trucker', role: 'Support: hauls farm produce, ingredients 40% cheaper', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
+  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and restocks. Keeps the restaurant open while you are away', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
-const COOK_HOMES = [[-3.8, -4.4], [-6.4, -4.4]];
-const SERVER_HOMES = [[6.6, -4.2], [7.8, -3.0], [5.4, -3.0]];
+const UPGRADES = [
+  { id: 'pass', name: 'Longer server line', cost: [200, 450], sub: n => `Holds ${PASS_SIZE[n]} plates`, next: n => `${PASS_SIZE[n + 1]} plates` },
+  { id: 'wait', name: 'Waiting area', cost: [150], sub: n => (n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: () => '8 in line' },
+  { id: 'rack', name: 'Bigger dish rack', cost: [200], sub: n => `Holds ${RACK_SIZE[n]} dirty plates`, next: n => `${RACK_SIZE[n + 1]} plates` },
+];
+const COOK_HOMES = [[-7.8, -7.4], [-4.6, -7.4]];
+const SERVER_HOMES = [[2.4, -4.4], [1.2, -3.8], [3.0, -3.6]];
+const BUSBOY_HOMES = [[7.0, -4.0], [8.2, -3.6]];
 const ORDINAL = ['1st', '2nd', '3rd'];
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
@@ -51,12 +91,9 @@ const HAIR = [C.ink, 0x5a3b22, 0x3b2a1a, 0xc9a05a, 0x8a3b2a];
 const SHIRTS = [C.red, C.blue, C.gold, C.green, C.pink, C.purple, C.orange, 0x14b8a6];
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-const pickWeighted = () => {
-  let r = Math.random() * DISH_WEIGHTS.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < DISH_KEYS.length; i++) { r -= DISH_WEIGHTS[i]; if (r <= 0) return DISH_KEYS[i]; }
-  return DISH_KEYS[0];
-};
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+// where the people of a party stand in line, by party size
+const OFFS = { 1: [[0, 0]], 2: [[-0.38, -0.15], [0.38, 0.15]], 3: [[-0.38, -0.3], [0.38, -0.3], [0, 0.35]], 4: [[-0.38, -0.3], [0.38, -0.3], [-0.38, 0.35], [0.38, 0.35]] };
 
 function label(html, cls) {
   const el = document.createElement('div');
@@ -65,17 +102,53 @@ function label(html, cls) {
   return new CSS2DObject(el);
 }
 
+// A multi-line board, for the menu on the wall.
+function boardMaterial(lines, aspect) {
+  const h = 256, w = Math.round(h * aspect);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2f3b4a'; ctx.fillRect(0, 0, w, h);
+  ctx.textBaseline = 'middle';
+  const rows = Math.ceil(lines.length / 2);
+  const lh = (h - 70) / Math.max(rows, 3);
+  ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center';
+  ctx.font = '700 38px Fredoka, sans-serif';
+  ctx.fillText('MENÚ', w / 2, 32);
+  ctx.font = `600 ${Math.min(30, lh * 0.75)}px Fredoka, sans-serif`;
+  lines.forEach(([name, price], i) => {
+    const col = i < rows ? 0 : 1, row = i % rows;
+    const x0 = 24 + col * (w / 2), x1 = (col + 1) * (w / 2) - 24, y = 70 + lh * (row + 0.5);
+    ctx.fillStyle = '#fffdf7'; ctx.textAlign = 'left'; ctx.fillText(name, x0, y);
+    ctx.fillStyle = '#f2c94c'; ctx.textAlign = 'right'; ctx.fillText(price, x1, y);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return new THREE.MeshBasicMaterial({ map: tex });
+}
+
 // ---------- the game ----------
 export function createRestaurant(game) {
   const S = game.state;
   S.staff ||= {};
   for (const s of STAFF) S.staff[s.id] = Math.min(s.cost.length, +S.staff[s.id] || 0); // older saves stored true/false
   S.tables ??= 3;
+  S.booths ??= 0;
   S.stock ??= 30;
   S.credit ??= 0; // owed to the supplier, paid back at the end of the day
+  S.up = { pass: 0, wait: 0, rack: 0, ...(S.up || {}) };
+  S.recipes ??= S.meals > 0 ? ['chimichanga'] : []; // chimichangas were on the menu in older saves
+  S.autoBuy = { on: true, below: 10, ...(S.autoBuy || {}) };
   const CREDIT_LIMIT = 40;
   S.meals ??= 0;
   S.day ??= 1;
+  const owns = id => !(DISHES[id]?.cost || ADDONS[id]) || S.recipes.includes(id);
+  const menu = () => Object.keys(DISHES).filter(owns);
+  const passSize = () => PASS_SIZE[S.up.pass];
+  const queueSize = () => QUEUE_SIZE[S.up.wait];
+  const rackSize = () => RACK_SIZE[S.up.rack];
+  const managed = () => S.staff.manager > 0;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf6e7cf);
@@ -84,7 +157,7 @@ export function createRestaurant(game) {
   sun.position.set(14, 22, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
@@ -105,78 +178,136 @@ export function createRestaurant(game) {
 
   // ---------- room ----------
   const flags = [];
+  let menuBoard;
+  const passDecor = new THREE.Group(), waitDecor = new THREE.Group();
+  room.add(passDecor, waitDecor);
   (function buildRoom() {
-    for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) {
-      const x = -9 + i * 2, z = -7 + j * 2;
-      const kitchen = z < -5;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 10; j++) {
+      const x = -11 + i * 2, z = -9 + j * 2;
+      const kitchen = z < KZ;
       const col = kitchen ? ((i + j) % 2 ? 0xd9dde3 : 0xeef0f3) : ((i + j) % 2 ? 0xd9774a : 0xf3b27a);
       k.box(room, 2, 0.3, 2, col, x, -0.3, z, { edges: false }).castShadow = false;
     }
-    k.box(room, 20.4, 0.5, 16.4, C.ink, 0, -0.8, 0);
-    k.box(room, 20.4, 5, 0.4, C.adobe, 0, 0, -8.2);
-    k.box(room, 0.4, 5, 16.4, C.adobe, -10.2, 0, 0);
-    k.box(room, 20.4, 0.5, 0.45, C.terracotta, 0, 0, -8.2);
-    k.box(room, 0.45, 0.5, 16.4, C.terracotta, -10.2, 0, 0);
-    for (const z of [-1, 4.5]) k.box(room, 0.2, 1.6, 2.4, C.glass, -9.95, 2, z);
-    // low front walls with a doorway on the right
-    k.box(room, 0.3, 1.0, 9.6, C.adobe, 10.05, 0, -3.4);
-    k.box(room, 0.3, 1.0, 2.0, C.adobe, 10.05, 0, 7.2);
-    k.box(room, 16.6, 1.0, 0.3, C.adobe, 1.6, 0, 8.05);
-    for (const z of [1.5, 6.1]) k.box(room, 0.35, 3.4, 0.35, C.wood, 10.05, 0, z);
-    k.box(room, 0.4, 0.5, 5.0, C.wood, 10.05, 3.4, 3.8);
-    k.sign(room, 'ABIERTO', 2.4, 0.5, 10.2, 2.7, 3.8, { bg: '#3cb371', fg: '#fffdf7' }).rotation.y = Math.PI / 2;
-    // papel picado
+    k.box(room, 24.4, 0.5, 20.4, C.ink, 0, -0.8, 0);
+    // back and left walls, with windows on the left
+    k.box(room, 24.4, 5, 0.4, C.adobe, 0, 0, -10.2);
+    k.box(room, 0.4, 5, 20.4, C.adobe, -12.2, 0, 0);
+    k.box(room, 24.4, 0.5, 0.45, C.terracotta, 0, 0, -10.2);
+    k.box(room, 0.45, 0.5, 20.4, C.terracotta, -12.2, 0, 0);
+    for (const z of [-3.2, 6.6]) k.box(room, 0.2, 1.6, 2.4, C.glass, -11.95, 2, z);
+    // low front walls with the front door on the right
+    k.box(room, 0.3, 1.0, 15.6, C.adobe, 12.05, 0, -2.2);
+    k.box(room, 0.3, 1.0, 1.2, C.adobe, 12.05, 0, 9.4);
+    k.box(room, 24.2, 1.0, 0.3, C.adobe, 0, 0, 10.05);
+    for (const z of [5.6, 8.8]) k.box(room, 0.35, 3.4, 0.35, C.wood, 12.05, 0, z);
+    k.box(room, 0.4, 0.5, 3.6, C.wood, 12.05, 3.4, 7.2);
+    k.sign(room, 'ABIERTO', 2.4, 0.5, 12.2, 2.7, 7.2, { bg: '#3cb371', fg: '#fffdf7' }).rotation.y = Math.PI / 2;
+
+    // papel picado over the dining room
     const cols = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
-    for (const z of [-3.4, 2.0, 6.6]) {
-      k.box(room, 19.6, 0.03, 0.03, C.ink, 0, 4.78, z, { edges: false });
-      for (let i = 0; i < 24; i++) {
-        const f = k.flag(room, 0.55, 0.6, cols[(i + Math.round(z)) % cols.length], -9.5 + i * 0.82, 4.5, z);
+    for (const z of [-3.2, 2.2, 7.4]) {
+      k.box(room, 23.6, 0.03, 0.03, C.ink, 0, 4.78, z, { edges: false });
+      for (let i = 0; i < 29; i++) {
+        const f = k.flag(room, 0.55, 0.6, cols[(i + Math.round(z)) % cols.length], -11.5 + i * 0.82, 4.5, z);
         f.userData.phase = i * 0.6 + z;
         flags.push(f);
       }
     }
-    // kitchen line along the back wall
-    k.box(room, 11.2, 1.3, 1.6, C.paper, -3.8, 0, COUNTER_Z);
-    k.box(room, 11.4, 0.12, 1.7, C.steel, -3.8, 1.3, COUNTER_Z);
+
+    // ----- the kitchen wall: pass, door, dish window -----
+    const wall = (x0, x1) => {
+      k.box(room, x1 - x0, 1.6, 0.35, C.adobe, (x0 + x1) / 2, 0, KZ);
+      k.box(room, x1 - x0 + 0.02, 0.18, 0.45, C.terracotta, (x0 + x1) / 2, 1.6, KZ);
+    };
+    wall(-12, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12);
+    // the pass (server line)
+    k.box(room, 9.55, 1.25, 0.9, C.wood, -2.825, 0, PASS_Z);
+    k.box(room, 9.65, 0.12, 1.1, C.woodLight, -2.825, 1.25, PASS_Z);
+    k.sign(room, 'PASS', 1.6, 0.4, -2.8, 3.25, PASS_Z, { bg: '#e5484d', fg: '#fffdf7' });
+    // kitchen door frame and swinging doors
+    for (const x of [3.2, 4.8]) k.box(room, 0.22, 2.6, 0.4, C.wood, x, 0, KZ);
+    k.box(room, 1.82, 0.22, 0.4, C.wood, DOOR_X, 2.6, KZ);
+    for (const s of [-1, 1]) {
+      const d = k.box(room, 0.72, 1.0, 0.08, C.woodLight, DOOR_X + s * 0.38, 0.45, KZ);
+      d.rotation.y = s * 0.5;
+    }
+    // dish window
+    k.box(room, 1.7, 1.15, 0.9, C.steel, DISH_X, 0, KZ);
+    k.box(room, 1.8, 0.08, 1.0, 0xc9ced6, DISH_X, 1.15, KZ);
+
+    // ----- kitchen -----
+    k.box(room, 23.6, 1.3, 1.6, C.paper, 0, 0, COUNTER_Z);
+    k.box(room, 23.7, 0.12, 1.7, C.steel, 0, 1.3, COUNTER_Z);
     // comal
-    k.box(room, 2.6, 0.2, 1.2, 0x3a3a3a, -7.2, 1.42, COUNTER_Z);
-    k.box(room, 2.3, 0.04, 0.9, C.orange, -7.2, 1.62, COUNTER_Z, { edges: false, emissive: 0x7a2a00 });
-    for (const x of [-7.9, -6.6]) k.cyl(room, 0.32, 0.32, 0.04, C.tan, x, 1.66, COUNTER_Z, 10, { edges: false });
-    // burrito bar: bins of fillings
-    [[C.red, -4.8], [C.green, -4.1], [0x6b3f1f, -3.4], [C.gold, -2.7]].forEach(([c, x]) => {
+    k.box(room, 2.6, 0.2, 1.2, 0x3a3a3a, -9.4, 1.42, COUNTER_Z);
+    k.box(room, 2.3, 0.04, 0.9, C.orange, -9.4, 1.62, COUNTER_Z, { edges: false, emissive: 0x7a2a00 });
+    for (const x of [-10.1, -8.8]) k.cyl(room, 0.32, 0.32, 0.04, C.tan, x, 1.66, COUNTER_Z, 10, { edges: false });
+    // burrito bar
+    [[C.red, -7.2], [C.green, -6.5], [0x6b3f1f, -5.8], [C.gold, -5.1]].forEach(([c, x]) => {
       k.box(room, 0.6, 0.25, 0.8, C.steel, x, 1.42, COUNTER_Z - 0.1);
       k.box(room, 0.5, 0.05, 0.7, c, x, 1.62, COUNTER_Z - 0.1, { edges: false });
     });
-    k.cyl(room, 0.4, 0.4, 0.3, C.tan, -3.8, 1.42, COUNTER_Z + 0.55, 10);
     // fryer
-    k.box(room, 2.0, 0.9, 1.2, C.steel, -0.4, 1.42, COUNTER_Z);
-    k.box(room, 1.6, 0.06, 0.8, 0xd9a520, -0.4, 2.3, COUNTER_Z, { edges: false, emissive: 0x553300 });
-    k.box(room, 0.6, 0.3, 0.5, C.ink, -0.8, 2.36, COUNTER_Z);
-    k.box(room, 0.6, 0.3, 0.5, C.ink, 0.0, 2.36, COUNTER_Z);
-    // pass counter with heat lamps and the menu board
-    k.box(room, 4.0, 1.3, 1.6, C.wood, 4.4, 0, COUNTER_Z);
-    k.box(room, 4.2, 0.12, 1.7, C.woodLight, 4.4, 1.3, COUNTER_Z);
-    for (const x of PASS_X) {
-      k.cyl(room, 0.03, 0.03, 1.6, C.ink, x, 2.6, COUNTER_Z, 4, { edges: false });
-      k.cone(room, 0.35, 0.3, C.red, x, 2.5, COUNTER_Z, 8);
-    }
-    const menu = k.box(room, 5.2, 1.5, 0.15, C.ink, 4.4, 2.8, -7.95);
-    menu.material = [menu.material, menu.material, menu.material, menu.material,
-      textMaterial('TACOS 8 · QUESADILLA 9 · BURRITO 12 · CHIMICHANGA 15', { bg: '#2f3b4a', fg: '#f2c94c', aspect: 5.2 / 1.5 }), menu.material];
-    // host stand, plants, prep table, stage
-    k.box(room, 1.0, 1.4, 0.8, C.wood, 8.4, 0, 2.2);
-    k.box(room, 1.2, 0.1, 1.0, C.red, 8.4, 1.4, 2.2);
-    k.box(room, 2.4, 1.1, 1.2, C.woodLight, -8.8, 0, -3.4);
-    k.box(room, 1.4, 0.08, 0.8, C.paper, -8.8, 1.1, -3.4);
-    k.box(room, 2.4, 0.3, 2.4, C.wood, -8.6, 0, 1.6);
-    k.cactus(room, -9.2, -7.4, 1.3);
-    k.cactus(room, -9.2, 7.2, 1.2);
-    k.cactus(room, 9.3, -7.4, 1.1);
-    k.cactus(room, 9.2, 0.3, 0.9);
+    k.box(room, 2.0, 0.9, 1.2, C.steel, -3.0, 1.42, COUNTER_Z);
+    k.box(room, 1.6, 0.06, 0.8, 0xd9a520, -3.0, 2.3, COUNTER_Z, { edges: false, emissive: 0x553300 });
+    k.box(room, 0.6, 0.3, 0.5, C.ink, -3.4, 2.36, COUNTER_Z);
+    k.box(room, 0.6, 0.3, 0.5, C.ink, -2.6, 2.36, COUNTER_Z);
+    // oven
+    k.box(room, 2.2, 1.9, 1.3, 0x5b6470, 0.2, 1.42, COUNTER_Z);
+    k.box(room, 1.7, 0.9, 0.05, 0x1f2937, 0.2, 1.75, COUNTER_Z + 0.66, { edges: false, emissive: 0x401500 });
+    k.box(room, 1.4, 0.08, 0.1, C.steel, 0.2, 2.8, COUNTER_Z + 0.7);
+    // prep table, sink, shelves
+    k.box(room, 1.8, 0.08, 1.0, 0xc89b6a, 6.0, 1.42, COUNTER_Z);
+    k.box(room, 0.8, 0.12, 0.4, C.red, 5.8, 1.5, COUNTER_Z);
+    k.box(room, 2.0, 0.5, 1.3, 0xc9ced6, SINK_X, 1.0, COUNTER_Z);
+    k.box(room, 1.6, 0.1, 0.9, C.glass, SINK_X, 1.42, COUNTER_Z, { edges: false });
+    k.cyl(room, 0.05, 0.05, 0.8, C.steel, SINK_X, 1.4, COUNTER_Z - 0.55, 6, { edges: false });
+    for (let y = 0; y < 3; y++) k.box(room, 2.2, 0.08, 0.7, C.steel, 10.8, 2.2 + y * 0.8, -9.7);
+
+    // menu board on the left wall
+    menuBoard = k.box(room, 0.15, 2.0, 5.2, C.ink, -11.9, 1.9, 1.7);
+
+    // host stand, plants
+    k.box(room, 1.0, 1.4, 0.8, C.wood, 9.2, 0, 8.6);
+    k.box(room, 1.2, 0.1, 1.0, C.red, 9.2, 1.4, 8.6);
+    k.cactus(room, -11.3, -5.2, 1.0);
+    k.cactus(room, -11.3, 9.2, 1.2);
+    k.cactus(room, 11.4, -5.3, 1.0);
   })();
+  function paintMenu() {
+    const lines = menu().map(d => [DISHES[d].name.replace('Sizzling ', ''), `$${DISHES[d].price}`]);
+    for (const id of Object.keys(ADDONS)) if (owns(id)) lines.push([ADDONS[id].name, `$${ADDONS[id].price}`]);
+    const base = menuBoard.material.length ? menuBoard.material[2] : menuBoard.material;
+    menuBoard.material = [boardMaterial(lines, 5.2 / 2.0), base, base, base, base, base];
+  }
+  paintMenu();
+  function buildPassDecor() {
+    passDecor.clear();
+    PASS_X.forEach((x, i) => {
+      if (i >= passSize()) return;
+      k.cyl(passDecor, 0.03, 0.03, 1.4, C.ink, x, 2.4, PASS_Z, 4, { edges: false });
+      k.cone(passDecor, 0.35, 0.3, C.red, x, 2.3, PASS_Z, 8);
+      k.box(passDecor, 0.9, 0.02, 0.8, 0xf3e3c3, x, 1.38, PASS_Z, { edges: false });
+    });
+  }
+  function buildWaitDecor() {
+    waitDecor.clear();
+    // rope line
+    const n = queueSize();
+    const z0 = 5.3, z1 = 5.3 - n * 1.3 + 0.4;
+    for (let z = z0; z >= z1; z -= 1.3) k.cyl(waitDecor, 0.08, 0.12, 1.0, C.gold, 10.0, 0, z, 6);
+    k.box(waitDecor, 0.05, 0.05, z0 - z1, C.redDark, 10.0, 0.85, (z0 + z1) / 2, { edges: false });
+    if (S.up.wait) {
+      for (const z of [-1.2, -3.6]) {
+        k.box(waitDecor, 0.6, 0.45, 2.0, C.wood, 11.75, 0, z);
+        k.box(waitDecor, 0.12, 0.6, 2.0, C.wood, 12.0, 0.45, z);
+      }
+    }
+  }
+  buildPassDecor(); buildWaitDecor();
 
   // ---------- people ----------
-  function person(shirt, { apron = false, hat = null, skin, hair } = {}) {
+  function person(shirt, { apron = false, hat = null, skin, hair, tie = false } = {}) {
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
@@ -184,6 +315,7 @@ export function createRestaurant(game) {
     k.box(body, 0.22, 0.8, 0.26, C.ink, 0.14, 0, 0);
     k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
     if (apron) k.box(body, 0.5, 0.7, 0.05, C.paper, 0, 0.62, 0.21, { edges: false });
+    if (tie) { k.box(body, 0.22, 0.5, 0.04, C.paper, 0, 1.1, 0.2, { edges: false }); k.box(body, 0.1, 0.45, 0.05, C.red, 0, 1.08, 0.22, { edges: false }); }
     k.ball(body, 0.31, skin ?? SKIN[Math.floor(Math.random() * SKIN.length)], 0, 1.92, 0);
     if (hat === 'chef') k.cyl(body, 0.3, 0.25, 0.5, C.paper, 0, 2.08, 0, 8);
     else if (hat === 'sombrero') { k.cyl(body, 0.7, 0.7, 0.06, C.gold, 0, 2.12, 0, 14); k.cone(body, 0.28, 0.42, C.gold, 0, 2.15, 0, 8); }
@@ -202,10 +334,22 @@ export function createRestaurant(game) {
     obj.rotation.y = Math.atan2(dx, dz);
     return m >= d;
   }
+  // Staff can't walk through the kitchen wall: going in or out, head for the door first.
+  const inKitchen = p => p.z < KZ;
+  function waypoint(p, target) {
+    if (inKitchen(p) === inKitchen(target)) return target;
+    const [near, far] = inKitchen(p) ? [DOOR_IN, DOOR_OUT] : [DOOR_OUT, DOOR_IN];
+    const inDoorway = Math.abs(p.x - DOOR_X) < 0.12 && p.z > DOOR_IN.z - 0.05 && p.z < DOOR_OUT.z + 0.05;
+    return inDoorway ? far : near;
+  }
 
   function dishMesh(d) {
     const g = new THREE.Group();
     k.cyl(g, 0.36, 0.3, 0.06, C.paper, 0, 0, 0, 12, { edges: false });
+    const roll = (color, z = 0, r = 0.13) => {
+      const geo = new THREE.CylinderGeometry(r, r, 0.56, 8); geo.rotateZ(Math.PI / 2);
+      return k.mesh(g, geo, color, 0, 0.19, z, { edges: false });
+    };
     if (d === 'taco') {
       for (const z of [-0.1, 0.12]) {
         const s = new THREE.CylinderGeometry(0.16, 0.16, 0.42, 8, 1, false, 0, Math.PI);
@@ -215,96 +359,173 @@ export function createRestaurant(game) {
       }
     } else if (d === 'quesadilla') {
       k.cyl(g, 0.3, 0.3, 0.08, 0xf6c768, 0, 0.06, 0, 3, { edges: false });
+    } else if (d === 'enchiladas') {
+      roll(0xf6dca0, -0.12, 0.1); roll(0xf6dca0, 0.12, 0.1);
+      k.box(g, 0.5, 0.04, 0.42, C.red, 0, 0.26, 0, { edges: false });
+    } else if (d === 'tamales') {
+      for (const x of [-0.12, 0.12]) k.box(g, 0.18, 0.14, 0.5, 0xd9c27a, x, 0.05, 0, { edges: false });
+    } else if (d === 'fajitas') {
+      k.cyl(g, 0.32, 0.3, 0.1, 0x3a3a3a, 0, 0.05, 0, 12, { edges: false });
+      [[C.red, -0.1], [C.green, 0.05], [0x9a6236, 0.15]].forEach(([c, z]) => k.box(g, 0.4, 0.05, 0.07, c, 0, 0.16, z, { edges: false }));
     } else {
-      const r = new THREE.CylinderGeometry(0.13, 0.13, 0.56, 8); r.rotateZ(Math.PI / 2);
-      k.mesh(g, r, d === 'burrito' ? 0xecd3a0 : 0xe08a1e, 0, 0.19, 0, { edges: false });
+      roll(d === 'burrito' ? 0xecd3a0 : 0xe08a1e);
       if (d === 'chimichanga') k.ball(g, 0.08, C.paper, 0.1, 0.33, 0, { edges: false });
     }
     return g;
   }
+  function plateStack(n) {
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) k.cyl(g, 0.3, 0.26, 0.06, 0xe9e4d6, 0, i * 0.07, 0, 10, { edges: false });
+    k.ball(g, 0.07, 0xc68642, 0.1, n * 0.07 + 0.02, 0.05, { edges: false }); // crumbs
+    return g;
+  }
 
-  // ---------- tables ----------
-  const tables = TABLES.map(([x, z], i) => {
-    const t = { i, x, z, owned: i < S.tables, group: null, cash: 0, dirty: false, food: [], root: new THREE.Group(), hit: null };
+  // ---------- tables and booths ----------
+  const makeSeat = (kind, i, x, z) => {
+    const t = { kind, i, x, z, cap: kind === 'booth' ? 4 : 2, group: null, cash: 0, tip: 0, dirty: false, plates: 0, food: [],
+      root: new THREE.Group(), hit: null, bus: { by: null } };
     t.root.position.set(x, 0, z);
     room.add(t.root);
     t.cashTag = label('', 'tcash');
     t.cashTag.position.set(0, 2.1, 0);
     t.cashTag.visible = false;
     t.root.add(t.cashTag);
-    buildTable(t);
     return t;
-  });
-  function buildTable(t) {
+  };
+  const tables = TABLES.map(([x, z], i) => makeSeat('table', i, x, z));
+  const booths = BOOTHS.map(([x, z], i) => makeSeat('booth', i, x, z));
+  const seats = [...tables, ...booths];
+  const isOwned = t => t.i < (t.kind === 'booth' ? S.booths : S.tables);
+  seats.forEach(buildSeat);
+  function buildSeat(t) {
     [...t.root.children].forEach(c => { if (c !== t.cashTag) t.root.remove(c); });
     if (t.hit) { dropHit(t.hit); t.hit = null; }
-    if (!t.owned) {
-      const rug = k.box(t.root, 3.6, 0.04, 1.8, 0xc9a27a, 0, 0, 0, { edges: false });
+    if (!isOwned(t)) {
+      const rug = k.box(t.root, t.kind === 'booth' ? 3.0 : 3.6, 0.04, t.kind === 'booth' ? 3.0 : 1.8, 0xc9a27a, 0, 0, 0, { edges: false });
       rug.material = rug.material.clone(); rug.material.transparent = true; rug.material.opacity = 0.45;
       rug.castShadow = false;
       return;
     }
-    const chair = CHAIR_COLORS[t.i % CHAIR_COLORS.length];
-    k.cyl(t.root, 0.12, 0.2, 1.0, C.wood, 0, 0, 0, 6);
-    k.cyl(t.root, 0.9, 0.9, 0.12, C.woodLight, 0, 1.0, 0, 12);
-    k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
-    for (const s of [-1, 1]) {
-      k.box(t.root, 0.7, 0.6, 0.7, chair, s * 1.3, 0, 0);
-      k.box(t.root, 0.12, 0.9, 0.7, chair, s * 1.62, 0.6, 0);
+    if (t.kind === 'table') {
+      const chair = CHAIR_COLORS[t.i % CHAIR_COLORS.length];
+      k.cyl(t.root, 0.12, 0.2, 1.0, C.wood, 0, 0, 0, 6);
+      k.cyl(t.root, 0.9, 0.9, 0.12, C.woodLight, 0, 1.0, 0, 12);
+      k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
+      for (const s of [-1, 1]) {
+        k.box(t.root, 0.7, 0.6, 0.7, chair, s * 1.3, 0, 0);
+        k.box(t.root, 0.12, 0.9, 0.7, chair, s * 1.62, 0.6, 0);
+      }
+      t.hit = addHit(t.root, 3.8, 2.4, 2.2, 0, 1.2, 0.2, { type: 'table', t });
+    } else {
+      const col = BOOTH_COLORS[t.i % BOOTH_COLORS.length];
+      k.box(t.root, 0.3, 1.0, 0.3, C.wood, 0, 0, 0);
+      k.box(t.root, 2.5, 0.12, 1.3, C.woodLight, 0, 1.0, 0);
+      k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
+      for (const s of [-1, 1]) {
+        k.box(t.root, 2.6, 0.6, 0.7, col, 0, 0, s * 1.15);
+        k.box(t.root, 2.6, 1.0, 0.18, col, 0, 0.6, s * 1.55);
+        k.box(t.root, 2.62, 0.1, 0.2, C.gold, 0, 1.6, s * 1.55);
+      }
+      t.hit = addHit(t.root, 3.0, 2.4, 3.6, 0, 1.2, 0, { type: 'table', t });
     }
-    t.hit = addHit(t.root, 3.8, 2.4, 2.2, 0, 1.2, 0.2, { type: 'table', t });
   }
-  const tableFree = t => t.owned && !t.group && !t.dirty && !t.cash;
-  const standAt = t => V(t.x, t.z + 1.35);
-  const seatPos = (t, j) => V(t.x + (j ? 1.3 : -1.3), t.z);
+  const tableFree = t => isOwned(t) && !t.group && !t.dirty && !t.cash;
+  const standAt = t => (t.kind === 'booth' ? V(t.x + 1.85, t.z) : V(t.x, t.z + 1.35));
+  const seatPos = (t, j) => (t.kind === 'booth' ? V(t.x + (j % 2 ? 0.6 : -0.6), t.z + (j < 2 ? -1.15 : 1.15)) : V(t.x + (j ? 1.3 : -1.3), t.z));
+  const seatRot = (t, j) => (t.kind === 'booth' ? (j < 2 ? 0 : Math.PI) : (j ? -Math.PI / 2 : Math.PI / 2));
+  const foodPos = (t, j) => (t.kind === 'booth' ? V(t.x + (j % 2 ? 0.6 : -0.6), t.z + (j < 2 ? -0.35 : 0.35), 1.13) : V(t.x + (j ? 0.45 : -0.45), t.z, 1.13));
+  // the smallest free table that fits the party
+  const bestSeat = g => seats.filter(t => tableFree(t) && t.cap >= g.size).sort((a, b) => a.cap - b.cap)[0];
 
-  // ---------- stations and the pass ----------
+  // ---------- stations, the pass, the dish rack ----------
+  const stationLive = s => menu().some(d => DISHES[d].station === s.id);
   const stations = STATIONS.map(s => {
     const st = { ...s, ticket: null, t: 0, dur: 1, done: false, by: null };
     st.tag = label('', 'sb');
-    st.tag.position.set(s.x, 3.2, COUNTER_Z);
+    st.tag.position.set(s.x, 3.4, COUNTER_Z);
     room.add(st.tag);
     addHit(room, 3.0, 2.6, 2.4, s.x, 1.3, COUNTER_Z + 0.3, { type: 'station', s: st });
     return st;
   });
-  const slots = PASS_X.map(x => {
-    const sl = { x, plate: null };
-    addHit(room, 1.15, 1.2, 1.8, x, 1.6, COUNTER_Z + 0.2, { type: 'plate', sl });
+  const slots = PASS_X.map((x, i) => {
+    const sl = { i, x, plate: null };
+    addHit(room, 1.1, 1.4, 1.8, x, 1.6, PASS_Z + 0.3, { type: 'plate', sl });
     return sl;
   });
+  const slotOn = sl => sl.i < passSize();
+  const rack = { count: 0, incoming: 0, mesh: null, sink: { by: null } };
+  rack.tag = label('', 'sb');
+  rack.tag.position.set(DISH_X, 2.7, KZ);
+  room.add(rack.tag);
+  addHit(room, 2.0, 2.0, 1.8, DISH_X, 1.2, KZ + 0.3, { type: 'sink' });
+  addHit(room, 2.4, 2.4, 2.2, SINK_X, 1.2, COUNTER_Z + 0.3, { type: 'sink' });
+  const rackRoom = () => rackSize() - rack.count - rack.incoming;
+  function drawRack() {
+    if (rack.mesh) room.remove(rack.mesh);
+    rack.mesh = new THREE.Group();
+    for (let i = 0; i < rack.count; i++) {
+      const col = i % 2, h = Math.floor(i / 2);
+      k.cyl(rack.mesh, 0.28, 0.24, 0.06, 0xe9e4d6, DISH_X + (col ? 0.35 : -0.35), 1.23 + h * 0.08, KZ, 10, { edges: false });
+    }
+    room.add(rack.mesh);
+  }
 
   // ---------- actors (you and your staff) ----------
   const actors = [];
   function makeActor(mesh, home, speed = 4.4, name = '') {
-    const a = { mesh, home, speed, queue: [], cur: null, t: 0, hands: [], name };
-    mesh.position.copy(home || V(6, 2));
+    const a = { mesh, home, speed, queue: [], cur: null, t: 0, hands: [], dirty: 0, stack: null, name };
+    mesh.position.copy(home || V(7, 0));
     scene.add(mesh);
     actors.push(a);
     return a;
   }
   const player = makeActor(person(C.red, { apron: true, skin: 0xe0ac69, hair: C.ink }), null, 4.6, 'You');
-  player.mesh.position.set(6.5, 0, 1.5);
+  player.mesh.position.set(7.0, 0, 0.2);
   const youTag = label('You', 'ytag');
   youTag.position.set(0, 2.75, 0);
   player.mesh.add(youTag);
 
-  const workers = { host: [], cook: [], server: [] };
+  const workers = { host: [], cook: [], server: [], busboy: [], dishwasher: [], manager: [] };
   const decor = {};
   function spawnStaff(id) {
     const def = STAFF.find(s => s.id === id);
-    if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(8.4, 1.1), 3, 'Host'));
-    if (id === 'cook') { const [x, z] = COOK_HOMES[workers.cook.length]; workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), V(x, z), 4.0, 'Cook')); }
-    if (id === 'server') { const [x, z] = SERVER_HOMES[workers.server.length]; workers.server.push(makeActor(person(def.shirt, { apron: true }), V(x, z), 4.2, 'Server')); }
+    const at = (list, i) => V(...list[Math.min(i, list.length - 1)]);
+    if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(9.2, 7.5), 3, 'Host'));
+    if (id === 'cook') workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), at(COOK_HOMES, workers.cook.length), 4.0, 'Cook'));
+    if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(SERVER_HOMES, workers.server.length), 4.2, 'Server'));
+    if (id === 'busboy') workers.busboy.push(makeActor(person(def.shirt, { apron: true }), at(BUSBOY_HOMES, workers.busboy.length), 4.3, 'Busboy'));
+    if (id === 'dishwasher') workers.dishwasher.push(makeActor(person(def.shirt, { apron: true, hair: 0x5a3b22 }), WASH.clone(), 3.6, 'Dishwasher'));
+    if (id === 'manager') {
+      const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0), 4.6, 'Manager');
+      const tag = label('Manager', 'ytag mgr');
+      tag.position.set(0, 2.75, 0);
+      m.mesh.add(tag);
+      workers.manager.push(m);
+    }
     if (id === 'prep') {
-      const p = person(def.shirt, { hat: 'chef' }); p.position.set(-8.8, 0, -2.3); p.rotation.y = Math.PI; scene.add(p); decor.prep = p;
+      const p = person(def.shirt, { hat: 'chef' }); p.position.set(6.0, 0, STAND_Z); p.rotation.y = Math.PI; scene.add(p); decor.prep = p;
+    }
+    if (id === 'salsa') {
+      const g = new THREE.Group();
+      k.box(g, 0.9, 1.1, 2.6, C.terracotta, 0, 0, 0);
+      k.box(g, 1.0, 0.1, 2.7, C.woodLight, 0, 1.1, 0);
+      [[C.red, -0.8], [C.green, -0.25], [0xf6c768, 0.3], [C.orange, 0.85]].forEach(([c, z]) => {
+        k.cyl(g, 0.22, 0.18, 0.18, C.paper, 0, 1.2, z, 10);
+        k.cyl(g, 0.18, 0.18, 0.04, c, 0, 1.36, z, 10, { edges: false });
+      });
+      k.sign(g, 'SALSA BAR', 1.6, 0.4, 0, 1.9, 0, { bg: '#f2c94c', fg: '#2f3b4a' }).rotation.y = Math.PI / 2;
+      g.position.set(SALSA.x, 0, SALSA.z);
+      const p = person(def.shirt, { apron: true }); p.position.set(-0.85, 0, 0); p.rotation.y = Math.PI / 2; g.add(p);
+      scene.add(g); decor.salsa = p;
     }
     if (id === 'mariachi') {
       const band = new THREE.Group();
-      [[-0.6, C.ink], [0.6, C.redDark]].forEach(([dz, c]) => {
-        const m = person(c, { hat: 'sombrero' }); m.position.set(0, 0.3, dz); m.rotation.y = Math.PI / 2; band.add(m);
+      k.box(band, 2.4, 0.3, 2.2, C.wood, 0, 0, 0);
+      [[-0.55, C.ink], [0.55, C.redDark]].forEach(([dx, c]) => {
+        const m = person(c, { hat: 'sombrero' }); m.position.set(dx, 0.3, 0); band.add(m);
         const gtr = k.box(m, 0.5, 0.7, 0.15, C.woodLight, 0.15, 0.7, 0.3); gtr.rotation.z = 0.6;
       });
-      band.position.set(-8.6, 0, 1.6); scene.add(band); decor.mariachi = band;
+      band.position.set(-10.6, 0, 8.6); band.rotation.y = 0.5; scene.add(band); decor.mariachi = band;
     }
   }
   for (const s of STAFF) for (let n = 0; n < S.staff[s.id]; n++) spawnStaff(s.id);
@@ -312,10 +533,15 @@ export function createRestaurant(game) {
   // ---------- guests ----------
   let groups = [], queue = [], tickets = [], selected = null;
   let gid = 0;
+  function partySize() {
+    const r = Math.random();
+    if (!S.booths) return r < 0.55 ? 1 : 2;
+    return r < 0.4 ? 1 : r < 0.75 ? 2 : r < 0.87 ? 3 : 4;
+  }
   function spawnGroup() {
-    if (queue.length >= MAX_QUEUE) { stats.lost++; toast('A guest saw the long line and walked away'); return; }
-    const size = Math.random() < 0.55 ? 1 : 2;
-    const g = { id: ++gid, size, state: 'enter', patience: 1, table: null, orders: [], served: 0, timer: 0, anchor: EXIT.clone(), people: [] };
+    if (queue.length >= queueSize()) { stats.lost++; toast('A guest saw the long line and walked away'); return; }
+    const size = partySize();
+    const g = { id: ++gid, size, state: 'enter', patience: 1, table: null, orders: [], extras: [], served: 0, timer: 0, anchor: EXIT.clone(), people: [], by: null };
     for (let j = 0; j < size; j++) {
       const p = person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]);
       p.position.copy(EXIT);
@@ -324,18 +550,18 @@ export function createRestaurant(game) {
     }
     g.tag = label('', 'gb');
     scene.add(g.tag);
-    g.hit = addHit(scene, 1.4, 2.4, 1.2, EXIT.x, 1.2, EXIT.z, { type: 'group', g });
+    g.hit = addHit(scene, 1.5, 2.4, 1.4, EXIT.x, 1.2, EXIT.z, { type: 'group', g });
     groups.push(g);
     queue.push(g);
   }
-  const queueSpot = i => V(8.9 - (i > 2 ? (i - 2) * 1.7 : 0), 3.6 + Math.min(i, 2) * 1.7);
+  const queueSpot = i => V(10.9, 4.6 - i * 1.3);
   function moveGroup(g, target, dt) {
     const done = step({ position: g.anchor, rotation: {} }, target, 2.8 * dt);
     const dx = target.x - g.anchor.x, dz = target.z - g.anchor.z;
     const moving = !done;
     g.people.forEach((p, j) => {
-      const off = g.size === 2 ? (j ? 0.38 : -0.38) : 0;
-      p.position.set(g.anchor.x + off, 0, g.anchor.z + (g.size === 2 ? (j ? 0.15 : -0.15) : 0));
+      const [ox, oz] = OFFS[g.size][j];
+      p.position.set(g.anchor.x + ox, 0, g.anchor.z + oz);
       if (moving && (dx || dz)) p.rotation.y = Math.atan2(dx, dz);
       bob(p, moving, clockT + j);
     });
@@ -354,7 +580,7 @@ export function createRestaurant(game) {
     const t = g.table;
     g.people.forEach((p, j) => {
       p.position.copy(seatPos(t, j));
-      p.rotation.y = j ? -Math.PI / 2 : Math.PI / 2;
+      p.rotation.y = seatRot(t, j);
       p.userData.body.position.y = -0.32;
     });
   }
@@ -374,26 +600,47 @@ export function createRestaurant(game) {
     for (const s of stations) if (s.ticket?.g === g) s.ticket.dead = true;
     for (const sl of slots) if (sl.plate?.g === g) { room.remove(sl.plate.mesh); sl.plate = null; }
     for (const a of actors) a.hands = a.hands.filter(pl => { if (pl.g === g) { pl.mesh.parent?.remove(pl.mesh); return false; } return true; });
-    if (g.table) { standUp(g); g.table.group = null; g.table.food.forEach(f => f.parent?.remove(f)); g.table.food = []; }
+    if (g.table) {
+      standUp(g); g.table.group = null;
+      // anything already served leaves dirty plates behind
+      g.table.food.forEach(f => f.parent?.remove(f)); g.table.food = [];
+      if (g.served) { g.table.dirty = true; g.table.plates = g.served; for (let j = 0; j < g.served; j++) addDirty(g.table, j); }
+    }
     if (g.hit) { dropHit(g.hit); g.hit = null; }
     queue = queue.filter(q => q !== g);
     if (selected === g) selected = null;
     g.state = 'leave';
     g.mad = true;
   }
+  function addDirty(t, j) {
+    const m = plateStack(1);
+    const p = foodPos(t, j);
+    m.position.set(p.x, p.y, p.z);
+    room.add(m);
+    t.food.push(m);
+  }
+  function pickDish() {
+    const list = menu();
+    let r = Math.random() * list.reduce((a, d) => a + DISHES[d].w, 0);
+    for (const d of list) { r -= DISHES[d].w; if (r <= 0) return d; }
+    return list[0];
+  }
   function takeOrder(g) {
     g.state = 'waitFood';
     g.patience = Math.min(1, g.patience + 0.1);
     g.orders.forEach(d => tickets.push({ dish: d, g }));
   }
+  // Plates go out in pairs: a server needs both plates for a 2-top, and two at a time for a booth.
+  const need = g => Math.min(2, g.orders.length - g.served);
+  const holding = (a, g) => a.hands.filter(p => p.g === g).length;
   function serve(a, g) {
     const t = g.table;
     a.hands = a.hands.filter(pl => {
       if (pl.g !== g) return true;
       pl.mesh.parent?.remove(pl.mesh);
       const m = dishMesh(pl.dish);
-      const j = g.served;
-      m.position.set(t.x + (g.size === 1 ? -0.45 : (j ? 0.45 : -0.45)), 1.13, t.z);
+      const p = foodPos(t, g.size === 1 ? 0 : g.served);
+      m.position.copy(p);
       room.add(m);
       t.food.push(m);
       g.served++;
@@ -403,30 +650,41 @@ export function createRestaurant(game) {
   }
   function finishMeal(g) {
     const t = g.table;
-    const total = g.orders.reduce((s, d) => s + DISHES[d].price, 0);
+    const food = g.orders.reduce((s, d) => s + DISHES[d].price, 0);
+    const extras = g.extras.reduce((s, x) => s + ADDONS[x].price, 0);
+    const total = food + extras;
     const tip = Math.round(total * 0.4 * g.patience);
     t.cash = total + tip;
     t.tip = tip;
     t.dirty = true;
+    t.plates = g.orders.length;
+    t.food.forEach(f => f.parent?.remove(f));
+    t.food = [];
+    for (let j = 0; j < t.plates; j++) addDirty(t, g.size === 1 ? 0 : j);
     t.group = null;
     S.meals += g.size;
     stats.meals += g.size;
     stats.guests += g.size;
+    stats.addons += extras;
     const dr = g.patience > 0.6 ? 0.03 : g.patience > 0.3 ? 0.01 : -0.01;
     S.rep = Math.min(5, Math.max(0, S.rep + dr));
     standUp(g);
     g.state = 'leave';
   }
   function collect(t) {
-    if (!t.cash && !t.dirty) return;
+    if (!t.cash) return;
     S.cash += t.cash;
     stats.revenue += t.cash - (t.tip || 0);
     stats.tips += t.tip || 0;
-    if (t.cash) popup(V(t.x, t.z), `+${money(t.cash)}`, 'good');
-    t.cash = 0; t.tip = 0; t.dirty = false;
+    popup(V(t.x, t.z), `+${money(t.cash)}`, 'good');
+    t.cash = 0; t.tip = 0;
+    game.refresh();
+  }
+  function clearPlates(t) {
     t.food.forEach(f => f.parent?.remove(f));
     t.food = [];
-    game.refresh();
+    t.dirty = false;
+    t.plates = 0;
   }
   function removeGroup(g) {
     g.people.forEach(p => scene.remove(p));
@@ -448,12 +706,36 @@ export function createRestaurant(game) {
     return true;
   }
   const actTakeOrder = g => ({ claim: g, at: standAt(g.table), dur: 0.5, ok: () => g.state === 'ready', run: () => takeOrder(g) });
-  const actServe = g => ({ at: standAt(g.table), dur: 0.35, ok: a => g.state === 'waitFood' && a.hands.some(p => p.g === g), run: a => serve(a, g) });
-  const actCollect = t => ({ claim: t, at: standAt(t), dur: 0.45, ok: () => t.dirty || t.cash > 0, run: () => collect(t) });
+  const actServe = g => ({ at: standAt(g.table), dur: 0.35, ok: a => g.state === 'waitFood' && holding(a, g) >= need(g), run: a => serve(a, g) });
+  const actCollect = t => ({ claim: t, at: standAt(t), dur: 0.45, ok: () => t.cash > 0, run: () => collect(t) });
+  const actBus = t => ({ claim: t.bus, at: standAt(t), dur: 0.5,
+    ok: a => t.dirty && !t.group && a.hands.length === 0 && rackRoom() >= t.plates,
+    run: a => {
+      const n = t.plates;
+      clearPlates(t);
+      a.dirty += n;
+      rack.incoming += n;
+      if (a.stack) a.mesh.remove(a.stack);
+      a.stack = plateStack(a.dirty);
+      a.stack.position.set(0, 1.25, 0.4);
+      a.mesh.add(a.stack);
+    } });
+  const actDrop = () => ({ at: DROP, dur: 0.3, ok: a => a.dirty > 0,
+    run: a => {
+      rack.incoming -= a.dirty; rack.count += a.dirty; a.dirty = 0;
+      if (a.stack) { a.mesh.remove(a.stack); a.stack = null; }
+      drawRack();
+    } });
+  const actWash = (per, most) => ({ claim: rack.sink, at: WASH, dur: per * Math.max(1, Math.min(most, rack.count)), ok: () => rack.count > 0,
+    run: () => {
+      const n = Math.min(most, rack.count);
+      rack.count -= n; stats.washed += n;
+      drawRack();
+    } });
   const actPickup = sl => {
     const plate = sl.plate;
-    return { claim: plate, at: V(sl.x, STAND_Z), dur: 0.25,
-      ok: a => sl.plate === plate && a.hands.length < 2,
+    return { claim: plate, at: V(sl.x, PICK_Z), dur: 0.25,
+      ok: a => sl.plate === plate && a.hands.length < 2 && a.dirty === 0,
       run: a => {
         sl.plate = null;
         plate.mesh.parent?.remove(plate.mesh);
@@ -481,11 +763,11 @@ export function createRestaurant(game) {
     }
     const target = a.cur ? a.cur.at : a.home;
     if (!target) { bob(a.mesh, false, 0); return; }
-    const arrived = step(a.mesh, target, a.speed * dt);
+    const wp = waypoint(a.mesh.position, target);
+    const arrived = step(a.mesh, wp, a.speed * dt) && wp === target;
     bob(a.mesh, !arrived, clockT);
     if (!a.cur || !arrived) return;
-    if (a.cur.claim?.table || a.cur.at.z > -4) a.mesh.rotation.y = Math.PI; // face the table
-    else a.mesh.rotation.y = Math.PI;
+    a.mesh.rotation.y = Math.PI;
     a.t += dt;
     if (a.t >= a.cur.dur) {
       if (a.cur.ok(a)) a.cur.run(a);
@@ -496,34 +778,90 @@ export function createRestaurant(game) {
   const busy = a => a.cur || a.queue.length;
 
   // ---------- staff AI ----------
-  let hostT = 0;
+  let hostT = 0, mgrSeatT = 0, mgrBuyT = 0;
+  function seatSomeone() {
+    for (const g of queue) {
+      if (g.state !== 'queue') continue;
+      const t = bestSeat(g);
+      if (t) { seatGroup(g, t); return true; }
+    }
+    return false;
+  }
+  // Pick up a full set of plates for one table (both for a 2-top, two at a time for a booth) and serve them.
+  function deliver(a) {
+    for (const g of groups) {
+      if (g.state !== 'waitFood') continue;
+      const n = need(g);
+      const avail = slots.filter(sl => sl.plate?.g === g && !sl.plate.by);
+      if (n && avail.length >= n) {
+        avail.slice(0, n).forEach(sl => enqueue(a, actPickup(sl)));
+        a.queue.push(actServe(g));
+        return true;
+      }
+    }
+    return false;
+  }
+  function finishCarrying(a) {
+    if (a.dirty) { a.queue.push(actDrop()); return true; }
+    if (!a.hands.length) return false;
+    const g = a.hands[0].g;
+    if (holding(a, g) >= need(g)) { a.queue.push(actServe(g)); return true; }
+    const sl = slots.find(sl => sl.plate?.g === g && !sl.plate.by);
+    if (sl) { enqueue(a, actPickup(sl)); return true; }
+    return true; // wait at the pass for the other plate
+  }
+  function bus(a) {
+    if (a.hands.length) return false;
+    const t = seats.find(t => t.dirty && !t.group && !t.bus.by && rackRoom() >= t.plates);
+    if (!t) return false;
+    if (t.cash && !t.by) enqueue(a, actCollect(t));
+    enqueue(a, actBus(t));
+    a.queue.push(actDrop());
+    return true;
+  }
+  function cashUp(a) {
+    const t = seats.find(t => t.cash && !t.by);
+    return t ? enqueue(a, actCollect(t)) : false;
+  }
+  function takeOrders(a) {
+    const g = groups.find(g => g.state === 'ready' && !g.by);
+    return g ? enqueue(a, actTakeOrder(g)) : false;
+  }
+  function cook(a) {
+    const s = stations.find(s => !s.ticket && !s.by && pendingFor(s));
+    return s && S.stock > 0 ? enqueue(a, actCook(s)) : false;
+  }
   function staffAI(dt) {
     if (workers.host.length) {
       hostT -= dt;
-      const t = tables.find(tableFree);
-      if (hostT <= 0 && queue[0]?.state === 'queue' && t) { seatGroup(queue[0], t); hostT = 1.2; }
+      if (hostT <= 0 && seatSomeone()) hostT = 1.2;
     }
-    for (const cook of workers.cook) {
-      if (busy(cook)) continue;
-      const s = stations.find(s => !s.ticket && !s.by && pendingFor(s));
-      if (s && S.stock > 0) enqueue(cook, actCook(s));
+    for (const c of workers.cook) if (!busy(c)) cook(c);
+    for (const sv of workers.server) {
+      if (busy(sv) || finishCarrying(sv)) continue;
+      cashUp(sv) || deliver(sv) || takeOrders(sv) || (!workers.busboy.length && !workers.manager.length && bus(sv));
     }
-    workers.server.forEach(serverAI);
+    for (const b of workers.busboy) {
+      if (busy(b) || finishCarrying(b)) continue;
+      bus(b) || cashUp(b);
+    }
+    for (const w of workers.dishwasher) if (!busy(w) && rack.count && !rack.sink.by) enqueue(w, actWash(0.45, 1));
+    for (const m of workers.manager) managerAI(m, dt);
   }
-  function serverAI(sv) {
-    if (!busy(sv)) {
-      if (sv.hands.length) {
-        const g = sv.hands[0].g;
-        if (g.state === 'waitFood') enqueue(sv, actServe(g));
-        return;
-      }
-      const t = tables.find(t => (t.cash || t.dirty) && !t.by);
-      if (t) { enqueue(sv, actCollect(t)); return; }
-      const sl = slots.find(sl => sl.plate && !sl.plate.by && sl.plate.g.state === 'waitFood');
-      if (sl) { enqueue(sv, actPickup(sl)); return; }
-      const g = groups.find(g => g.state === 'ready' && !g.by);
-      if (g) enqueue(sv, actTakeOrder(g));
+  // The manager fills in wherever the restaurant needs a hand, and keeps the pantry stocked.
+  function managerAI(m, dt) {
+    mgrBuyT -= dt;
+    if (S.autoBuy.on && mgrBuyT <= 0 && S.stock < S.autoBuy.below) {
+      mgrBuyT = 0.6;
+      if (S.cash >= buyCost()) buy(true);
     }
+    mgrSeatT -= dt;
+    if (mgrSeatT <= 0 && (!workers.host.length || queue.length > 1) && seatSomeone()) mgrSeatT = 1.5;
+    if (busy(m) || finishCarrying(m)) return;
+    const rackNearlyFull = rack.count >= rackSize() - 1;
+    if (rackNearlyFull && !rack.sink.by) { enqueue(m, actWash(0.5, 3)); return; }
+    cashUp(m) || deliver(m) || takeOrders(m) || cook(m) || bus(m)
+      || (rack.count && !workers.dishwasher.length && !rack.sink.by && enqueue(m, actWash(0.5, 3)));
   }
 
   // ---------- player input ----------
@@ -531,7 +869,7 @@ export function createRestaurant(game) {
     const act = hit?.userData.act;
     if (!act || !running) return;
     const a = player;
-    if (a.queue.length >= 5) { toast('Your to-do list is full'); return; }
+    if (a.queue.length >= 6) { toast('Your to-do list is full'); return; }
     if (act.type === 'group') {
       if (act.g.state !== 'queue' && act.g.state !== 'enter') return;
       selected = selected === act.g ? null : act.g;
@@ -539,19 +877,33 @@ export function createRestaurant(game) {
     }
     if (act.type === 'table') {
       const t = act.t;
+      if (!isOwned(t)) return;
       if (tableFree(t)) {
-        const g = selected || queue.find(q => q.state === 'queue');
-        if (g) seatGroup(g, t); else toast('No guests waiting yet');
+        const g = selected || queue.find(q => q.state === 'queue' && q.size <= t.cap);
+        if (!g) { toast(queue.length ? 'Nobody in line fits here' : 'No guests waiting yet'); return; }
+        if (g.size > t.cap) { toast(`A party of ${g.size} needs a booth`); return; }
+        seatGroup(g, t);
         return;
       }
-      if (t.cash || t.dirty) { enqueue(a, actCollect(t)); return; }
+      if (t.cash || t.dirty) {
+        if (t.cash) enqueue(a, actCollect(t));
+        if (t.dirty) {
+          const queuedFood = a.queue.some(q => q.claim && 'dish' in q.claim);
+          if (a.hands.length || queuedFood) toast('Serve the plates in your hands before clearing');
+          else if (rackRoom() < t.plates) toast('The dish rack is full: wash dishes at the sink');
+          else if (enqueue(a, actBus(t))) a.queue.push(actDrop());
+        }
+        return;
+      }
       const g = t.group;
       if (!g) return;
       if (g.state === 'ready') { enqueue(a, actTakeOrder(g)); return; }
       if (g.state === 'waitFood') {
-        const willHave = a.hands.some(p => p.g === g) || a.queue.some(q => q.claim?.g === g);
-        if (willHave) a.queue.push(actServe(g));
-        else toast(slots.some(sl => sl.plate?.g === g) ? 'Grab their plate from the pass first' : 'Their food is not ready yet');
+        const queued = a.queue.filter(q => q.claim && q.claim.g === g && 'dish' in q.claim).length + (a.cur?.claim?.g === g && 'dish' in a.cur.claim ? 1 : 0);
+        const have = holding(a, g) + queued;
+        if (have >= need(g)) a.queue.push(actServe(g));
+        else if (have) toast(need(g) === 2 ? 'Bring both plates to this table together' : 'Grab their plate from the pass first');
+        else toast(slots.some(sl => sl.plate?.g === g) ? 'Grab their plates from the pass first' : 'Their food is not ready yet');
         return;
       }
       if (g.state === 'menu') toast('They are still reading the menu');
@@ -559,6 +911,7 @@ export function createRestaurant(game) {
     }
     if (act.type === 'station') {
       const s = act.s;
+      if (!stationLive(s)) { toast(`Buy a recipe that uses the ${s.name.toLowerCase()}`); return; }
       if (s.ticket) { toast(`The ${s.name.toLowerCase()} is busy`); return; }
       if (!pendingFor(s)) { toast(`No orders waiting for the ${s.name.toLowerCase()}`); return; }
       if (S.stock <= 0) { toast('Out of ingredients: buy more in the pantry'); return; }
@@ -568,9 +921,15 @@ export function createRestaurant(game) {
     if (act.type === 'plate') {
       const sl = act.sl;
       if (!sl.plate) return;
+      if (a.dirty || a.queue.some(q => q.run && q.at === DROP)) { toast('Drop off the dirty plates first'); return; }
       const carrying = a.hands.length + a.queue.filter(q => q.claim && 'dish' in q.claim).length;
       if (carrying >= 2) { toast('Your hands are full'); return; }
       enqueue(a, actPickup(sl));
+      return;
+    }
+    if (act.type === 'sink') {
+      if (!rack.count) { toast('No dirty dishes right now'); return; }
+      enqueue(a, actWash(0.7, 4));
     }
   }
 
@@ -588,10 +947,11 @@ export function createRestaurant(game) {
     ring.visible = !!act;
     if (!act) return;
     let p, s = 1;
-    if (act.type === 'table') { p = V(act.t.x, act.t.z); s = 2.1; }
+    if (act.type === 'table') { p = V(act.t.x, act.t.z); s = act.t.kind === 'booth' ? 2.0 : 2.1; }
     if (act.type === 'station') { p = V(act.s.x, STAND_Z + 0.2); s = 1.4; }
-    if (act.type === 'plate') { p = V(act.sl.x, STAND_Z + 0.2); s = 0.6; }
-    if (act.type === 'group') { p = act.g.anchor.clone(); s = act.g.size === 2 ? 1.1 : 0.8; }
+    if (act.type === 'plate') { p = V(act.sl.x, PICK_Z - 0.4); s = 0.6; }
+    if (act.type === 'sink') { p = V(DISH_X, PICK_Z - 0.4); s = 0.9; }
+    if (act.type === 'group') { p = act.g.anchor.clone(); s = act.g.size > 1 ? 1.1 : 0.8; }
     ring.position.set(p.x, 0.03, p.z);
     ring.scale.setScalar(s);
   }
@@ -610,7 +970,7 @@ export function createRestaurant(game) {
 
   // ---------- the day ----------
   let clock = 0, open = false, running = false, spawnT = 2, clockT = 0, uiT = 0;
-  let stats;
+  let stats, lastDay = '';
 
   // How busy the town is right now: quiet morning, lunch rush, afternoon lull, dinner rush.
   const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
@@ -622,18 +982,18 @@ export function createRestaurant(game) {
     const d = demand();
     return d > 0.95 ? (clock / DAY_LEN < 0.5 ? 'Lunch rush' : 'Dinner rush') : d > 0.7 ? 'Getting busy' : 'Quiet';
   };
-  // Guests arrive about as fast as you can serve them: more tables and staff mean more guests,
+  // Guests arrive about as fast as you can serve them: more seats and staff mean more guests,
   // reputation brings more people in, and the time of day sets the demand.
   function nextArrival() {
     const st = S.staff;
-    const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep;
-    const groupsPerSec = (S.tables * speed) / 36;
+    const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.12 * st.busboy + 0.08 * st.dishwasher + 0.3 * st.manager;
+    const groupsPerSec = ((S.tables + 1.6 * S.booths) * speed) / 36;
     const repFactor = 0.55 + 0.2 * S.rep;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand());
     return THREE.MathUtils.clamp(interval, 3, 40) * (0.75 + Math.random() * 0.5);
   }
-  const resetStats = () => { stats = { meals: 0, guests: 0, revenue: 0, tips: 0, lost: 0, spent: 0, rep0: S.rep }; };
+  const resetStats = () => { stats = { meals: 0, guests: 0, revenue: 0, tips: 0, lost: 0, spent: 0, addons: 0, washed: 0, rep0: S.rep }; };
   resetStats();
   const card = document.getElementById('daycard');
   function showCard(html, btn, onGo) {
@@ -648,7 +1008,9 @@ export function createRestaurant(game) {
   }
   function endDay() {
     open = false;
-    tables.forEach(t => { if (t.cash || t.dirty) collect(t); });
+    seats.forEach(t => { if (t.cash) collect(t); if (t.dirty) clearPlates(t); }); // the night crew tidies up
+    rack.count = 0; rack.incoming = 0; drawRack();
+    for (const a of actors) { a.dirty = 0; if (a.stack) { a.mesh.remove(a.stack); a.stack = null; } }
     const wages = STAFF.reduce((a, s) => a + s.wage * S.staff[s.id], 0);
     S.cash -= wages;
     const bill = S.credit;
@@ -659,16 +1021,26 @@ export function createRestaurant(game) {
     const day = S.day;
     S.day++;
     game.save(); game.refresh();
+    lastDay = `Day ${day}: ${stats.meals} meals, profit ${money(net)}`;
+    if (managed()) {
+      // the manager closes up and opens again in the morning
+      toast(`${lastDay}. Your manager opened day ${S.day}.`);
+      game.flash?.(`Cantina · ${lastDay}`);
+      startDay();
+      return;
+    }
     showCard(`
       <div class="dck">Day ${day} is done</div>
       <h2>${stats.meals} meals served</h2>
       <div class="dcrows">
-        <div><span>Food sales</span><b>${money(stats.revenue)}</b></div>
+        <div><span>Food sales</span><b>${money(stats.revenue - stats.addons)}</b></div>
+        ${stats.addons ? `<div><span>Drinks, sides and desserts</span><b>${money(stats.addons)}</b></div>` : ''}
         <div><span>Tips</span><b>${money(stats.tips)}</b></div>
         <div><span>Ingredients bought</span><b class="neg">-${money(stats.spent)}</b></div>
         <div><span>Staff wages</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>
+        <div><span>Dishes washed</span><b>${stats.washed}</b></div>
         <div><span>Guests who left upset</span><b>${stats.lost}</b></div>
         <div><span>Reputation</span><b class="${dRep < 0 ? 'neg' : ''}">${S.rep.toFixed(2)} (${dRep >= 0 ? '+' : ''}${dRep.toFixed(2)})</b></div>
       </div>`, `Open day ${S.day}`, startDay);
@@ -676,56 +1048,120 @@ export function createRestaurant(game) {
 
   // ---------- side panel ----------
   const $ = id => document.getElementById(id);
-  $('rbuy').onclick = () => {
+  const buyCost = () => (S.staff.trucker ? 12 : 20);
+  function buy(byManager = false) {
     const cost = buyCost();
     if (S.cash >= cost) { S.cash -= cost; stats.spent += cost; }
-    else if (S.credit + cost <= CREDIT_LIMIT) { S.credit += cost; toast(`The supplier delivered on credit. You'll pay ${money(S.credit)} at the end of the day.`); }
-    else { toast('Not enough cash, and your supplier credit is used up'); return; }
+    else if (!byManager && S.credit + cost <= CREDIT_LIMIT) { S.credit += cost; toast(`The supplier delivered on credit. You'll pay ${money(S.credit)} at the end of the day.`); }
+    else { if (!byManager) toast('Not enough cash, and your supplier credit is used up'); return false; }
     S.stock += 10;
     game.refresh(); game.save(); renderPanel();
-  };
-  const buyCost = () => (S.staff.trucker ? 12 : 20);
+    return true;
+  }
+  $('rbuy').onclick = () => buy();
+  const othersHired = () => STAFF.every(s => s.id === 'manager' || S.staff[s.id] >= s.cost.length);
+  function lockReason(s) {
+    if (s.needs && !game.isUnlocked(s.needs)) return 'Needs the Farm';
+    if (s.after && !S.staff[s.after]) return 'Hire a cook first';
+    if (s.id === 'manager' && !othersHired()) return 'Hire everyone else first';
+    return '';
+  }
+  const rowBtn = (id, price, label = money(price)) => `<button class="hire" data-id="${id}" ${S.cash < price ? 'disabled' : ''}>${label}</button>`;
   function renderPanel() {
     const farm = game.isUnlocked('farm');
     $('rstaff').innerHTML = STAFF.map(s => {
-      const locked = s.needs && !game.isUnlocked(s.needs);
+      const lock = lockReason(s);
       const n = S.staff[s.id], max = s.cost.length, price = s.cost[n];
       const count = max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : '';
       const btn = n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>`
-        : locked ? '<span class="lockd">Needs the Farm</span>'
-        : `<button class="hire" data-id="${s.id}" ${S.cash < price ? 'disabled' : ''}>${n && max > 1 ? `${ORDINAL[n]} &middot; ` : ''}${money(price)}</button>`;
+        : lock ? `<span class="lockd">${lock}</span>`
+        : rowBtn(s.id, price, `${n && max > 1 ? `${ORDINAL[n]} &middot; ` : ''}${money(price)}`);
       return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${count}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ` each, up to ${max}` : ''}</div></div>${btn}</div>`;
     }).join('');
     $('rstaff').querySelectorAll('.hire').forEach(b => b.onclick = () => {
       const s = STAFF.find(x => x.id === b.dataset.id);
       const price = s.cost[S.staff[s.id]];
-      if (price == null || S.cash < price) return;
+      if (price == null || S.cash < price || lockReason(s)) return;
       S.cash -= price; S.staff[s.id]++;
       spawnStaff(s.id);
-      toast(`${s.name} hired`);
+      toast(s.id === 'manager' ? 'Manager hired: the cantina now runs while you are away' : `${s.name} hired`);
       game.refresh(); game.save(); renderPanel();
     });
-    const nextCost = TABLE_COST[S.tables];
-    $('rtables').innerHTML = S.tables >= TABLES.length
-      ? `<div class="srow"><div class="grow"><b>${S.tables} tables</b><div class="sub">The dining room is full</div></div></div>`
-      : `<div class="srow"><div class="grow"><b>${S.tables} of ${TABLES.length} tables</b><div class="sub">More tables, more guests at once</div></div><button class="hire" id="raddt" ${S.cash < nextCost ? 'disabled' : ''}>Add &middot; ${money(nextCost)}</button></div>`;
-    const add = $('raddt');
-    if (add) add.onclick = () => {
-      if (S.cash < nextCost) return;
-      S.cash -= nextCost;
-      const t = tables[S.tables];
-      S.tables++;
-      t.owned = true;
-      buildTable(t);
-      toast('New table added');
+
+    // dining room
+    const rows = [];
+    const tCost = TABLE_COST[S.tables], bCost = BOOTH_COST[S.booths];
+    rows.push(S.tables >= TABLES.length
+      ? `<div class="srow"><div class="grow"><b>${S.tables} tables</b><div class="sub">Every 2-seat table is in</div></div></div>`
+      : `<div class="srow"><div class="grow"><b>${S.tables} of ${TABLES.length} tables</b><div class="sub">2 seats each</div></div>${rowBtn('table', tCost, `Add &middot; ${money(tCost)}`)}</div>`);
+    rows.push(S.booths >= BOOTHS.length
+      ? `<div class="srow"><div class="grow"><b>${S.booths} booths</b><div class="sub">Every booth is in</div></div></div>`
+      : `<div class="srow"><div class="grow"><b>${S.booths} of ${BOOTHS.length} booths</b><div class="sub">Seat up to 4: brings in families. Plates go out two at a time.</div></div>${rowBtn('booth', bCost, `Add &middot; ${money(bCost)}`)}</div>`);
+    $('rtables').innerHTML = rows.join('');
+    $('rtables').querySelectorAll('.hire').forEach(b => b.onclick = () => {
+      const isBooth = b.dataset.id === 'booth';
+      const price = isBooth ? BOOTH_COST[S.booths] : TABLE_COST[S.tables];
+      if (price == null || S.cash < price) return;
+      S.cash -= price;
+      const t = isBooth ? booths[S.booths] : tables[S.tables];
+      if (isBooth) S.booths++; else S.tables++;
+      buildSeat(t);
+      toast(isBooth ? 'New booth added: parties of 3 and 4 can come now' : 'New table added');
       game.refresh(); game.save(); renderPanel();
-    };
+    });
+
+    // upgrades
+    $('rups').innerHTML = UPGRADES.map(u => {
+      const n = S.up[u.id], price = u.cost[n];
+      const btn = price == null ? '<span class="hired">Done</span>' : rowBtn(u.id, price, money(price));
+      return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub(n)}${price != null ? ` &middot; next: ${u.next(n)}` : ''}</div></div>${btn}</div>`;
+    }).join('');
+    $('rups').querySelectorAll('.hire').forEach(b => b.onclick = () => {
+      const u = UPGRADES.find(x => x.id === b.dataset.id);
+      const price = u.cost[S.up[u.id]];
+      if (price == null || S.cash < price) return;
+      S.cash -= price; S.up[u.id]++;
+      if (u.id === 'pass') buildPassDecor();
+      if (u.id === 'wait') buildWaitDecor();
+      toast(`${u.name} upgraded`);
+      game.refresh(); game.save(); renderPanel();
+    });
+
+    // menu and recipes
+    $('rmenu').innerHTML = RECIPE_ORDER.map(id => {
+      const r = DISHES[id] || ADDONS[id];
+      const has = owns(id);
+      const btn = has ? '<span class="hired">On the menu</span>' : rowBtn(id, r.cost, money(r.cost));
+      const where = DISHES[id] ? ` &middot; ${STATIONS.find(s => s.id === DISHES[id].station).name}` : '';
+      return `<div class="srow"><div class="grow"><b>${r.name}</b> <span class="cnt">$${r.price}</span><div class="sub">${r.blurb}${where}</div></div>${btn}</div>`;
+    }).join('');
+    $('rmenu').querySelectorAll('.hire').forEach(b => b.onclick = () => {
+      const id = b.dataset.id, r = DISHES[id] || ADDONS[id];
+      if (owns(id) || S.cash < r.cost) return;
+      S.cash -= r.cost; S.recipes.push(id);
+      paintMenu();
+      toast(`${r.name} added to the menu`);
+      game.refresh(); game.save(); renderPanel();
+    });
+
+    // pantry
     const cost = buyCost();
     const onCredit = S.cash < cost;
     $('rbuy').textContent = onCredit ? '+10 on credit' : `+10 for ${money(cost)}`;
     $('rbuy').disabled = onCredit && S.credit + cost > CREDIT_LIMIT;
     $('rtruck').textContent = S.credit ? `Owed to supplier: ${money(S.credit)} (paid at closing)`
       : S.staff.trucker ? 'Trucker delivers from the Farm' : farm ? 'Hire the Trucker for cheaper farm produce' : 'Short on cash? The supplier gives credit.';
+    $('rauto').innerHTML = managed()
+      ? `<label class="auto"><input type="checkbox" id="rautoon" ${S.autoBuy.on ? 'checked' : ''}> Manager reorders when below</label>
+         <span class="step"><button data-d="-5" aria-label="Lower">&minus;</button><b>${S.autoBuy.below}</b><button data-d="5" aria-label="Raise">+</button></span>`
+      : '';
+    if (managed()) {
+      $('rautoon').onchange = e => { S.autoBuy.on = e.target.checked; game.save(); };
+      $('rauto').querySelectorAll('button').forEach(b => b.onclick = () => {
+        S.autoBuy.below = THREE.MathUtils.clamp(S.autoBuy.below + +b.dataset.d, 5, 60);
+        game.save(); renderPanel();
+      });
+    }
     lastCash = S.cash;
   }
   let lastCash = -1;
@@ -735,7 +1171,8 @@ export function createRestaurant(game) {
     $('rday').textContent = `Day ${S.day}`;
     $('rclock').textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
     $('rdaybar').style.width = `${Math.min(100, (clock / DAY_LEN) * 100)}%`;
-    $('rdoors').textContent = open ? `${demandName()} · ${queue.length} waiting` : groups.length ? 'Closing: finish serving' : 'Closed';
+    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : 'Closed')
+      + (lastDay && managed() ? ` · ${lastDay}` : '');
     const goal = Math.min(S.meals, 100);
     $('rgoal').textContent = `${goal} / 100`;
     $('rgoalbar').style.width = `${goal}%`;
@@ -751,7 +1188,7 @@ export function createRestaurant(game) {
     const pct = Math.max(0, g.patience) * 100;
     const col = g.patience > 0.6 ? '#22c55e' : g.patience > 0.3 ? '#f59e0b' : '#f43f5e';
     let body = '', cls = 'gb';
-    if (g.state === 'queue' || g.state === 'enter') body = `<span class="pp">${'<i></i>'.repeat(g.size)}</span>${queue[0] === g ? 'Table?' : ''}`;
+    if (g.state === 'queue' || g.state === 'enter') body = `<span class="pp">${'<i></i>'.repeat(g.size)}</span>${queue[0] === g ? 'Table?' : g.size > 2 ? 'Booth?' : ''}`;
     else if (g.state === 'toTable') body = '';
     else if (g.state === 'menu') body = '<span class="dots"><i></i><i></i><i></i></span>';
     else if (g.state === 'ready') { body = 'Order!'; cls += ' ready'; }
@@ -763,6 +1200,10 @@ export function createRestaurant(game) {
     if (el.innerHTML !== html) el.innerHTML = html;
   }
   function stationTag(s) {
+    const el = s.tag.element;
+    const live = stationLive(s);
+    s.tag.visible = live;
+    if (!live) return;
     const pend = tickets.filter(tk => DISHES[tk.dish].station === s.id).length;
     let html = `<div class="sn">${s.name}${pend ? `<span class="q">${pend}</span>` : ''}</div>`;
     if (s.ticket) {
@@ -770,8 +1211,15 @@ export function createRestaurant(game) {
       html += `<div class="sc">${ICON[s.ticket.dish]}<div class="bar"><i style="width:${pct}%"></i></div></div>`;
       if (s.done) html = `<div class="sn">${s.name}</div><div class="sc full">Pass is full</div>`;
     }
-    const el = s.tag.element;
     el.classList.toggle('want', !s.ticket && pend > 0);
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+  function rackTag() {
+    const el = rack.tag.element;
+    const full = rack.count + rack.incoming >= rackSize();
+    rack.tag.visible = rack.count > 0 || full;
+    const html = `<div class="sn">Dishes ${rack.count} / ${rackSize()}</div>${full ? '<div class="sc full">Rack is full</div>' : ''}`;
+    el.classList.toggle('want', full);
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
 
@@ -779,8 +1227,9 @@ export function createRestaurant(game) {
   function update(dt) {
     clockT += dt;
     for (const f of flags) f.rotation.x = Math.sin(clockT * 3 + f.userData.phase) * 0.3;
-    if (decor.mariachi) decor.mariachi.children.forEach((m, i) => { m.userData.body.position.y = Math.abs(Math.sin(clockT * 6 + i)) * 0.08; });
+    if (decor.mariachi) decor.mariachi.children.forEach((m, i) => { if (m.userData.body) m.userData.body.position.y = Math.abs(Math.sin(clockT * 6 + i)) * 0.08; });
     if (decor.prep) decor.prep.userData.body.rotation.x = Math.sin(clockT * 12) * 0.06;
+    if (decor.salsa) decor.salsa.userData.body.rotation.z = Math.sin(clockT * 2) * 0.05;
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];
       p.t -= dt;
@@ -800,11 +1249,16 @@ export function createRestaurant(game) {
       if (clock >= DAY_LEN) { open = false; toast('Closing time: finish serving your guests'); }
     }
     const pm = S.staff.mariachi ? 0.7 : 1;
+    const lineDrain = 0.016 * pm * (S.up.wait ? 0.75 : 1);
     for (const g of [...groups]) {
       const qi = queue.indexOf(g);
       switch (g.state) {
         case 'enter': if (moveGroup(g, queueSpot(qi), dt)) g.state = 'queue'; break;
-        case 'queue': moveGroup(g, queueSpot(qi), dt); drain(g, 0.016 * pm * dt); break;
+        case 'queue':
+          moveGroup(g, queueSpot(qi), dt);
+          if (S.staff.salsa) g.patience = Math.min(1, g.patience + 0.004 * dt); // chips and salsa while they wait
+          else drain(g, lineDrain * dt);
+          break;
         case 'toTable':
           if (moveGroup(g, standAt(g.table), dt)) {
             sitDown(g); g.state = 'menu'; g.timer = 2.5 + Math.random() * 2;
@@ -813,7 +1267,12 @@ export function createRestaurant(game) {
           break;
         case 'menu':
           g.timer -= dt;
-          if (g.timer <= 0) { g.state = 'ready'; g.orders = Array.from({ length: g.size }, pickWeighted); }
+          if (g.timer <= 0) {
+            g.state = 'ready';
+            g.orders = Array.from({ length: g.size }, pickDish);
+            g.extras = [];
+            for (let j = 0; j < g.size; j++) for (const [id, a] of Object.entries(ADDONS)) if (owns(id) && Math.random() < a.chance) g.extras.push(id);
+          }
           break;
         case 'ready': drain(g, 0.026 * pm * dt); break;
         case 'waitFood': drain(g, 0.012 * pm * dt); break;
@@ -831,10 +1290,10 @@ export function createRestaurant(game) {
       if (s.ticket && s.done) {
         if (s.ticket.dead) { s.ticket = null; }
         else {
-          const sl = slots.find(x => !x.plate);
+          const sl = slots.find(x => slotOn(x) && !x.plate);
           if (sl) {
             const mesh = dishMesh(s.ticket.dish);
-            mesh.position.set(sl.x, 1.42, COUNTER_Z + 0.2);
+            mesh.position.set(sl.x, 1.42, PASS_Z);
             room.add(mesh);
             sl.plate = { dish: s.ticket.dish, g: s.ticket.g, mesh, by: null };
             s.ticket = null;
@@ -843,11 +1302,12 @@ export function createRestaurant(game) {
       }
       stationTag(s);
     }
+    rackTag();
     staffAI(dt);
     for (const a of actors) updActor(a, dt);
-    if (selected) { selRing.visible = true; selRing.position.set(selected.anchor.x, 0.025, selected.anchor.z); selRing.scale.setScalar(selected.size === 2 ? 1.1 : 0.8); }
+    if (selected) { selRing.visible = true; selRing.position.set(selected.anchor.x, 0.025, selected.anchor.z); selRing.scale.setScalar(selected.size > 1 ? 1.1 : 0.8); }
     else selRing.visible = false;
-    for (const t of tables) {
+    for (const t of seats) {
       const show = t.cash > 0;
       t.cashTag.visible = show;
       if (show) {
@@ -869,18 +1329,20 @@ export function createRestaurant(game) {
           <div class="dck">Day ${S.day}</div>
           <h2>Open the Cantina</h2>
           <ol class="how">
-            <li>Click a waiting guest, then a free table. Or just click a table.</li>
+            <li>Click a waiting party, then a free table. Parties of 3 or 4 need a booth.</li>
             <li>Click a table that says <b>Order!</b> to take the order.</li>
-            <li>Click the <b>comal</b>, <b>burrito bar</b> or <b>fryer</b> to cook what's waiting.</li>
-            <li>Click a finished plate on the pass, then click its table.</li>
-            <li>Click the cash on the table when they leave.</li>
+            <li>Click a station in the kitchen to cook what's waiting.</li>
+            <li>Pick up plates from the pass. A table's plates go out together: both for a 2-seat table, two at a time for a booth.</li>
+            <li>Click the cash, then clear the dirty plates to the dish window. Wash them at the sink before the rack fills up.</li>
           </ol>
-          <p class="note">Hire staff to take jobs off your hands. Support staff like the mariachi band make everything run better.</p>`,
+          <p class="note">Hire staff to take jobs off your hands. Once everyone else is on the team, a manager can run the cantina for you.</p>`,
           'Open the doors', startDay);
       } else running = true;
     }
   }
-  function leave() { if (card.hidden) running = false; else running = false; ring.visible = false; }
+  function leave() { if (!managed()) running = false; ring.visible = false; }
+  // With a manager the restaurant keeps going while you are elsewhere in the city.
+  function autostart() { if (managed() && !running) { if (clock === 0 && !open) startDay(); else running = true; } }
 
-  return { scene, hits: () => hits, update, click, hover, enter, leave, zoom: 2.4 };
+  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, autostart, zoom: 2.0 };
 }

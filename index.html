@@ -161,6 +161,13 @@
   .tcash { pointer-events: none; }
   .tcash span { display: block; background: var(--marigold); color: #fff; font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 999px; box-shadow: 0 4px 10px rgba(15,23,42,.2); animation: nudge 1s ease-in-out infinite; }
   .srow .cnt { font-size: 12px; font-weight: 600; color: var(--jade-dark); }
+  .srow.boss b::after { content: 'Boss'; margin-left: 6px; font-size: 10px; font-weight: 600; color: #fff; background: #1e3a5f; padding: 1px 6px; border-radius: 999px; vertical-align: 2px; }
+  #rauto:not(:empty) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(31,41,55,.07); font-size: 13px; }
+  #rauto .auto { display: flex; align-items: center; gap: 6px; }
+  #rauto .step { display: flex; align-items: center; gap: 6px; }
+  #rauto .step button { width: 24px; height: 24px; border-radius: 50%; background: var(--jade-soft); color: var(--jade-dark); font-weight: 700; }
+  #rauto .step b { min-width: 20px; text-align: center; }
+  .ytag.mgr { background: #1e3a5f; }
   .ytag { pointer-events: none; font-size: 11px; font-weight: 700; color: #fff; background: var(--coral); padding: 1px 7px; border-radius: 999px; }
   .pop { pointer-events: none; font-weight: 700; font-size: 17px; white-space: nowrap; text-shadow: 0 2px 0 #fff, 0 0 6px #fff; }
   .pop.good { color: var(--jade-dark); } .pop.bad { color: var(--coral); font-size: 14px; }
@@ -270,9 +277,12 @@
       <h4>Pantry</h4>
       <div class="rrow"><span class="grow">Ingredients <b id="rstock">30</b><div class="rsub" style="margin:0">1 per dish</div></span><button id="rbuy">+10 for $20</button></div>
       <div class="rsub" id="rtruck">Unlock the Farm for cheaper produce</div>
+      <div id="rauto"></div>
     </section>
     <section class="rcard frost"><h4>Staff</h4><div id="rstaff"></div></section>
     <section class="rcard frost"><h4>Dining room</h4><div id="rtables"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="rups"></div></section>
+    <section class="rcard frost"><h4>Menu</h4><div id="rmenu"></div></section>
   </aside>
   <div id="rtoast" class="toast" hidden></div>
   <div id="daycard" hidden></div>

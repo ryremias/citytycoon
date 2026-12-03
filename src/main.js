@@ -19,7 +19,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -702,7 +702,7 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+const game = { state, save, refresh: refreshHUD, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 async function enterVenue(v) {
   state.busy = true;
@@ -722,7 +722,7 @@ async function enterVenue(v) {
     activeGame = restaurant;
     activeScene = restaurant.scene;
     const side = innerWidth > 720 ? 318 : 0;
-    zoom = Math.min(restaurant.zoom, ((innerWidth - side - 20) * VIEW) / (28 * innerHeight), ((innerHeight - 90) * VIEW) / (22 * innerHeight));
+    zoom = Math.min(restaurant.zoom, ((innerWidth - side - 20) * VIEW) / (33 * innerHeight), ((innerHeight - 90) * VIEW) / (27 * innerHeight));
     if (side) {
       const shift = side / 2 * (VIEW / innerHeight) / zoom;
       target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(shift);
@@ -843,6 +843,9 @@ function animate() {
     if (s.spin) s.spin.rotation.y += dt * 0.8;
   }
 
+  // a managed restaurant keeps running while you are somewhere else
+  if (restaurant && activeGame !== restaurant && restaurant.managed()) restaurant.update(sdt);
+
   controls.update();
   renderer.render(activeScene, camera);
   if (state.mode === 'city') labelRenderer.render(city, camera);
@@ -861,6 +864,7 @@ function animate() {
   buildHouses();
   buildCountryside();
   buildCars();
+  if (state.staff?.manager) { restaurant = createRestaurant(game); restaurant.autostart(); }
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

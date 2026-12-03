@@ -1,0 +1,101 @@
+// Map layout uses (u, v) screen-aligned coordinates:
+//   u = left/right on screen, v = up/down on screen (negative v = toward the sea).
+// pad = footprint [width, depth] in the venue's own frame; rot = turn in degrees.
+// rot 45 = front faces down the screen (+v), 225 = up (-v), 135 = right (+u), 315 = left (-u).
+// Sizes follow real-world proportions: a gift shop is tiny, an airport is huge.
+
+export const VENUES = [
+  { id: 'cityhall', name: 'City Hall', level: null, at: [0, 0], pad: [12, 11], rot: 45, unlocked: true, icon: 'hall',
+    adds: 'Buy permits, hire from the job board, and track city reputation.',
+    connects: 'Every venue.' },
+  { id: 'restaurant', name: 'Cantina', level: 1, at: [26, -9], pad: [12, 12], rot: 45, unlocked: true, icon: 'store',
+    adds: 'Your Mexican restaurant. Seat guests, cook tacos and chimichangas, and grow it into a town favorite.',
+    connects: 'Supplies food to most venues. Gets fresh produce from the Farm.' },
+
+  { id: 'farm', name: 'Farm', level: 2, at: [-95, 16], pad: [30, 24], rot: 225, color: '#7aae58',
+    adds: 'Grow corn, beans, tomatoes, avocados and peppers. Cheaper, fresher ingredients.',
+    req: { money: 1500, rep: 2, goal: 'Serve 100 meals at the Cantina', meals: 100 },
+    connects: 'The Trucker hauls produce to the Cantina.' },
+  { id: 'hotel', name: 'Hotel', level: 3, at: [24, 9], pad: [11, 11], rot: 225, color: '#2f80ed',
+    adds: 'Check in guests, clean rooms and run room service. Opens together with the Bus Station.',
+    req: { money: 5000, rep: 3, goal: 'Serve 500 meals and hire a manager' },
+    connects: 'Out-of-town visitors arrive by bus and stay here. Guests eat at the Cantina.' },
+  { id: 'busstation', name: 'Bus Station', level: 3, at: [41, 9], pad: [14, 11], rot: 225, color: '#0ea5a4',
+    adds: 'Intercity buses bring visitors from out of town. Sell tickets and keep the buses on schedule.',
+    req: { money: 5000, rep: 3, goal: 'Opens with the Hotel' },
+    connects: 'Brings out-of-town visitors to the Hotel and every open venue.' },
+  { id: 'parking', name: 'Parking Garage', level: 4, at: [43, -9], pad: [12, 11], rot: 45, color: '#64748b',
+    adds: 'More cars can arrive, so more customers reach every venue.',
+    req: { money: 8000, rep: 3, goal: 'Keep 10 hotel guests happy at once' },
+    connects: 'Raises the customer cap at every venue.' },
+  { id: 'aquarium', name: 'Aquarium', level: 5, at: [-22, -52], pad: [17, 14], rot: 45, color: '#0ea5e9',
+    adds: 'Feed fish, clean tanks, sell tickets and run feeding shows.',
+    req: { money: 15000, rep: 3, goal: 'Earn $2,000 at the Hotel in one day' },
+    connects: 'Hotel packages. Cafe supplied by the Cantina.' },
+  { id: 'giftshop', name: 'Gift Shop', level: 6, at: [-24, -8], pad: [9, 8], rot: 45, color: '#ec4899',
+    adds: 'Stock shelves and ring up souvenirs.',
+    req: { money: 20000, rep: 3.5, goal: 'Sell 300 aquarium tickets' },
+    connects: 'Extra income at each attraction it is placed in.' },
+  { id: 'luxury', name: 'Luxury Restaurant', level: 7, at: [-24, 9], pad: [11, 11], rot: 225, color: '#9b51e0',
+    adds: 'Premium dining for VIP guests, with skilled chefs and top farm produce.',
+    req: { money: 35000, rep: 3.5, goal: 'Serve 2,000 meals at the Cantina' },
+    connects: 'VIP hotel guests. Needs top-quality Farm produce.' },
+  { id: 'warehouse', name: 'Food Warehouse', level: 8, at: [-62, -12], pad: [16, 12], rot: 45, color: '#d97706',
+    adds: 'Store farm produce and ship it to every food venue.',
+    req: { money: 50000, rep: 3.5, goal: 'Run the Farm with a manager' },
+    connects: 'Truckers deliver from here to every food venue.' },
+  { id: 'stadium', name: 'Stadium', level: 9, at: [32, 52], pad: [30, 24], rot: 225, color: '#f97316',
+    adds: 'Book events, sell tickets, run concessions. Game days flood the city.',
+    req: { money: 80000, rep: 4, goal: 'Host 50 VIP guests at the Luxury Restaurant' },
+    connects: 'Concessions supplied by the Cantina. Fans fill the Hotel.' },
+  { id: 'tram', name: 'Tram Line', level: 10, at: [-38, 10], pad: [13, 11], rot: 225, color: '#16a34a',
+    adds: 'Build tram stops and routes to move customers between venues.',
+    req: { money: 100000, rep: 4, goal: 'Sell out one stadium game' },
+    connects: 'Faster travel between every venue. Links to the Bus Station.' },
+  { id: 'zoo', name: 'Zoo', level: 11, at: [-50, 52], pad: [28, 24], rot: 225, color: '#65a30d',
+    adds: 'Feed animals, clean habitats, give tours and open new habitats.',
+    req: { money: 150000, rep: 4, goal: 'Move 1,000 riders on the tram' },
+    connects: 'Shares a vet with the Aquarium. The Farm grows animal feed.' },
+  { id: 'mall', name: 'Shopping Mall', level: 12, at: [-22, 24], pad: [22, 16], rot: 45, color: '#eab308',
+    adds: 'Rent stores to tenants, run the food court and hold holiday sales.',
+    req: { money: 250000, rep: 4, goal: 'Open 4 zoo habitats' },
+    connects: 'Draws shoppers citywide. Food court supplied by the Warehouse.' },
+  { id: 'airport', name: 'Airport', level: 13, at: [100, -1], pad: [72, 26], rot: 45, color: '#334155',
+    adds: 'Check in passengers, load baggage and run the gates.',
+    req: { money: 400000, rep: 4.5, goal: 'Rent out every mall store' },
+    connects: 'Tourists spread to every venue. Hotel shuttle.' },
+  { id: 'themepark', name: 'Theme Park', level: 14, at: [17, 88], pad: [32, 26], rot: 315, color: '#e11d48',
+    adds: 'Build rides, keep them running and manage the lines.',
+    req: { money: 600000, rep: 4.5, goal: 'Land 100 flights' },
+    connects: 'Families from the Hotel and the Airport.' },
+  { id: 'cruise', name: 'Cruise Port', level: 15, at: [26, -54], pad: [34, 12], rot: 45, color: '#7c3aed',
+    adds: 'Board passengers and stock the ships. Huge waves of tourists.',
+    req: { money: 1000000, rep: 5, goal: 'Have the Hotel, Airport and Aquarium managed' },
+    connects: 'Needs the Hotel, Airport and Aquarium. Stocked from the Warehouse.' },
+];
+
+// Streets: straight runs with rounded corners (r = corner radius), meeting at real intersections.
+export const ROADS = [
+  { name: 'square', pts: [[-14, -12], [14, -12], [14, 12], [-14, 12]], closed: true, w: 4, r: 5 },
+  { name: 'main_w', pts: [[-14, 0], [-175, 0]], w: 4.4 },
+  { name: 'main_e', pts: [[14, 0], [60, 0]], w: 4.4 },
+  { name: 'north', pts: [[0, -12], [0, -42]], w: 4 },
+  { name: 'south', pts: [[0, 12], [0, 135]], w: 4 },
+  { name: 'market', pts: [[-46, -24], [60, -24]], w: 3.6 },
+  { name: 'loop', pts: [[-46, 0], [-46, -42], [60, -42], [60, 36], [-90, 36], [-175, 46]], w: 4.4, r: 9 },
+  { name: 'airport', pts: [[60, 20], [175, 20]], w: 4.4 },
+];
+
+// Coastline: the sea is above this line (smaller v). Flat where the harbor quay sits.
+export function coastV(u) {
+  const wavy = -64 + 5 * Math.sin(u / 23) + 2.5 * Math.sin(u / 9.7);
+  const flat = -60;
+  const w = harborWeight(u);
+  return wavy * (1 - w) + flat * w;
+}
+
+// 1 along the harbor quay (no beach there), 0 elsewhere.
+export function harborWeight(u) {
+  const s = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return s(-2, 8, u) * (1 - s(44, 54, u));
+}

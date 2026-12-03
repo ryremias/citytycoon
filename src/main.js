@@ -1,0 +1,867 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { C, makeKit, rng, roundedRectShape } from './kit.js';
+import { VENUES, ROADS, coastV, harborWeight } from './venues.js';
+import { BUILDERS, buildHouse } from './buildings.js';
+import { INTERIORS } from './interiors.js';
+import { createRestaurant } from './restaurant.js';
+import { chooseSlot } from './home.js';
+import { saveSlot, flush } from './saves.js';
+
+// ---------- coordinates ----------
+// The map is laid out in (u, v): u runs left/right on screen, v runs up/down (sea at the top).
+const R2 = Math.SQRT1_2;
+const W = (u, v, y = 0) => new THREE.Vector3((u + v) * R2, y, (v - u) * R2);
+const UV = (x, z) => [(x - z) * R2, (x + z) * R2];
+const DEG = Math.PI / 180;
+
+// ---------- state and saving ----------
+const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
+  speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit'];
+// The home page picks one of three save slots before the city is built.
+const { slot, data: loaded } = await chooseSlot();
+if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
+function save() {
+  saveSlot(slot, Object.fromEntries(SAVED.filter(key => state[key] !== undefined).map(key => [key, state[key]])));
+}
+for (const id of state.unlocked) { const v = VENUES.find(x => x.id === id); if (v) v.unlocked = true; }
+addEventListener('pagehide', save);
+if (!loaded) save();
+
+const BOUNDS = { u: [-120, 145], v: [-82, 112] };
+
+// ---------- renderer, camera, controls ----------
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+labelRenderer.domElement.className = 'labels';
+app.appendChild(labelRenderer.domElement);
+const gameLabels = new CSS2DRenderer();
+gameLabels.setSize(innerWidth, innerHeight);
+gameLabels.domElement.className = 'labels';
+gameLabels.domElement.style.display = 'none';
+app.appendChild(gameLabels.domElement);
+
+const VIEW = 64;
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1200);
+const camOffset = new THREE.Vector3(1, 0.82, 1).normalize().multiplyScalar(300);
+camera.position.copy(camOffset);
+camera.zoom = 0.8;
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableRotate = false;
+controls.screenSpacePanning = false;
+controls.enableDamping = true;
+controls.dampingFactor = 0.12;
+controls.zoomToCursor = true;
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+const CITY_LIMITS = { minZoom: 0.3, maxZoom: 4 };
+const VENUE_LIMITS = { minZoom: 1.1, maxZoom: 6 };
+let limits = CITY_LIMITS;
+const applyLimits = () => { controls.minZoom = limits.minZoom; controls.maxZoom = limits.maxZoom; };
+applyLimits();
+
+function clampTarget() {
+  const off = camera.position.clone().sub(controls.target);
+  if (state.mode === 'city') {
+    let [u, v] = UV(controls.target.x, controls.target.z);
+    u = THREE.MathUtils.clamp(u, BOUNDS.u[0], BOUNDS.u[1]);
+    v = THREE.MathUtils.clamp(v, BOUNDS.v[0], BOUNDS.v[1]);
+    controls.target.copy(W(u, v));
+  } else {
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -10, 10);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, -10, 10);
+  }
+  controls.target.y = 0;
+  camera.position.copy(controls.target).add(off);
+}
+controls.addEventListener('change', clampTarget);
+
+function resize() {
+  const a = innerWidth / innerHeight;
+  camera.left = (-VIEW * a) / 2; camera.right = (VIEW * a) / 2;
+  camera.top = VIEW / 2; camera.bottom = -VIEW / 2;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight);
+  gameLabels.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- city scene ----------
+const city = new THREE.Scene();
+city.background = new THREE.Color(C.sky);
+city.add(new THREE.HemisphereLight(0xffffff, 0x9cc77a, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 260 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.05;
+city.add(sun, sun.target);
+const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
+
+let activeScene = city;
+let activeGame = null;
+let restaurant = null;
+let pickables = [];
+const venueGroups = new Map();
+const animated = { flags: [], boats: [] };
+
+// ---------- land and sea ----------
+function landShape(offset) {
+  const s = new THREE.Shape();
+  const far = 420;
+  const pts = [];
+  for (let u = -far; u <= far; u += 2) pts.push(W(u, coastV(u) + offset * (1 - harborWeight(u))));
+  pts.push(W(far, far), W(-far, far));
+  pts.forEach((p, i) => (i ? s.lineTo(p.x, -p.z) : s.moveTo(p.x, -p.z)));
+  return s;
+}
+
+function buildTerrain() {
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: C.water }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -1.2;
+  water.receiveShadow = true;
+  city.add(water);
+  const shallow = new THREE.ExtrudeGeometry(landShape(-9), { depth: 0.1, bevelEnabled: false });
+  shallow.rotateX(-Math.PI / 2);
+  const sh = new THREE.Mesh(shallow, new THREE.MeshLambertMaterial({ color: 0xa9e2f2 }));
+  sh.position.y = -1.15;
+  city.add(sh);
+  const slab = (offset, top, color) => {
+    const geo = new THREE.ExtrudeGeometry(landShape(offset), { depth: 4, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+    m.position.y = top - 4;
+    m.receiveShadow = true;
+    city.add(m);
+  };
+  slab(-5, -0.35, C.sand);
+  slab(0, 0, C.grass);
+  const pts = [];
+  for (let u = -420; u <= 420; u += 3) pts.push(W(u, coastV(u), 0.01));
+  city.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C.ink })));
+}
+
+// ---------- streets ----------
+const roadSamples = [];
+let roadCurves = [];
+
+// Straight runs joined by rounded corners, like real streets.
+function streetPath(pts, r = 0, closed = false) {
+  const P = pts.map(p => W(p[0], p[1]));
+  const n = P.length;
+  const path = new THREE.CurvePath();
+  const corner = i => {
+    const prev = P[(i - 1 + n) % n], cur = P[i], next = P[(i + 1) % n];
+    const d1 = prev.clone().sub(cur), d2 = next.clone().sub(cur);
+    const rr = Math.min(r, d1.length() / 2, d2.length() / 2);
+    return [cur.clone().add(d1.normalize().multiplyScalar(rr)), cur, cur.clone().add(d2.normalize().multiplyScalar(rr))];
+  };
+  if (closed) {
+    const cs = P.map((_, i) => corner(i));
+    for (let i = 0; i < n; i++) {
+      path.add(new THREE.QuadraticBezierCurve3(...cs[i]));
+      path.add(new THREE.LineCurve3(cs[i][2], cs[(i + 1) % n][0]));
+    }
+  } else {
+    let start = P[0];
+    for (let i = 1; i < n - 1; i++) {
+      const [a, c, b] = corner(i);
+      path.add(new THREE.LineCurve3(start, a));
+      path.add(new THREE.QuadraticBezierCurve3(a, c, b));
+      start = b;
+    }
+    path.add(new THREE.LineCurve3(start, P[n - 1]));
+  }
+  return path;
+}
+
+function ribbon(curve, w, closed) {
+  const n = Math.max(2, Math.ceil(curve.getLength() / 0.8));
+  const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) {
+    const t = closed ? (i % n) / n : i / n;
+    const p = curve.getPointAt(t), tan = curve.getTangentAt(t);
+    const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(w / 2);
+    pos.push(p.x + side.x, 0, p.z + side.z, p.x - side.x, 0, p.z - side.z);
+    if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const asphalt = new THREE.MeshLambertMaterial({ color: C.slate });
+const curbMat = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
+const discGeo = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
+
+function addRoad(curve, w, closed) {
+  const curb = new THREE.Mesh(ribbon(curve, w + 1.4, closed), curbMat);
+  curb.position.y = 0.03; curb.receiveShadow = true;
+  const road = new THREE.Mesh(ribbon(curve, w, closed), asphalt);
+  road.position.y = 0.06; road.receiveShadow = true;
+  city.add(curb, road);
+}
+
+function buildRoads() {
+  roadCurves = ROADS.map(r => {
+    const curve = streetPath(r.pts, r.r || 0, !!r.closed);
+    addRoad(curve, r.w, r.closed);
+    const len = curve.getLength();
+    for (let d = 0; d <= len; d += 1.2) roadSamples.push({ p: curve.getPointAt(Math.min(1, d / len)), w: r.w, road: r.name });
+    return { ...r, curve, len };
+  });
+  // intersections: a clean asphalt patch with crosswalk stripes on each approach
+  const found = [];
+  const byRoad = name => roadSamples.filter(s => s.road === name);
+  for (const a of roadCurves) {
+    const pts = [];
+    for (let d = 0; d <= a.len; d += 0.6) pts.push(a.curve.getPointAt(Math.min(1, d / a.len)));
+    for (const b of roadCurves) {
+      if (a === b) continue;
+      const bs = byRoad(b.name);
+      for (const p of pts) {
+        if (found.some(f => f.p.distanceToSquared(p) < 49)) continue;
+        if (bs.some(s => s.p.distanceToSquared(p) < 0.8)) found.push({ p, w: Math.max(a.w, b.w) });
+      }
+    }
+  }
+  const stripes = [];
+  for (const f of found) {
+    const patch = new THREE.Mesh(discGeo, asphalt);
+    patch.scale.setScalar(f.w / 2 + 0.6);
+    patch.position.set(f.p.x, 0.065, f.p.z);
+    city.add(patch);
+    for (const r of roadCurves) {
+      for (let d = 0; d <= r.len; d += 0.5) {
+        const t = Math.min(1, d / r.len);
+        const p = r.curve.getPointAt(t);
+        const dist = p.distanceTo(f.p);
+        if (Math.abs(dist - (f.w / 2 + 2.4)) > 0.25) continue;
+        const tan = r.curve.getTangentAt(t);
+        if (Math.abs(tan.dot(p.clone().sub(f.p).normalize())) < 0.8) continue;
+        if (stripes.some(s => (s[0] - p.x) ** 2 + (s[1] - p.z) ** 2 < 4)) continue;
+        stripes.push([p.x, p.z, -Math.atan2(tan.z, tan.x), r.w]);
+      }
+    }
+  }
+  const zebra = [];
+  for (const [x, z, rot, w] of stripes) {
+    for (let q = -w / 2 + 0.5; q <= w / 2 - 0.4; q += 0.7) zebra.push([x - Math.sin(rot) * q, z - Math.cos(rot) * q, rot]);
+  }
+  const o = new THREE.Object3D();
+  const zm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.02, 0.36), new THREE.MeshBasicMaterial({ color: 0xfffbea }), Math.max(1, zebra.length));
+  zm.count = zebra.length;
+  zebra.forEach(([x, z, r], i) => { o.position.set(x, 0.08, z); o.rotation.set(0, r, 0); o.updateMatrix(); zm.setMatrixAt(i, o.matrix); });
+  city.add(zm);
+
+  // dashed center lines, skipping intersections
+  const dashes = [];
+  for (const r of roadCurves) {
+    for (let d = 2; d < r.len - 2; d += 2.8) {
+      const t = d / r.len, p = r.curve.getPointAt(t);
+      if (found.some(f => f.p.distanceToSquared(p) < (f.w / 2 + 3.6) ** 2)) continue;
+      const tan = r.curve.getTangentAt(t);
+      dashes.push([p.x, p.z, -Math.atan2(tan.z, tan.x)]);
+    }
+  }
+  const dm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 0.02, 0.16), new THREE.MeshBasicMaterial({ color: 0xfffbea }), dashes.length);
+  dashes.forEach(([x, z, r], i) => { o.position.set(x, 0.08, z); o.rotation.set(0, r, 0); o.updateMatrix(); dm.setMatrixAt(i, o.matrix); });
+  city.add(dm);
+}
+
+function nearestRoadPoint(p) {
+  let best = null, bd = Infinity;
+  for (const s of roadSamples) { const d = s.p.distanceToSquared(p); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+
+// ---------- free-space checks ----------
+const houseSpots = [];
+function venueLocal(v, x, z) {
+  const c = W(v.at[0], v.at[1]), th = v.rot * DEG;
+  const dx = x - c.x, dz = z - c.z;
+  return [dx * Math.cos(th) - dz * Math.sin(th), dx * Math.sin(th) + dz * Math.cos(th)];
+}
+function isFree(x, z, margin = 2) {
+  const [u, v] = UV(x, z);
+  if (v < coastV(u) + 7) return false;
+  if (Math.abs(u) < 16.5 + margin && Math.abs(v) < 14.5 + margin) return false;
+  for (const ven of VENUES) {
+    const [lx, lz] = venueLocal(ven, x, z);
+    const extra = ven.id === 'cruise' ? 8 : 0;
+    if (Math.abs(lx) < ven.pad[0] / 2 + margin + extra && Math.abs(lz) < ven.pad[1] / 2 + margin + extra) return false;
+  }
+  for (const s of roadSamples) {
+    const r = s.w / 2 + margin + 0.7;
+    const dx = s.p.x - x, dz = s.p.z - z;
+    if (dx * dx + dz * dz < r * r) return false;
+  }
+  for (const h of houseSpots) if ((h.x - x) ** 2 + (h.z - z) ** 2 < (margin + 2) ** 2) return false;
+  return true;
+}
+
+// ---------- the town square around City Hall ----------
+function buildSquare() {
+  const k = makeKit(false);
+  const g = new THREE.Group();
+  g.rotation.y = 45 * DEG; // align with (u, v)
+  city.add(g);
+  const geo = new THREE.ExtrudeGeometry(roundedRectShape(23.4, 19.4, 3), { depth: 0.1, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+  k.mesh(g, geo, 0xf3d3ae, 0, 0, 0).castShadow = false;
+  for (const [x, z] of [[-9.6, -7.6], [9.6, -7.6], [-9.6, 7.6], [9.6, 7.6]]) {
+    k.cyl(g, 1.4, 1.4, 0.3, C.paper, x, 0.1, z, 12);
+    k.cyl(g, 1.2, 1.2, 0.32, C.grass, x, 0.1, z, 12, { edges: false });
+    k.tree(g, x, z, 0.85, 0.4);
+  }
+  for (const [x, z] of [[-9.6, 0], [9.6, 0], [0, -8.6], [0, 8.6]]) {
+    k.cyl(g, 0.08, 0.1, 2.6, C.ink, x, 0.1, z, 6);
+    k.ball(g, 0.3, C.gold, x, 2.8, z);
+  }
+  for (const x of [-6.6, 6.6]) k.box(g, 1.6, 0.4, 0.5, C.wood, x, 0.1, 7.9);
+}
+
+// ---------- venues ----------
+const ICONS = {
+  lock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9.5" rx="2.5" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  store: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l1.5-5h13L20 10M4 10v10h16V10M4 10h16M10 20v-5h4v5"/></svg>',
+  hall: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18"/></svg>',
+  open: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+};
+
+function makeLabel(v) {
+  const el = document.createElement('div');
+  if (v.unlocked) {
+    el.className = `pin open ${v.icon === 'hall' ? 'hall' : ''}`;
+    el.innerHTML = `<span class="pin-ic">${ICONS[v.icon] || ICONS.open}</span><span class="pin-name">${v.name}</span>`;
+  } else {
+    el.className = 'pin locked';
+    el.innerHTML = `<span class="pin-ic">${ICONS.lock}</span><span class="pin-lv">Level ${v.level}</span><span class="pin-name">${v.name}</span>`;
+  }
+  el.addEventListener('pointerenter', () => setHover(v));
+  el.addEventListener('pointerleave', () => setHover(null));
+  el.addEventListener('click', e => { e.stopPropagation(); onVenueClick(v); });
+  return el;
+}
+
+function buildPad(v, group) {
+  const locked = !v.unlocked;
+  const [w, d] = v.pad;
+  const k = makeKit(false);
+  const color = v.id === 'restaurant' ? 0xf6d9b8 : locked ? 0xc9ced6 : C.cream;
+  const geo = new THREE.ExtrudeGeometry(roundedRectShape(w, d, Math.min(2.2, w / 6)), { depth: 0.16, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+  k.mesh(group, geo, color, 0, 0, 0).castShadow = false;
+  if (!locked) return;
+  const lk = makeKit(true);
+  const step = 1.8;
+  const post = (x, z) => lk.box(group, 0.16, 1.0, 0.16, C.paper, x, 0.16, z);
+  for (let x = -w / 2 + 0.4; x <= w / 2 - 0.4; x += step) { post(x, -d / 2 + 0.4); post(x, d / 2 - 0.4); }
+  for (let z = -d / 2 + 0.4 + step; z < d / 2 - 0.4; z += step) { post(-w / 2 + 0.4, z); post(w / 2 - 0.4, z); }
+  const bk = makeKit(false);
+  for (let i = 0; i < 6; i++) bk.box(group, 0.5, 0.28, 0.16, i % 2 ? C.paper : C.orange, -1.25 + i * 0.5, 0.85, d / 2 + 0.3);
+  for (const x of [-1.4, 1.4]) bk.box(group, 0.16, 1.0, 0.16, C.slate, x, 0.16, d / 2 + 0.3);
+}
+
+function buildDriveway(v) {
+  if (v.id === 'cityhall') return;
+  const c = W(v.at[0], v.at[1]);
+  const near = nearestRoadPoint(c);
+  if (!near) return;
+  addRoad(new THREE.LineCurve3(new THREE.Vector3(c.x, 0, c.z), new THREE.Vector3(near.p.x, 0, near.p.z)), 3, false);
+}
+
+function buildVenue(v, popAt) {
+  const group = new THREE.Group();
+  group.position.copy(W(v.at[0], v.at[1]));
+  group.rotation.y = v.rot * DEG;
+  buildPad(v, group);
+  const b = BUILDERS[v.id](makeKit(!v.unlocked), v);
+  b.position.y = 0.16;
+  group.add(b);
+  city.add(group);
+  const box = new THREE.Box3().setFromObject(b);
+  const label = new CSS2DObject(makeLabel(v));
+  label.position.set(0, Math.min(box.max.y + 0.8, 7), v.id === 'cruise' ? 1 : 0);
+  group.add(label);
+  group.traverse(o => { if (o.isMesh) { o.userData.venueId = v.id; pickables.push(o); } });
+  if (v.unlocked) (b.userData.flags || []).forEach(f => animated.flags.push(f));
+  group.scale.setScalar(0.001);
+  venueGroups.set(v.id, { v, group, label, lift: 0, popAt, size: Math.max(...v.pad) });
+}
+function buildVenues() {
+  VENUES.forEach(buildDriveway);
+  VENUES.forEach((v, i) => buildVenue(v, 250 + i * 70));
+}
+function rebuildVenue(v) {
+  const rec = venueGroups.get(v.id);
+  if (rec) {
+    const old = new Set();
+    rec.group.traverse(o => old.add(o));
+    pickables = pickables.filter(p => !old.has(p));
+    city.remove(rec.group);
+  }
+  buildVenue(v, elapsed);
+}
+
+// ---------- neighborhoods ----------
+function buildHouses() {
+  const k = makeKit(false);
+  const rand = rng(11);
+  for (const r of roadCurves) {
+    for (let d = 3; d < r.len - 3; d += 6) {
+      const t = d / r.len, p = r.curve.getPointAt(t), tan = r.curve.getTangentAt(t);
+      const [u, v] = UV(p.x, p.z);
+      if (u < -85 || u > 70 || v > 80) continue;
+      for (const side of [-1, 1]) {
+        if (rand() > 0.6) continue;
+        const n = new THREE.Vector3(-tan.z, 0, tan.x).multiplyScalar(side * (r.w / 2 + 3.4));
+        const pos = p.clone().add(n);
+        if (!isFree(pos.x, pos.z, 1.7)) continue;
+        const h = buildHouse(k, rand);
+        h.position.set(pos.x, 0, pos.z);
+        h.rotation.y = Math.atan2(p.x - pos.x, p.z - pos.z); // front door faces the street
+        city.add(h);
+        houseSpots.push(pos);
+      }
+    }
+  }
+}
+
+// ---------- countryside ----------
+function buildCountryside() {
+  const rand = rng(5);
+  const k = makeKit(false);
+  const fieldCols = [0xc9d97a, 0xe8c66a, 0x9cc65a, 0xb7d27f, 0xd9b45a, 0x86b850];
+  for (let i = 0; i < 60; i++) {
+    const u = -150 + rand() * 80, v = -30 + rand() * 110;
+    const p = W(u, v);
+    const w = 10 + rand() * 10, d = 8 + rand() * 8;
+    if (!isFree(p.x, p.z, Math.max(w, d) / 2 + 1)) continue;
+    const f = k.box(city, w, 0.08, d, fieldCols[i % fieldCols.length], p.x, 0, p.z, { edges: false });
+    f.rotation.y = Math.PI / 4;
+    f.castShadow = false;
+    houseSpots.push(p);
+  }
+  const hillMat = [0x84b862, 0x7aae58, 0x8fc06a].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+  for (let i = 0; i < 26; i++) {
+    const a = rand() * Math.PI * 2, r = 135 + rand() * 90;
+    const u = Math.cos(a) * r * 1.2, v = 20 + Math.sin(a) * r;
+    if (v < coastV(u) + 20) continue;
+    const hill = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), hillMat[i % 3]);
+    const s = 14 + rand() * 18;
+    hill.scale.set(s, s * (0.25 + rand() * 0.2), s);
+    hill.position.copy(W(u, v, -1));
+    hill.receiveShadow = true; hill.castShadow = true;
+    city.add(hill);
+  }
+  for (let i = 0; i < 16; i++) {
+    const u = -230 + i * 32 + rand() * 12, v = 205 + rand() * 40;
+    const h = 14 + rand() * 10, r = 20 + rand() * 12;
+    const p = W(u, v);
+    k.cone(city, r, h, 0x8a9a86, p.x, -1, p.z, 7);
+    k.cone(city, r * 0.32, h * 0.32, C.paper, p.x, h * 0.68 - 1, p.z, 7);
+  }
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.9, 6); trunkGeo.translate(0, 0.45, 0);
+  const lowGeo = new THREE.ConeGeometry(1.0, 1.6, 7); lowGeo.translate(0, 1.5, 0);
+  const topGeo = new THREE.ConeGeometry(0.72, 1.3, 7); topGeo.translate(0, 2.15, 0);
+  const MAX = 2600;
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: C.trunk, flatShading: true }), MAX);
+  const lows = new THREE.InstancedMesh(lowGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), MAX);
+  const tops = new THREE.InstancedMesh(topGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), MAX);
+  const greens = [0x3cb371, 0x2a9459, 0x4caf50, 0x2e8b57, 0x5cb85c].map(c => new THREE.Color(c));
+  const o = new THREE.Object3D();
+  let n = 0;
+  for (let i = 0; i < 16000 && n < MAX; i++) {
+    const u = -230 + rand() * 470, v = -70 + rand() * 270;
+    const dist = Math.hypot(u / 1.15, v - 10);
+    const clump = (Math.sin(u * 0.06) + Math.sin(v * 0.075 + 1.3) + Math.sin((u + v) * 0.043)) / 3;
+    const p = THREE.MathUtils.smoothstep(dist, 55, 125) * 0.85 + 0.05;
+    if (rand() > p * (0.55 + 0.7 * clump)) continue;
+    const pos = W(u, v);
+    if (!isFree(pos.x, pos.z, 1.2)) continue;
+    const s = 0.75 + rand() * 0.75;
+    o.position.copy(pos); o.rotation.set(0, rand() * Math.PI, 0); o.scale.setScalar(s); o.updateMatrix();
+    trunks.setMatrixAt(n, o.matrix); lows.setMatrixAt(n, o.matrix); tops.setMatrixAt(n, o.matrix);
+    lows.setColorAt(n, greens[Math.floor(rand() * greens.length)]);
+    tops.setColorAt(n, greens[Math.floor(rand() * greens.length)]);
+    n++;
+  }
+  for (const m of [trunks, lows, tops]) { m.count = n; m.castShadow = true; m.receiveShadow = true; city.add(m); }
+  for (let i = 0; i < 6; i++) {
+    const u = -110 + i * 42 + rand() * 12, v = coastV(u) - 22 - rand() * 30;
+    const g = new THREE.Group();
+    k.box(g, 3, 0.7, 1.1, C.paper, 0, -0.2, 0);
+    k.cyl(g, 0.06, 0.06, 3.2, C.wood, 0.2, 0.5, 0, 5);
+    const sail = new THREE.Shape(); sail.moveTo(0, 0); sail.lineTo(1.8, 0); sail.lineTo(0, 2.8); sail.closePath();
+    k.mesh(g, new THREE.ShapeGeometry(sail), [C.red, C.paper, C.blue, C.gold][i % 4], 0.3, 0.7, 0, { side: THREE.DoubleSide });
+    g.position.copy(W(u, v, -1.2));
+    g.rotation.y = rand() * Math.PI;
+    city.add(g);
+    animated.boats.push({ g, phase: rand() * 6 });
+  }
+}
+
+// ---------- traffic ----------
+const cars = [];
+function buildCars() {
+  const k = makeKit(false);
+  const colors = [C.red, C.blue, C.gold, C.green, C.purple, C.orange, C.paper, C.pink];
+  const plan = [['square', 0], ['square', 0.5], ['loop', 0.15], ['loop', 0.55], ['main_e', 0.3], ['airport', 0.4], ['south', 0.3],
+    ['north', 0.5], ['main_w', 0.3], ['market', 0.6], ['main_w', 0.75], ['loop', 0.85], ['airport', 0.8]];
+  plan.forEach(([name, start], i) => {
+    const r = roadCurves.find(x => x.name === name);
+    const g = new THREE.Group();
+    if (i === 4) { // the supply truck
+      k.box(g, 0.9, 0.9, 0.9, C.red, 0.85, 0.15, 0);
+      k.box(g, 1.6, 1.1, 0.95, C.paper, -0.4, 0.15, 0);
+    } else if (i === 5) { // an intercity bus
+      k.box(g, 3.2, 1.2, 1.0, 0x0ea5a4, 0, 0.15, 0);
+      k.box(g, 3.22, 0.4, 1.02, C.glass, 0, 0.8, 0, { edges: false });
+    } else {
+      k.box(g, 1.5, 0.5, 0.8, colors[i % colors.length], 0, 0.15, 0);
+      k.box(g, 0.8, 0.4, 0.72, C.glass, -0.1, 0.65, 0);
+    }
+    city.add(g);
+    cars.push({ g, r, d: start * r.len, dir: i % 2 ? -1 : 1, speed: 6 + (i % 3) * 1.5 });
+  });
+}
+function updateCars(dt) {
+  for (const c of cars) {
+    c.d += c.speed * dt * c.dir;
+    if (c.r.closed) c.d = (c.d + c.r.len) % c.r.len;
+    else if (c.d > c.r.len - 1) { c.d = c.r.len - 1; c.dir = -1; }
+    else if (c.d < 1) { c.d = 1; c.dir = 1; }
+    const t = c.d / c.r.len;
+    const p = c.r.curve.getPointAt(t), tan = c.r.curve.getTangentAt(t).multiplyScalar(c.dir);
+    const right = new THREE.Vector3(-tan.z, 0, tan.x).multiplyScalar(c.r.w / 4);
+    c.g.position.set(p.x + right.x, 0.08, p.z + right.z);
+    c.g.rotation.y = Math.atan2(-tan.z, tan.x);
+  }
+}
+
+// ---------- hover / click ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDirty = false, downAt = null;
+renderer.domElement.addEventListener('pointermove', e => {
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  pointerDirty = true;
+});
+renderer.domElement.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || state.busy) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  downAt = null;
+  if (moved > 6) return;
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (state.mode === 'venue') { if (activeGame) activeGame.click(gameHit()); return; }
+  const v = pick();
+  if (v) onVenueClick(v); else closePanel();
+});
+function pick() {
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(pickables, false)[0];
+  return hit ? VENUES.find(v => v.id === hit.object.userData.venueId) : null;
+}
+function gameHit() {
+  raycaster.setFromCamera(pointer, camera);
+  return raycaster.intersectObjects(activeGame.hits(), false)[0]?.object || null;
+}
+function setHover(v) {
+  if (state.hovered === v) return;
+  if (state.hovered) venueGroups.get(state.hovered.id)?.label.element.classList.remove('hover');
+  state.hovered = v;
+  if (v) venueGroups.get(v.id)?.label.element.classList.add('hover');
+  renderer.domElement.style.cursor = v ? 'pointer' : '';
+}
+
+// ---------- HUD ----------
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+function refreshHUD() {
+  document.getElementById('cash').textContent = money(state.cash);
+  document.getElementById('rep').textContent = state.rep.toFixed(1);
+  const lv = VENUES.filter(v => v.level);
+  document.getElementById('unlocked').textContent = `${lv.filter(v => v.unlocked).length} / ${lv.length}`;
+}
+let flashT = null;
+function flash(msg) {
+  const hint = document.getElementById('hint');
+  hint.textContent = msg;
+  clearTimeout(flashT);
+  flashT = setTimeout(() => { hint.innerHTML = 'Tap a venue to visit it &middot; drag to explore &middot; scroll to zoom'; }, 3200);
+}
+
+// ---------- locked venue card ----------
+const panel = document.getElementById('panel');
+const zoomFor = v => THREE.MathUtils.clamp(20 / Math.max(...v.pad), 0.45, 1.5);
+const goalMet = v => (v.req.meals ? state.meals >= v.req.meals : false);
+const goalText = v => (v.req.meals ? `${Math.min(state.meals, v.req.meals)} / ${v.req.meals}` : 'Not yet');
+const canUnlock = v => !v.unlocked && v.id !== 'busstation' && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v);
+
+function openPanel(v) {
+  state.selected = v;
+  const r = v.req;
+  const pct = Math.min(100, (state.cash / r.money) * 100);
+  const ok = (cond, txt) => `<span class="need" style="${cond ? 'color:var(--jade-dark)' : ''}">${txt}</span>`;
+  const buyLabel = v.id === 'busstation' ? 'Opens with the Hotel' : canUnlock(v) ? `Buy permit &middot; ${money(r.money)}` : `${ICONS.lock} Buy permit`;
+  panel.innerHTML = `
+    <div class="ph" style="--c:${v.color}">
+      <div class="lvb">${v.level}</div>
+      <div><div class="kick">${ICONS.lock} Locked &middot; Level ${v.level}</div><h2>${v.name}</h2></div>
+      <button class="x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="pb">
+      <p>${v.adds}</p>
+      <h3>To unlock</h3>
+      <div class="req"><span class="ic" style="background:var(--marigold)">$</span>
+        <div class="grow">Cash<div class="meter"><div style="width:${pct}%"></div></div></div>
+        ${ok(state.cash >= r.money, `${money(state.cash)} / ${money(r.money)}`)}</div>
+      <div class="req"><span class="ic" style="background:var(--coral)">&#9733;</span>
+        <div class="grow">City reputation</div>${ok(state.rep >= r.rep, `${state.rep.toFixed(1)} / ${r.rep.toFixed(1)}`)}</div>
+      <div class="req"><span class="ic" style="background:var(--jade)">&#10003;</span>
+        <div class="grow">${r.goal}<div class="sub">Venue goal</div></div>${ok(goalMet(v), goalText(v))}</div>
+      <h3>Connects to</h3>
+      <p>${v.connects}</p>
+      <button class="cta" ${canUnlock(v) ? '' : 'disabled'}>${buyLabel}</button>
+    </div>`;
+  panel.hidden = false;
+  panel.querySelector('.x').onclick = closePanel;
+  panel.querySelector('.cta').onclick = () => unlockVenue(v);
+  const zoom = zoomFor(v);
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+  const shift = innerWidth > 720 ? (panel.offsetWidth + 24) / 2 * (VIEW / innerHeight) / zoom : 0;
+  flyTo(W(v.at[0], v.at[1]).addScaledVector(right, shift), zoom, 550);
+}
+function closePanel() { panel.hidden = true; state.selected = null; }
+function unlockVenue(v) {
+  if (!canUnlock(v)) return;
+  state.cash -= v.req.money;
+  const ids = v.id === 'hotel' ? ['hotel', 'busstation'] : [v.id];
+  for (const id of ids) {
+    const x = VENUES.find(y => y.id === id);
+    x.unlocked = true;
+    if (!state.unlocked.includes(id)) state.unlocked.push(id);
+    rebuildVenue(x);
+  }
+  closePanel();
+  refreshHUD();
+  save();
+  flash(`${v.name} unlocked! It becomes playable in a later prototype.`);
+}
+function onVenueClick(v) {
+  if (state.busy || state.mode !== 'city') return;
+  if (!v.unlocked) { openPanel(v); return; }
+  if (v.id === 'restaurant' || INTERIORS[v.id]) enterVenue(v);
+  else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
+}
+
+// ---------- tweens ----------
+const tweens = [];
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const tween = (dur, onUpdate) => new Promise(res => tweens.push({ t: 0, dur, onUpdate, res }));
+function updateTweens(dtMs) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i];
+    tw.t = Math.min(1, tw.t + dtMs / tw.dur);
+    tw.onUpdate(ease(tw.t));
+    if (tw.t >= 1) { tweens.splice(i, 1); tw.res(); }
+  }
+}
+function flyTo(target, zoom, dur) {
+  const t0 = controls.target.clone(), z0 = camera.zoom;
+  const off = camera.position.clone().sub(controls.target);
+  return tween(dur, e => {
+    controls.target.lerpVectors(t0, target, e);
+    camera.position.copy(controls.target).add(off);
+    camera.zoom = z0 + (zoom - z0) * e;
+    camera.updateProjectionMatrix();
+  });
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- entering and leaving venues ----------
+const iris = document.getElementById('iris');
+const interiorCache = {};
+let saved = null, rotAngle = 0;
+const show = (id, on) => { document.getElementById(id).hidden = !on; };
+const game = { state, save, refresh: refreshHUD, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+
+async function enterVenue(v) {
+  state.busy = true;
+  closePanel(); setHover(null);
+  saved = { target: controls.target.clone(), zoom: camera.zoom };
+  document.getElementById('irisk').textContent = 'Heading into';
+  document.getElementById('irisd').textContent = v.name;
+  await flyTo(W(v.at[0], v.at[1]), 4, 650);
+  iris.classList.add('on');
+  await sleep(450);
+  state.mode = 'venue';
+  limits = VENUE_LIMITS; applyLimits();
+  let zoom = 3.3, target = new THREE.Vector3();
+  const note = document.getElementById('venuenote');
+  if (v.id === 'restaurant') {
+    restaurant ||= createRestaurant(game);
+    activeGame = restaurant;
+    activeScene = restaurant.scene;
+    const side = innerWidth > 720 ? 318 : 0;
+    zoom = Math.min(restaurant.zoom, ((innerWidth - side - 20) * VIEW) / (28 * innerHeight), ((innerHeight - 90) * VIEW) / (22 * innerHeight));
+    if (side) {
+      const shift = side / 2 * (VIEW / innerHeight) / zoom;
+      target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(shift);
+    }
+    show('restui', true);
+    gameLabels.domElement.style.display = '';
+    note.hidden = true;
+    restaurant.enter();
+  } else {
+    interiorCache[v.id] ||= INTERIORS[v.id].build();
+    activeScene = interiorCache[v.id];
+    note.textContent = INTERIORS[v.id].note;
+    note.hidden = false;
+  }
+  controls.target.copy(target);
+  camera.position.copy(target).add(camOffset);
+  camera.zoom = zoom; camera.updateProjectionMatrix();
+  labelRenderer.domElement.style.display = 'none';
+  show('hint', false); show('rotate', false); show('venuebar', true);
+  document.getElementById('venuetitle').textContent = v.name;
+  await sleep(200);
+  iris.classList.remove('on');
+  await sleep(420);
+  state.busy = false;
+}
+
+async function leaveVenue() {
+  if (state.busy || state.mode !== 'venue') return;
+  state.busy = true;
+  document.getElementById('irisk').textContent = 'Back to';
+  document.getElementById('irisd').textContent = 'the city';
+  iris.classList.add('on');
+  await sleep(450);
+  if (activeGame) { activeGame.leave(); activeGame = null; save(); }
+  show('restui', false);
+  gameLabels.domElement.style.display = 'none';
+  activeScene = city;
+  state.mode = 'city';
+  limits = CITY_LIMITS; applyLimits();
+  controls.target.copy(saved.target);
+  camera.position.copy(saved.target).add(camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotAngle));
+  camera.zoom = 4; camera.updateProjectionMatrix();
+  labelRenderer.domElement.style.display = '';
+  renderer.domElement.style.cursor = '';
+  show('hint', true); show('rotate', true); show('venuebar', false); show('venuenote', false);
+  refreshHUD();
+  iris.classList.remove('on');
+  await flyTo(saved.target, saved.zoom, 700);
+  state.busy = false;
+}
+document.getElementById('back').onclick = leaveVenue;
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (state.mode === 'venue') leaveVenue(); else closePanel(); } });
+
+document.querySelectorAll('#speed button').forEach(b => b.addEventListener('click', () => {
+  state.speed = +b.dataset.speed;
+  document.querySelectorAll('#speed button').forEach(x => x.classList.toggle('active', x === b));
+}));
+document.getElementById('home-btn').onclick = async () => {
+  if (state.busy || state.mode !== 'city') return;
+  state.busy = true;
+  save();
+  document.getElementById('loading').textContent = 'Saving your city…';
+  document.getElementById('loading').hidden = false;
+  await flush();
+  location.reload();
+};
+document.querySelectorAll('#rotate button[data-rot]').forEach(b => b.addEventListener('click', async () => {
+  if (state.busy) return;
+  state.busy = true;
+  const from = rotAngle, to = rotAngle + (+b.dataset.rot) * (Math.PI / 2);
+  const up = new THREE.Vector3(0, 1, 0);
+  await tween(450, e => {
+    camera.position.copy(controls.target).add(camOffset.clone().applyAxisAngle(up, from + (to - from) * e));
+    camera.lookAt(controls.target);
+  });
+  rotAngle = to;
+  state.busy = false;
+}));
+
+// ---------- main loop ----------
+const clock = new THREE.Clock();
+let elapsed = 0, simTime = 0;
+const popEase = t => { const c = 1.70158 * 1.3; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt * 1000;
+  const sdt = dt * state.speed;
+  simTime += sdt;
+  updateTweens(dt * 1000);
+
+  if (state.mode === 'city') {
+    if (pointerDirty && !state.busy) { pointerDirty = false; setHover(pick()); }
+    for (const rec of venueGroups.values()) {
+      const pt = THREE.MathUtils.clamp((elapsed - rec.popAt) / 550, 0, 1);
+      const pop = pt <= 0 ? 0.001 : popEase(pt);
+      const target = state.hovered === rec.v || state.selected === rec.v ? 1 : 0;
+      rec.lift += (target - rec.lift) * Math.min(1, dt * 12);
+      rec.group.scale.setScalar(pop * (1 + rec.lift * (rec.size > 20 ? 0.015 : 0.04)));
+      rec.group.position.y = rec.lift * 0.5;
+    }
+    updateCars(sdt);
+    for (const f of animated.flags) f.rotation.x = Math.sin(simTime * 3 + f.userData.phase) * 0.35;
+    for (const b of animated.boats) { b.g.position.y = -1.2 + Math.sin(simTime * 1.5 + b.phase) * 0.12; b.g.rotation.z = Math.sin(simTime + b.phase) * 0.05; }
+    sun.position.copy(controls.target).add(SUN_OFFSET);
+    sun.target.position.copy(controls.target);
+  } else if (activeGame) {
+    if (pointerDirty && !state.busy) {
+      pointerDirty = false;
+      const hit = gameHit();
+      activeGame.hover(hit);
+      renderer.domElement.style.cursor = hit ? 'pointer' : '';
+    }
+    activeGame.update(sdt);
+  } else {
+    const s = activeScene.userData;
+    (s.flags || []).forEach(f => { f.rotation.x = Math.sin(simTime * 3 + f.userData.phase) * 0.3; });
+    if (s.spin) s.spin.rotation.y += dt * 0.8;
+  }
+
+  controls.update();
+  renderer.render(activeScene, camera);
+  if (state.mode === 'city') labelRenderer.render(city, camera);
+  else if (activeGame) gameLabels.render(activeScene, camera);
+  requestAnimationFrame(animate);
+}
+
+// ---------- boot ----------
+(async () => {
+  try { await Promise.race([document.fonts.load('700 64px Fredoka'), sleep(2500)]); } catch {}
+  refreshHUD();
+  buildTerrain();
+  buildRoads();
+  buildSquare();
+  buildVenues();
+  buildHouses();
+  buildCountryside();
+  buildCars();
+  document.getElementById('loading').hidden = true;
+  clock.start();
+  animate();
+})();

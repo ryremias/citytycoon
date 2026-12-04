@@ -1575,7 +1575,7 @@ export function createRestaurant(game, T = CANTINA) {
   resetStats();
   const card = document.getElementById('daycard');
   function showCard(html, btn, onGo) {
-    card.innerHTML = `<div class="dc">${html}<button class="cta" id="dcgo">${btn}</button></div>`;
+    card.innerHTML = `<div class="dc">${html}<div class="dcfoot"><button class="cta" id="dcgo">${btn}</button></div></div>`;
     card.hidden = false;
     running = false;
     card.querySelector('#dcgo').onclick = () => { card.hidden = true; onGo(); };

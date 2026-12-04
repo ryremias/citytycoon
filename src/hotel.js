@@ -454,7 +454,8 @@ export function createHotel(game) {
   const freeIn = (a, b) => { for (let i = a; i < b; i++) if (rooms[i].s === 'clean') return i; return -1; };
   // deluxe guests want a deluxe room but will settle for a standard one; everyone else books standard
   // a guest takes the best tier they asked for that has a clean room, trading down if they must
-  const TRADE = { ph: ['ph', 'suite', 'dlx', 'std'], suite: ['suite', 'dlx', 'std'], dlx: ['dlx', 'std'], std: ['std'] };
+  // and when their own tier is full they are upgraded to any free room above it (never the Penthouse, kept for celebrities)
+  const TRADE = { ph: ['ph', 'suite', 'dlx', 'std'], suite: ['suite', 'dlx', 'std'], dlx: ['dlx', 'std', 'suite'], std: ['std', 'dlx', 'suite'] };
   const roomFor = g => { for (const t of TRADE[g.want || 'std']) { const i = freeIn(...TIER_RANGE[t]); if (i >= 0) return i; } return -1; };
   const wantOf = t => (H.up.penthouse && t.ph ? 'ph' : H.up.luxury && Math.random() < (t.suite || 0) ? 'suite' : H.up.deluxe && Math.random() < t.lux ? 'dlx' : 'std');
   // the first guest in line the desk can help: check-outs always, check-ins only with a clean room
@@ -595,6 +596,8 @@ export function createHotel(game) {
       S.cash += fee; stats.tours += fee;
       if (!active) game.income?.(fee, 'Hotel');
       popup(g.mesh.position, `City tour +${money(fee)}`, 'good');
+      // the concierge also books Aquarium tickets: the party heads over there during their stay
+      if (game.aquarium?.() && Math.random() < 0.5) { game.aquarium().sendGuests(GUESTS[g.type]?.size || 1, 'hotel'); stats.toAquarium = (stats.toAquarium || 0) + 1; }
     }
     yield* walk(g, V(waitX() + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
     const r = callUp(g, floorOf(g.room), g.bags ? 2 : 1);

@@ -288,6 +288,8 @@ export function createBusStation(game) {
         yield* walk(e, toHotel ? V(HOTEL_DOOR.x, HOTEL_DOOR.z + 0.6) : CITY_DOOR);
         B.riders++; stats.riders++;
         if (!toHotel) arrived++; // riders heading into town eat out
+        // the station's posters promote the Aquarium: some riders head straight there
+        if (!toHotel && game.aquarium?.() && Math.random() < (B.up.ads ? 0.4 : 0.25)) { game.aquarium().sendGuests(1, 'bus'); stats.toAquarium++; }
         if (toHotel) { stats.toHotel++; game.hotel?.()?.tourBus?.(1); }
         removeEnt(e);
       })();
@@ -380,7 +382,7 @@ export function createBusStation(game) {
 
   // ---------- panel ----------
   let stats;
-  const resetStats = () => { stats = { sold: 0, tickets: 0, tips: 0, riders: 0, boarded: 0, toHotel: 0, lost: 0, turned: 0, coaches: 0, snacks: 0 }; };
+  const resetStats = () => { stats = { sold: 0, tickets: 0, tips: 0, riders: 0, boarded: 0, toHotel: 0, toAquarium: 0, lost: 0, turned: 0, coaches: 0, snacks: 0 }; };
   resetStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, text = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${text}</button>`;
@@ -420,7 +422,7 @@ export function createBusStation(game) {
     if (!active) return;
     $('bday').textContent = `Day ${S.day}`;
     $('bsum').innerHTML = `${line.length} in line (room for ${lineMax()}) &middot; ${ents.filter(e => e.sold && !e.bay).length} waiting for a coach<br>
-      Tickets ${money(TICKET)} &middot; today ${stats.sold} sold, ${stats.riders} riders${stats.toHotel ? `, ${stats.toHotel} sent to the Hotel` : ''}${stats.lost ? `, ${stats.lost} gave up` : ''}${diners() > 1.01 ? ` &middot; arriving riders bring restaurants ${Math.round((diners() - 1) * 100)}% more guests` : ''}`;
+      Tickets ${money(TICKET)} &middot; today ${stats.sold} sold, ${stats.riders} riders${stats.toHotel ? `, ${stats.toHotel} sent to the Hotel` : ''}${stats.toAquarium ? `, ${stats.toAquarium} to the Aquarium` : ''}${stats.lost ? `, ${stats.lost} gave up` : ''}${diners() > 1.01 ? ` &middot; arriving riders bring restaurants ${Math.round((diners() - 1) * 100)}% more guests` : ''}`;
     $('btotal').innerHTML = `All time: ${B.sold.toLocaleString('en-US')} tickets sold, ${B.riders.toLocaleString('en-US')} riders`;
     $('byou').textContent = youDoing ? `You: ${youDoing.toLowerCase()}${youJobs.length ? ` · next: ${youJobs.map(j => j.label.toLowerCase()).join(', ')}` : ''}` : 'You: free. Click the ticket window or a passenger to walk over and sell tickets, or a boarding coach to load bags';
     $('bstars').innerHTML = `${'&#9733;'.repeat(Math.round(B.stars))}${'&#9734;'.repeat(5 - Math.round(B.stars))} Bus Station rating ${B.stars.toFixed(1)} &middot; short lines and nobody giving up raise it`;

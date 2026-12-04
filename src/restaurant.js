@@ -1623,7 +1623,7 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= bill;
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0) + (as ? as.tickets + as.merch + as.showMoney - as.spent : 0);
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0) + (as ? as.tickets + as.merch + as.showMoney + (as.cafe || 0) - as.spent : 0);
     // overnight the city's reputation is pulled toward the average rating of every open venue,
     // and the city expects a little more every day: a 5.0 needs every venue near 5 stars
     const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, game.farm?.() && S.farm?.stars, game.hotel?.() && S.hotel?.stars,
@@ -1671,6 +1671,7 @@ export function createRestaurant(game, T = CANTINA) {
           <div><span>Garage rating</span><b class="${gs.stars < gs.starsWas - 0.005 ? 'neg' : ''}">${gs.stars.toFixed(1)}&#9733; (${gs.stars >= gs.starsWas ? '+' : ''}${(gs.stars - gs.starsWas).toFixed(1)})</b></div>` : ''}
         ${as ? `<div><span>Aquarium: ${as.visitors} visitors${as.lost ? `, ${as.lost} gave up in line` : ''}</span><b>${money(as.tickets)}</b></div>
           ${as.merch ? `<div><span>Aquarium souvenirs</span><b>${money(as.merch)}</b></div>` : ''}
+          ${as.cafe ? `<div><span>Reef café: ${as.cafeN} orders</span><b>${money(as.cafe)}</b></div>` : ''}
           ${as.shows ? `<div><span>Arena shows: ${as.shows}</span><b>${money(as.showMoney)}</b></div>` : ''}
           ${as.spent ? `<div><span>Fish deliveries</span><b class="neg">-${money(as.spent)}</b></div>` : ''}
           ${as.died.length ? `<div><span>Lost: ${as.died.join(', ')}</span><b></b></div>` : ''}

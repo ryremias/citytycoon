@@ -88,14 +88,14 @@ const STATIONS = [
 export const STAFF = [
   // cost = price of the 1st, 2nd, 3rd hire; wage is per worker per day
   { id: 'server', name: 'Server', role: 'Takes orders, carries plates out in pairs, collects cash', cost: [60, 150, 280], wage: 10, kind: 'job', shirt: C.green },
-  { id: 'host', name: 'Host', role: 'Seats waiting guests at a table that fits', cost: [50], wage: 7, kind: 'job', shirt: C.purple },
-  { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [90, 220], wage: 13, kind: 'job', shirt: C.paper },
-  { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [120], wage: 10, kind: 'support', after: 'cook', shirt: C.orange },
+  { id: 'host', name: 'Host', role: 'Seats waiting guests at a table that fits', cost: [80], wage: 10, kind: 'job', shirt: C.purple },
+  { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [140, 320], wage: 20, kind: 'job', shirt: C.paper },
+  { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [180], wage: 15, kind: 'support', after: 'cook', shirt: C.orange },
   { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [65, 160], wage: 8, kind: 'job', shirt: 0x64748b },
   { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger. Not needed for the manager', cost: [1800], wage: 28, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [160], wage: 13, kind: 'support', shirt: C.ink },
-  { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina (and the Trattoria), and supplier orders cost 40% less', cost: [250], wage: 17, kind: 'support', needs: 'farm', shirt: C.blue },
-  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1100], wage: 42, kind: 'boss', shirt: 0x1e3a5f },
+  { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina (and the Trattoria), and supplier orders cost 40% less', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
+  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
 // Decorations: each level brings 5% more guests.
 const DECOR = ['Cactus garden', 'Fiesta banners', 'String lights and a piñata'];

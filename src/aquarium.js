@@ -102,11 +102,19 @@ const SPECIES = {
 };
 const SP = {}; for (const ex in SPECIES) SPECIES[ex].forEach((s, i) => { s.ex = ex; s.starter = i === 0; SP[s.id] = s; });
 
+// things to dress up the entrance hall: each draws more visitors or earns more per visitor
+const HALL_DECOR = [
+  { id: 'banners', name: 'Welcome banners and balloons', price: 1200, sub: '8% more visitors come in' },
+  { id: 'statue', name: 'Giant octopus statue', price: 3000, sub: '10% more visitors, and tickets are $1 more' },
+  { id: 'photo', name: 'Souvenir photo booth', price: 4500, sub: '40% of ticket buyers buy a $6 photo' },
+  { id: 'arch', name: 'Coral archway with bubble lights', price: 8000, sub: '12% more visitors, and people wait 30% longer in the ticket line' },
+];
 const AQ_STAFF = [
   { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the entrance desk', cost: [800], wage: 25 },
   { id: 'ccash', name: 'Café cashier', role: 'Takes orders at the Reef café till', cost: [900], wage: 22, cafe: true },
   { id: 'ccook', name: 'Café cook', role: 'Cooks Reef café orders on the grills', cost: [1100, 1600], wage: 28, cafe: true },
   { id: 'cjan', name: 'Café janitor', role: 'Clears and wipes the Reef café tables', cost: [700], wage: 18, cafe: true },
+  { id: 'ctruck', name: 'Café trucker', role: 'Drives fresh Farm produce to the Reef café: every order is $2 more, and the farm-fresh menu brings more diners', cost: [1200], wage: 25, cafe: true, needsFarm: true },
   { id: 'buyer', name: 'Food buyer', role: 'Orders fish on their own whenever the freezer runs low (20% cheaper) and carries the crates in from the dock', cost: [1500], wage: 30 },
   { id: 'guide', name: 'Tour guide', role: 'Walks with groups: visitors enjoy the visit more', cost: [1500], wage: 30, support: true },
   { id: 'security', name: 'Security guard', role: 'Stops glass-tappers before they stress the animals', cost: [2000], wage: 35 },
@@ -158,6 +166,7 @@ export function createAquarium(game) {
   syncTotals();
   // grand opening: the whole city wants to see the new aquarium for its first days
   if (A.opening == null) A.opening = 720;
+  A.hall ||= {};
   A.buzz ??= 0; // seconds of "new arrival" buzz: more visitors after you add something
   for (const u of UPGRADES) A.up[u.id] ??= 0;
   for (const id of TANKS) A.tank[id] ??= { food: 1, water: 1 };
@@ -745,6 +754,10 @@ export function createAquarium(game) {
   const stool = (level, x, z, rot, color = 0xfacc15, h = 0.4) => { const g = seatLevel(level); k.cyl(g, 0.5, 0.5, h, color, x, 0, z, 10); SEATS[curRoom].spots.push({ level, x, z, y: h + 0.02, rot, by: null }); };
 
   // ---------- entrance hall ----------
+  const HALL_G = {};
+  const hasHall = id => !!A.hall[id];
+  const showHall = () => { for (const d of HALL_DECOR) if (HALL_G[d.id]) HALL_G[d.id].visible = hasHall(d.id); };
+  const hallDraw = () => 1 + (hasHall('banners') ? 0.08 : 0) + (hasHall('statue') ? 0.1 : 0) + (hasHall('arch') ? 0.12 : 0);
   room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, park: [-10, 0, 'back'], route: [[-12, 6.5], [-5, 5.2], [0, 4.2], [5, 5], [11, 4]], spot: [0, 0.9] }, () => {
     sector(0, 0, 2.2, 3, 0, Math.PI * 2, 1.15, 0xf8fafc); sector(0, 0, 2.1, 3.2, 0, Math.PI * 2, 0.14, 0x0ea5e9, 1.15);
     const whale = whaleModel(world, 0.75); whale.position.set(0, 7.6, -1.5);
@@ -760,7 +773,25 @@ export function createAquarium(game) {
     for (const [x, z] of [[-16, -10], [16, -10], [16, 11], [-16, 11]]) planter(x, z);
     lamp(-6, 10); lamp(6, 10);
     const s = k.sign(world, 'TICKETS', 3.2, 0.7, 0, 1.3, 3.1, { bg: '#0ea5e9', fg: '#ffffff' }); s.scale.z = 0.5;
+    // entrance hall decorations, shown once bought
+    const deco = id => { const g = new THREE.Group(), w = world; world.add(g); world = g; HALL_G[id] = g; return () => { world = w; }; };
+    let done = deco('banners');
+    for (const [x, c] of [[-9, 0xf472b6], [-4.5, 0xfacc15], [4.5, 0x38bdf8], [9, 0x34d399]]) {
+      k.box(world, 1.4, 2.2, 0.06, c, x, 4.4, Z0 + 0.5, flat);
+      k.cyl(world, 0.02, 0.02, 2.6, 0xe2e8f0, x + 2, 0, Z0 + 2.4, 4, flat); k.ball(world, 0.45, c, x + 2, 2.9, Z0 + 2.4, { edges: false });
+    }
+    done(); done = deco('statue');
+    k.cyl(world, 1.3, 1.5, 0.8, 0x94a3b8, -9, 0, -5, 16); k.ball(world, 1.1, 0xc2410c, -9, 2.2, -5);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const t = k.cyl(world, 0.12, 0.22, 1.6, 0xc2410c, -9 + Math.cos(a) * 0.9, 0.8, -5 + Math.sin(a) * 0.9, 6); t.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); }
+    done(); done = deco('photo');
+    k.box(world, 2.2, 2.6, 1.8, 0x0ea5e9, 9.5, 0, -6); k.box(world, 1.8, 1.0, 0.06, 0x082f49, 9.5, 1.3, -5.08, flat);
+    const ph = k.sign(world, 'PHOTOS $6', 2.0, 0.5, 9.5, 2.9, -5.05, { bg: '#facc15', fg: '#0f2a44' }); ph.scale.z = 0.5;
+    done(); done = deco('arch');
+    for (const x of [-3.2, 3.2]) { k.cyl(world, 0.45, 0.55, 4.6, 0xfb7185, x, 0, 9.6, 8); for (let y = 0.8; y < 4.4; y += 0.9) k.ball(world, 0.18, 0xe0f2fe, x + 0.6, y, 9.6, { edges: false, emissive: 0x0ea5e9 }); }
+    k.box(world, 7.4, 0.6, 0.9, 0xfb7185, 0, 4.4, 9.6);
+    done();
   });
+  showHall();
   ROOMS.lobby.queue = u => ROOMS.lobby.curve.getPointAt(Math.max(0.05, 0.43 - u * 0.032));
 
   // ---------- reef gallery ----------
@@ -1025,7 +1056,7 @@ export function createAquarium(game) {
   // order at the till, the cooks grill it behind the counter, pick it up at the pass, eat at a table
   const CAFE_R = 14;
   const CAFE = { till: [-6, -1.4], tillStaff: [-6, -4.4], pass: [4, -1.6], passStaff: [4, -4.4], grills: [[-5, -8.4], [0, -8.4], [5, -8.4]], tables: [], decor: [] };
-  const CAFE_MENU = [['Fish tacos', 11], ['Clam chowder', 10], ['Seaweed wrap', 9], ['Kelp smoothie', 7], ['Shark fin ice cream', 6], ['Fries', 5]];
+  const CAFE_MENU = [['Fish tacos', 11], ['Clam chowder', 10], ['Seaweed wrap', 9], ['Kelp smoothie', 7], ['Shark ice cream', 6], ['Fries', 5]];
   const CAFE_DECOR = [
     { name: 'Ocean murals and plants', price: 1500, sub: 'Guests wait 25% longer in line and at the pick-up' },
     { name: 'Coral lights and bubble columns', price: 3500, sub: 'More guests add a drink or dessert, and more visitors stop to eat' },
@@ -1066,7 +1097,21 @@ export function createAquarium(game) {
     label('<b>Kitchen</b>', 0, 4.4, -11);
     // the menu board on the back wall: everything they can order, with prices
     k.box(world, 9, 3.4, 0.25, 0x1f2937, 0, 3.6, -CAFE_R + 0.5); k.box(world, 9.4, 0.25, 0.3, 0xfacc15, 0, 7.0, -CAFE_R + 0.5, flat);
-    label(`<b>MENU</b>${CAFE_MENU.map(([n, p2]) => `<i>${n} &middot; $${p2}</i>`).join('')}`, 0, 6.6, -CAFE_R + 1);
+    { // painted onto the board itself, so it stays put and reads like a real cafe menu
+      const cv = document.createElement('canvas'); cv.width = 768; cv.height = 290;
+      const g2 = cv.getContext('2d');
+      g2.fillStyle = '#1f2937'; g2.fillRect(0, 0, 768, 290);
+      g2.fillStyle = '#facc15'; g2.font = 'bold 44px system-ui, sans-serif'; g2.textAlign = 'center'; g2.fillText('REEF CAFE MENU', 384, 52);
+      g2.font = '600 32px system-ui, sans-serif';
+      CAFE_MENU.forEach(([n, p2], i) => {
+        const col = i % 2, row = (i / 2) | 0, x0 = 40 + col * 370, y = 112 + row * 62;
+        g2.textAlign = 'left'; g2.fillStyle = '#f8fafc'; g2.fillText(n, x0, y);
+        g2.textAlign = 'right'; g2.fillStyle = '#5eead4'; g2.fillText(`$${p2}`, x0 + 330, y);
+      });
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 3.25), new THREE.MeshBasicMaterial({ map: tex }));
+      board.position.set(0, 5.3, -CAFE_R + 0.64); world.add(board);
+    }
     // tables: two stools each; plates left behind need clearing
     const TCOL = [0xf472b6, 0x38bdf8, 0xfacc15];
     [[-1, 5], [4.5, 2.6], [10.5, 1], [1.5, 10], [7.5, 8], [-5, 10.6]].forEach(([x, z], i) => {
@@ -1305,13 +1350,14 @@ export function createAquarium(game) {
   }
   // the ticket price grows with the collection: every exhibit, animal and seat upgrade adds to it
   const seatLevels = () => Object.values(A.seats).reduce((a, n) => a + (n || 0), 0);
-  const ticketPrice = () => TICKET + 2 * Math.max(0, EXHIBITS.filter(b => owned(b.id)).length - 1) + Math.floor(Object.keys(A.sp).length / 2) + seatLevels();
+  const ticketPrice = () => TICKET + 2 * Math.max(0, EXHIBITS.filter(b => owned(b.id)).length - 1) + Math.floor(Object.keys(A.sp).length / 2) + seatLevels() + (hasHall('statue') ? 1 : 0);
   function sell(v) {
     if (deskQ[0] !== v) return;
     deskQ.shift(); v.ticket = true;
     const price = ticketPrice();
     S.cash += price; stats.tickets += price; stats.sold = (stats.sold || 0) + 1; A.total++;
     popup(v, `+${money(price)}`, 'good');
+    if (hasHall('photo') && Math.random() < 0.4) { S.cash += 6; stats.photos = (stats.photos || 0) + 6; stats.merch += 6; }
     game.refresh();
   }
   // fish deliveries: the truck brings crates to the dock; someone has to carry them in
@@ -1418,6 +1464,7 @@ export function createAquarium(game) {
   const crates = () => truck && truck.phase === 'dock' && !unloadBy;
   const otherWork = () => !!(sickOne() || tappers().length || lowFood(0.35) || crates());
   function spawnStaff(id, wing) {
+    if (id === 'ctruck') return; // out on the road between the Farm and the café
     const [shirt, opts] = LOOK[id];
     const cafeJob = id === 'ccash' || id === 'ccook' || id === 'cjan';
     const startRoom = cafeJob ? 'cafe' : id === 'clerk' || id === 'guide' || id === 'host' ? 'lobby' : 'back';
@@ -1480,6 +1527,7 @@ export function createAquarium(game) {
   const wingCost = (w, wing) => Math.round(w.cost * (byId[wing].big ? 1.5 : 1) / 50) * 50;
   function lockReason(s) {
     if (s.needs === 'show' && !owned('show')) return 'Needs the Show arena';
+    if (s.needsFarm && !unlocked('farm')) return 'Needs the Farm';
     if (s.boss && AQ_STAFF.some(x => !x.boss && !x.cafe && !A.staff[x.id])) return 'Hire everyone else first';
     return '';
   }
@@ -1540,7 +1588,8 @@ export function createAquarium(game) {
     cafeQ.shift();
     const [dish, price] = CAFE_MENU[(Math.random() * CAFE_MENU.length) | 0];
     const extra = Math.random() < (cafeDecor() >= 2 ? 0.65 : 0.4); // a drink or dessert on the side
-    const total = price + (extra ? 4 : 0) + (cafeDecor() >= 3 ? 3 : 0);
+    const fresh = A.staff.ctruck > 0;
+    const total = price + (extra ? 4 : 0) + (cafeDecor() >= 3 ? 3 : 0) + (fresh ? 2 : 0);
     S.cash += total; stats.cafe = (stats.cafe || 0) + total; stats.cafeN = (stats.cafeN || 0) + 1;
     popup(v, `+${money(total)}`, 'good'); game.refresh();
     v.order = { v, dish: dish + (extra ? ' + drink' : ''), by: null, ready: false };
@@ -1633,7 +1682,7 @@ export function createAquarium(game) {
     yield* walkCurve(v, 0, 0.2);
     // queue for a ticket
     deskQ.push(v);
-    let patience = 22 + Math.random() * 10;
+    let patience = (22 + Math.random() * 10) * (hasHall('arch') ? 1.3 : 1);
     yield () => {
       const i = deskQ.indexOf(v), p = ROOMS.lobby.queue(i);
       const there = step(v, p, v.speed * v.dt);
@@ -1656,7 +1705,7 @@ export function createAquarium(game) {
       // maybe slip out into the fountain park for a sit, and come back in further along
       const ahead = TOUR.slice(i + 1).filter(b => b.park);
       // hungry? stop at the Reef cafe in the middle of the park, then carry on further along
-      if (here.park && ahead.length && i < TOUR.length - 2 && !v.ate && cafeOpen() && Math.random() < (cafeDecor() >= 2 ? 0.5 : 0.4)) {
+      if (here.park && ahead.length && i < TOUR.length - 2 && !v.ate && cafeOpen() && Math.random() < (cafeDecor() >= 2 ? 0.5 : 0.4) + (A.staff.ctruck ? 0.08 : 0)) {
         const to = ahead[0];
         yield* visitCafe(v, here);
         yield* walk(v, ...doorPt(to), 1.2); yield* walk(v, to.x, to.z, 1.2);
@@ -1860,11 +1909,13 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">The ticket price grows with your collection: +$2 for each exhibit, +$1 for every 2 animals and +$1 for each seat upgrade.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>`;
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">The ticket price grows with your collection: +$2 for each exhibit, +$1 for every 2 animals and +$1 for each seat upgrade.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>
+        <h4 style="margin-top:8px">Decorate the hall</h4>${HALL_DECOR.map(d => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${hasHall(d.id) ? '<span class="hired">Done</span>' : btn(`data-hdecor="${d.id}"`, d.price)}</div>`).join('')}${hallDraw() > 1.001 ? `<div class="rsub">Decorations draw ${Math.round((hallDraw() - 1) * 100)}% more visitors${stats.photos ? ` &middot; photos today ${money(stats.photos)}` : ''}</div>` : ''}`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;
       h = `<h4>Reef caf&eacute;</h4><div class="rsub">Visitors stop here on their way round the park. Take orders at the till, cook them on the grills, and clear the tables after people eat. Or hire a cashier, cooks and a janitor (Staff, below).</div>
         <div class="rsub">In line: ${cafeQ.length} &middot; orders cooking: ${cafeOrders.filter(o => !o.ready).length} &middot; tables to clear: ${dirty}</div>
+        <div class="rsub">${A.staff.ctruck ? '&#128666; The Café trucker brings fresh Farm produce: +$2 an order' : unlocked('farm') ? 'Hire a Café trucker (Staff, below) for fresh Farm produce: +$2 an order and more diners' : 'Open the Farm, then hire a Café trucker for farm-fresh food'}</div>
         <div class="rsub">Today: ${stats.cafeN || 0} orders, ${money(stats.cafe || 0)}${stats.cafeLost ? ` &middot; <span class="aqbad">${stats.cafeLost} gave up</span>` : ''}</div>
         <div class="rsub">Staff: ${crew.ccash.length ? 'cashier' : '<span class="aqbad">no cashier</span>'} &middot; ${crew.ccook.length ? `${crew.ccook.length} cook${crew.ccook.length > 1 ? 's' : ''}` : '<span class="aqbad">no cook</span>'} &middot; ${crew.cjan.length ? 'janitor' : '<span class="aqbad">no janitor</span>'}</div>
         <h4 style="margin-top:8px">Decorations</h4>${CAFE_DECOR.map((d, j) => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${cafeDecor() > j ? '<span class="hired">Done</span>' : cafeDecor() === j ? btn(`data-cdecor="${j}"`, d.price) : '<span class="lockd">Buy the one above first</span>'}</div>`).join('')}
@@ -1876,6 +1927,12 @@ export function createAquarium(game) {
     $('aqroom').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buyExhibit(b.dataset.buy));
     $('aqroom').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => buySpecies(b.dataset.sp));
     $('aqroom').querySelectorAll('[data-seats]').forEach(b => b.onclick = () => buySeats(b.dataset.seats));
+    $('aqroom').querySelectorAll('[data-hdecor]').forEach(b => b.onclick = () => {
+      const d = HALL_DECOR.find(x => x.id === b.dataset.hdecor);
+      if (!d || hasHall(d.id) || S.cash < d.price) return;
+      S.cash -= d.price; A.hall[d.id] = 1; showHall(); toast(`${d.name} added to the Entrance hall`);
+      game.refresh(); game.save(); renderPanel();
+    });
     $('aqroom').querySelectorAll('[data-cdecor]').forEach(b => b.onclick = () => {
       const d = CAFE_DECOR[+b.dataset.cdecor];
       if (cafeDecor() !== +b.dataset.cdecor || S.cash < d.price) return;
@@ -1958,7 +2015,7 @@ export function createAquarium(game) {
       // visitors arrive; school field trips come by coach once there is a Bus Station
       spawnT -= dt;
       A.buzz = Math.max(0, A.buzz - dt); A.opening = Math.max(0, A.opening - dt);
-      const rate = (A.opening > 0 ? 1.6 : 1) * promo() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
+      const rate = (A.opening > 0 ? 1.6 : 1) * promo() * hallDraw() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
       if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46) spawnVisitor(); }
       if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk
@@ -2085,6 +2142,16 @@ export function createAquarium(game) {
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
   return {
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
+    alert() {
+      if (!daytime()) return null;
+      const hungry = TANKS.filter(id => owned(id) && ownedSp(id).length && A.tank[id].food < 0.3).length;
+      if (A.stock <= 0 && hungry) return { text: 'Fish freezer empty and tanks are hungry: order fish', bad: true };
+      if (sickOne()) return { text: 'An animal is sick: treat it from the back room', bad: true };
+      if (deskQ.length >= 6) return { text: `${deskQ.length} visitors stuck at the ticket desk`, bad: deskQ.length >= 9 };
+      if (hungry >= 2) return { text: `${hungry} tanks are hungry`, bad: false };
+      if (A.stock <= 2) return { text: `Only ${A.stock} fish buckets left`, bad: false };
+      return null;
+    },
     view: () => VIEWS[cur], go,
     sendGuests,
     _t: { A, ents, player, deskQ, ROOMS, VIEWS, SEATS, spawnVisitor, spawnTapper, makeSick, orderFish, truck: () => truck, show, go, cur: () => cur, buyExhibit, buySpecies, buySeats, tankJob, addJob, feed, unload, startShow, showReady: () => showReady, setShow: () => { showReady = true; }, stats: () => stats, route, crew, clock: () => clock },

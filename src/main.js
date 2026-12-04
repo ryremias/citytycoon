@@ -124,6 +124,7 @@ const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 
 let activeScene = city;
 let activeGame = null;
+let here = null; // the venue you're in
 let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, bus = null, garage = null, aquarium = null, theater = null;
 let pickables = [];
 const venueGroups = new Map();
@@ -637,6 +638,8 @@ function refreshHUD() {
   if (d) {
     document.getElementById('dayval').textContent = `Day ${d.day}`;
     document.getElementById('daytime').textContent = d.text;
+    document.getElementById('dayfill').style.width = `${Math.round((d.frac || 0) * 100)}%`;
+    document.querySelector('.daypill').classList.toggle('late', d.phase === 'open' && d.frac > 0.85);
     document.getElementById('daystart').hidden = d.phase !== 'morning';
   }
 }
@@ -791,6 +794,12 @@ const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant |
   goTrattoria: () => enterVenue(VENUES.find(v => v.id === 'trattoria')),
   // walk through a door to the venue next door (the Trattoria and the Hotel share a wall)
   goVenue: id => (id === 'trattoria' ? game.goTrattoria() : enterVenue(VENUES.find(v => v.id === id))),
+  // screen position of a point in the scene on show (tips point arrows at it)
+  project(w) { const v = w.clone().project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, on: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 }; },
+  // a venue's building on the city map, in world coordinates
+  venueAt(id) { const rec = venueGroups.get(id); if (!rec) return null; const p = new THREE.Vector3(); rec.group.getWorldPosition(p); p.y += 3; return p; },
+  mode: () => state.mode,
+  alerts: () => alertList,
   dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 // where to point the camera in a venue, leaving room for the side panel
@@ -815,7 +824,7 @@ async function enterVenue(v) {
     if (activeGame) { activeGame.leave(); activeGame = null; save(); }
     show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false);
   }
-  state.mode = 'venue';
+  state.mode = 'venue'; here = v.id;
   tut?.entered(v.id);
   limits = VENUE_LIMITS; applyLimits();
   // The Cantina and the Farm share one label layer: drop the last venue's labels
@@ -944,7 +953,7 @@ async function leaveVenue() {
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
-  tut?.left();
+  tut?.left(); here = null;
   limits = CITY_LIMITS; applyLimits();
   controls.target.copy(saved.target);
   camera.position.copy(saved.target).add(camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotAngle));
@@ -992,10 +1001,39 @@ const clock = new THREE.Clock();
 let elapsed = 0, simTime = 0;
 const popEase = t => { const c = 1.70158 * 1.3; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
+// ---------- alerts: a venue that has stalled (out of stock, a line nobody serves) gets a chip under the top bar ----------
+let alertList = [], alertT = 0, hudT = 0;
+const alertSince = {};
+const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['farm', () => farm], ['hotel', () => hotel], ['busstation', () => bus], ['aquarium', () => aquarium]];
+function checkAlerts() {
+  const now = performance.now(), list = [];
+  for (const [id, get] of ALERT_SRC) {
+    let a = null; try { a = get()?.alert?.() || null; } catch { a = null; }
+    if (!a) { delete alertSince[id]; continue; }
+    alertSince[id] ??= now;
+    if (now - alertSince[id] > (a.bad ? 1500 : 4000)) list.push({ venue: id, name: id === 'restaurant' ? 'Cantina' : VENUES.find(v => v.id === id)?.name || id, ...a });
+  }
+  list.sort((a, b) => b.bad - a.bad);
+  alertList = list;
+  const html = list.slice(0, 3).map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>&#9888; ${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('');
+  const box = document.getElementById('alerts');
+  if (box.dataset.h !== html) {
+    box.dataset.h = html; box.innerHTML = html;
+    box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (here !== b.dataset.go) game.goVenue(b.dataset.go); });
+  }
+}
+document.getElementById('hallbtn').onclick = async () => {
+  if (state.busy) return;
+  if (here !== 'cityhall') await enterVenue(VENUES.find(v => v.id === 'cityhall'));
+  hall?.tab('venues');
+};
+
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt * 1000;
   tut?.tick(dt);
+  alertT -= dt; if (alertT <= 0) { alertT = 0.5; checkAlerts(); }
+  hudT -= dt; if (hudT <= 0) { hudT = 0.25; refreshHUD(); }
   const sdt = tut?.paused() ? 0 : dt * state.speed;
   simTime += sdt;
   updateTweens(dt * 1000);

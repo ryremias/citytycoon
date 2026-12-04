@@ -27,7 +27,7 @@ const GARAGE_STAFF = [
   { id: 'tow', name: 'Tow truck driver', role: 'Fixes broken-down cars on their own, or tows them clear, so traffic keeps moving', cost: [1200], wage: 25, kind: 'job' },
   { id: 'security', name: 'Security guard', role: 'Walks prowlers out before they break into cars', cost: [1800], wage: 30, kind: 'job' },
   { id: 'enforcer', name: 'Parking enforcer', role: 'Tickets cars that overstay: frees the bay and earns a $15 fine', cost: [1500], wage: 30, kind: 'job' },
-  { id: 'shuttle', name: 'Shuttle driver', role: 'Runs a shuttle to your venues: 5% more diners at the restaurants and 10% more drivers here', cost: [2500], wage: 40, kind: 'job' },
+  { id: 'shuttle', name: 'Shuttle driver', role: 'Runs a shuttle from the garage to your attractions (Aquarium, Theater): 3-5 visitors each loop, and 10% more drivers here', cost: [2500], wage: 40, kind: 'job' },
   { id: 'valet', name: 'Valet', role: 'Parks Hotel guests\' cars for tips; the Hotel rates higher with a valet', cost: [1500], wage: 30, kind: 'job', needs: 'hotel' },
   { id: 'manager', name: 'Garage manager', role: 'Fills whatever gap is open: booth, breakdowns, prowlers, trash. Hire everyone else first', cost: [6000], wage: 100, kind: 'boss', needs: 'all' },
 ];
@@ -711,6 +711,13 @@ export function createGarage(game) {
     for (const s of crew.shuttle) { // the shuttle van loops off to the venues and back
       s.t += dt;
       const ph = s.t % 34;
+      if (s.ph < 22 && ph >= 22 && game.dayInfo?.()?.phase === 'open') { // the van pulls out full of drivers heading to an attraction
+        const dest = [game.aquarium?.(), game.theater?.()].filter(Boolean);
+        const v = dest[(Math.random() * dest.length) | 0], n = 3 + ((Math.random() * 3) | 0);
+        if (v === game.theater?.()) { v.sendGuests(1, 'bus'); v.sendGuests(1, 'bus'); } else v?.sendGuests(n, 'bus');
+        if (v) stats.shuttled = (stats.shuttled || 0) + n;
+      }
+      s.ph = ph;
       s.van.position.x = ph < 22 ? -1.5 : ph < 28 ? -1.5 + (ph - 22) * 5 : -1.5 - (34 - ph) * 5;
       s.d.visible = ph < 22;
     }
@@ -766,7 +773,7 @@ export function createGarage(game) {
     return { ...s, stars: G.stars, starsWas };
   }
   const jobs = () => GARAGE_STAFF.map(s => ({ ...s, n: G.staff[s.id], price: s.cost[G.staff[s.id]], lock: lockReason(s) }));
-  const diners = () => (crew.shuttle.length ? 1.05 : 1);
+  const diners = () => 1;
   const valet = () => G.staff.valet > 0;
   return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, diners, valet, zoom: 1.9,
     _t: { cars, ents, bays, trash, litter, player, exitQ, arrive, breakDown, spawnProwler, G, floorJob, rush: () => rush, setRush: on => { rush = on ? { why: 'Test' } : null; rushT = on ? 30 : 60; } } };

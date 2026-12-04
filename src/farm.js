@@ -21,16 +21,16 @@ const SPOIL_AFTER = 45;    // ripe crops rot if nobody harvests them
 const PLOTS = [];          // 3 rows of 4 fields
 for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLOTS.push([-9 + c * 4.2, -5.6 + r * 4.4]);
 // Prices are set against a maxed Cantina, which makes about $1,500 a day.
-const PLOT_SIZE = [4, 8, 12], PLOT_COST = [1500, 3500];
-const BARN_SIZE = [60, 150], BARN_COST = [1200];
-const SPRINKLER_COST = 2000;
+const PLOT_SIZE = [4, 8, 12], PLOT_COST = [1100, 2600];
+const BARN_SIZE = [60, 150], BARN_COST = [900];
+const SPRINKLER_COST = 1500;
 const VENDOR_EVERY = 1.0;  // seconds per unit the market vendor sells
 const TRUCK_LOAD = 10, TRIP = 14;
 export const FRESH_CAP = 60;   // fresh ingredients the Cantina can keep
 export const FRESH_BONUS = 0.15;
 export const FARM_STAFF = [
   { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650], wage: 20, kind: 'job' },
-  { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [2500], wage: 40, kind: 'job' },
+  { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [1850], wage: 40, kind: 'job' },
   { id: 'foreman', name: 'Foreman', role: 'Runs the farm: plants, waters and harvests, picks crops for unplanned fields, and drives loads when there is no Trucker', cost: [4000], wage: 70, kind: 'boss' },
 ];
 const BARN = new THREE.Vector3(8.6, 0, -2.2), MARKET = new THREE.Vector3(8.6, 0, 5.6);
@@ -651,5 +651,13 @@ export function createFarm(game) {
   plots.forEach(buildPlot);
   function enter() { active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; game.save(); }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, zoom: 1.9 };
+  function alert() {
+    const ripe = F.fields.filter(f => f.crop && f.ripe > 0);
+    if (ripe.some(f => f.ripe > SPOIL_AFTER * 0.6)) return { text: 'Ripe crops are about to spoil: harvest them', bad: true };
+    if (ripe.length && barnTotal() >= barnCap()) return { text: 'The barn is full: sell produce or harvests stop', bad: true };
+    const dry = F.fields.filter(f => f.crop && !f.ripe && f.water <= 0).length;
+    if (dry >= 2 && !F.sprinkler) return { text: `${dry} fields are dry and have stopped growing`, bad: false };
+    return null;
+  }
+  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, zoom: 1.9 };
 }

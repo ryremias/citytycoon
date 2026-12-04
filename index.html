@@ -190,10 +190,70 @@
   .gb .gtype.t-business { background: #1e293b; } .gb .gtype.t-family { background: var(--jade); }
   .gb .gtype.t-senior { background: #7c3aed; } .gb .gtype.t-critic { background: var(--coral); } .gb .gtype.t-tourist { background: #0ea5e9; } .gb .gtype.t-party { background: #9f1239; }
   #rtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
-  #tipcard { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; background: rgba(15, 23, 42, .28); }
+  /* tips: a small card at the bottom that never blocks the game, and an arrow at what it means */
+  #tipcard { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 9; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
   #tipcard[hidden] { display: none; }
-  #tipcard .tipbody { font-size: 14.5px; line-height: 1.5; color: var(--deep-2); margin-bottom: 14px; }
-  #tipcard .tipbody .how { margin-top: 8px; }
+  .tipdock { pointer-events: auto; background: var(--cream); border-radius: 18px; padding: 12px 16px 12px; box-shadow: var(--lift); border: 2px solid var(--jade); animation: rise .3s ease; }
+  .tipdock .tiptop { display: flex; justify-content: space-between; align-items: center; }
+  .tipdock .dck { font-size: 12px; font-weight: 600; color: var(--jade-dark); }
+  .tipdock .tipx { all: unset; cursor: pointer; font-size: 12px; color: var(--muted); text-decoration: underline; }
+  .tipdock .tiptitle { display: block; font-size: 17px; margin: 2px 0 2px; }
+  .tipdock .tipbody { font-size: 14px; line-height: 1.45; color: var(--deep-2); }
+  .tipdock .tipfoot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; }
+  .tipdock .tipfoot .cta { padding: 7px 16px; font-size: 14px; }
+  .tipdock .tipwait { font-size: 12px; color: var(--muted); margin-right: auto; }
+  @media (max-width: 720px) { #tipcard { bottom: 130px; } }
+  #tiparrow { position: fixed; z-index: 10; width: 0; height: 0; pointer-events: none; }
+  #tiparrow[hidden] { display: none; }
+  #tiparrow::before { content: ''; position: absolute; border: 14px solid transparent; filter: drop-shadow(0 3px 4px rgba(2,8,23,.35)); }
+  #tiparrow.ta-above::before { border-top: 22px solid #f59e0b; left: -14px; bottom: 0; animation: tabob .8s ease-in-out infinite; }
+  #tiparrow.ta-below::before { border-bottom: 22px solid #f59e0b; left: -14px; top: 0; animation: tabobu .8s ease-in-out infinite; }
+  #tiparrow.ta-left::before { border-left: 22px solid #f59e0b; right: 0; top: -14px; animation: tabobl .8s ease-in-out infinite; }
+  @keyframes tabob { 50% { transform: translateY(-8px); } }
+  @keyframes tabobu { 50% { transform: translateY(8px); } }
+  @keyframes tabobl { 50% { transform: translateX(-8px); } }
+  .tiphi { outline: 3px solid #f59e0b !important; outline-offset: 3px; animation: tiphi 1.2s ease-in-out infinite; }
+  @keyframes tiphi { 50% { outline-color: rgba(245,158,11,.25); } }
+  /* the day clock in the top bar */
+  .daybar { display: block; width: 74px; height: 4px; border-radius: 4px; background: rgba(99,102,241,.18); margin-top: 3px; overflow: hidden; }
+  .daybar b { display: block; height: 100%; width: 0; background: #6366f1; border-radius: 4px; transition: width .25s linear; }
+  .daypill #daytime { font-size: 12px; font-weight: 700; color: var(--deep-2); }
+  .daypill.late .daybar b { background: var(--coral); } .daypill.late #daytime { color: var(--coral); }
+  .hallbtn { cursor: pointer; border: 0; font: inherit; color: inherit; text-align: left; }
+  .hallbtn:hover { box-shadow: 0 0 0 2px var(--jade); }
+  .ic.hallic { background: #475569; }
+  @media (max-width: 900px) { .hallbtn .val { display: none; } }
+  /* stalled venues: chips under the top bar */
+  #alerts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  #alerts .alert { pointer-events: auto; cursor: pointer; display: flex; gap: 8px; align-items: center; border: 0; font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; background: #fef3c7; color: #78350f; box-shadow: 0 4px 14px rgba(2,8,23,.25); animation: rise .25s ease; }
+  #alerts .alert.bad { background: var(--coral); color: #fff; animation: rise .25s ease, alertpulse 1.4s ease-in-out infinite; }
+  #alerts .alert em { font-style: normal; font-weight: 700; text-decoration: underline; }
+  @keyframes alertpulse { 50% { box-shadow: 0 0 0 6px rgba(239,68,68,.25), 0 4px 14px rgba(2,8,23,.25); } }
+  @media (max-width: 720px) { #alerts { top: 56px; } #alerts .alert span { display: none; } }
+  /* goals: each one says where to go, and takes you there */
+  #goals li[data-go] { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin-left: -4px; }
+  #goals li[data-go]:hover { background: var(--jade-soft); }
+  #goals li .gat { display: inline-block; font-style: normal; font-size: 11px; font-weight: 600; color: var(--jade-dark); background: var(--jade-soft); border-radius: 999px; padding: 0 7px; margin-right: 6px; }
+  /* day-end recap: one line per venue, click for details */
+  .vrecs { margin-bottom: 8px; }
+  .vrec { border-top: 1px solid rgba(31,41,55,.08); }
+  .vrec summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 112px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; font-size: 14.5px; }
+  .vrec summary::-webkit-details-marker { display: none; }
+  .vrec summary .vn { font-weight: 600; } .vrec summary b.neg, .vstat b.neg, .vl .neg, .vsum .neg { color: var(--coral); }
+  .vbar { display: block; height: 7px; background: rgba(31,41,55,.07); border-radius: 6px; overflow: hidden; }
+  .vbar i { display: block; height: 100%; background: var(--jade); border-radius: 6px; } .vbar i.neg { background: var(--coral); }
+  .vdet { padding: 0 0 8px 8px; font-size: 12.5px; color: var(--deep-2); }
+  .vsum { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; margin-bottom: 3px; }
+  .vl { color: var(--muted); line-height: 1.45; }
+  .vflag { color: #b45309; font-weight: 600; font-size: 12.5px; margin-top: 3px; }
+  /* City Hall: venue stats */
+  .vstat { border-top: 1px solid rgba(31,41,55,.08); padding: 8px 0; }
+  .vstat .vtop { display: flex; align-items: center; gap: 8px; } .vstat .vtop b { flex: 1; } .vstat .vst { color: #b45309; font-weight: 600; font-size: 13px; }
+  .vstat .vtop .hire { padding: 4px 12px; }
+  .vstat .vnums { display: flex; gap: 14px; align-items: flex-end; font-size: 12.5px; color: var(--muted); margin: 3px 0; } .vstat .vnums b { color: var(--deep-2); }
+  .vstat .vsub { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .spark { display: inline-flex; gap: 2px; align-items: flex-end; height: 18px; margin-left: auto; }
+  .spark i { width: 5px; background: var(--jade); border-radius: 2px; } .spark i.neg { background: var(--coral); }
   #goals { position: fixed; left: 14px; bottom: 14px; width: 270px; z-index: 5; border-radius: 18px; padding: 10px 14px; font-size: 13px; }
   #goals .ghead { all: unset; cursor: pointer; display: flex; width: 100%; justify-content: space-between; align-items: center; }
   #goals .ghead span { color: var(--muted); font-size: 12px; }
@@ -336,9 +396,13 @@
   </div>
   <div class="stat frost daypill" title="The city's day">
     <span class="ic sunic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg></span>
-    <span><div class="val" id="dayval">Day 1</div><div class="cap" id="daytime">Not open yet</div></span>
+    <span><div class="val" id="dayval">Day 1</div><div class="cap" id="daytime">Not open yet</div><i class="daybar"><b id="dayfill"></b></i></span>
     <button id="daystart" hidden>Start day</button>
   </div>
+  <button class="stat frost hallbtn" id="hallbtn" title="City Hall: how every venue is doing">
+    <span class="ic hallic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span>
+    <span><div class="val">City Hall</div><div class="cap">Venue stats</div></span>
+  </button>
   <div class="spacer"></div>
   <div class="seg frost" id="speed" title="Game speed">
     <button data-speed="0" aria-label="Pause"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.6"/><rect x="14" y="4" width="5" height="16" rx="1.6"/></svg></button>
@@ -390,6 +454,7 @@
 </div>
 <div id="daycard" hidden></div>
 <div id="tipcard" hidden></div>
+<div id="alerts"></div>
 <nav id="goals" class="frost" aria-label="Goals"></nav>
 <div id="farmui" hidden>
   <aside id="farmp">

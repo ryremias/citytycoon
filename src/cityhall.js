@@ -117,6 +117,34 @@ export function createCityHall(game, api) {
       <div class="rsub">Timed projects count down at the end of each Cantina day.</div></section>`;
   }
 
+  // every open venue: rating, yesterday's profit, the week's profit, and a button to go there
+  const STAR_KEY = { restaurant: () => S.stars, farm: () => S.farm?.stars, hotel: () => S.hotel?.stars, trattoria: () => S.trattoria?.stars,
+    busstation: () => S.bus?.stars, parking: () => S.garage?.stars, aquarium: () => S.aquarium?.stars, theater: () => S.theater?.stars };
+  function venues() {
+    const hist = S.city.hist || [], last = hist[hist.length - 1];
+    const ids = ['restaurant', ...VENUES.filter(v => v.id !== 'cityhall' && v.id !== 'restaurant' && v.unlocked).map(v => v.id)];
+    const name = id => VENUES.find(v => v.id === id)?.name || id;
+    const rows = ids.map(id => {
+      const week = hist.map(d => d.v[id]).filter(Boolean);
+      const wk = week.reduce((a, d) => a + d.net, 0), y = last?.v[id];
+      const st = STAR_KEY[id]?.() ?? y?.stars;
+      return { id, name: name(id), y, wk, n: week.length, st, spark: week.map(d => d.net) };
+    }).sort((a, b) => (b.wk - a.wk));
+    const top = Math.max(1, ...rows.map(r => Math.abs(r.wk)));
+    const alerts = game.alerts?.() || [];
+    const spark = vals => { if (vals.length < 2) return ''; const mx = Math.max(1, ...vals.map(Math.abs)); return `<span class="spark">${vals.map(v => `<i class="${v < 0 ? 'neg' : ''}" style="height:${Math.max(8, Math.round(Math.abs(v) / mx * 100))}%"></i>`).join('')}</span>`; };
+    return `<section class="rcard frost"><h3>Venue stats</h3>
+      <div class="rsub">Profit is each venue's takings minus its own costs and wages.${hist.length ? ` Week = the last ${hist.length} day${hist.length > 1 ? 's' : ''}.` : ' Finish a day to see numbers here.'}</div>
+      ${rows.map(r => {
+        const al = alerts.find(a => a.venue === r.id);
+        return `<div class="vstat"><div class="vtop"><b>${r.name}</b>${typeof r.st === 'number' ? `<span class="vst">${r.st.toFixed(1)}&#9733;</span>` : ''}<button class="hire" data-go="${r.id}">Go</button></div>
+        <div class="vnums"><span>Yesterday <b class="${r.y && r.y.net < 0 ? 'neg' : ''}">${r.y ? money(r.y.net) : '&ndash;'}</b></span><span>Week <b class="${r.wk < 0 ? 'neg' : ''}">${r.n ? money(r.wk) : '&ndash;'}</b></span>${spark(r.spark)}</div>
+        ${r.y ? `<div class="vsub">In ${money(r.y.rev)} &middot; costs and wages ${money(r.y.cost)}</div>` : ''}
+        <span class="vbar"><i class="${r.wk < 0 ? 'neg' : ''}" style="width:${Math.round(Math.abs(r.wk) / top * 100)}%"></i></span>
+        ${al ? `<div class="vflag">&#9888; ${al.text}</div>` : ''}</div>`;
+      }).join('')}</section>`;
+  }
+
   function render() {
     const open = VENUES.filter(v => v.level && v.unlocked).length;
     const total = VENUES.filter(v => v.level).length;
@@ -128,13 +156,14 @@ export function createCityHall(game, api) {
         ${note ? `<div class="hallnote">${note}</div>` : ''}
       </section>
       <div class="tabs" role="tablist">
-        ${[['permits', 'Permits'], ['bank', 'Bank'], ['jobs', 'Job board'], ['projects', 'Projects']].map(([id, n]) =>
+        ${[['permits', 'Permits'], ['venues', 'Venues'], ['bank', 'Bank'], ['jobs', 'Jobs'], ['projects', 'Projects']].map(([id, n]) =>
           `<button role="tab" data-tab="${id}" aria-selected="${tab === id}">${n}</button>`).join('')}
       </div>`;
-    const body = tab === 'permits' ? permits() : tab === 'bank' ? bank() : tab === 'jobs' ? jobs() : projects();
+    const body = tab === 'permits' ? permits() : tab === 'venues' ? venues() : tab === 'bank' ? bank() : tab === 'jobs' ? jobs() : projects();
     const el = $('hall');
     el.innerHTML = head + body;
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => game.goVenue(b.dataset.go));
     el.querySelectorAll('[data-permit]').forEach(b => b.onclick = () => {
       const v = VENUES.find(x => x.id === b.dataset.permit);
       if (!api.canUnlock(v)) return;
@@ -174,5 +203,5 @@ export function createCityHall(game, api) {
     if (noteT > 0) { noteT -= dt; if (noteT <= 0) { note = ''; render(); } }
     if (t <= 0) { t = 0.5; if (S.cash !== lastCash) render(); }
   }
-  return { render, update };
+  return { render, update, tab: id => { tab = id; render(); } };
 }

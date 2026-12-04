@@ -40,7 +40,7 @@ export const HOTEL_STAFF = [
   { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 750, 1500, 2500], wage: 25, kind: 'job' },
   { id: 'bellhop', name: 'Bellhop', role: 'Takes guests\' bags up, so they take one elevator spot and tip 15% more', cost: [800, 1400], wage: 25, kind: 'job' },
   { id: 'laundry', name: 'Laundry attendant', role: 'Loads the washer whenever dirty linen piles up', cost: [1200], wage: 25, kind: 'job' },
-  { id: 'concierge', name: 'Concierge', role: 'Sells city tours to guests after check-in, and sends hotel guests to your restaurants (+10% guests there)', cost: [3500], wage: 50, kind: 'job' },
+  { id: 'concierge', name: 'Concierge', role: 'Sells city tours after check-in and books most guests into your attractions (Aquarium, Theater), which have no seat limit', cost: [3500], wage: 50, kind: 'job' },
   { id: 'doorman', name: 'Doorman', role: 'Greets everyone at the door: guests in line lose patience 10% slower', cost: [1000], wage: 20, kind: 'job' },
   { id: 'hk', name: 'Housekeeping lead', role: 'Support: maids clean 20% faster', cost: [3000], wage: 45, kind: 'support', needs: 'maid' },
   { id: 'auditor', name: 'Night auditor', role: 'Support: closes the books overnight for 5% more on every night\'s room bill', cost: [2000], wage: 35, kind: 'support' },
@@ -597,9 +597,10 @@ export function createHotel(game) {
       if (!active) game.income?.(fee, 'Hotel');
       popup(g.mesh.position, `City tour +${money(fee)}`, 'good');
       // the concierge also books Aquarium tickets: the party heads over there during their stay
-      if (game.aquarium?.() && Math.random() < 0.5) { game.aquarium().sendGuests(GUESTS[g.type]?.size || 1, 'hotel'); stats.toAquarium = (stats.toAquarium || 0) + 1; }
+      const aq = game.aquarium?.(), th = game.theater?.(), r = Math.random();
+      if (aq && (!th ? r < 0.75 : r < 0.45)) { aq.sendGuests(GUESTS[g.type]?.size || 1, 'hotel'); stats.toAquarium = (stats.toAquarium || 0) + 1; }
       // and movie tickets at the Grand Movie Theater
-      else if (game.theater?.() && Math.random() < 0.5) game.theater().sendGuests(GUESTS[g.type]?.size || 1, 'hotel');
+      else if (th && r < 0.85) { th.sendGuests(GUESTS[g.type]?.size || 1, 'hotel'); stats.toTheater = (stats.toTheater || 0) + 1; }
     }
     yield* walk(g, V(waitX() + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
     const r = callUp(g, floorOf(g.room), g.bags ? 2 : 1);
@@ -1278,9 +1279,10 @@ export function createHotel(game) {
   function enter() { active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; toastEl.hidden = true; game.save(); }
   const dayStats = () => stats;
-  const diners = () => (concs.length ? 1.1 : 1); // the concierge sends hotel guests to your restaurants
+  const diners = () => (concs.length ? 1.03 : 1); // a few hotel guests still ask for a dinner table
   const tourBus = n => { busGuests = Math.min(12, busGuests + n); };
-  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, zoom: 2.0,
+  const alert = () => (queue.length >= queueCap() ? { text: 'The check-in line is full: guests are turning away', bad: true } : queue.length >= Math.max(3, queueCap() - 2) ? { text: `${queue.length} guests waiting to check in`, bad: false } : null);
+  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, alert, zoom: 2.0,
     // for tests
     _t: { orders: () => orders, spawnVisitor, concs, runners, rooms, queue: () => queue, cars, lift, player, spawnGuest, spawnTrouble, ents, washer, H, cleanJob, deskJob } };
 }

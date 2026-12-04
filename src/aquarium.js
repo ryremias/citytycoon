@@ -1019,28 +1019,55 @@ export function createAquarium(game) {
     rec.closed = label('', 0, 4, 2);
   });
 
-  // ---------- the Reef cafe: order at the till, the kitchen cooks, eat at a table ----------
-  const CAFE = { till: [-6, -1.4], tillStaff: [-6, -4.4], pass: [4, -1.6], passStaff: [4, -4.4], grills: [[-3, -9.5], [3, -9.5], [9, -9.5]], tables: [] };
-  const CAFE_MENU = [['Fish tacos', 11], ['Kelp smoothie', 7], ['Seaweed wrap', 9], ['Shark fin ice cream', 6], ['Clam chowder', 10], ['Fries', 5]];
+  // ---------- the Reef cafe: a round room, like its pavilion on the map ----------
+  // order at the till, the cooks grill it behind the counter, pick it up at the pass, eat at a table
+  const CAFE_R = 14;
+  const CAFE = { till: [-6, -1.4], tillStaff: [-6, -4.4], pass: [4, -1.6], passStaff: [4, -4.4], grills: [[-5, -8.4], [0, -8.4], [5, -8.4]], tables: [], decor: [] };
+  const CAFE_MENU = [['Fish tacos', 11], ['Clam chowder', 10], ['Seaweed wrap', 9], ['Kelp smoothie', 7], ['Shark fin ice cream', 6], ['Fries', 5]];
+  const CAFE_DECOR = [
+    { name: 'Ocean murals and plants', price: 1500, sub: 'Guests wait 25% longer in line and at the pick-up' },
+    { name: 'Coral lights and bubble columns', price: 3500, sub: 'More guests add a drink or dessert, and more visitors stop to eat' },
+    { name: 'Live reef tank bar', price: 7000, sub: 'Guests wait another 25% longer and every order is $3 more' },
+  ];
   byId.cafe = { id: 'cafe', name: 'Reef café', x: 0, z: 0, ang: 0, rb: 6.5 };
-  room('cafe', { floor: 0xfef3c7, wall: 0x0f766e, band: 0xfacc15, mural: 0x5eead4, door: 6, exit: 6, light: [1.7, 1.5], route: [[-12, 6], [-4, 6], [4, 6], [12, 6]], spot: CAFE.till }, rec => {
+  {
+    newRoot('cafe');
+    VIEWS.cafe = { root, at: [-1, -1], zoom: 1.95, light: [1.7, 1.5], bg: 0x0f4c5c };
+    const DOOR_A = Math.PI * 0.8, dx = Math.cos(DOOR_A), dz = Math.sin(DOOR_A);
+    // a round floor, and a curved wall round the back half (the front half is a low glass rail, so you can see in)
+    slab(blob(0, 0, CAFE_R + 0.9, CAFE_R + 0.9, 48), 1, 0x0f172a, -1.3, flat);
+    slab(blob(0, 0, CAFE_R, CAFE_R, 48), 0.3, 0xfef3c7, -0.3, flat).receiveShadow = true;
+    for (let i = 0; i < 3; i++) sector(0, 0, 3 + i * 4, 3.3 + i * 4, 0, Math.PI * 2, 0.02, 0xfde68a, 0.01, flat);
+    const WALL_END = Math.PI * 1.72; // past this the wall drops to a glass rail, so the right side stays in view
+    sector(0, 0, CAFE_R, CAFE_R + 0.8, DOOR_A + 0.16, WALL_END, 7, 0x0f766e);
+    sector(0, 0, CAFE_R - 0.15, CAFE_R + 0.95, DOOR_A + 0.16, WALL_END, 0.45, 0xfacc15, 7, flat);
+    for (let i = 0; i < 7; i++) { const a = Math.PI * (1.05 + i * 0.105); const w = k.cone(world, 1.2, 1.0, 0x5eead4, (CAFE_R - 0.05) * Math.cos(a), 5.4, (CAFE_R - 0.05) * Math.sin(a), 3, flat); w.rotation.set(Math.PI / 2, 0, 0); w.rotation.y = -a - Math.PI / 2; w.scale.z = 0.2; }
+    sector(0, 0, CAFE_R, CAFE_R + 0.4, WALL_END, Math.PI * 2 + DOOR_A - 0.16, 0.9, 0x0f766e);
+    glassArc(0, 0, CAFE_R + 0.2, WALL_END, Math.PI * 2 + DOOR_A - 0.16, 1.2, 0.9);
+    // the door out to the park
+    const door = new THREE.Group(); door.position.set(CAFE_R * dx, 0, CAFE_R * dz); door.rotation.y = -DOOR_A; world.add(door);
+    k.box(door, 0.4, 4.6, 4.4, 0xe2e8f0, 0, 0, 0); k.box(door, 0.44, 3.9, 3.4, 0x0b1630, 0, 0, 0, flat);
+    pin('<b>&#9664; Fountain park</b>', (CAFE_R - 0.6) * dx, 5.6, (CAFE_R - 0.6) * dz, () => go('map'), 'door');
+    const inDoor = [(CAFE_R - 1.4) * dx, (CAFE_R - 1.4) * dz];
+    const pathPts = [inDoor, [-4, 4], [4, 4], [10, 0]];
+    const c = path(pathPts, false, 0.4);
+    ROOMS.cafe = { id: 'cafe', doors: { L: inDoor }, walkY: 0.05, spot: CAFE.till, visitors: 0, curve: c, len: c.getLength(), samples: c.getSpacedPoints(40) };
     // the counter, with the till on the left and the pick-up pass on the right
     k.box(world, 16, 1.3, 1.4, 0x0f766e, -1, 0, -3); k.box(world, 16.4, 0.15, 1.7, 0xfde68a, -1, 1.3, -3, flat);
     k.box(world, 1.2, 0.7, 0.8, 0x1f2937, CAFE.till[0], 1.45, -3, flat);
     label('<b>Order here</b>', CAFE.till[0] - 2.4, 3.0, -2.2);
-    label('<b>Pick-up</b>', CAFE.pass[0], 3.4, -2.6);
-    // the kitchen behind: grills along the back wall, a fridge and a sink
+    label('<b>Pick-up</b>', CAFE.pass[0] + 2.2, 3.0, -2.2);
+    // the kitchen: grills in a row, a fridge and a sink
     for (const [x, z] of CAFE.grills) { k.box(world, 3, 1.2, 1.6, 0x475569, x, 0, z - 1.6); k.box(world, 2.6, 0.08, 1.2, 0xf97316, x, 1.22, z - 1.6, { edges: false, emissive: 0x7a2a00 }); }
-    k.box(world, 2.6, 4, 1.6, 0xe2e8f0, -12, 0, Z0 + 1.2); label('<b>Kitchen</b>', 3, 4.6, -10);
-    k.box(world, 2.4, 1.1, 1.4, 0xcbd5e1, 14, 0, Z0 + 1.2); k.box(world, 1.4, 0.2, 0.9, 0x38bdf8, 14, 1.1, Z0 + 1.2, flat);
-    // the menu board on the back wall
-    k.box(world, 8, 3.2, 0.2, 0xfef3c7, -1, 3.4, Z0 + 0.3, flat);
-    label(CAFE_MENU.slice(0, 4).map(([n, p2]) => `${n} $${p2}`).join('<br>'), -1, 5.4, Z0 + 0.6);
-    // a fish tank wall to look at while eating
-    wallTank(14, Z0 + 0.8, 6, 3.4, 0x38bdf8); school(14, Z0 + 1.35, 2.6, 0.25, 1.6, 4.0, 6, [0xfb923c, 0xfacc15], { speed: 0.5, size: 0.7 });
+    k.box(world, 2.4, 4, 1.6, 0xe2e8f0, -9.6, 0, -8.6); k.box(world, 0.12, 1.2, 0.12, 0x94a3b8, -8.9, 2.2, -7.75, flat);
+    k.box(world, 2.4, 1.1, 1.4, 0xcbd5e1, 9.4, 0, -8.4); k.box(world, 1.4, 0.2, 0.9, 0x38bdf8, 9.4, 1.1, -8.4, flat);
+    label('<b>Kitchen</b>', 0, 4.4, -11);
+    // the menu board on the back wall: everything they can order, with prices
+    k.box(world, 9, 3.4, 0.25, 0x1f2937, 0, 3.6, -CAFE_R + 0.5); k.box(world, 9.4, 0.25, 0.3, 0xfacc15, 0, 7.0, -CAFE_R + 0.5, flat);
+    label(`<b>MENU</b>${CAFE_MENU.map(([n, p2]) => `<i>${n} &middot; $${p2}</i>`).join('')}`, 0, 6.6, -CAFE_R + 1);
     // tables: two stools each; plates left behind need clearing
     const TCOL = [0xf472b6, 0x38bdf8, 0xfacc15];
-    [[-10, 1.8], [-3, 10.5], [3, 10.5], [9, 10.5], [10, 1.8], [15, 1.8]].forEach(([x, z], i) => {
+    [[-1, 5], [4.5, 2.6], [10.5, 1], [1.5, 10], [7.5, 8], [-5, 10.6]].forEach(([x, z], i) => {
       k.cyl(world, 1.1, 1.1, 0.12, C.paper, x, 1.0, z, 16); k.cyl(world, 0.12, 0.12, 1.0, 0x334155, x, 0, z, 6);
       const seats = [-1, 1].map(d => { k.cyl(world, 0.5, 0.5, 0.5, TCOL[i % 3], x + d * 1.7, 0, z, 10); return { level: 0, x: x + d * 1.7, z, y: 0.52, rot: d < 0 ? Math.PI / 2 : -Math.PI / 2, by: null }; });
       const plate = new THREE.Group(); world.add(plate); plate.visible = false;
@@ -1051,10 +1078,28 @@ export function createAquarium(game) {
     });
     // plates waiting at the pass
     CAFE.passPlates = [0, 1, 2, 3].map(j => { const m = k.cyl(world, 0.35, 0.35, 0.06, 0xf8fafc, CAFE.pass[0] - 1.2 + j * 0.8, 1.42, -3, 10, flat); m.visible = false; return m; });
-    for (const [x, z] of [[-16, -11], [16, 12], [-16, 12]]) planter(x, z);
-    lamp(-6, 12, 3.4, 0xfde68a); lamp(6, 12, 3.4, 0xfde68a);
-  });
-  VIEWS.cafe.bg = 0x0f4c5c;
+    lamp(-9, 7, 3.4, 0xfde68a); lamp(12, -2, 3.4, 0xfde68a);
+    // decorations, one group per upgrade level
+    const dg = () => { const g = new THREE.Group(); root.add(g); CAFE.decor.push(g); world = g; return g; };
+    dg(); // 1: murals and plants
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (1.0 + i * 0.16); planter((CAFE_R - 1.3) * Math.cos(a), (CAFE_R - 1.3) * Math.sin(a), 0.8, i % 2 ? C.leaf : 0x15803d); }
+    for (let i = 0; i < 4; i++) { const a = Math.PI * (1.08 + i * 0.16), x = (CAFE_R - 0.1) * Math.cos(a), z = (CAFE_R - 0.1) * Math.sin(a); const f = fishMesh([0xfb923c, 0x38bdf8, 0xfacc15][i % 3], 1.4); f.position.set(x, 3.6 + (i % 2), z); f.rotation.y = -a; world.add(f); }
+    for (let i = 0; i < 4; i++) kelp(-12 + i * 0.7, -4.5 + i * 0.4, 2.4, 0x15803d);
+    dg(); // 2: coral lights over the tables and bubble columns
+    for (const t of CAFE.tables) { k.cyl(world, 0.03, 0.03, 2.4, 0xcbd5e1, t.x, 4.6, t.z, 4, flat); k.ball(world, 0.45, [0xf472b6, 0xfb923c, 0xa78bfa][t.i % 3], t.x, 4.5, t.z, { edges: false, emissive: [0xdb2777, 0xea580c, 0x7c3aed][t.i % 3] }); }
+    for (const [x, z] of [[12.4, 4.6], [-12.6, 1.2]]) { k.cyl(world, 0.7, 0.7, 0.4, 0x0f172a, x, 0, z, 14); const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 5, 14, 1, true), waterMat(0x67e8f9, 0.4)); col.position.set(x, 2.9, z); world.add(col);
+      const bub = []; for (let j = 0; j < 8; j++) bub.push(k.ball(world, 0.1, 0xe0f2fe, x, 0.6 + j * 0.6, z, flat)); animate((tt, dt) => bub.forEach(b => { b.position.y += dt * 1.4; if (b.position.y > 5.2) b.position.y = 0.6; })); }
+    dg(); // 3: a round live reef tank by the counter, and gold trim
+    { const x = 11.2, z = -6.6; k.cyl(world, 1.7, 1.7, 0.6, 0x0f172a, x, 0, z, 20); const w = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 3.6, 20, 1, true), waterMat(0x22d3ee, 0.45)); w.position.set(x, 2.4, z); world.add(w);
+      k.cyl(world, 1.7, 1.7, 0.3, 0x0f172a, x, 4.2, z, 20); for (let j = 0; j < 4; j++) k.cone(world, 0.3, 0.9, [0xf472b6, 0xfb923c, 0xfacc15, 0xa78bfa][j], x + Math.cos(j * 1.6) * 0.8, 0.6, z + Math.sin(j * 1.6) * 0.8, 6, flat);
+      const fs2 = []; for (let j = 0; j < 4; j++) fs2.push(k.ball(world, 0.18, [0xfb923c, 0x2563eb][j % 2], x, 2, z, flat)); animate(tt => fs2.forEach((f, j) => { const a = tt * 0.9 + j * 1.5; f.position.set(x + Math.cos(a) * 0.9, 1.6 + j * 0.6, z + Math.sin(a) * 0.9); }));
+      label('<b>Reef tank bar</b>', x, 5.2, z); }
+    sector(0, 0, CAFE_R - 0.1, CAFE_R + 0.9, DOOR_A + 0.16, Math.PI * 1.72, 0.2, 0xd4a017, 6.2, flat);
+    world = root;
+  }
+  const cafeDecor = () => A.cafeDecor || 0;
+  const showCafeDecor = () => CAFE.decor.forEach((g, i) => { g.visible = i < cafeDecor(); });
+  showCafeDecor();
   addHit(3, 3, 2, CAFE.till[0], 1.2, -3, { type: 'till' }, VIEWS.cafe.root);
   CAFE.grills.forEach((g2, gi) => addHit(3.2, 2.4, 2, g2[0], 1.2, g2[1] - 1.6, { type: 'grill', gi }, VIEWS.cafe.root));
 
@@ -1127,6 +1172,11 @@ export function createAquarium(game) {
   const nearest = (pts, p) => { let b = 0, bd = 1e9; pts.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
   // inside a room, walk along the visitor path to near the target, then straight to it
   function* walkRoom(e, x, z, mul = 1) {
+    if (e.room === 'cafe') { // open floor; staff go round the end of the counter instead of through it
+      const p = e.mesh.position;
+      if ((p.z < -3) !== (z < -3)) yield* walk(e, (p.x + x) / 2 < 0 ? -11 : 9.5, -3, mul);
+      yield* walk(e, x, z, mul); return;
+    }
     const rec = ROOMS[e.room];
     if (rec && e.room !== 'back') { // the back room is open floor: go straight
       const i0 = nearest(rec.samples, e.mesh.position), i1 = nearest(rec.samples, V(x, z));
@@ -1369,7 +1419,7 @@ export function createAquarium(game) {
     const [shirt, opts] = LOOK[id];
     const cafeJob = id === 'ccash' || id === 'ccook' || id === 'cjan';
     const startRoom = cafeJob ? 'cafe' : id === 'clerk' || id === 'guide' || id === 'host' ? 'lobby' : 'back';
-    const e = makeEnt(person(shirt, opts), startRoom, cafeJob ? [8 + crew[id].length * 1.4, -6] : startRoom === 'back' ? [-4 + crew[id].length * 1.5, 4] : [-6, -4], 4.2, { name: id, diver: id === 'diver', host: id === 'host', mgr: id === 'manager' });
+    const e = makeEnt(person(shirt, opts), startRoom, cafeJob ? (id === 'cjan' ? [12, 0] : [-2 + crew[id].length * 3, -6.2]) : startRoom === 'back' ? [-4 + crew[id].length * 1.5, 4] : [-6, -4], 4.2, { name: id, diver: id === 'diver', host: id === 'host', mgr: id === 'manager' });
     e.wing = wing;
     e.tag = css((AQ_STAFF.find(s => s.id === id) || WING_STAFF.find(s => s.id === id)).name, 'ytag mgr'); e.tag.position.set(0, 2.7, 0); e.mesh.add(e.tag);
     if (id === 'aquarist' || id === 'manager') { e.bucket = k.cyl(e.mesh, 0.25, 0.2, 0.4, 0x3b82f6, 0.45, 0.8, 0.2, 8); e.bucket.visible = false; }
@@ -1391,8 +1441,8 @@ export function createAquarium(game) {
         yield* home(); } },
       *vet() { for (;;) { const s = Object.keys(A.sp).find(id => A.sp[id].sick && !sickBy[id] && mine(SP[id].ex)); if (s) { yield* treat(e, s); continue; } yield* home(); } },
       *ccash() { for (;;) { if (!tillBy) yield* tillShift(e); yield* idle(); } },
-      *ccook() { for (;;) { if (cafeOrders.some(o => !o.by)) { yield* cookOrder(e); continue; } yield* walkRoom(e, 8 + crew.ccook.indexOf(e) * 1.4, -6); yield* idle(); } },
-      *cjan() { for (;;) { const t = CAFE.tables.find(x => x.dirty && !x.by); if (t) { yield* clearTable(e, t); continue; } yield* walkRoom(e, 16, -6); yield* idle(); } },
+      *ccook() { for (;;) { if (cafeOrders.some(o => !o.by) && grillBy.some(x => !x)) { yield* cookOrder(e); continue; } yield* walkRoom(e, -2 + crew.ccook.indexOf(e) * 3, -6.2); yield* idle(); } },
+      *cjan() { for (;;) { const t = CAFE.tables.find(x => x.dirty && !x.by); if (t) { yield* clearTable(e, t); continue; } yield* walkRoom(e, 12, 0); yield* idle(); } },
       *buyer() { for (;;) {
         if (!truck && A.stock < stockMax() * 0.4 && S.cash >= FISH_ORDER.price) { orderFish(true); popup(e, 'Fish ordered', 'good'); continue; }
         if (crates()) { yield* unload(e); continue; }
@@ -1464,9 +1514,10 @@ export function createAquarium(game) {
     v.task = visitorTask(v);
   }
   // ---------- the Reef cafe: the till, the grills and the tables ----------
-  const cafeQ = [], cafeOrders = [];
+  const cafeQ = [], cafeOrders = [], grillBy = [null, null, null];
   let tillBy = null;
-  const cafeSpot = i => V(CAFE.till[0] - 0.2 - Math.min(i, 9) * 1.1, CAFE.till[1] + 0.4); // the line runs left from the till
+  const cafeSpot = i => { const j = Math.min(i, 8); return V(CAFE.till[0] - 0.4 - j * 0.55, CAFE.till[1] + 0.8 + j * 0.95); }; // the line runs from the till toward the door
+  const cafePatience = () => 1 + (cafeDecor() >= 1 ? 0.25 : 0) + (cafeDecor() >= 3 ? 0.25 : 0);
   function* tillShift(w) {
     if (tillBy) return;
     tillBy = w;
@@ -1486,19 +1537,25 @@ export function createAquarium(game) {
     if (cafeQ[0] !== v) return;
     cafeQ.shift();
     const [dish, price] = CAFE_MENU[(Math.random() * CAFE_MENU.length) | 0];
-    const total = price + (Math.random() < 0.4 ? 3 : 0); // a drink on the side
+    const extra = Math.random() < (cafeDecor() >= 2 ? 0.65 : 0.4); // a drink or dessert on the side
+    const total = price + (extra ? 4 : 0) + (cafeDecor() >= 3 ? 3 : 0);
     S.cash += total; stats.cafe = (stats.cafe || 0) + total; stats.cafeN = (stats.cafeN || 0) + 1;
-    popup(v, `${dish} +${money(total)}`, 'good'); game.refresh();
-    v.order = { v, dish, by: null, ready: false };
+    popup(v, `+${money(total)}`, 'good'); game.refresh();
+    v.order = { v, dish: dish + (extra ? ' + drink' : ''), by: null, ready: false };
+    // what they ordered floats over their head until it is ready
+    v.otag = css(`<b>${v.order.dish}</b>`, 'aqtag'); v.otag.position.set(0, 3.1, 0); v.mesh.add(v.otag);
     cafeOrders.push(v.order);
   }
   function* cookOrder(w) {
     const o = cafeOrders.find(x => !x.by); if (!o) return;
     o.by = w;
     yield* goTo(w, 'cafe');
-    const g2 = CAFE.grills[(cafeOrders.indexOf(o) + (w === player ? 0 : crew.ccook.indexOf(w))) % CAFE.grills.length];
-    yield* walkRoom(w, g2[0], g2[1] + 0.2); w.mesh.rotation.y = Math.PI;
+    let gi = grillBy.findIndex(x => !x); if (gi < 0) gi = 0;
+    grillBy[gi] = w;
+    const g2 = CAFE.grills[gi];
+    yield* walkRoom(w, g2[0], g2[1] + 0.3); w.mesh.rotation.y = Math.PI;
     yield* work(w, w === player ? 2.4 : 2.8);
+    grillBy[gi] = null;
     yield* walkRoom(w, ...CAFE.passStaff); w.mesh.rotation.y = 0;
     yield* work(w, 0.3);
     o.ready = true;
@@ -1522,7 +1579,7 @@ export function createAquarium(game) {
     yield* walk(v, ...cafeDoor(from), 1.2);
     place(v, 'cafe', ROOMS.cafe.doors.L);
     cafeQ.push(v);
-    let patience = 26 + Math.random() * 10;
+    let patience = (26 + Math.random() * 10) * cafePatience();
     yield () => {
       const i = cafeQ.indexOf(v);
       if (i < 0) return true;
@@ -1540,8 +1597,9 @@ export function createAquarium(game) {
       // wait by the pass for the food
       yield* walkRoom(v, CAFE.pass[0] + (Math.random() - 0.5) * 3, CAFE.pass[1] + 0.6 + Math.random() * 1.2);
       let wait2 = 0;
-      yield () => { wait2 += v.dt; return v.order.ready || wait2 > 45; };
+      yield () => { wait2 += v.dt; return v.order.ready || wait2 > 45 * cafePatience(); };
       const o = v.order; v.order = null;
+      if (v.otag) { v.otag.element.remove(); v.mesh.remove(v.otag); v.otag = null; }
       const oi = cafeOrders.indexOf(o); if (oi >= 0) cafeOrders.splice(oi, 1);
       if (!o.ready) { stats.cafeLost = (stats.cafeLost || 0) + 1; v.crowd++; popup(v, 'Food took too long', 'bad'); }
       else {
@@ -1596,7 +1654,7 @@ export function createAquarium(game) {
       // maybe slip out into the fountain park for a sit, and come back in further along
       const ahead = TOUR.slice(i + 1).filter(b => b.park);
       // hungry? stop at the Reef cafe in the middle of the park, then carry on further along
-      if (here.park && ahead.length && i < TOUR.length - 2 && !v.ate && cafeOpen() && Math.random() < 0.4) {
+      if (here.park && ahead.length && i < TOUR.length - 2 && !v.ate && cafeOpen() && Math.random() < (cafeDecor() >= 2 ? 0.5 : 0.4)) {
         const to = ahead[0];
         yield* visitCafe(v, here);
         yield* walk(v, ...doorPt(to), 1.2); yield* walk(v, to.x, to.z, 1.2);
@@ -1807,6 +1865,7 @@ export function createAquarium(game) {
         <div class="rsub">In line: ${cafeQ.length} &middot; orders cooking: ${cafeOrders.filter(o => !o.ready).length} &middot; tables to clear: ${dirty}</div>
         <div class="rsub">Today: ${stats.cafeN || 0} orders, ${money(stats.cafe || 0)}${stats.cafeLost ? ` &middot; <span class="aqbad">${stats.cafeLost} gave up</span>` : ''}</div>
         <div class="rsub">Staff: ${crew.ccash.length ? 'cashier' : '<span class="aqbad">no cashier</span>'} &middot; ${crew.ccook.length ? `${crew.ccook.length} cook${crew.ccook.length > 1 ? 's' : ''}` : '<span class="aqbad">no cook</span>'} &middot; ${crew.cjan.length ? 'janitor' : '<span class="aqbad">no janitor</span>'}</div>
+        <h4 style="margin-top:8px">Decorations</h4>${CAFE_DECOR.map((d, j) => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${cafeDecor() > j ? '<span class="hired">Done</span>' : cafeDecor() === j ? btn(`data-cdecor="${j}"`, d.price) : '<span class="lockd">Buy the one above first</span>'}</div>`).join('')}
         <div class="aqjobs"><button class="hire" data-cjob="till">Work the till</button><button class="hire" data-cjob="cook" ${cafeOrders.some(o => !o.by) ? '' : 'disabled'}>Cook</button><button class="hire" data-cjob="clear" ${dirty ? '' : 'disabled'}>Clear a table</button></div>`;
     } else if (cur === 'gift') {
       h = `<h4>Gift shop</h4><div class="rsub">${unlocked('giftshop') ? 'Every visitor stops for a souvenir on the way out.' : 'Shelves are empty until the city has a Gift Shop: then every visitor buys a souvenir on the way out.'}</div>`;
@@ -1815,6 +1874,13 @@ export function createAquarium(game) {
     $('aqroom').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buyExhibit(b.dataset.buy));
     $('aqroom').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => buySpecies(b.dataset.sp));
     $('aqroom').querySelectorAll('[data-seats]').forEach(b => b.onclick = () => buySeats(b.dataset.seats));
+    $('aqroom').querySelectorAll('[data-cdecor]').forEach(b => b.onclick = () => {
+      const d = CAFE_DECOR[+b.dataset.cdecor];
+      if (cafeDecor() !== +b.dataset.cdecor || S.cash < d.price) return;
+      S.cash -= d.price; A.cafeDecor = cafeDecor() + 1; A.buzz = Math.max(A.buzz, 45);
+      showCafeDecor(); toast(`${d.name} added to the Reef café`);
+      game.refresh(); game.save(); renderPanel();
+    });
     $('aqroom').querySelectorAll('[data-cjob]').forEach(b => b.onclick = () => {
       const j = b.dataset.cjob;
       if (j === 'till') click({ userData: { act: { type: 'till' } } });

@@ -37,6 +37,7 @@ export function createCityHall(game, api) {
         [S.cash >= r.money, money(r.money)],
         [S.rep >= r.rep, `City rep ${r.rep.toFixed(1)}★`],
         [api.goalMet(v), r.goal],
+        ...(r.after ? [[!!VENUES.find(x => x.id === r.after)?.unlocked, `Needs the ${VENUES.find(x => x.id === r.after).name}`]] : []),
       ];
       const btn = `<button class="hire" data-permit="${v.id}" ${api.canUnlock(v) ? '' : 'disabled'}>Buy</button>`;
       return `<div class="srow"><div class="grow"><b>${v.name}</b> <span class="cnt">Lv ${v.level}</span>

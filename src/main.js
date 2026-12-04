@@ -680,7 +680,8 @@ const have = v => TRACK[v.req.track]();
 const fmtGoal = (v, n) => (v.req.cash ? money(n) : v.req.stars ? `${n.toFixed(1)}★` : Math.floor(n).toLocaleString('en-US'));
 const goalMet = v => (v.req.track ? have(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
 const goalText = v => (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
-const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v);
+const afterOk = v => !v.req?.after || !!VENUES.find(x => x.id === v.req.after)?.unlocked;
+const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v) && afterOk(v);
 
 function openPanel(v) {
   state.selected = v;
@@ -704,6 +705,8 @@ function openPanel(v) {
         <div class="grow">City reputation<div class="sub">The city-wide ★ at the top of the screen. Happy guests at any venue raise it</div></div>${ok(state.rep >= r.rep, `${state.rep.toFixed(1)} / ${r.rep.toFixed(1)}`)}</div>
       <div class="req"><span class="ic" style="background:var(--jade)">&#10003;</span>
         <div class="grow">${r.goal}<div class="sub">Venue goal</div></div>${ok(goalMet(v), goalText(v))}</div>
+      ${r.after ? `<div class="req"><span class="ic" style="background:${v.color}">+</span>
+        <div class="grow">Open the ${VENUES.find(x => x.id === r.after).name} first<div class="sub">The ${v.name} is part of it</div></div>${ok(afterOk(v), afterOk(v) ? 'Open' : 'Not yet')}</div>` : ''}
       <h3>Connects to</h3>
       <p>${v.connects}</p>
       <button class="cta" ${canUnlock(v) ? '' : 'disabled'}>${buyLabel}</button>

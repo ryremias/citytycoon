@@ -156,6 +156,8 @@ export function createAquarium(game) {
   for (const id of TANKS) { A.wing[id] ||= {}; for (const w of WING_STAFF) A.wing[id][w.id] ??= 0; }
   const syncTotals = () => { for (const w of WING_STAFF) A.staff[w.id] = TANKS.reduce((a, id) => a + (A.wing[id][w.id] || 0), 0); };
   syncTotals();
+  // grand opening: the whole city wants to see the new aquarium for its first days
+  if (A.opening == null) A.opening = 720;
   A.buzz ??= 0; // seconds of "new arrival" buzz: more visitors after you add something
   for (const u of UPGRADES) A.up[u.id] ??= 0;
   for (const id of TANKS) A.tank[id] ??= { food: 1, water: 1 };
@@ -1858,7 +1860,7 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">The ticket price grows with your collection: +$2 for each exhibit, +$1 for every 2 animals and +$1 for each seat upgrade.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>`;
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">The ticket price grows with your collection: +$2 for each exhibit, +$1 for every 2 animals and +$1 for each seat upgrade.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;
       h = `<h4>Reef caf&eacute;</h4><div class="rsub">Visitors stop here on their way round the park. Take orders at the till, cook them on the grills, and clear the tables after people eat. Or hire a cashier, cooks and a janitor (Staff, below).</div>
@@ -1955,8 +1957,8 @@ export function createAquarium(game) {
       }
       // visitors arrive; school field trips come by coach once there is a Bus Station
       spawnT -= dt;
-      A.buzz = Math.max(0, A.buzz - dt);
-      const rate = promo() * (0.1 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
+      A.buzz = Math.max(0, A.buzz - dt); A.opening = Math.max(0, A.opening - dt);
+      const rate = (A.opening > 0 ? 1.6 : 1) * promo() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
       if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46) spawnVisitor(); }
       if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk

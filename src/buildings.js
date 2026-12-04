@@ -613,6 +613,140 @@ export const BUILDERS = {
     return g;
   },
 
+  // ---------- new districts ----------
+  factory(k) {
+    const g = new THREE.Group();
+    // a sawtooth-roof hall with tall chimneys
+    k.box(g, 16, 4.4, 9, C.concrete, 0, 0, -2);
+    for (let i = 0; i < 5; i++) { const t = k.prism(g, 3.2, 1.6, 9, i % 2 ? C.steel : C.slate, -6.4 + i * 3.2, 4.4, -2); t.rotation.y = 0; }
+    for (const x of [-6, -2, 2, 6]) k.box(g, 2.4, 3.0, 0.15, C.slate, x, 0, 2.55);
+    for (const [x, h] of [[-5.5, 9], [-3.5, 7.5]]) { k.cyl(g, 0.6, 0.75, h, 0xb4232a, x, 4.4, -5, 10); k.cyl(g, 0.66, 0.66, 0.5, C.paper, x, 4.4 + h * 0.7, -5, 10); }
+    // smoke puffs
+    for (const [x, y, s] of [[-5.5, 14, 0.9], [-5.1, 15.2, 1.2], [-3.5, 12.4, 0.8]]) k.ball(g, s, 0xe2e8f0, x, y, -5);
+    // storage tanks and a loading yard
+    for (const x of [5.5, 7.6]) { k.cyl(g, 1, 1, 3.6, C.paper, x, 0, -6.5, 14); k.dome(g, 1, C.steel, x, 3.6, -6.5, 10); }
+    for (const [x, z] of [[-6, 4.5], [-4.8, 4.5], [-5.4, 4.5]]) k.box(g, 1, 1, 1, C.woodLight, x, z === 4.5 && x === -5.4 ? 1 : 0, z);
+    k.box(g, 1.3, 1.4, 1.6, C.orange, 3.4, 0.2, 4.6); k.box(g, 3.2, 2.0, 1.7, C.paper, 5.7, 0.2, 4.6);
+    k.sign(g, 'CITY WORKS', 5, 0.8, 0, 3.5, 2.7, { bg: '#4a5563', fg: '#f2c94c' });
+    return g;
+  },
+
+  animalfarm(k) {
+    const g = new THREE.Group();
+    // a big red barn, a silo and fenced paddocks
+    k.box(g, 7, 4, 6, C.red, -3.5, 0, -3.5);
+    k.prism(g, 7.6, 2.6, 6.4, C.paper, -3.5, 4, -3.5);
+    k.box(g, 2.4, 2.8, 0.15, C.paper, -3.5, 0, -0.4); k.box(g, 2.0, 2.4, 0.16, C.redDark, -3.5, 0, -0.38);
+    k.cyl(g, 1.4, 1.4, 6.5, C.steel, 2, 0, -5, 14); k.dome(g, 1.4, C.redDark, 2, 6.5, -5, 12);
+    fence(k, g, 9, 6, C.paper);
+    // cows, pigs, sheep, chickens
+    const cow = (x, z, r) => { const a = new THREE.Group(); for (const [lx, lz] of [[-0.45, -0.2], [0.45, -0.2], [-0.45, 0.2], [0.45, 0.2]]) k.box(a, 0.16, 0.6, 0.16, C.paper, lx, 0, lz); k.box(a, 1.3, 0.65, 0.65, C.paper, 0, 0.6, 0); k.box(a, 0.4, 0.3, 0.66, C.ink, -0.2, 0.75, 0, { edges: false }); k.box(a, 0.4, 0.4, 0.45, C.ink, 0.8, 0.8, 0); a.position.set(x, 0, z); a.rotation.y = r; g.add(a); };
+    cow(3.5, 1.5, 0.4); cow(5.6, 3.2, 2.2); cow(2.4, 4.2, -0.8);
+    for (const [x, z] of [[-4.5, 3.2], [-3.2, 4.2]]) { k.box(g, 0.9, 0.55, 0.55, C.pink, x, 0.15, z); k.box(g, 0.3, 0.3, 0.35, C.pink, x + 0.55, 0.25, z); }
+    for (const [x, z] of [[-6.2, 2.0], [-6.8, 3.6], [-5.6, 4.6]]) { k.ball(g, 0.45, C.paper, x, 0.55, z); k.box(g, 0.25, 0.25, 0.25, C.ink, x + 0.45, 0.5, z); }
+    for (let i = 0; i < 4; i++) k.ball(g, 0.18, i % 2 ? C.paper : C.tan, 0.4 + i * 0.5, 0.2, 2.6 + (i % 2) * 0.4);
+    k.box(g, 1.6, 0.5, 0.8, C.wood, 0.8, 0, 0.8); // feed trough
+    k.sign(g, 'ANIMAL FARM', 4.4, 0.7, -3.5, 2.9, -0.3, { bg: '#b4232a', fg: '#fffdf7' });
+    return g;
+  },
+
+  textile(k) {
+    const g = new THREE.Group();
+    // a long brick mill with rows of windows and a clock tower
+    k.box(g, 12, 5.6, 6.5, 0xb45a3c, -0.5, 0, -2.2);
+    k.box(g, 12.4, 0.5, 6.9, C.paper, -0.5, 5.6, -2.2);
+    for (let i = 0; i < 6; i++) for (const y of [1, 3.3]) k.box(g, 1.1, 1.4, 0.12, C.glass, -5.5 + i * 2, y, 1.05);
+    k.box(g, 2.6, 9.5, 2.6, 0xb45a3c, 6.4, 0, -2.6); k.prism(g, 3, 1.8, 3, C.slate, 6.4, 9.5, -2.6);
+    k.cyl(g, 0.8, 0.8, 0.1, C.paper, 6.4, 7.4, -1.25, 16).rotation.x = Math.PI / 2;
+    // bolts of cloth drying out front
+    const cl = [C.red, C.blue, C.gold, C.purple, C.green, C.pink];
+    for (let i = 0; i < 6; i++) { k.box(g, 0.06, 2.6, 0.06, C.ink, -5 + i * 1.6, 0, 3.4, { edges: false }); k.box(g, 1.3, 1.6, 0.05, cl[i], -4.2 + i * 1.6, 0.9, 3.4); }
+    k.box(g, 9.8, 0.06, 0.06, C.ink, -1, 2.55, 3.4, { edges: false });
+    k.sign(g, 'TEXTILE MILL', 4.6, 0.7, -0.5, 4.4, 1.15, { bg: '#7c2d12', fg: '#fde68a' });
+    return g;
+  },
+
+  cargoport(k) {
+    const g = new THREE.Group();
+    // a quay with stacked containers, a gantry crane and a cargo ship
+    k.box(g, 28, 0.6, 9, C.concrete, 0, 0, 0);
+    const cc = [C.red, C.blue, C.orange, C.green, 0x0ea5a4, C.purple];
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) for (let h = 0; h < (i + j) % 3 + 1; h++) k.box(g, 2.4, 1, 1.1, cc[(i + j + h) % 6], -12 + i * 2.6, 0.6 + h * 1, 1.8 + j * 1.3);
+    // gantry crane
+    for (const x of [-2, 2]) for (const z of [-3.6, 0.6]) k.box(g, 0.3, 8, 0.3, C.orange, x, 0.6, z);
+    k.box(g, 4.6, 0.6, 9, C.orange, 0, 8.6, -2.5);
+    k.box(g, 1.2, 1, 1.2, C.gold, 0, 7.6, -4.5);
+    // the ship alongside
+    const ship = new THREE.Group(); ship.position.set(1, 0, -7.2); g.add(ship);
+    k.box(ship, 22, 1.8, 4, C.ink, 0, -0.6, 0); k.box(ship, 22.2, 0.3, 4.1, C.red, 0, -0.6, 0);
+    for (let i = 0; i < 6; i++) k.box(ship, 2.6, 1.2, 3.2, cc[i], -7 + i * 2.8, 1.2, 0);
+    k.box(ship, 3, 3.2, 3.4, C.paper, 9, 1.2, 0); k.box(ship, 3.1, 0.5, 3.5, C.glass, 9, 3.6, 0);
+    k.sign(g, 'CARGO PORT', 4.4, 0.8, -9, 1.6, 4.6, { bg: '#1e3a5f', fg: '#fde68a' });
+    return g;
+  },
+
+  theater(k) {
+    const g = new THREE.Group();
+    // an art-deco movie palace: tall facade, marquee, vertical sign
+    k.box(g, 11, 6.5, 8, 0x7c2d12, 0, 0, -2.5);
+    k.box(g, 11.4, 7.5, 1, C.gold, 0, 0, 1.6);
+    for (let i = 0; i < 5; i++) k.box(g, 1.2, 4.2, 0.12, 0x9b2c2c, -4 + i * 2, 2.6, 2.15);
+    k.box(g, 9, 1.4, 2.4, C.ink, 0, 2.2, 3.1); // the marquee
+    k.box(g, 8.6, 0.9, 0.1, C.paper, 0, 2.45, 4.32, { emissive: 0xfde68a });
+    for (let i = 0; i < 14; i++) k.ball(g, 0.12, 0xfde68a, -4.3 + i * 0.66, 3.65, 4.3, { edges: false, emissive: 0xfacc15 });
+    k.box(g, 1.2, 6, 0.6, C.red, 4.6, 4.2, 2.4); // the vertical blade sign
+    for (let i = 0; i < 6; i++) k.box(g, 0.7, 0.55, 0.65, C.gold, 4.6, 4.6 + i * 0.9, 2.42, { emissive: 0xb45309 });
+    for (const x of [-2.6, 2.6]) k.box(g, 2.2, 1.9, 0.15, C.glass, x, 0, 2.15);
+    k.box(g, 1.8, 0.03, 4, C.red, 0, 0, 4.4, { edges: false });
+    k.sign(g, 'GRAND CINEMA', 5.2, 0.7, 0, 6.6, 2.2, { bg: '#7c2d12', fg: '#fde68a' });
+    return g;
+  },
+
+  subway(k) {
+    const g = new THREE.Group();
+    // a glass-and-steel station entrance with stairs going down
+    k.box(g, 5.6, 0.3, 4, C.concrete, 0, 0, 0);
+    k.box(g, 3.2, 0.1, 2.6, C.ink, 0, 0.3, 0.2, { edges: false });
+    for (let i = 0; i < 5; i++) k.box(g, 3.0, 0.08, 0.4, C.steel, 0, 0.28 - i * 0.02, -0.8 + i * 0.45, { edges: false });
+    for (const x of [-1.8, 1.8]) { k.box(g, 0.12, 2.6, 2.8, C.glass, x, 0.3, 0.2); k.box(g, 0.2, 0.2, 2.9, C.green, x, 2.9, 0.2); }
+    k.box(g, 3.8, 0.2, 3.2, C.green, 0, 2.9, 0.2);
+    k.cyl(g, 0.12, 0.12, 3.4, C.steel, 2.6, 0, 1.8, 6); k.ball(g, 0.5, C.green, 2.6, 3.7, 1.8);
+    k.sign(g, 'METRO', 2.6, 0.6, 0, 3.1, 1.85, { bg: '#16a34a', fg: '#fffdf7' });
+    return g;
+  },
+
+  hospital(k) {
+    const g = new THREE.Group();
+    // a white tower with a red cross, an emergency bay and a rooftop helipad
+    k.box(g, 12, 5, 7, C.paper, 0, 0, -2);
+    k.box(g, 6, 9, 6, C.paper, -2, 5, -2.5);
+    for (let i = 0; i < 5; i++) for (const y of [1, 3]) k.box(g, 1.4, 1.1, 0.12, C.glass, -4.8 + i * 2.4, y, 1.55);
+    for (let i = 0; i < 2; i++) for (let y = 6; y < 13; y += 2) k.box(g, 1.4, 1.1, 0.12, C.glass, -3.4 + i * 2.8, y, 0.55);
+    k.cyl(g, 2.2, 2.2, 0.15, C.ink, -2, 14, -2.5, 20); k.box(g, 1.6, 0.02, 0.3, C.paper, -2, 14.16, -2.5, { edges: false }); k.box(g, 0.3, 0.02, 1.6, C.paper, -2.6, 14.16, -2.5, { edges: false }); k.box(g, 0.3, 0.02, 1.6, C.paper, -1.4, 14.16, -2.5, { edges: false });
+    k.box(g, 1.6, 0.5, 0.2, C.red, 3.2, 4.0, 1.6); k.box(g, 0.5, 1.6, 0.2, C.red, 3.2, 3.45, 1.6);
+    k.box(g, 4.4, 0.25, 3, C.red, 4, 2.4, 2.8); for (const x of [2.2, 5.8]) k.box(g, 0.2, 2.4, 0.2, C.steel, x, 0, 4.1);
+    k.box(g, 1.4, 1.4, 2.6, C.paper, 4, 0.2, 5.2); k.box(g, 1.42, 0.3, 2.62, C.red, 4, 0.9, 5.2, { edges: false }); // ambulance
+    k.sign(g, 'HOSPITAL', 4, 0.7, -2, 5.6, 0.6, { bg: '#e5484d', fg: '#fffdf7' });
+    return g;
+  },
+
+  university(k) {
+    const g = new THREE.Group();
+    // a columned main hall with a dome, two wings and a quad lawn
+    k.box(g, 10, 5, 6, C.cream, 0, 0, -3);
+    k.box(g, 11, 0.6, 1.6, C.paper, 0, 5, 0.4);
+    k.prism(g, 11, 1.6, 1.6, C.paper, 0, 5.6, 0.4);
+    for (let i = 0; i < 6; i++) k.cyl(g, 0.3, 0.3, 5, C.paper, -4.2 + i * 1.68, 0, 0.6, 10);
+    k.cyl(g, 2.6, 2.8, 1.4, C.cream, 0, 5, -3, 20); k.dome(g, 2.6, 0x2f80ed, 0, 6.4, -3, 18);
+    for (const x of [-8.6, 8.6]) { k.box(g, 5, 4, 8, 0xb45a3c, x, 0, -2.5); k.prism(g, 5.4, 1.4, 8.4, C.slate, x, 4, -2.5); for (let j = 0; j < 3; j++) k.box(g, 0.12, 1.1, 1, C.glass, x + (x < 0 ? 2.55 : -2.55), 1.4, -5 + j * 2.4); }
+    k.box(g, 12, 0.05, 5, C.grass, 0, 0, 4.4, { edges: false });
+    k.box(g, 1.4, 0.06, 5, C.concrete, 0, 0.02, 4.4, { edges: false });
+    for (const x of [-4.5, 4.5]) roundTree(k, g, x, 4.6, 0.9);
+    k.cyl(g, 0.08, 0.08, 5, C.steel, 5.6, 0, 2.6, 5); k.flag(g, 1.2, 0.7, C.blue, 6.2, 4.4, 2.6);
+    k.sign(g, 'CITY UNIVERSITY', 5.6, 0.7, 0, 7.4, 1.25, { bg: '#1e3a5f', fg: '#fde68a' });
+    return g;
+  },
+
   farm(k) {
     const g = new THREE.Group();
     fence(k, g, 29, 23, C.paper, 0.8, 1.6);

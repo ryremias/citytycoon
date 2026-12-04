@@ -1,0 +1,1161 @@
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { C, makeKit } from './kit.js';
+
+// ---------- the Grand Movie Theater ----------
+// Guests come in off the street, buy tickets at the box office, maybe stop at the concessions
+// stand, get their ticket checked at the usher podium and wait by their screen. A show only
+// starts once a janitor has cleaned the room since the last one. You license films, put one on
+// each screen, unlock more rooms and, once the Grand Hall is open, stage premieres with stars on
+// the red carpet. Every job is done by walking to it; staff take the jobs over.
+const SHOW = 26, BOARD = 10, EXIT_T = 4;           // seconds: a show, doors open before it, emptying after
+const ROOMS = [
+  { id: 's1', name: 'Screen 1', seats: 40, cost: 0, x: -5.5 },
+  { id: 's2', name: 'Screen 2', seats: 40, cost: 0, x: -0.5 },
+  { id: 's3', name: 'Screen 3', seats: 60, cost: 8000, x: 4.5 },
+  { id: 'kids', name: 'Kids Room', seats: 50, cost: 12000, x: 9.5, needs: 3, sub: 'Bean bags: family films earn 30% more here' },
+  { id: 'imax', name: 'IMAX', seats: 80, cost: 25000, x: 14.5, needs: 4, sub: '+$6 a ticket: action and sci-fi earn 40% more here' },
+  { id: 'vip', name: 'VIP Lounge', seats: 24, cost: 35000, x: 19.5, needs: 'imax', sub: 'Recliners and seat-side service: $30 tickets' },
+  { id: 'grand', name: 'Grand Hall', seats: 200, cost: 60000, x: -15.5, needs: 'grand', sub: 'Plays your biggest film at +$4, and hosts premieres' },
+];
+const GENRES = {
+  action: { name: 'Action', col: '#e5484d', snacks: ['popcorn', 'soda'] },
+  family: { name: 'Family', col: '#22c55e', snacks: ['candy', 'combo', 'popcorn'] },
+  comedy: { name: 'Comedy', col: '#f59e0b', snacks: ['popcorn', 'soda'] },
+  romance: { name: 'Romance', col: '#ec4899', snacks: ['candy', 'soda'] },
+  horror: { name: 'Horror', col: '#7c3aed', snacks: ['nachos', 'soda'] },
+  scifi: { name: 'Sci-fi', col: '#0ea5e9', snacks: ['hotdog', 'soda'] },
+};
+const NAMES = {
+  action: [['Steel', 'Iron', 'Red', 'Last', 'Night'], ['Comet', 'Protocol', 'Run', 'Strike', 'Horizon']],
+  family: [['The Lighthouse', 'Captain', 'Little', 'Brave', 'The Lost'], ['Cat', 'Pudding', 'Dragon', 'Penguins', 'Kite']],
+  comedy: [['Totally', 'My Big', 'Two Weeks', 'The Wrong', 'Uncle'], ['Fine', 'Wedding', 'Notice', 'Holiday', 'Barry']],
+  romance: [['Letters from', 'Summer in', 'Under the', 'Always', 'A Song for'], ['Lisbon', 'Paris', 'Orchard', 'Tomorrow', 'June']],
+  horror: [['The Hollow', 'Do Not', 'Whispers in', 'The Thing in', 'Room'], ['House', 'Open It', 'the Walls', 'the Lake', '13']],
+  scifi: [['Orbit', 'Beyond', 'Signal', 'Last Light of', 'Quantum'], ['Nine', 'Andromeda', 'Lost', 'Mars', 'Garden']],
+};
+const KINDS = [ // who comes to the movies, and what they like
+  { id: 'family', n: [3, 5], w: 3, likes: ['family', 'family', 'comedy', 'scifi'] },
+  { id: 'teens', n: [2, 4], w: 3, likes: ['action', 'horror', 'horror', 'comedy'] },
+  { id: 'couple', n: [2, 2], w: 3, likes: ['romance', 'romance', 'comedy', 'action'] },
+  { id: 'adults', n: [1, 3], w: 2, likes: ['scifi', 'action', 'comedy', 'romance'] },
+  { id: 'fan', n: [1, 1], w: 1, likes: Object.keys(GENRES) },
+];
+const MENU = [
+  { id: 'popcorn', name: 'Popcorn', price: 6, at: 'popcorn', t: 1.6 },
+  { id: 'soda', name: 'Soda', price: 4, at: 'soda', t: 1.0 },
+  { id: 'candy', name: 'Candy', price: 3, at: null, t: 0 },
+  { id: 'nachos', name: 'Nachos', price: 6, at: 'warmer', t: 1.6, cost: 1500 },
+  { id: 'hotdog', name: 'Hot dog', price: 6, at: 'grill', t: 2.0, cost: 2000 },
+  { id: 'combo', name: 'Kids combo', price: 9, at: 'popcorn', t: 2.0, cost: 1000, needs: 'kids' },
+  { id: 'wine', name: 'Wine and dessert', price: 14, at: null, t: 0, cost: 1500, needs: 'vip' },
+];
+const DECOR = [
+  { name: 'Neon marquee and film posters', price: 2500, sub: 'Guests wait 25% longer in the snack line' },
+  { name: 'Candy wall and popcorn smell', price: 4000, sub: 'More guests add a second snack' },
+  { name: 'Retro soda bar', price: 6000, sub: 'Every snack order is $2 more' },
+];
+const ROOM_UPS = [
+  { id: 'seats', name: 'Seats', max: 3, price: [1500, 3000, 5000], sub: '+10% seats and calmer guests per level' },
+  { id: 'sound', name: 'Sound', max: 3, price: [2000, 4000, 7000], sub: '+$1 a ticket and better reviews per level' },
+  { id: 'clean', name: 'Cleaning station', max: 1, price: [1500], sub: 'Janitors clean this room 40% faster' },
+];
+const PREP = [
+  { id: 'carpet', name: 'Red carpet and rope line', price: 1500, sub: 'Needed for any premiere' },
+  { id: 'lights', name: 'Spotlights and photo wall', price: 2500, sub: '15% more premiere guests' },
+  { id: 'press', name: 'Press pen', price: 2000, sub: 'Premiere reviews count double' },
+];
+const STARS_TIER = [0, 3000, 6000, 10000];   // star appearances: 0 to 3 stars on the carpet
+const CATER = 1200, FINE = 20, STOCK_MAX = 120, CRATE = 10, CRATES = 4;
+const STAFF = [
+  { id: 'clerk', name: 'Box office clerk', role: 'Sells tickets at the box office', cost: [800], wage: 25 },
+  { id: 'usher', name: 'Usher', role: 'Checks tickets at the podium and shows guests in', cost: [700], wage: 20 },
+  { id: 'janitor', name: 'Janitor', role: 'Cleans each screen before its next show. A show cannot start in a dirty room', cost: [700, 1100, 1600], wage: 20 },
+  { id: 'security', name: 'Security guard', role: 'Walks out unruly fans, stops people sneaking in, holds the rope line at premieres', cost: [1500, 2200], wage: 30 },
+  { id: 'cashier', name: 'Concession cashier', role: 'Takes snack orders at the till', cost: [800], wage: 25 },
+  { id: 'cook', name: 'Concession cook', role: 'Makes popcorn, nachos and hot dogs: one per machine', cost: [900, 1300, 1800], wage: 25 },
+  { id: 'stock', name: 'Stock clerk', role: 'Carries snack deliveries into the stockroom', cost: [700], wage: 20 },
+  { id: 'proj', name: 'Projectionist', role: 'Starts every show on time. Without one, shows start 10 seconds late', cost: [1500], wage: 35 },
+  { id: 'coord', name: 'Event coordinator', role: 'Escorts stars down the red carpet on premiere nights', cost: [2500], wage: 50, needs: 'grand' },
+  { id: 'manager', name: 'Theater manager', role: 'Orders snack stock, replaces old films, and fills any gap', cost: [6000], wage: 100, needs: 'all' },
+];
+const MGR_NEEDS = ['clerk', 'usher', 'janitor', 'security', 'cashier', 'cook', 'proj'];
+
+// the floor plan (see the design doc): screens across the back, lobby in front, street outside
+const DOOR_Z = -3, ENTRY = V(2, 9.6), STREET_Z = 12.4;
+const BOX = V(-7.6, 5.5), BOXQ = x => V(-5.6 + x, 5.5);
+const POD = V(2, 0.5), PODQ = x => V(3.0 + x, 0.5);
+const TILL = V(14, 6.2), SNACKQ = x => V(14 - x, 3.6), SHELF = V(16.6, 3.8);
+const MACH = { popcorn: V(11.8, 7.8), soda: V(13.4, 7.8), warmer: V(15.0, 7.8), grill: V(16.6, 7.8) };
+const STOCKROOM = V(20.4, 5.5), LOAD = V(20.4, 10.8), BOOTH = V(-20, 1.6), CARPET0 = V(-15.5, 12.2);
+function V(x, z) { return new THREE.Vector3(x, 0, z); }
+const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
+const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const pick = a => a[(Math.random() * a.length) | 0];
+function label(html, cls) { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; return new CSS2DObject(el); }
+
+export function createTheater(game) {
+  const S = game.state;
+  S.theater = { rooms: { s1: 1, s2: 1 }, up: {}, staff: {}, films: [], show: {}, menu: {}, decor: 0, stock: 60, prep: {}, prem: null, lastPrem: -9, stars: 2.5, total: 0, opening: 720, market: null, ...(S.theater || {}) };
+  const H = S.theater;
+  for (const s of STAFF) H.staff[s.id] ??= 0;
+  for (const r of ROOMS) H.up[r.id] ||= { seats: 0, sound: 0, clean: 0 };
+  const isOpen = id => !!H.rooms[id];
+  const screens = () => ROOMS.filter(r => r.id !== 'grand' && isOpen(r.id)).length;
+  const cap = r => Math.round(r.seats * (1 + 0.1 * H.up[r.id].seats));
+  const film = id => H.films.find(f => f.id === id);
+
+  // ---------- films ----------
+  let filmN = H.films.reduce((a, f) => Math.max(a, f.id), 0) + 1;
+  function newFilm() {
+    const g = pick(Object.keys(GENRES)), [a, b] = NAMES[g];
+    const hype = 2 + ((Math.random() * 4) | 0);
+    return { id: filmN++, name: `${pick(a)} ${pick(b)}`, genre: g, hype, cost: [0, 500, 900, 1600, 2600, 4000][hype] };
+  }
+  function refreshMarket(force) {
+    if (!force && H.market && S.day - H.market.day < 2) return;
+    H.market = { day: S.day, list: Array.from({ length: 4 }, newFilm) };
+  }
+  if (!H.films.length) { // two starter films so the doors can open
+    const a = { ...newFilm(), genre: 'comedy', name: 'My Big Holiday', hype: 3 }, b = { ...newFilm(), genre: 'action', name: 'Steel Comet', hype: 3 };
+    H.films.push(a, b); H.show.s1 = a.id; H.show.s2 = b.id;
+  }
+  refreshMarket();
+  let newRelease = 0;
+  function license(i) {
+    const f = H.market.list[i];
+    if (!f || S.cash < f.cost) return 'Not enough cash';
+    S.cash -= f.cost; H.market.list.splice(i, 1);
+    H.films.push({ id: f.id, name: f.name, genre: f.genre, hype: f.hype });
+    // put it straight on an empty screen, or on the screen with the oldest film
+    const free = ROOMS.filter(r => r.id !== 'grand' && isOpen(r.id));
+    const empty = free.find(r => !film(H.show[r.id]));
+    const oldest = free.slice().sort((x, y) => (film(H.show[x.id])?.hype ?? 0) - (film(H.show[y.id])?.hype ?? 0))[0];
+    const to = empty || (oldest && (film(H.show[oldest.id])?.hype ?? 0) < f.hype ? oldest : null);
+    if (to) H.show[to.id] = f.id;
+    newRelease = 90;
+    game.refresh(); game.save(); renderPanel();
+    return to ? `${f.name} is now showing on ${to.name}` : `${f.name} licensed: put it on a screen below`;
+  }
+  const showing = r => r.id === 'grand' ? H.films.slice().sort((a, b) => b.hype - a.hype)[0] : film(H.show[r.id]);
+
+  // ---------- scene ----------
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1b1530);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7c6a9a, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(10, 24, 14); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 26, bottom: -26 });
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+  const k = makeKit(false);
+  const world = new THREE.Group(); scene.add(world);
+  let hits = [];
+  const addHit = (w, h, d, x, y, z, act, parent = world) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+    m.position.set(x, y, z); m.userData.act = act; parent.add(m); hits.push(m); return m;
+  };
+  const dropHit = h => { hits = hits.filter(x => x !== h); h.parent?.remove(h); };
+
+  // floors: patterned lobby carpet, dark screen rooms, the street
+  k.box(world, 45, 0.2, 12.4, 0x7f1d1d, 0, -0.2, 3, { edges: false });
+  for (let x = -21; x <= 21; x += 3) for (let z = -2; z <= 8; z += 3) k.box(world, 0.6, 0.02, 0.6, 0xfbbf24, x, 0, z, { edges: false });
+  k.box(world, 45, 0.2, 13.2, 0x2a2238, 0, -0.2, -9.6, { edges: false });
+  k.box(world, 60, 0.05, 6, 0x4a5563, 0, -0.3, 13.6, { edges: false });
+  for (let x = -28; x < 29; x += 3) k.box(world, 1.4, 0.02, 0.14, C.white, x, -0.26, 14.2, { edges: false });
+  k.box(world, 60, 0.22, 1.6, 0xd9dde3, 0, -0.3, 10.4, { edges: false });
+  // outer walls (low at the front so you can see in), with the main door and the premiere door
+  k.box(world, 45, 3.6, 0.4, 0x3b2f52, 0, 0, -16.2);
+  k.box(world, 0.4, 3.6, 25.8, 0x3b2f52, -22.4, 0, -3.3);
+  k.box(world, 0.4, 3.6, 14, 0x3b2f52, 22.4, 0, -9.2);
+  k.box(world, 0.4, 3.6, 9.8, 0x3b2f52, 22.4, 0, 4.7);
+  k.sign(world, 'EXIT', 0.9, 0.35, 22.7, 2.2, -1.2, { bg: '#16a34a', fg: '#ffffff' });
+  for (const [x0, x1] of [[-22.4, -17], [-14, 0.4], [3.6, 19], [21.8, 22.4]]) k.box(world, x1 - x0, 1.0, 0.4, 0x3b2f52, (x0 + x1) / 2, 0, 9.2);
+  k.box(world, 4, 0.5, 1.6, 0xfbbf24, 2, 3.2, 10.0, { emissive: 0x7a5c00 });
+  k.sign(world, 'GRAND CINEMA', 5.6, 0.9, 2, 4.1, 10.4, { bg: '#1b1530', fg: '#fbbf24' });
+  // marquee lights along the front
+  for (let x = -21; x <= 21; x += 1.5) k.ball(world, 0.12, 0xfde68a, x, 1.15, 9.42, { emissive: 0xb58b00 });
+
+  // ---------- rooms ----------
+  const R = {}; // live state per room
+  for (const r of ROOMS) {
+    const big = r.id === 'grand', w = big ? 13 : 5, x0 = r.x - w / 2;
+    const g = new THREE.Group(); world.add(g);
+    // side walls and the front wall with a door gap
+    k.box(g, 0.25, 1.6, 13.2, 0x4c3d66, x0, 0, -9.6, { edges: false });
+    k.box(g, 0.25, 1.6, 13.2, 0x4c3d66, x0 + w, 0, -9.6, { edges: false });
+    k.box(g, (w - 1.6) / 2, 1.6, 0.25, 0x4c3d66, x0 + (w - 1.6) / 4, 0, DOOR_Z);
+    k.box(g, (w - 1.6) / 2, 1.6, 0.25, 0x4c3d66, x0 + w - (w - 1.6) / 4, 0, DOOR_Z);
+    // the screen and the seats
+    const scr = k.box(g, w - 1, 2.4, 0.15, 0xe5e7eb, r.x, 0.9, -15.8, { emissive: 0x111111 });
+    scr.material = scr.material.clone();
+    const rows = big ? 9 : 6, cols = big ? 5 : 2;
+    const seatCol = r.id === 'vip' ? 0x1e3a5f : r.id === 'kids' ? 0x22c55e : 0x9f1239;
+    for (let i = 0; i < rows; i++) k.box(g, w - 1.2, 0.45, 0.6, seatCol, r.x, 0, -12.6 + i * (big ? 1.0 : 1.3), { edges: false });
+    const slots = [];
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) slots.push(V(r.x + (cols === 1 ? 0 : (j - (cols - 1) / 2) * ((w - 2) / (cols - 1 || 1))), -12.2 + i * (big ? 1.0 : 1.3)));
+    const lock = new THREE.Group(); g.add(lock);
+    k.box(lock, 1.6, 1.6, 0.15, 0x6b7280, r.x, 0, DOOR_Z, { edges: false });
+    k.sign(lock, r.cost ? money(r.cost) : '', 1.4, 0.45, r.x, 1.8, DOOR_Z + 0.2, { bg: '#111827', fg: '#fbbf24' });
+    k.sign(g, r.name.toUpperCase(), Math.min(w - 0.6, 3.6), 0.5, r.x, 1.85, DOOR_Z + 0.25, { bg: big ? '#7f1d1d' : '#1b1530', fg: '#fde68a' });
+    const mess = new THREE.Group(); g.add(mess);
+    for (let i = 0; i < (big ? 10 : 5); i++) { const s = pick(slots); k.box(mess, 0.25, 0.2, 0.25, pick([0xfacc15, 0xe5484d, 0xf4f4f5]), s.x + (Math.random() - 0.5), 0.45, s.z + 0.5); }
+    const tag = label('', 'sb'); tag.position.set(r.x, 3.4, DOOR_Z); world.add(tag);
+    const hit = addHit(w, 2.4, 13, r.x, 1.2, -9.6, { type: 'room', id: r.id });
+    R[r.id] = { r, g, scr, slots, lock, mess, tag, hit, state: 'dirty', t: 0, next: 0, inShow: 0, groups: [], late: 0, cleanBy: null, filmNow: null };
+  }
+  // the projection booth stairs, the usher podium, the box office, the schedule board
+  k.box(world, 2.6, 2.4, 2.2, 0x312e81, BOOTH.x, 0, BOOTH.z - 0.8);
+  k.sign(world, 'PROJECTION', 2.2, 0.45, BOOTH.x, 2.6, BOOTH.z + 0.4, { bg: '#312e81', fg: '#ffffff' });
+  addHit(3, 2.6, 2.6, BOOTH.x, 1.3, BOOTH.z - 0.8, { type: 'booth' });
+  k.box(world, 0.9, 1.1, 0.6, 0x7f1d1d, POD.x, 0, POD.z - 0.5);
+  k.box(world, 1.0, 0.1, 0.7, 0xfbbf24, POD.x, 1.1, POD.z - 0.5);
+  addHit(1.8, 2, 1.6, POD.x, 1, POD.z - 0.2, { type: 'podium' });
+  k.box(world, 2.4, 2.4, 2.4, 0xb91c1c, BOX.x - 0.6, 0, BOX.z);
+  k.box(world, 2.6, 0.25, 2.6, 0xfbbf24, BOX.x - 0.6, 2.4, BOX.z);
+  k.box(world, 0.05, 0.9, 1.6, C.glass, BOX.x + 0.62, 1.1, BOX.z, { edges: false });
+  k.sign(world, 'TICKETS', 1.8, 0.45, BOX.x - 0.6, 2.9, BOX.z + 1.3, { bg: '#b91c1c', fg: '#ffffff' });
+  addHit(3, 2.8, 3, BOX.x - 0.4, 1.4, BOX.z, { type: 'box' });
+  const boxTag = label('', 'sb'); boxTag.position.set(BOX.x - 0.4, 3.8, BOX.z); world.add(boxTag);
+  const podTag = label('', 'sb'); podTag.position.set(POD.x, 2.8, POD.z); world.add(podTag);
+  const boardTag = label('', 'sb thboard'); boardTag.position.set(-12, 4.2, 7.4); world.add(boardTag);
+  // concessions: counter, machines, pick-up shelf, stockroom and loading door
+  k.box(world, 6.4, 1.1, 0.9, 0xfbbf24, 14, 0, 5.0);
+  k.box(world, 6.6, 0.12, 1.1, 0x7f1d1d, 14, 1.1, 5.0);
+  k.box(world, 0.7, 0.35, 0.5, 0x334155, TILL.x, 1.2, 5.0);
+  addHit(1.6, 2, 2.6, TILL.x, 1, 5.4, { type: 'till' });
+  const machCol = { popcorn: 0xfde047, soda: 0x0ea5e9, warmer: 0xf97316, grill: 0x9ca3af };
+  const machines = {};
+  for (const [id, p] of Object.entries(MACH)) {
+    const mg = new THREE.Group(); world.add(mg);
+    k.box(mg, 1.1, 1.5, 0.8, machCol[id], p.x, 0, p.z + 0.6);
+    if (id === 'popcorn') k.box(mg, 0.9, 0.7, 0.6, 0xfef9c3, p.x, 1.5, p.z + 0.6, { edges: false });
+    machines[id] = { g: mg, hit: addHit(1.4, 2.2, 1.4, p.x, 1, p.z + 0.4, { type: 'machine', id }), by: null };
+  }
+  const shelf = k.box(world, 1.2, 0.2, 0.7, 0xe5e7eb, SHELF.x, 1.25, 5.0);
+  const plates = new THREE.Group(); world.add(plates);
+  for (let i = 0; i < 4; i++) { const p = new THREE.Group(); k.box(p, 0.28, 0.35, 0.28, 0xef4444, 0, 0, 0); k.box(p, 0.3, 0.12, 0.3, 0xfef9c3, 0, 0.35, 0, { edges: false }); p.position.set(SHELF.x - 0.45 + i * 0.3, 1.45, 5.0); p.visible = false; plates.add(p); }
+  k.box(world, 0.25, 2.2, 4, 0x4c3d66, 18.5, 0, 5.0, { edges: false });
+  k.box(world, 3.6, 2.2, 0.25, 0x4c3d66, 20.6, 0, 3.0, { edges: false });
+  for (let i = 0; i < 3; i++) k.box(world, 2.6, 0.12, 0.7, 0x8b5e34, 20.6, 0.5 + i * 0.6, 4.0);
+  const stockBoxes = new THREE.Group(); world.add(stockBoxes);
+  for (let i = 0; i < 12; i++) { const b = k.box(stockBoxes, 0.5, 0.4, 0.45, 0xc08a4b, 19.6 + (i % 4) * 0.55, 0.62 + Math.floor(i / 4) * 0.6, 4.0); b.visible = false; }
+  k.sign(world, 'STOCK', 1.4, 0.4, 20.4, 2.4, 3.2, { bg: '#4c3d66', fg: '#ffffff' });
+  const snackTag = label('', 'sb'); snackTag.position.set(13, 3.2, 4.6); world.add(snackTag);
+  const shelfTag = label('', 'sb'); shelfTag.position.set(SHELF.x + 0.6, 2.6, 4.6); world.add(shelfTag);
+  // the red carpet, rope line and press pen (shown once bought)
+  const carpet = new THREE.Group(); world.add(carpet);
+  k.box(carpet, 2, 0.04, 16, 0xb91c1c, -15.5, 0.02, 5, { edges: false });
+  for (let z = 9.8; z <= 13; z += 1.1) for (const x of [-16.9, -14.1]) { k.cyl(carpet, 0.07, 0.07, 1.0, 0xfbbf24, x, 0, z, 6); }
+  for (const x of [-16.9, -14.1]) { const rope = k.box(carpet, 0.06, 0.06, 3.3, 0x7f1d1d, x, 0.85, 11.45, { edges: false }); rope.castShadow = false; }
+  const lights = new THREE.Group(); world.add(lights);
+  for (const x of [-18.2, -12.8]) { k.cyl(lights, 0.2, 0.3, 1.4, 0x111827, x, 0, 12.6, 8); k.ball(lights, 0.25, 0xfffbeb, x, 1.5, 12.6, { emissive: 0xfff3c4 }); }
+  k.box(lights, 0.2, 2.2, 3.2, 0x111827, -18.6, 0, 6.8);
+  const press = new THREE.Group(); world.add(press);
+  k.box(press, 2.4, 0.1, 2, 0x374151, -20.2, 0.02, 11.6, { edges: false });
+  for (let i = 0; i < 3; i++) { const p = new THREE.Group(); k.box(p, 0.5, 0.8, 0.3, 0x111827, 0, 0, 0); k.ball(p, 0.25, 0xe0ac69, 0, 1.05, 0); k.box(p, 0.3, 0.22, 0.3, 0x111827, 0.25, 1.0, 0.2); p.position.set(-21 + i * 0.8, 0, 11.6); p.rotation.y = Math.PI / 2; press.add(p); }
+  const partyBar = new THREE.Group(); world.add(partyBar);
+  k.box(partyBar, 3.4, 1.1, 0.8, 0x111827, -9.5, 0, 6.5); k.sign(partyBar, 'AFTERPARTY', 2.4, 0.4, -9.5, 1.7, 6.9, { bg: '#7f1d1d', fg: '#fde68a' });
+  const crates = new THREE.Group(); world.add(crates);
+  const crateList = [];
+
+  // ---------- people ----------
+  const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];
+  const SHIRTS = [0xe5484d, 0x2f80ed, 0xf2c94c, 0x3cb371, 0x9b51e0, 0xf4a52a, 0x64748b, 0xec4899, 0x14b8a6];
+  function person(shirt, opts = {}) {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const s = opts.s ?? 1;
+    k.box(body, 0.22 * s, 0.8 * s, 0.26 * s, opts.pants ?? 0x1f2937, -0.14 * s, 0, 0);
+    k.box(body, 0.22 * s, 0.8 * s, 0.26 * s, opts.pants ?? 0x1f2937, 0.14 * s, 0, 0);
+    k.box(body, 0.64 * s, 0.82 * s, 0.38 * s, shirt, 0, 0.8 * s, 0);
+    if (opts.vest) k.box(body, 0.66 * s, 0.5 * s, 0.4 * s, opts.vest, 0, 1.08 * s, 0, { edges: false });
+    k.ball(body, 0.31 * s, opts.skin ?? pick(SKINS), 0, 1.92 * s, 0);
+    if (opts.hat) k.cyl(body, 0.3 * s, 0.3 * s, 0.14 * s, opts.hat, 0, 2.12 * s, 0, 10);
+    g.userData.body = body;
+    return g;
+  }
+  function groupMesh(n, kind) { // a group of moviegoers walking together
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    for (let i = 0; i < n; i++) {
+      const kid = kind === 'family' && i >= 2, p = person(pick(SHIRTS), { s: kid ? 0.62 : 0.8 });
+      p.position.set((i % 3 - 1) * 0.42, 0, Math.floor(i / 3) * 0.45 - 0.2);
+      body.add(p);
+    }
+    g.userData.body = body;
+    return g;
+  }
+  const ents = [];
+  function makeEnt(mesh, pos, speed, extra = {}) {
+    const e = { mesh, speed, dt: 0, task: null, todo: [], ...extra };
+    mesh.position.copy(pos); scene.add(mesh); ents.push(e); return e;
+  }
+  function removeEnt(e) {
+    scene.remove(e.mesh); if (e.tag) e.tag.element.remove(); if (e.hit) dropHit(e.hit);
+    const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1);
+  }
+  function step(obj, t, dist) {
+    const dx = t.x - obj.position.x, dz = t.z - obj.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.04) return true;
+    const m = Math.min(dist, d);
+    obj.position.x += (dx / d) * m; obj.position.z += (dz / d) * m;
+    obj.rotation.y = Math.atan2(dx, dz);
+    return m >= d;
+  }
+  function* walk(e, p) { yield () => step(e.mesh, p, e.speed * e.dt); }
+  // through a screen's door: walls only have a gap at the door
+  function* walkIn(e, rid, p) { const x = R[rid].r.x; yield* walk(e, V(x, DOOR_Z + 0.9)); yield* walk(e, V(x, DOOR_Z - 0.9)); yield* walk(e, p); }
+  function* walkOutOf(e, rid) { const x = R[rid].r.x; yield* walk(e, V(x, DOOR_Z - 0.9)); yield* walk(e, V(x, DOOR_Z + 0.9)); }
+  const inRoom = e => e.mesh.position.z < DOOR_Z - 0.3 ? ROOMS.find(r => Math.abs(e.mesh.position.x - r.x) < (r.id === 'grand' ? 6.5 : 2.5))?.id : null;
+  function* leaveRoomIfIn(e) { const rid = inRoom(e); if (rid) yield* walkOutOf(e, rid); }
+  // the snack stand sits behind its counter: staff and you walk round its left end
+  const behind = p => p.z > 5.5 && p.x > 10.6 && p.x < 18.5;
+  function* walkTo(e, p) {
+    yield* leaveRoomIfIn(e);
+    const a = behind(e.mesh.position), b = behind(p);
+    if (a !== b) { yield* walk(e, V(10.3, a ? 6.8 : 4.0)); yield* walk(e, V(10.3, b ? 6.8 : 4.0)); }
+    yield* walk(e, p);
+  }
+  function* work(e, dur, onTick) { let t = 0; yield () => { t += e.dt; onTick?.(t / dur); e.working = true; return t >= dur; }; e.working = false; }
+  function* wait(e, dur) { let t = 0; yield () => (t += e.dt) >= dur; }
+
+  // ---------- guests ----------
+  let stats;
+  const resetStats = () => { stats = { groups: 0, people: 0, tickets: 0, snacks: 0, snackN: 0, fines: 0, upset: 0, lostSnack: 0, sneaked: 0, caught: 0, unruly: 0, late: 0, shows: 0, reviews: [], fromHotel: 0, fromBus: 0, premiere: null }; };
+  resetStats();
+  const boxQ = [], podQ = [], snackQ = [];
+  const KSUM = KINDS.reduce((a, x) => a + x.w, 0);
+  function rollKind() { let r = Math.random() * KSUM; for (const x of KINDS) { if ((r -= x.w) < 0) return x; } return KINDS[0]; }
+  function spawnGroup(from) {
+    const kind = rollKind(), n = kind.n[0] + ((Math.random() * (kind.n[1] - kind.n[0] + 1)) | 0);
+    const g = makeEnt(groupMesh(n, kind.id), V(from === 'hotel' ? -30 : 30, STREET_Z + (Math.random() - 0.5)), 2.8, { guest: true, kind: kind.id, n, likes: pick(kind.likes), patience: 0, mood: 0, from });
+    g.unruly = Math.random() < 1 / 12;
+    g.task = guestTask(g);
+    stats.groups++;
+    return g;
+  }
+  function* queueAt(g, q, spot, max, patience) {
+    q.push(g);
+    g.patience = patience * (q === snackQ && H.decor >= 1 ? 1.25 : 1);
+    for (;;) {
+      const i = q.indexOf(g);
+      if (i < 0) return true;           // served: someone took us out of the line
+      step(g.mesh, spot(Math.min(i, max)), g.speed * g.dt);
+      g.patience -= g.dt;
+      if (g.patience <= 0) { q.splice(q.indexOf(g), 1); return false; }
+      yield () => true;
+    }
+  }
+  function choose(g) { // the soonest show of the genre they want, else any big film, else nothing
+    const booked = s => (s.state === 'board' && s.t < 9 ? s.later : s.next);
+    const open = ROOMS.filter(r => isOpen(r.id) && showing(r) && !(r.id === 'grand' && premDay()) && booked(R[r.id]) + g.n <= cap(r));
+    const eta = r => { const s = R[r.id]; return s.state === 'board' ? s.t : s.state === 'play' ? s.t + 40 : s.state === 'exit' ? 30 : 25; };
+    const want = open.filter(r => showing(r).genre === g.likes).sort((a, b) => eta(a) - eta(b));
+    if (want.length) return { r: want[0], match: true };
+    const any = open.filter(r => showing(r).hype >= 3).sort((a, b) => eta(a) - eta(b));
+    return any.length ? { r: any[0], match: false } : null;
+  }
+  function price(r, g) {
+    const f = showing(r);
+    if (r.id === 'vip') return 30;
+    let p = 10 + screens() + H.up[r.id].sound + 2 * Math.round(f.hype) + (r.id === 'imax' ? 6 : 0) + (r.id === 'grand' ? 4 : 0);
+    if (r.id === 'kids' && f.genre === 'family') p *= 1.3;
+    if (r.id === 'imax' && (f.genre === 'action' || f.genre === 'scifi')) p *= 1.4;
+    if (f.hype <= 1.01) p *= 0.5; // an old film: matinee price
+    return Math.round(p);
+  }
+  function* guestTask(g) {
+    yield* walk(g, V(ENTRY.x + (g.from === 'hotel' ? -1 : 1), STREET_Z - 1));
+    yield* walk(g, ENTRY);
+    // the box office
+    const ok = yield* queueAt(g, boxQ, BOXQ, 8, 40);
+    if (!ok || !g.room) { yield* walkAway(g, ok ? 'Nothing they want to see' : 'Gave up at the box office'); return; }
+    const rid = g.room.id;
+    // snacks
+    if (Math.random() < 0.6 && H.stock > 0 && rid !== 'vip') {
+      const got = yield* queueAt(g, snackQ, SNACKQ, 7, 22);
+      if (got && g.order) {
+        yield () => g.order.ready || tooLate(g);
+        if (g.order.ready) { yield* walk(g, SHELF); pickUp(g); }
+        else { stats.lostSnack++; g.mood -= 0.3; dropOrder(g.order); }
+      } else if (!got) { stats.lostSnack++; g.mood -= 0.4; }
+    }
+    if (rid === 'vip' && isMenu('wine')) { const p = 14 + (H.decor >= 3 ? 2 : 0); S.cash += p; stats.snacks += p; stats.snackN++; H.stock = Math.max(0, H.stock - 1); }
+    // ticket check at the podium
+    const checked = yield* queueAt(g, podQ, PODQ, 8, 30);
+    if (!checked) { yield* walkAway(g, 'Stuck at the ticket check'); return; }
+    // wait by the door for this room's doors to open
+    const s = R[rid];
+    const spot = V(s.r.x + (Math.random() - 0.5) * (rid === 'grand' ? 6 : 2.6), DOOR_Z + 1.6 + Math.random() * 1.4);
+    yield* walk(g, spot);
+    g.patience = 70;
+    let missed = false;
+    yield () => {
+      if (s.state === 'board' && g.forShow === s.showN + 1) return true;
+      if (g.forShow <= s.showN) { missed = true; return true; }
+      g.patience -= g.dt; if (g.patience <= 0) { missed = true; return true; }
+      return false;
+    };
+    if (missed) { if (g.forShow > s.showN) s.next = Math.max(0, s.next - g.n); yield* walkAway(g, s.state === 'dirty' ? 'The room was never cleaned' : 'Missed the show'); return; }
+    // take a seat
+    const slot = s.slots.find(p => !s.groups.some(o => o.slot === p)) || pick(s.slots);
+    g.slot = slot; s.groups.push(g);
+    yield* walkIn(g, rid, slot);
+    g.mesh.rotation.y = Math.PI;
+    g.seated = true;
+    yield () => s.state === 'exit' || g.thrownOut;
+    g.seated = false;
+    s.groups.splice(s.groups.indexOf(g), 1);
+    if (g.thrownOut) { stats.unruly++; yield* walkOutOf(g, rid); yield* walk(g, ENTRY); yield* walk(g, V(30, STREET_Z)); removeEnt(g); return; }
+    // review: waits, a dirty room, late starts, unruly neighbours, the film they wanted
+    let review = 4.4 + g.mood + 0.12 * H.up[rid].sound + 0.06 * H.up[rid].seats + 0.08 * H.decor + (g.match ? 0.2 : -0.5) - (g.late ? 0.4 : 0) - Math.min(1.2, g.annoyed * 0.08);
+    if (rid === 'vip') review += 0.3;
+    stats.reviews.push(Math.max(1, Math.min(5, review)));
+    H.total += g.n; stats.people += g.n;
+    yield* walkOutOf(g, rid);
+    yield* walk(g, ENTRY);
+    yield* walk(g, V(g.from === 'hotel' ? -30 : 30, STREET_Z));
+    removeEnt(g);
+  }
+  function* walkAway(g, why) {
+    stats.upset++; stats.reviews.push(1.2); (stats.why ||= {})[why] = (stats.why[why] || 0) + 1;
+    popup(g.mesh.position, why, 'bad');
+    yield* walk(g, ENTRY);
+    yield* walk(g, V(30, STREET_Z));
+    removeEnt(g);
+  }
+  const tooLate = g => { const s = R[g.room.id]; return g.forShow <= s.showN || (s.state === 'board' && s.t < 3); };
+
+  // the box office: sell to the front group, a shift until something else needs you
+  let boxBy = null, boxProg = 0, podBy = null, podProg = 0, tillBy = null, tillProg = 0;
+  function sell(w) {
+    return (function* () {
+      const g = boxQ[0];
+      yield* work(w, w === player ? 1.5 : 1.1, p => { boxProg = p; });
+      boxProg = 0;
+      if (boxQ[0] !== g) return;
+      boxQ.shift();
+      const c = choose(g);
+      if (!c) { g.room = null; return; }
+      const s = R[c.r.id];
+      // doors about to close: too late to make this show, so they take the one after
+      const soon = s.state === 'board' && s.t < 9;
+      g.room = c.r; g.match = c.match; g.forShow = s.showN + (soon ? 2 : 1);
+      if (soon) s.later += g.n; else s.next += g.n;
+      g.annoyed = 0;
+      const p = price(c.r, g) * g.n;
+      S.cash += p; stats.tickets += p;
+      popup(g.mesh.position, `+${money(p)}`, 'good');
+      game.refresh();
+    })();
+  }
+  function* shift(w, kind) {
+    const lock = { box: () => boxBy, pod: () => podBy, till: () => tillBy }[kind];
+    const set = { box: v => { boxBy = v; }, pod: v => { podBy = v; }, till: v => { tillBy = v; } }[kind];
+    const at = { box: BOX, pod: V(POD.x - 0.9, POD.z - 0.2), till: TILL }[kind];
+    const q = { box: boxQ, pod: podQ, till: snackQ }[kind];
+    yield () => !lock() || lock() === w;
+    set(w);
+    yield* walkTo(w, at);
+    w.mesh.rotation.y = kind === 'box' ? Math.PI / 2 : kind === 'pod' ? Math.PI / 2 : Math.PI;
+    let idle = 0;
+    for (;;) {
+      if (q.length && q[0].mesh.position.distanceTo(kind === 'box' ? BOXQ(0) : kind === 'pod' ? PODQ(0) : SNACKQ(0)) < 0.5) {
+        idle = 0;
+        if (kind === 'box') yield* sell(w);
+        else if (kind === 'pod') yield* check(w);
+        else yield* takeOrder(w);
+        continue;
+      }
+      if (w === player && player.todo.length) break;
+      if (w.mgr && (mgrWork(kind) || idle > 4)) break;
+      yield* wait(w, 0.25); idle += 0.25;
+      if (w === player && idle > 20) break;
+    }
+    set(null);
+  }
+  function check(w) {
+    return (function* () {
+      const g = podQ[0];
+      yield* work(w, w === player ? 0.6 : 0.45, p => { podProg = p; });
+      podProg = 0;
+      if (podQ[0] === g) podQ.shift();
+    })();
+  }
+  // nobody at the podium: guests check themselves in, slowly
+  let selfCheck = 0;
+
+  // ---------- concessions ----------
+  const orders = [];                // waiting to be made or picked up
+  const isMenu = id => { const m = MENU.find(x => x.id === id); return !m.cost || (H.menu[id] && (!m.needs || isOpen(m.needs))); };
+  function takeOrder(w) {
+    return (function* () {
+      const g = snackQ[0];
+      yield* work(w, w === player ? 1.0 : 0.8, p => { tillProg = p; });
+      tillProg = 0;
+      if (snackQ[0] !== g) return;
+      snackQ.shift();
+      const habits = GENRES[showing(g.room)?.genre || 'comedy'].snacks.filter(isMenu);
+      const opts = MENU.filter(m => isMenu(m.id) && m.id !== 'wine');
+      const n = Math.min(H.stock, 1 + (g.n > 2 ? 1 : 0) + (H.decor >= 2 && Math.random() < 0.4 ? 1 : 0));
+      if (n <= 0) { g.order = null; return; }
+      const items = Array.from({ length: n }, () => { const id = habits.length && Math.random() < 0.7 ? pick(habits) : null; return id ? MENU.find(m => m.id === id) : pick(opts); });
+      H.stock -= n;
+      const o = { g, items: items.map(m => ({ m, done: !m.at, by: null })), ready: false };
+      o.ready = o.items.every(i => i.done);
+      g.order = o; orders.push(o);
+    })();
+  }
+  function pickUp(g) {
+    const o = g.order; dropOrder(o);
+    const p = o.items.reduce((a, i) => a + i.m.price + (H.decor >= 3 ? 2 : 0), 0);
+    S.cash += p; stats.snacks += p; stats.snackN += o.items.length;
+    popup(SHELF, `+${money(p)}`, 'good');
+  }
+  function dropOrder(o) { const i = orders.indexOf(o); if (i >= 0) orders.splice(i, 1); }
+  const nextItem = mid => { for (const o of orders) for (const it of o.items) if (!it.done && !it.by && (!mid || it.m.at === mid)) return [o, it]; return null; };
+  function* cook(w, mid) {
+    const job = nextItem(mid); if (!job) return;
+    const [o, it] = job, mc = machines[it.m.at];
+    if (mc.by && mc.by !== w) return;
+    it.by = w; mc.by = w;
+    yield* walkTo(w, V(MACH[it.m.at].x, MACH[it.m.at].z - 0.8));
+    w.mesh.rotation.y = 0;
+    yield* work(w, it.m.t * (w === player ? 1.2 : 1));
+    mc.by = null;
+    yield* walkTo(w, V(SHELF.x, 6.0));
+    it.done = true; it.by = null;
+    if (o.items.every(i => i.done)) o.ready = true;
+  }
+
+  // stock: crates come to the loading door and someone carries them in
+  let stockOrdered = 0;
+  function orderStock() {
+    const cost = stockCost();
+    if (crateList.length || stockOrdered > 0) return 'A delivery is already on its way';
+    if (S.cash < cost) return 'Not enough cash';
+    S.cash -= cost; stockOrdered = 6;
+    game.refresh(); renderPanel();
+    return 'Snack delivery ordered';
+  }
+  const stockCost = () => Math.round(CRATES * CRATE * 4 * (game.isUnlocked?.('warehouse') ? 0.85 : 1) * (game.farm?.() ? 0.9 : 1));
+  function dropCrates() {
+    for (let i = 0; i < CRATES; i++) {
+      const c = new THREE.Group(); k.box(c, 0.7, 0.55, 0.6, 0xc08a4b, 0, 0, 0); k.box(c, 0.72, 0.06, 0.62, 0x8b5e34, 0, 0.3, 0, { edges: false });
+      c.position.set(LOAD.x - 0.9 + i * 0.6, 0, LOAD.z); crates.add(c);
+      const o = { g: c, by: null }; o.hit = addHit(0.9, 1, 0.9, 0, 0.4, 0, { type: 'crate', o }, c); crateList.push(o);
+    }
+    toast(crew.stock.length ? 'Snack delivery: your stock clerk is carrying it in' : 'Snack delivery at the loading door: carry the crates in');
+  }
+  function* toStock(w) { if (w.mesh.position.x < 18.6) { yield* walkTo(w, V(18.0, 3.6)); yield* walk(w, V(18.0, 8.0)); } yield* walk(w, V(19.8, 8.0)); }
+  function* carry(w, o) {
+    if (o.by) return; o.by = w;
+    yield* toStock(w);
+    yield* walk(w, V(o.g.position.x, o.g.position.z - 0.7));
+    yield* work(w, 0.5);
+    w.mesh.add(o.g); o.g.position.set(0, 1.2, 0.45); dropHit(o.hit);
+    yield* walk(w, V(20.4, 8.4)); yield* walk(w, STOCKROOM);
+    yield* work(w, 0.5);
+    w.mesh.remove(o.g);
+    crateList.splice(crateList.indexOf(o), 1);
+    H.stock = Math.min(STOCK_MAX, H.stock + CRATE);
+  }
+
+  // ---------- trouble: unruly fans and people sneaking in ----------
+  const sneaks = [];
+  function spawnSneak() {
+    const targets = ROOMS.filter(r => isOpen(r.id) && R[r.id].state === 'play');
+    if (!targets.length) return;
+    const r = pick(targets);
+    const e = makeEnt(person(0x111827, { hat: 0x374151, pants: 0x111827, s: 0.85 }), V(28, STREET_Z), 1.7, { name: 'Sneaker', caught: false, by: null, rid: r.id });
+    e.tag = label('<div class="sn">&#9888; Sneaking in</div>', 'sb'); e.tag.position.set(0, 2.4, 0); e.mesh.add(e.tag);
+    e.hit = addHit(1.2, 2.2, 1.2, 0, 1.1, 0, { type: 'sneak', e }, e.mesh);
+    function* sw(p) { yield () => e.caught || step(e.mesh, p, e.speed * e.dt); }
+    e.task = (function* () {
+      for (const p of [V(23.4, STREET_Z - 1.6), V(23.4, -1.2), V(21.6, -1.2), V(r.x, -1.2)]) { if (!e.caught) yield* sw(p); }
+      if (!e.caught) { yield* walkIn(e, r.id, V(r.x, -6)); stats.sneaked++; e.tag.visible = false; yield* wait(e, SHOW); yield* walkOutOf(e, r.id); }
+      else {
+        popup(e.mesh.position, `Caught: ticket + ${money(FINE)} fine`, 'good');
+        const p = 14 + FINE; S.cash += p; stats.fines += p; stats.caught++; game.refresh();
+      }
+      yield* walk(e, ENTRY); yield* walk(e, V(30, STREET_Z));
+      sneaks.splice(sneaks.indexOf(e), 1); removeEnt(e);
+    })();
+    sneaks.push(e);
+  }
+  function* stopSneak(w, e) {
+    if (e.by || e.caught) return; e.by = w;
+    for (let i = 0; i < 40 && !e.caught; i++) {
+      yield* leaveRoomIfIn(w);
+      yield () => { const p = e.mesh.position; step(w.mesh, V(p.x - 0.7, p.z), w.speed * w.dt); return w.mesh.position.distanceTo(p) < 1.0 || e.task == null; };
+      if (w.mesh.position.distanceTo(e.mesh.position) < 1.1 && e.mesh.position.z > DOOR_Z) { yield* work(w, 0.6); e.caught = true; e.tag.visible = false; dropHit(e.hit); e.hit = null; }
+      else break;
+    }
+    e.by = null;
+  }
+  const unrulyNow = () => ROOMS.flatMap(r => R[r.id].groups.filter(g => g.unruly && g.seated && !g.thrownOut && !g.outBy));
+  function* walkOutFan(w, g) {
+    if (g.outBy || g.thrownOut || !g.seated) return; g.outBy = w;
+    const rid = g.room.id;
+    yield* walkTo(w, V(R[rid].r.x, DOOR_Z + 1.2));
+    yield* walkIn(w, rid, V(g.mesh.position.x + 0.7, g.mesh.position.z + 0.4));
+    yield* work(w, 1.0);
+    if (g.seated) { g.thrownOut = true; popup(g.mesh.position, 'Walked out', 'good'); }
+    g.outBy = null;
+    yield* walkOutOf(w, rid);
+  }
+
+  // ---------- shows ----------
+  let projBy = null;
+  const cleanTime = rid => (rid === 'grand' ? 5 : 3) * (H.up[rid].clean ? 0.6 : 1);
+  function* clean(w, rid) {
+    const s = R[rid]; if (s.cleanBy || s.state !== 'dirty') return;
+    s.cleanBy = w;
+    yield* walkTo(w, V(s.r.x, DOOR_Z + 1.0));
+    yield* walkIn(w, rid, V(s.r.x + (Math.random() - 0.5), -9));
+    yield* work(w, cleanTime(rid) * (w === player ? 1.2 : 1), p => { s.cleanP = p; });
+    s.cleanP = 0; s.cleanBy = null;
+    if (s.state === 'dirty') { s.state = 'ready'; s.mess.visible = false; }
+    yield* walkOutOf(w, rid);
+  }
+  const lateStart = s => !crew.proj.length && !s.forced;
+  function* startShows(w) { // up to the booth: start every show that is waiting on a projectionist
+    if (projBy) return; projBy = w;
+    yield* walkTo(w, V(BOOTH.x + 1.8, BOOTH.z));
+    yield* work(w, 0.8);
+    for (const r of ROOMS) { const s = R[r.id]; if (s.state === 'board' && s.t <= 0) s.forced = true; }
+    projBy = null;
+  }
+  function tickRoom(s, dt) {
+    const r = s.r;
+    if (!isOpen(r.id)) return;
+    if (r.id === 'grand' && prem) return;
+    if (s.state === 'ready') {
+      if (showing(r) && daytime() && !(r.id === 'grand' && premDay())) { s.state = 'board'; s.t = BOARD; s.late = 0; s.forced = false; s.filmNow = showing(r); }
+    } else if (s.state === 'board') {
+      s.t -= dt;
+      if (s.t <= 0) {
+        if (lateStart(s) && s.late < 10) { s.late += dt; return; }
+        s.state = 'play'; s.t = SHOW; s.showN++; stats.shows++;
+        s.inShow = s.next; s.next = s.later; s.later = 0;
+        if (s.late >= 10) { stats.late++; for (const g of s.groups) g.late = true; }
+      }
+    } else if (s.state === 'play') {
+      s.t -= dt;
+      const bad = s.groups.filter(g => g.unruly && g.seated && !g.thrownOut);
+      if (bad.length) for (const g of s.groups) if (!g.unruly) g.annoyed += dt;
+      if (s.t <= 0) { s.state = 'exit'; s.t = EXIT_T; }
+    } else if (s.state === 'exit') {
+      s.t -= dt;
+      if (s.t <= 0) { s.state = 'dirty'; s.mess.visible = true; s.inShow = 0; }
+    }
+  }
+  for (const r of ROOMS) { const s = R[r.id]; s.showN = 0; s.later = 0; s.state = 'ready'; s.mess.visible = false; }
+
+  // ---------- premieres ----------
+  let prem = null;              // tonight's event while it runs
+  const premDay = () => !!prem || (!!H.prem && H.prem.day <= S.day);
+  const premFans = [], premStars = [];
+  function canBook() {
+    if (!isOpen('grand')) return 'Open the Grand Hall first';
+    if (!H.prep.carpet) return 'Buy the red carpet first';
+    if (H.prem) return 'A premiere is already booked';
+    if (S.day - H.lastPrem < 2) return 'Wait 2 days between premieres';
+    return '';
+  }
+  function book(fid, tier, cater) {
+    const f = film(fid), why = canBook();
+    if (why) return why;
+    if (!f || f.hype < 4 || f.premiered) return 'Pick a 4 or 5 star film that has not premiered';
+    const cost = rights(f) + STARS_TIER[tier] + (cater ? CATER : 0);
+    if (S.cash < cost) return 'Not enough cash';
+    S.cash -= cost; f.premiered = true;
+    H.prem = { film: fid, day: S.day + 1, tier, cater: !!cater };
+    game.refresh(); game.save(); renderPanel();
+    return `Premiere booked for tomorrow: ${f.name}`;
+  }
+  const rights = f => [0, 500, 900, 1600, 2600, 4000][Math.round(f.hype)] * 2;
+  function startPremiere() {
+    const f = film(H.prem.film);
+    prem = { ...H.prem, f, stage: 'gather', t: 18, score: 5, starsLeft: Math.max(1, H.prem.tier), wait: [], pushT: 6, pushed: 0, guests: 0 };
+    toast(`Premiere night: ${f.name}! Fans are gathering at the red carpet`);
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? -17.6 : -13.4;
+      const e = makeEnt(person(pick(SHIRTS)), V(side + (Math.random() - 0.5) * 0.6, 26), 3, { fan: true });
+      e.task = (function* () { yield* walk(e, V(side, 10.0 + (i >> 1) * 0.8)); e.mesh.rotation.y = side < -15.5 ? Math.PI / 2 : -Math.PI / 2; for (;;) { yield* wait(e, 0.4 + Math.random()); e.mesh.userData.body.position.y = Math.random() < 0.5 ? 0.15 : 0; } })();
+      premFans.push(e);
+    }
+  }
+  function spawnStar() {
+    const limo = new THREE.Group();
+    k.box(limo, 5, 0.7, 1.5, 0x111827, 0, 0.25, 0); k.box(limo, 3.4, 0.55, 1.35, 0x1f2937, -0.3, 0.95, 0);
+    limo.position.set(-34, 0, 13.4); scene.add(limo);
+    const e = makeEnt(person(pick([0xf4f4f5, 0x111827, 0xb91c1c]), { vest: 0xfbbf24 }), V(-34, 12.4), 2.4, { star: true, waitT: 0, escort: null, limo });
+    e.mesh.visible = false;
+    e.tag = label('', 'sb'); e.tag.position.set(0, 2.8, 0); e.mesh.add(e.tag);
+    e.task = (function* () {
+      yield () => { limo.position.x = Math.min(-15.5, limo.position.x + 9 * e.dt); return limo.position.x >= -15.5; };
+      e.mesh.visible = true; e.mesh.position.copy(CARPET0);
+      e.hit = addHit(1.2, 2.2, 1.2, 0, 1.1, 0, { type: 'star', e }, e.mesh);
+      e.tag.element.innerHTML = '<div class="sn">&#9733; Escort me in</div>';
+      yield () => { e.waitT += e.dt; if (e.waitT > 30 && !e.escort) { e.walking = true; e.self = true; } return !!e.walking; };
+      e.tag.element.innerHTML = '';
+      if (e.self) {
+        if (e.hit) { dropHit(e.hit); e.hit = null; }
+        if (prem) prem.score -= 1;
+        yield* walk(e, V(-15.5, -1.8)); yield* walkIn(e, 'grand', V(-15.5, -8)); e.inside = true;
+      }
+      yield () => e.inside;
+      e.mesh.visible = false;
+      yield () => { limo.position.x += 9 * e.dt; return limo.position.x > 34; };
+      scene.remove(limo); removeEnt(e);
+    })();
+    // the star has their own entity loop; the limo leaves with it
+    premStars.push(e);
+    return e;
+  }
+  function* escort(w, e) {
+    if (e.escort || e.inside) return; e.escort = w;
+    yield* walkTo(w, V(CARPET0.x + 0.8, CARPET0.z));
+    if (!e.hit) { e.escort = null; return; }
+    yield* work(w, 0.5);
+    if (e.waitT > 15) { prem.score -= 0.6; popup(e.mesh.position, 'Kept waiting', 'bad'); } else popup(e.mesh.position, 'Photos!', 'good');
+    e.walking = true; dropHit(e.hit); e.hit = null;
+    for (const tz of [9.6, 4, -1.8]) yield () => { step(e.mesh, V(-15.5, tz), 2.4 * w.dt); return step(w.mesh, V(-14.7, tz), 2.4 * w.dt); };
+    yield* walkIn(e, 'grand', V(-15.5, -8)); e.inside = true;
+  }
+  let pushFan = null;
+  function* calmFan(w) {
+    const e = pushFan; if (!e || e.calmBy) return; e.calmBy = w;
+    yield* walkTo(w, V(e.mesh.position.x + 0.8, e.mesh.position.z));
+    yield* work(w, 0.6);
+    if (pushFan === e) { e.mesh.position.x = e.home.x; e.mesh.position.z = e.home.z; e.tag.visible = false; pushFan = null; }
+    e.calmBy = null;
+  }
+  function tickPremiere(dt) {
+    const p = prem;
+    if (!p) return;
+    const pg = R.grand;
+    if (p.stage === 'gather') {
+      p.t -= dt;
+      if (p.t <= 0) { p.stage = 'arrive'; p.t = 0; p.spawned = 0; }
+    } else if (p.stage === 'arrive') {
+      p.t -= dt;
+      if (p.spawned < p.starsLeft && p.t <= 0) { spawnStar(); p.spawned++; p.t = 7; }
+      for (const e of premStars) if (e.mesh.visible && !e.walking && e.waitT > 15 && !e.toldLate) { e.toldLate = true; toast('A star is waiting on the carpet: escort them in'); }
+      // fans push past the rope line now and then
+      p.pushT -= dt;
+      if (p.pushT <= 0 && !pushFan) {
+        p.pushT = 6 + Math.random() * 6;
+        const e = pick(premFans.filter(f => f.mesh.visible));
+        if (e) { pushFan = e; e.charged = false; e.home = e.mesh.position.clone(); e.mesh.position.x = -15.5 + (Math.random() - 0.5); e.pushT = 0; e.tag ||= label('<div class="sn">&#9888; On the carpet</div>', 'sb'); e.tag.position.set(0, 2.6, 0); e.mesh.add(e.tag); e.tag.visible = true; e.hit = e.hit || addHit(1.2, 2.2, 1.2, 0, 1.1, 0, { type: 'fan' }, e.mesh); }
+      }
+      if (pushFan) {
+        pushFan.pushT += dt;
+        if (pushFan.pushT > 4 && !pushFan.charged) { pushFan.charged = true; p.score -= 0.3; p.pushed++; }
+        if (pushFan.pushT > 12 && !pushFan.calmBy) { pushFan.mesh.position.copy(pushFan.home); pushFan.tag.visible = false; pushFan = null; }
+      }
+      if (p.spawned >= p.starsLeft && premStars.every(e => e.inside)) {
+        p.stage = 'show'; p.t = SHOW * 1.4;
+        const hall = cap(ROOMS.find(r => r.id === 'grand'));
+        p.guests = Math.min(hall, Math.round((70 + 40 * p.tier + 12 * p.score) * (H.prep.lights ? 1.15 : 1) * (0.7 + 0.1 * H.stars)));
+        const tix = p.guests * (p.tier ? 60 : 25);
+        S.cash += tix; stats.tickets += tix; H.total += p.guests; stats.people += p.guests;
+        popup(V(-15.5, 0, -3), `Sold out: +${money(tix)}`, 'good');
+        pg.mess.visible = false; pg.state = 'play';
+        if (pushFan) { pushFan.tag.visible = false; pushFan = null; }
+        for (const f of premFans) { f.task = (function* () { yield* walk(f, V(f.mesh.position.x, 26)); removeEnt(f); })(); }
+        premFans.length = 0;
+        game.refresh();
+      }
+    } else if (p.stage === 'show') {
+      p.t -= dt;
+      if (pg.groups.length) pg.groups.length = 0;
+      if (p.t <= 0) { pg.state = 'dirty'; pg.mess.visible = true; p.stage = p.cater ? 'party' : 'end'; p.t = 18; if (p.cater) toast('Afterparty in the lobby!'); }
+    } else if (p.stage === 'party') {
+      p.t -= dt;
+      if (p.t <= 0) { const m = p.guests * 15; S.cash += m; stats.snacks += m; popup(V(-9.5, 0, 6.5), `Afterparty: +${money(m)}`, 'good'); p.stage = 'end'; game.refresh(); }
+    }
+    if (p.stage === 'end') {
+      p.score = Math.max(1, Math.min(5, p.score));
+      const weight = H.prep.press ? 6 : 3;
+      for (let i = 0; i < weight; i++) stats.reviews.push(p.score);
+      S.rep = Math.min(5, S.rep + 0.02 * p.score * (H.prep.press ? 1.5 : 1));
+      stats.premiere = { film: p.f.name, score: p.score, guests: p.guests };
+      toast(`Premiere over: event score ${p.score.toFixed(1)} stars`);
+      H.lastPrem = S.day; H.prem = null;
+      premStars.length = 0;
+      prem = null;
+      game.save();
+    }
+  }
+
+  // ---------- you ----------
+  const player = makeEnt(person(0x7f1d1d, { vest: 0xfbbf24, hat: 0x7f1d1d }), V(0, 6), 4.6, { name: 'You' });
+  const youTag = label('You', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  player.task = (function* () {
+    for (;;) {
+      yield () => player.todo.length > 0;
+      const job = player.todo.shift();
+      player.doing = job.label;
+      yield* job.run();
+      player.doing = '';
+      renderPanel();
+    }
+  })();
+  function addJob(lbl, run) {
+    if (player.todo.length >= 5) { toast('Your to-do list is full'); return false; }
+    if (player.todo.some(j => j.label === lbl) || player.doing === lbl) { toast('Already on your list'); return false; }
+    player.todo.push({ label: lbl, run }); renderPanel(); return true;
+  }
+
+  // ---------- staff ----------
+  const crew = {}; for (const s of STAFF) crew[s.id] = [];
+  const posted = (id, pos, rot, col, opts) => { const e = makeEnt(person(col, opts), pos, 3.8, { name: id }); e.mesh.rotation.y = rot; return e; };
+  function spawnStaff(id) {
+    let e;
+    if (id === 'clerk') { e = posted(id, V(BOX.x - 1, BOX.z), Math.PI / 2, 0xb91c1c, { hat: 0xb91c1c }); e.task = (function* () { for (;;) yield* shift(e, 'box'); })(); }
+    if (id === 'usher') { e = posted(id, V(POD.x - 0.9, POD.z - 0.2), Math.PI / 2, 0x7f1d1d, { vest: 0xfbbf24 }); e.task = (function* () { for (;;) yield* shift(e, 'pod'); })(); }
+    if (id === 'cashier') { e = posted(id, TILL, Math.PI, 0xef4444, { hat: 0xfef3c7 }); e.task = (function* () { for (;;) yield* shift(e, 'till'); })(); }
+    if (id === 'janitor') {
+      e = posted(id, V(-8.4 + crew.janitor.length, -1.2), 0, 0x15803d, { pants: 0x15803d, hat: 0x15803d }); e.home = e.mesh.position.clone();
+      e.task = (function* () { for (;;) { const s = ROOMS.map(r => R[r.id]).find(x => isOpen(x.r.id) && x.state === 'dirty' && !x.cleanBy && !(x.r.id === 'grand' && prem)); if (s) { yield* clean(e, s.r.id); continue; } yield* walkTo(e, e.home); yield* wait(e, 0.5); } })();
+    }
+    if (id === 'cook') {
+      const mids = ['popcorn', 'soda', 'warmer', 'grill'], mine = mids[crew.cook.length % 4];
+      e = posted(id, V(MACH[mine].x, 6.8), 0, 0xf4f4f5, { hat: 0xf4f4f5, pants: 0x374151 }); e.home = e.mesh.position.clone();
+      e.task = (function* () { for (;;) { const j = nextItem(null); if (j && !machines[j[1].m.at].by) { yield* cook(e, j[1].m.at); continue; } yield* walkTo(e, e.home); yield* wait(e, 0.3); } })();
+    }
+    if (id === 'stock') {
+      e = posted(id, V(20.4, 6.8), 0, 0x92400e, { hat: 0x92400e }); e.home = e.mesh.position.clone();
+      e.task = (function* () { for (;;) { const o = crateList.find(c => !c.by); if (o) { yield* carry(e, o); continue; } yield* walkTo(e, e.home); yield* wait(e, 0.5); } })();
+    }
+    if (id === 'security') {
+      e = posted(id, V(6 + crew.security.length * 6, -1.4), 0, 0x111827, { pants: 0x111827, hat: 0x111827 }); e.home = e.mesh.position.clone();
+      e.task = (function* () {
+        for (;;) {
+          const sn = sneaks.find(x => !x.by && !x.caught && x.mesh.position.x < 22.2);
+          if (sn) { yield* stopSneak(e, sn); continue; }
+          const g = unrulyNow()[0]; if (g) { yield* walkOutFan(e, g); continue; }
+          if (pushFan && !pushFan.calmBy) { yield* calmFan(e); continue; }
+          yield* walkTo(e, prem && crew.security.indexOf(e) === 0 ? V(-13.2, 9.0) : e.home); yield* wait(e, 0.4);
+        }
+      })();
+    }
+    if (id === 'proj') { e = posted(id, V(BOOTH.x + 1.6, BOOTH.z + 0.6), Math.PI / 2, 0x312e81, { hat: 0x312e81 }); }
+    if (id === 'coord') {
+      e = posted(id, V(-13, 7), Math.PI, 0x111827, { vest: 0xf4f4f5 }); e.home = e.mesh.position.clone();
+      e.task = (function* () { for (;;) { const st = premStars.find(x => x.hit && !x.escort); if (st) { yield* escort(e, st); continue; } yield* walkTo(e, e.home); yield* wait(e, 0.4); } })();
+    }
+    if (id === 'manager') { e = posted(id, V(0, 5), Math.PI, 0x4c1d95, { vest: 0x1e1b4b, hat: 0x4c1d95 }); e.mgr = true; e.home = e.mesh.position.clone(); e.task = managerLoop(e); }
+    crew[id].push(e);
+  }
+  // the manager restocks, swaps out old films, and fills whatever gap is open
+  function mgrWork(kind) {
+    return (!boxBy && kind !== 'box' && boxQ.length > 2) || (!podBy && !crew.usher.length && kind !== 'pod' && podQ.length > 2)
+      || ROOMS.some(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy && !crew.janitor.length);
+  }
+  function* managerLoop(w) {
+    for (;;) {
+      yield* walkTo(w, w.home);
+      let job = null;
+      yield () => {
+        if (H.stock < 30 && !crateList.length && stockOrdered <= 0 && S.cash > stockCost() * 3) orderStock();
+        const old = ROOMS.find(r => r.id !== 'grand' && isOpen(r.id) && (film(H.show[r.id])?.hype ?? 0) <= 1.01);
+        if (old) { const i = H.market.list.findIndex(f => f.cost * 3 < S.cash && f.hype >= 3); if (i >= 0) license(i); }
+        const d = ROOMS.find(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy);
+        if (d && !crew.janitor.length) job = ['clean', d.id];
+        else if (boxQ.length && !boxBy) job = ['box'];
+        else if (podQ.length && !podBy) job = ['pod'];
+        else if (snackQ.length && !tillBy) job = ['till'];
+        else if (crateList.some(c => !c.by) && !crew.stock.length) job = ['crate'];
+        else if (premStars.some(x => x.hit && !x.escort) && !crew.coord.length) job = ['star'];
+        return !!job;
+      };
+      if (job[0] === 'clean') yield* clean(w, job[1]);
+      else if (job[0] === 'crate') { const o = crateList.find(c => !c.by); if (o) yield* carry(w, o); }
+      else if (job[0] === 'star') { const st = premStars.find(x => x.hit && !x.escort); if (st) yield* escort(w, st); }
+      else yield* shift(w, job[0]);
+    }
+  }
+  for (const s of STAFF) for (let n = 0; n < H.staff[s.id]; n++) spawnStaff(s.id);
+  function lockReason(s) {
+    if (s.needs === 'grand' && !isOpen('grand')) return 'Needs the Grand Hall';
+    if (s.needs === 'all' && MGR_NEEDS.some(id => !H.staff[id])) return 'Hire the core team first';
+    return '';
+  }
+  function hire(id) {
+    const s = STAFF.find(x => x.id === id), price = s?.cost[H.staff[id]];
+    if (price == null) return 'Fully staffed';
+    if (lockReason(s)) return lockReason(s);
+    if (S.cash < price) return 'Not enough cash';
+    S.cash -= price; H.staff[id]++; spawnStaff(id);
+    game.refresh(); game.save(); renderPanel();
+    return '';
+  }
+  function roomLock(r) {
+    if (r.needs === 'grand') return screens() < 3 ? 'Needs 3 screens' : H.stars < 3.5 ? 'Needs a 3.5★ theater rating' : '';
+    if (r.needs === 'imax') return isOpen('imax') ? '' : 'Needs the IMAX';
+    if (typeof r.needs === 'number' && screens() < r.needs) return `Needs ${r.needs} screens`;
+    return '';
+  }
+  function unlockRoom(id) {
+    const r = ROOMS.find(x => x.id === id);
+    if (!r || isOpen(id)) return 'Already open';
+    if (roomLock(r)) return roomLock(r);
+    if (S.cash < r.cost) return 'Not enough cash';
+    S.cash -= r.cost; H.rooms[id] = 1; R[id].state = 'ready';
+    // put the best film that is not already on a screen into the new room
+    if (id !== 'grand') { const on = new Set(Object.values(H.show)); const f = H.films.filter(x => !on.has(x.id)).sort((a, b) => b.hype - a.hype)[0]; if (f) H.show[id] = f.id; }
+    showRooms(); newRelease = 60;
+    toast(`${r.name} is open! ${id === 'grand' ? 'Buy the red carpet to stage premieres.' : 'Put a film on it.'}`);
+    game.refresh(); game.save(); renderPanel();
+    return '';
+  }
+  function showRooms() {
+    for (const r of ROOMS) { const s = R[r.id], o = isOpen(r.id); s.lock.visible = !o; s.scr.material.emissive?.setHex(o && s.state === 'play' ? 0x444444 : 0x111111); }
+    carpet.visible = !!H.prep.carpet; lights.visible = !!H.prep.lights; press.visible = !!H.prep.press;
+  }
+  showRooms();
+
+  // ---------- input ----------
+  let active = false;
+  const daytime = () => game.dayRunning?.() ?? true;
+  function click(hit) {
+    const a = hit?.userData.act;
+    if (!a) return;
+    if (!daytime()) { toast('The theater opens when the next day starts'); return; }
+    if (a.type === 'box') { if (boxBy) { toast(boxBy === player ? 'You are already selling tickets' : 'Someone is at the box office'); return; } addJob('Selling tickets', () => shift(player, 'box')); }
+    else if (a.type === 'podium') { if (podBy) { toast('Someone is checking tickets'); return; } addJob('Checking tickets', () => shift(player, 'pod')); }
+    else if (a.type === 'till') { if (tillBy) { toast('Someone is at the till'); return; } addJob('Taking snack orders', () => shift(player, 'till')); }
+    else if (a.type === 'machine') {
+      if (!nextItem(a.id)) { toast(orders.length ? 'Nothing waiting for this machine' : 'No orders waiting'); return; }
+      addJob(`Cooking at the ${a.id === 'popcorn' ? 'popcorn machine' : a.id === 'soda' ? 'soda fountain' : a.id}`, () => cook(player, a.id));
+    } else if (a.type === 'room') {
+      const s = R[a.id];
+      if (!isOpen(a.id)) { selectRoom(a.id); toast(`${s.r.name}: unlock it in the panel`); return; }
+      const g = s.groups.find(x => x.unruly && x.seated && !x.thrownOut && !x.outBy);
+      if (g) { addJob('Walking out an unruly fan', () => walkOutFan(player, g)); return; }
+      if (s.state === 'dirty') { if (s.cleanBy) { toast('Someone is already cleaning it'); return; } addJob(`Cleaning ${s.r.name}`, () => clean(player, a.id)); return; }
+      selectRoom(a.id);
+      toast(`${s.r.name}: ${roomStatus(s)}`);
+    } else if (a.type === 'booth') {
+      if (crew.proj.length) { toast('Your projectionist starts every show on time'); return; }
+      addJob('Starting the shows', () => startShows(player));
+    } else if (a.type === 'crate') { if (a.o.by) { toast('Someone is carrying it'); return; } addJob('Carrying snack stock', () => carry(player, a.o)); }
+    else if (a.type === 'sneak') { if (a.e.by || a.e.caught) { toast('Someone is on it'); return; } addJob('Stopping someone sneaking in', () => stopSneak(player, a.e)); }
+    else if (a.type === 'star') { if (a.e.escort) { toast('Someone is escorting them'); return; } addJob('Escorting a star', () => escort(player, a.e)); }
+    else if (a.type === 'fan') { if (!pushFan || pushFan.calmBy) { toast('Someone is on it'); return; } addJob('Moving a fan off the carpet', () => calmFan(player)); }
+  }
+  const ringGeo = new THREE.RingGeometry(1.0, 1.2, 32); ringGeo.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
+  ring.visible = false; scene.add(ring);
+  function hover(hit) {
+    const a = hit?.userData.act; ring.visible = !!a && a.type !== 'room';
+    if (!ring.visible) return;
+    const p = new THREE.Vector3(); hit.getWorldPosition(p); ring.position.set(p.x, 0.05, p.z);
+  }
+  const pops = [];
+  function popup(pos, text, cls) { if (!active) return; const o = label(text, `pop ${cls}`); o.position.set(pos.x, 3.0, pos.z); scene.add(o); pops.push({ o, t: 1.4 }); }
+  const toastEl = document.getElementById('thtoast');
+  let toastT = 0;
+  function toast(msg) { if (!active) return; toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.6; }
+  function setTag(tag, html) { tag.visible = !!html; if (tag.element.dataset.h !== html) { tag.element.innerHTML = html; tag.element.dataset.h = html; } }
+
+  // ---------- panel ----------
+  const $ = id => document.getElementById(id);
+  const btn = (attr, p, text = money(p)) => `<button class="hire" ${attr} ${S.cash < p ? 'disabled' : ''}>${text}</button>`;
+  let sel = 's1';
+  function selectRoom(id) { sel = id; renderPanel(); }
+  function roomStatus(s) {
+    if (!isOpen(s.r.id)) return 'Locked';
+    if (s.r.id === 'grand' && prem) return 'Premiere night';
+    if (!showing(s.r)) return 'No film';
+    if (s.state === 'dirty') return s.cleanBy ? 'Being cleaned' : 'Needs cleaning';
+    if (s.state === 'ready') return 'Ready';
+    if (s.state === 'board') return s.t > 0 ? `Doors open: starts in ${Math.ceil(s.t)}s` : 'Waiting for the projectionist';
+    if (s.state === 'play') return `Playing: ${Math.ceil(s.t)}s left`;
+    return 'Emptying';
+  }
+  const stars = n => `${'&#9733;'.repeat(Math.round(n))}${'&#9734;'.repeat(5 - Math.round(n))}`;
+  const filmTag = f => f ? `<span class="thg" style="background:${GENRES[f.genre].col}">${GENRES[f.genre].name}</span> ${f.name} <span class="cnt">${stars(f.hype)}</span>` : '<i>No film</i>';
+  function renderPanel() {
+    if (!active) return;
+    refreshMarket();
+    // rooms: a chip per room, then the selected room's film, status and upgrades
+    $('throoms').innerHTML = `<div class="thchips">${ROOMS.map(r => `<button class="thchip${sel === r.id ? ' on' : ''}${isOpen(r.id) ? '' : ' lk'}" data-room="${r.id}">${r.name}</button>`).join('')}</div>${roomCard()}`;
+    $('throoms').querySelectorAll('[data-room]').forEach(b => b.onclick = () => selectRoom(b.dataset.room));
+    $('throoms').querySelectorAll('[data-unlock]').forEach(b => b.onclick = () => { const m = unlockRoom(b.dataset.unlock); if (m) toast(m); });
+    $('throoms').querySelectorAll('[data-rup]').forEach(b => b.onclick = () => {
+      const u = ROOM_UPS.find(x => x.id === b.dataset.rup), lv = H.up[sel][u.id], p = u.price[lv];
+      if (p == null || S.cash < p) return;
+      S.cash -= p; H.up[sel][u.id]++; game.refresh(); game.save(); renderPanel();
+    });
+    const fs = $('thfilm'); if (fs) fs.onchange = () => { H.show[sel] = +fs.value || null; game.save(); renderPanel(); };
+    // the film market
+    $('thmarket').innerHTML = `<div class="rsub">New films every 2 days. Hype drops a star every 2 days; old films play as half-price matinees.</div>` + H.market.list.map((f, i) => `<div class="srow"><div class="grow">${filmTag(f)}</div>${btn(`data-lic="${i}"`, f.cost)}</div>`).join('') +
+      `<div class="rsub" style="margin-top:6px"><b>Your films</b></div>` + H.films.slice().sort((a, b) => b.hype - a.hype).map(f => `<div class="srow"><div class="grow">${filmTag(f)}${f.premiered ? ' <span class="cnt">premiered</span>' : ''}</div></div>`).join('');
+    $('thmarket').querySelectorAll('[data-lic]').forEach(b => b.onclick = () => toast(license(+b.dataset.lic)));
+    // concessions
+    $('thsnacks').innerHTML = `<div class="srow"><div class="grow"><b>Snack stock</b> <span class="cnt">${H.stock} / ${STOCK_MAX}</span><div class="sub">${CRATES} crates of ${CRATE}. Each snack uses 1. ${crateList.length ? `${crateList.length} crates waiting at the loading door` : stockOrdered > 0 ? 'Delivery on its way' : ''}</div></div>${btn('id="thorder"', stockCost(), `Order ${money(stockCost())}`)}</div>` +
+      MENU.map(m => { const lk = m.needs && !isOpen(m.needs); return `<div class="srow"><div class="grow"><b>${m.name}</b> <span class="cnt">${money(m.price)}</span><div class="sub">${m.at ? `Made at the ${m.at === 'popcorn' ? 'popcorn machine' : m.at === 'soda' ? 'soda fountain' : m.at}` : m.id === 'wine' ? 'Served at the seats in the VIP Lounge' : 'Handed over at the till'}</div></div>${!m.cost || H.menu[m.id] ? '<span class="hired">On the menu</span>' : lk ? `<span class="lockd">Needs the ${ROOMS.find(r => r.id === m.needs).name}</span>` : btn(`data-menu="${m.id}"`, m.cost)}</div>`; }).join('') +
+      DECOR.map((d, i) => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${H.decor > i ? '<span class="hired">Done</span>' : H.decor === i ? btn(`data-decor="${i}"`, d.price) : '<span class="lockd">Earlier first</span>'}</div>`).join('');
+    $('thorder').onclick = () => toast(orderStock());
+    $('thsnacks').querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { const m = MENU.find(x => x.id === b.dataset.menu); if (S.cash < m.cost) return; S.cash -= m.cost; H.menu[m.id] = 1; game.refresh(); game.save(); renderPanel(); });
+    $('thsnacks').querySelectorAll('[data-decor]').forEach(b => b.onclick = () => { const d = DECOR[+b.dataset.decor]; if (S.cash < d.price) return; S.cash -= d.price; H.decor++; game.refresh(); game.save(); renderPanel(); });
+    // premieres
+    $('thprem').innerHTML = premCard();
+    $('thprem').querySelectorAll('[data-prep]').forEach(b => b.onclick = () => { const p = PREP.find(x => x.id === b.dataset.prep); if (S.cash < p.price) return; S.cash -= p.price; H.prep[p.id] = 1; showRooms(); game.refresh(); game.save(); renderPanel(); });
+    const bk = $('thbook'); if (bk) bk.onclick = () => toast(book(+$('thpfilm').value, +$('thptier').value, $('thpcater').checked));
+    // staff
+    $('thstaff').innerHTML = STAFF.map(s => {
+      const n = H.staff[s.id], max = s.cost.length, p = s.cost[n], lock = lockReason(s);
+      return `<div class="srow"><div class="grow"><b>${s.name}</b>${max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ' each' : ''}</div></div>
+        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lock ? `<span class="lockd">${lock}</span>` : btn(`data-hire="${s.id}"`, p)}</div>`;
+    }).join('');
+    $('thstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
+    updatePanel();
+  }
+  function roomCard() {
+    const r = ROOMS.find(x => x.id === sel), s = R[sel];
+    if (!isOpen(sel)) {
+      const lock = roomLock(r);
+      return `<div class="srow"><div class="grow"><b>${r.name}</b> <span class="cnt">${cap(r)} seats</span><div class="sub">${r.sub || 'A standard screen'}</div></div>${lock ? `<span class="lockd">${lock}</span>` : btn(`data-unlock="${r.id}"`, r.cost)}</div>`;
+    }
+    const chooser = sel === 'grand' ? `<div class="sub">Always plays your biggest film: ${filmTag(showing(r))}</div>`
+      : `<select id="thfilm" class="thsel"><option value="">No film</option>${H.films.map(f => `<option value="${f.id}" ${H.show[sel] === f.id ? 'selected' : ''}>${f.name} (${GENRES[f.genre].name}, ${Math.round(f.hype)}★)</option>`).join('')}</select>`;
+    return `<div class="srow"><div class="grow"><b>${r.name}</b> <span class="cnt">${cap(r)} seats${showing(r) ? ` &middot; ${money(price(r, {}))} a ticket` : ''}</span><div class="sub" id="thrst">${roomStatus(s)}</div></div></div>${chooser}` +
+      ROOM_UPS.map(u => { const lv = H.up[sel][u.id], p = u.price[lv]; return `<div class="srow"><div class="grow"><b>${u.name}</b>${u.max > 1 ? ` <span class="cnt">Lv ${lv}/${u.max}</span>` : ''}<div class="sub">${u.sub}</div></div>${p == null ? '<span class="hired">Done</span>' : btn(`data-rup="${u.id}"`, p)}</div>`; }).join('');
+  }
+  function premCard() {
+    if (!isOpen('grand')) return '<div class="rsub">Open the Grand Hall (Rooms, above) to stage premieres and red carpet nights.</div>';
+    const prep = PREP.map(p => `<div class="srow"><div class="grow"><b>${p.name}</b><div class="sub">${p.sub}</div></div>${H.prep[p.id] ? '<span class="hired">Bought</span>' : btn(`data-prep="${p.id}"`, p.price)}</div>`).join('');
+    if (prem) return `<div class="rsub"><b>Tonight: ${prem.f.name}</b><br>${{ gather: 'Fans are gathering at the rope line', arrive: 'Stars are arriving: escort each one down the carpet', show: `The premiere is playing to ${prem.guests} guests`, party: 'Afterparty in the lobby' }[prem.stage] || ''}<br>Event score so far: ${prem.score.toFixed(1)}★</div>`;
+    if (H.prem) { const f = film(H.prem.film); return `<div class="rsub"><b>Booked:</b> ${f?.name} premieres ${H.prem.day === S.day ? 'today' : 'tomorrow'} with ${H.prem.tier || 'no'} star appearance${H.prem.tier === 1 ? '' : 's'}${H.prem.cater ? ' and an afterparty' : ''}.</div>${prep}`; }
+    const why = canBook(), ok = H.films.filter(f => f.hype >= 4 && !f.premiered);
+    return `<div class="rsub">Book a 4 or 5 star film for tomorrow. Premiere rights cost twice the film's price. Stars on the carpet need escorting in; fans who push onto the carpet need moving back.</div>${prep}` +
+      (why ? `<div class="rsub"><b>${why}</b></div>` : !ok.length ? '<div class="rsub"><b>License a 4 or 5 star film to premiere it</b></div>' :
+        `<select id="thpfilm" class="thsel">${ok.map(f => `<option value="${f.id}">${f.name}: rights ${money(rights(f))}</option>`).join('')}</select>
+        <select id="thptier" class="thsel">${STARS_TIER.map((p, i) => `<option value="${i}">${i ? `${i} star${i > 1 ? 's' : ''} on the carpet: ${money(p)} ($60 tickets)` : 'No stars ($25 tickets)'}</option>`).join('')}</select>
+        <label class="rsub"><input type="checkbox" id="thpcater"> Afterparty catering ${money(CATER)}: +$15 a guest</label>
+        <button class="hire" id="thbook" style="width:100%">Book the premiere</button>`);
+  }
+  function updatePanel() {
+    if (!active) return;
+    $('thday').textContent = `Day ${S.day}`;
+    $('thstars').innerHTML = `${stars(H.stars)} Theater rating ${H.stars.toFixed(1)} &middot; short lines, clean rooms, shows on time and the films people want raise it`;
+    const inside = ents.filter(e => e.guest).length;
+    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
+    $('thyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Walk to the box office, podium, till, a machine, a dirty room or the projection booth';
+    const st = $('thrst'); if (st) st.textContent = roomStatus(R[sel]);
+    if (prem || $('thprem').dataset.live) { $('thprem').innerHTML = premCard(); $('thprem').dataset.live = prem ? '1' : ''; if (!prem) renderPanel(); }
+    document.querySelectorAll('#thui [data-hire], #thui [data-lic], #thui [data-unlock], #thui [data-rup], #thui [data-menu], #thui [data-decor], #thui [data-prep], #thorder').forEach(b => {
+      const s = STAFF.find(x => x.id === b.dataset.hire);
+      const p = s ? s.cost[H.staff[s.id]] : b.dataset.lic != null ? H.market.list[+b.dataset.lic]?.cost : b.dataset.unlock ? ROOMS.find(r => r.id === b.dataset.unlock).cost
+        : b.dataset.rup ? ROOM_UPS.find(u => u.id === b.dataset.rup).price[H.up[sel][b.dataset.rup]] : b.dataset.menu ? MENU.find(m => m.id === b.dataset.menu).cost
+        : b.dataset.decor ? DECOR[+b.dataset.decor].price : b.dataset.prep ? PREP.find(x => x.id === b.dataset.prep).price : stockCost();
+      b.disabled = p == null || S.cash < p;
+    });
+  }
+
+  // ---------- update ----------
+  let clock = 0, uiT = 0, spawnT = 3, sneakT = 50, prevDay = S.day;
+  const draw = () => {
+    const fs = ROOMS.filter(r => isOpen(r.id) && r.id !== 'grand').map(r => showing(r)).filter(Boolean);
+    return fs.length ? fs.reduce((a, f) => a + 0.3 + 0.7 * f.hype / 5, 0) / fs.length : 0;
+  };
+  function update(dt) {
+    const running = daytime();
+    if (!running) dt = 0;
+    clock += dt;
+    if (running) {
+      const phase = game.dayInfo?.()?.phase;
+      if (phase === 'open') {
+        H.opening = Math.max(0, H.opening - dt); newRelease = Math.max(0, newRelease - dt);
+        const rate = (0.06 + 0.045 * screens() + (isOpen('grand') ? 0.05 : 0)) * draw() * (0.6 + 0.15 * S.rep) * (0.55 + 0.15 * H.stars)
+          * (H.opening > 0 ? 1.6 : 1) * (newRelease > 0 ? 1.3 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
+        spawnT -= dt;
+        if (spawnT <= 0 && rate > 0) { spawnT = (1 / rate) * (0.6 + Math.random() * 0.8); if (boxQ.length < 10) spawnGroup(); }
+        sneakT -= dt;
+        if (sneakT <= 0) { sneakT = 45 + Math.random() * 50; if (H.total >= 40 && sneaks.length < 2) spawnSneak(); }
+        if (H.prem && H.prem.day <= S.day && !prem && clock > 25) startPremiere();
+      }
+      if (stockOrdered > 0) { stockOrdered -= dt; if (stockOrdered <= 0) dropCrates(); }
+      for (const r of ROOMS) tickRoom(R[r.id], dt);
+      tickPremiere(dt);
+      // nobody at the podium: the front guest checks in on their own after a while
+      if (podQ.length && !podBy) { selfCheck += dt; if (selfCheck > 3) { selfCheck = 0; podQ.shift(); } } else selfCheck = 0;
+    }
+    if (S.day !== prevDay) { prevDay = S.day; clock = 0; }
+    for (const e of ents) {
+      e.dt = dt;
+      if (!e.task || dt === 0) continue;
+      if (!e.cond) { const n = e.task.next(); if (n.done) { e.task = null; continue; } e.cond = n.value; }
+      if (e.cond()) e.cond = null;
+      const body = e.mesh.userData.body;
+      if (body && !e.fan) {
+        const p = e.mesh.position, mv = e.lx !== undefined && Math.hypot(p.x - e.lx, p.z - e.lz) > 0.001;
+        e.lx = p.x; e.lz = p.z;
+        body.position.y = mv ? Math.abs(Math.sin(clock * 11 + e.mesh.id)) * 0.06 : 0;
+        body.rotation.x = e.working ? Math.sin(clock * 10) * 0.1 : 0;
+      }
+    }
+    if (!active) return;
+    youTag.visible = player.mesh.visible;
+    for (const r of ROOMS) {
+      const s = R[r.id];
+      s.scr.material.emissive?.setHex(isOpen(r.id) && s.state === 'play' ? 0x6b6b80 : 0x111111);
+      const bad = s.groups.some(g => g.unruly && g.seated && !g.thrownOut);
+      setTag(s.tag, !isOpen(r.id) ? '' : s.cleanP ? `<div class="sc">Cleaning<div class="bar"><i style="width:${s.cleanP * 100}%"></i></div></div>`
+        : bad ? '<div class="sn">&#9888; Unruly fan</div>' : s.state === 'dirty' && !(r.id === 'grand' && prem) ? '<div class="sn">&#129529; Needs cleaning</div>'
+        : s.state === 'board' && s.t <= 0 ? '<div class="sn">Waiting to start</div>' : s.state === 'play' ? `<div class="sn">${showing(r)?.name || ''} &middot; ${Math.ceil(s.t)}s</div>` : s.state === 'board' ? `<div class="sn">Doors open &middot; ${Math.ceil(s.t)}s</div>` : '');
+      s.tag.element.classList.toggle('want', bad || s.state === 'dirty');
+    }
+    for (const g of ents) if (g.guest && g.unruly && g.seated && !g.thrownOut && !g.hit) { g.hit = addHit(1.4, 2, 1.4, 0, 1, 0, { type: 'room', id: g.room.id }, g.mesh); }
+    setTag(boxTag, boxProg ? `<div class="sc">Selling<div class="bar"><i style="width:${boxProg * 100}%"></i></div></div>` : boxQ.length && !boxBy ? `<div class="sn">Tickets <span class="q">${boxQ.length}</span></div>` : '');
+    boxTag.element.classList.toggle('want', !!boxQ.length && !boxBy);
+    setTag(podTag, podQ.length && !podBy ? `<div class="sn">Ticket check <span class="q">${podQ.length}</span></div>` : '');
+    setTag(snackTag, tillProg ? `<div class="sc">Order<div class="bar"><i style="width:${tillProg * 100}%"></i></div></div>` : snackQ.length && !tillBy ? `<div class="sn">Snacks <span class="q">${snackQ.length}</span></div>` : H.stock <= 0 ? '<div class="sn">Out of stock</div>' : '');
+    snackTag.element.classList.toggle('want', !!snackQ.length && !tillBy);
+    const cooking = orders.reduce((a, o) => a + o.items.filter(i => !i.done).length, 0);
+    setTag(shelfTag, cooking ? `<div class="sn">To cook <span class="q">${cooking}</span></div>` : '');
+    const ready = orders.filter(o => o.ready).length;
+    plates.children.forEach((p, i) => { p.visible = i < ready; });
+    stockBoxes.children.forEach((b, i) => { b.visible = i < Math.ceil(H.stock / 10); });
+    partyBar.visible = !!prem && prem.stage === 'party';
+    setTag(boardTag, `<div class="sn">${ROOMS.filter(r => isOpen(r.id)).map(r => `<b>${r.name}</b> ${showing(r)?.name || '&ndash;'} &middot; ${(() => { const s = R[r.id]; return !showing(r) ? 'no film' : s.state === 'play' ? 'now playing' : s.state === 'board' ? `in ${Math.max(0, Math.ceil(s.t))}s` : s.state === 'dirty' ? 'cleaning' : 'soon'; })()}`).join('<br>')}</div>`);
+    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= 1 / 60; p.o.position.y += 0.015; if (p.t <= 0) { scene.remove(p.o); p.o.element.remove(); pops.splice(i, 1); } }
+    if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) toastEl.hidden = true; }
+    uiT -= 1 / 60;
+    if (uiT <= 0) { uiT = 0.3; updatePanel(); }
+  }
+  function enter() { active = true; renderPanel(); }
+  function leave() { active = false; ring.visible = false; toastEl.hidden = true; game.save(); }
+  const wages = () => STAFF.reduce((a, s) => a + s.wage * H.staff[s.id], 0);
+  // end of the city day: hype fades, new films arrive, the rating moves toward the day's reviews
+  function nightly() {
+    if (prem) { prem.stage = 'end'; tickPremiere(0); }
+    const s = stats, starsWas = H.stars;
+    for (const f of H.films) f.hype = Math.max(1, f.hype - 0.5);
+    H.films = H.films.filter(f => f.hype > 1 || Object.values(H.show).includes(f.id)).slice(-14);
+    refreshMarket();
+    if (s.reviews.length) { const avg = s.reviews.reduce((a, b) => a + b, 0) / s.reviews.length; H.stars = Math.max(1, Math.min(5, H.stars + (avg - H.stars) * 0.5)); }
+    // the night crew sweeps every room, so each day starts clean
+    for (const r of ROOMS) { const x = R[r.id]; x.state = 'ready'; x.mess.visible = false; x.next = 0; x.later = 0; x.inShow = 0; x.groups.length = 0; x.cleanBy = null; x.cleanP = 0; }
+    for (const e of ents.filter(x => x.guest || x.fan || x.star || x.name === 'Sneaker')) { if (e.limo) scene.remove(e.limo); removeEnt(e); }
+    boxQ.length = 0; podQ.length = 0; snackQ.length = 0; orders.length = 0; sneaks.length = 0; premFans.length = 0; pushFan = null;
+    resetStats();
+    return { ...s, stars: H.stars, starsWas };
+  }
+  // other venues send moviegoers: the Hotel concierge and the Bus Station
+  function sendGuests(n, from) {
+    if (!daytime() || game.dayInfo?.()?.phase !== 'open' || boxQ.length >= 10) return;
+    const g = spawnGroup(from);
+    if (from === 'hotel') stats.fromHotel++; else stats.fromBus++;
+    return g;
+  }
+  const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
+  const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
+  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, sendGuests, diners, dayStats: () => stats, zoom: 1.5,
+    _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
+}

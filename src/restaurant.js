@@ -1572,7 +1572,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1) * (game.bus?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1) * (game.bus?.()?.diners?.() || 1) * (game.theater?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
     const repFactor = 0.55 + 0.2 * R.stars;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1610,12 +1610,14 @@ export function createRestaurant(game, T = CANTINA) {
     const busWages = game.bus?.()?.wages() || 0;
     const garageWages = game.garage?.()?.wages() || 0;
     const aqWages = game.aquarium?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages + garageWages + aqWages) * (S.city.taxBreak ? 0.85 : 1));
+    const thWages = game.theater?.()?.wages() || 0;
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages + garageWages + aqWages + thWages) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const bs = game.bus?.()?.nightly(); // the bus station's tickets
     const gs = game.garage?.()?.nightly(); // parking fees
     const as = game.aquarium?.()?.nightly(); // tickets, souvenirs and shows
+    const ths = game.theater?.()?.nightly(); // movie tickets, snacks and premieres
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1623,11 +1625,11 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= bill;
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
-    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0) + (as ? as.tickets + as.merch + as.showMoney + (as.cafe || 0) - as.spent : 0);
+    const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0) + (as ? as.tickets + as.merch + as.showMoney + (as.cafe || 0) - as.spent : 0) + (ths ? ths.tickets + ths.snacks + ths.fines : 0);
     // overnight the city's reputation is pulled toward the average rating of every open venue,
     // and the city expects a little more every day: a 5.0 needs every venue near 5 stars
     const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, game.farm?.() && S.farm?.stars, game.hotel?.() && S.hotel?.stars,
-      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars].filter(x => typeof x === 'number');
+      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars, game.theater?.() && S.theater?.stars].filter(x => typeof x === 'number');
     const avgStars = vstars.reduce((a, b) => a + b, 0) / vstars.length;
     if (T.ownsDay) S.rep = Math.max(0, Math.min(5, S.rep * 0.6 + avgStars * 0.4 - 0.04));
     const dRep = S.rep - stats.rep0;
@@ -1669,6 +1671,10 @@ export function createRestaurant(game, T = CANTINA) {
           ${starRow('Bus Station rating', bs.stars, bs.starsWas)}` : ''}
         ${gs ? `<div><span>Parking Garage: ${gs.cars} cars${gs.turned ? `, ${gs.turned} drove on` : ''}</span><b>${money(gs.fees + gs.fines + gs.tips)}</b></div>
           <div><span>Garage rating</span><b class="${gs.stars < gs.starsWas - 0.005 ? 'neg' : ''}">${gs.stars.toFixed(1)}&#9733; (${gs.stars >= gs.starsWas ? '+' : ''}${(gs.stars - gs.starsWas).toFixed(1)})</b></div>` : ''}
+        ${ths ? `<div><span>Movie Theater: ${ths.people} moviegoers${ths.upset ? `, ${ths.upset} left upset` : ''}</span><b>${money(ths.tickets + ths.fines)}</b></div>
+          ${ths.snacks ? `<div><span>Concessions: ${ths.snackN} snacks</span><b>${money(ths.snacks)}</b></div>` : ''}
+          ${ths.premiere ? `<div><span>Premiere: ${ths.premiere.film}, ${ths.premiere.guests} guests</span><b>${ths.premiere.score.toFixed(1)}&#9733;</b></div>` : ''}
+          ${starRow('Theater rating', ths.stars, ths.starsWas)}` : ''}
         ${as ? `<div><span>Aquarium: ${as.visitors} visitors${as.lost ? `, ${as.lost} gave up in line` : ''}</span><b>${money(as.tickets)}</b></div>
           ${as.merch ? `<div><span>Aquarium souvenirs</span><b>${money(as.merch)}</b></div>` : ''}
           ${as.cafe ? `<div><span>Reef café: ${as.cafeN} orders</span><b>${money(as.cafe)}</b></div>` : ''}
@@ -1676,7 +1682,7 @@ export function createRestaurant(game, T = CANTINA) {
           ${as.spent ? `<div><span>Fish deliveries</span><b class="neg">-${money(as.spent)}</b></div>` : ''}
           ${as.died.length ? `<div><span>Lost: ${as.died.join(', ')}</span><b></b></div>` : ''}
           <div><span>Aquarium rating</span><b class="${as.stars < as.starsWas - 0.005 ? 'neg' : ''}">${as.stars.toFixed(1)}&#9733; (${as.stars >= as.starsWas ? '+' : ''}${(as.stars - as.starsWas).toFixed(1)})</b></div>` : ''}
-        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages || garageWages || aqWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station', garageWages && 'garage', aqWages && 'aquarium'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
+        <div><span>Staff wages${farmWages || hotelWages || trattWages || busWages || garageWages || aqWages || thWages ? ` (incl. ${[farmWages && 'farm', hotelWages && 'hotel', trattWages && 'trattoria', busWages && 'bus station', garageWages && 'garage', aqWages && 'aquarium', thWages && 'theater'].filter(Boolean).join(', ')})` : ''}</span><b class="neg">-${money(wages)}</b></div>
         ${bill ? `<div><span>Supplier credit paid back</span><b class="neg">-${money(bill)}</b></div>` : ''}
         ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
         <div class="tot"><span>Profit today</span><b class="${net < 0 ? 'neg' : ''}">${money(net)}</b></div>

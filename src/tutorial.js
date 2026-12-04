@@ -56,6 +56,11 @@ export function createTutorial(game, h) {
     parking: ['The Parking Garage', `Cars park and pay when they leave.` + ul([
       'Set the parking fee: too high and drivers go elsewhere.',
       'Broken-down cars block a spot. Hire a <b>Tow truck driver</b> to fix or tow them for you.'])],
+    theater: ['The Grand Movie Theater', `Guests buy tickets at the box office, grab snacks, get their ticket checked and wait by their screen. A show can only start once its room is clean.` + ul([
+      'Walk to the <b>box office</b> to sell tickets and to a <b>dirty screen</b> to clean it. Hire a janitor early.',
+      'Pick films in <b>Rooms</b> and license new ones in <b>Films</b>: hype fades every day.',
+      'Open 3 screens and reach 3.5&#9733; to unlock the <b>Grand Hall</b> for premieres.',
+    ])],
     aquarium: ['The Aquarium', `A campus of exhibits. Feed the animals, keep the tanks clean and sell tickets. New animals unlock as visitors grow.`],
   };
   const TIPS = [

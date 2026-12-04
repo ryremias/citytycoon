@@ -598,6 +598,8 @@ export function createHotel(game) {
       popup(g.mesh.position, `City tour +${money(fee)}`, 'good');
       // the concierge also books Aquarium tickets: the party heads over there during their stay
       if (game.aquarium?.() && Math.random() < 0.5) { game.aquarium().sendGuests(GUESTS[g.type]?.size || 1, 'hotel'); stats.toAquarium = (stats.toAquarium || 0) + 1; }
+      // and movie tickets at the Grand Movie Theater
+      else if (game.theater?.() && Math.random() < 0.5) game.theater().sendGuests(GUESTS[g.type]?.size || 1, 'hotel');
     }
     yield* walk(g, V(waitX() + (Math.random() - 0.5) * 2.4, ELEV_WAIT.z + Math.random() * 1.2));
     const r = callUp(g, floorOf(g.room), g.bags ? 2 : 1);

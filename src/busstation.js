@@ -290,6 +290,7 @@ export function createBusStation(game) {
         if (!toHotel) arrived++; // riders heading into town eat out
         // the station's posters promote the Aquarium: some riders head straight there
         if (!toHotel && game.aquarium?.() && Math.random() < (B.up.ads ? 0.4 : 0.25)) { game.aquarium().sendGuests(1, 'bus'); stats.toAquarium++; }
+        else if (!toHotel && game.theater?.() && Math.random() < (B.up.ads ? 0.25 : 0.15)) game.theater().sendGuests(1, 'bus');
         if (toHotel) { stats.toHotel++; game.hotel?.()?.tourBus?.(1); }
         removeEnt(e);
       })();

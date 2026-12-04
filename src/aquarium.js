@@ -47,7 +47,7 @@ const SPECIES = {
     { id: 'clown', name: 'Clownfish', price: 1500, draw: 1 },
     { id: 'tang', name: 'Blue tang', price: 2500, draw: 1.2 },
     { id: 'seahorse', name: 'Seahorse', price: 4000, draw: 1.6, cond: 'Water above 70% for 2 days', buy: A => A.days.reef?.w70 >= 2, live: A => A.tank.reef.water > 0.4, liveText: 'Reef water above 40%' },
-    { id: 'clam', name: 'Giant clam', price: 3500, draw: 1.4, cond: 'An Aquarist hired', buy: A => A.staff.aquarist > 0 },
+    { id: 'clam', name: 'Giant clam', price: 3500, draw: 1.4, cond: 'An Aquarist hired in this wing', buy: A => A.wing?.reef?.aquarist > 0 },
     { id: 'moray', name: 'Moray eel', price: 8000, draw: 2.4, cond: 'The Zoo unlocked', zoo: true },
   ],
   touch: [
@@ -59,7 +59,7 @@ const SPECIES = {
   ],
   jelly: [
     { id: 'moon', name: 'Moon jelly', price: 2000, draw: 1.2 },
-    { id: 'nettle', name: 'Sea nettle', price: 3500, draw: 1.5, cond: 'A Water chemist hired', buy: A => A.staff.chemist > 0 },
+    { id: 'nettle', name: 'Sea nettle', price: 3500, draw: 1.5, cond: 'A Water chemist hired in this wing', buy: A => A.wing?.jelly?.chemist > 0 },
     { id: 'upside', name: 'Upside-down jelly', price: 3000, draw: 1.4, cond: 'Better filters upgrade', buy: A => A.up.filters > 0 },
     { id: 'mane', name: "Lion's mane", price: 6000, draw: 2, cond: '3 days with no sick species in the room', buy: A => A.days.jelly?.clean >= 3, live: A => !SPECIES.jelly.some(s => A.sp[s.id]?.sick > 40), liveText: 'No species sick in the room for long' },
     { id: 'comb', name: 'Glowing comb jelly', price: 9000, draw: 2.6, cond: 'The Zoo unlocked', zoo: true },
@@ -73,9 +73,9 @@ const SPECIES = {
   ],
   shark: [
     { id: 'nurse', name: 'Nurse shark', price: 5000, draw: 2 },
-    { id: 'turtle', name: 'Sea turtle', price: 6000, draw: 2.2, cond: 'A Vet hired', buy: A => A.staff.vet > 0 },
-    { id: 'zebra', name: 'Zebra shark', price: 6500, draw: 2.2, cond: 'A Water chemist hired', buy: A => A.staff.chemist > 0 },
-    { id: 'hammer', name: 'Hammerhead', price: 9000, draw: 2.8, cond: 'A Diver hired', buy: A => A.staff.diver > 0 },
+    { id: 'turtle', name: 'Sea turtle', price: 6000, draw: 2.2, cond: 'A Vet hired in this wing', buy: A => A.wing?.shark?.vet > 0 },
+    { id: 'zebra', name: 'Zebra shark', price: 6500, draw: 2.2, cond: 'A Water chemist hired in this wing', buy: A => A.wing?.shark?.chemist > 0 },
+    { id: 'hammer', name: 'Hammerhead', price: 9000, draw: 2.8, cond: 'A Diver hired in this wing', buy: A => A.wing?.shark?.diver > 0 },
     { id: 'saw', name: 'Sawfish', price: 11000, draw: 3, cond: '500 visitors through the tunnel', buy: A => (A.seen.shark || 0) >= 500 },
     { id: 'white', name: 'Great white', price: 20000, draw: 4, cond: 'The Zoo unlocked', zoo: true },
   ],
@@ -90,7 +90,7 @@ const SPECIES = {
   ship: [
     { id: 'lion', name: 'Lionfish', price: 8000, draw: 3 },
     { id: 'barra', name: 'Barracuda', price: 10000, draw: 3.2 },
-    { id: 'jacks', name: 'Yellowtail jacks', price: 9000, draw: 3, cond: 'A Diver hired', buy: A => A.staff.diver > 0 },
+    { id: 'jacks', name: 'Yellowtail jacks', price: 9000, draw: 3, cond: 'A Diver hired in this wing', buy: A => A.wing?.ship?.diver > 0 },
     { id: 'octo', name: 'Giant Pacific octopus', price: 15000, draw: 4, cond: 'Every other exhibit page complete', buy: A => ['reef', 'touch', 'jelly', 'cold', 'shark', 'deep'].every(id => SPECIES[id].every(s => A.sp[s.id])) },
     { id: 'oar', name: 'Oarfish', price: 25000, draw: 5, cond: 'The Zoo unlocked', zoo: true },
   ],
@@ -104,14 +104,18 @@ const SP = {}; for (const ex in SPECIES) SPECIES[ex].forEach((s, i) => { s.ex = 
 
 const AQ_STAFF = [
   { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the entrance desk', cost: [800], wage: 25 },
-  { id: 'aquarist', name: 'Aquarist', role: 'Feeds the tanks, and cleans the small ones when nothing needs food', cost: [1200, 1000, 1200], wage: 30 },
-  { id: 'diver', name: 'Diver', role: 'Cleans the big tanks from inside: shark tunnel, deep ocean, lagoon', cost: [2500], wage: 45 },
-  { id: 'chemist', name: 'Water chemist', role: 'Water drains 30% slower everywhere, and they top up any tank whose species is failing', cost: [3000], wage: 50, support: true },
-  { id: 'vet', name: 'Vet', role: 'Treats sick species from the back room', cost: [4000], wage: 60 },
+  { id: 'buyer', name: 'Food buyer', role: 'Orders fish on their own whenever the freezer runs low (20% cheaper) and carries the crates in from the dock', cost: [1500], wage: 30 },
   { id: 'guide', name: 'Tour guide', role: 'Walks with groups: visitors enjoy the visit more', cost: [1500], wage: 30, support: true },
   { id: 'security', name: 'Security guard', role: 'Stops glass-tappers before they stress the animals', cost: [2000], wage: 35 },
   { id: 'host', name: 'Show host', role: 'Runs the shows in the arena', cost: [3500], wage: 55, needs: 'show' },
   { id: 'manager', name: 'Aquarium manager', role: 'Fills whatever gap is open: tickets, sick animals, hungry or dirty tanks, tappers. Hire everyone else first', cost: [8000], wage: 120, boss: true },
+];
+// every wing (exhibit) has its own team: hired from inside that wing, they only look after it
+const WING_STAFF = [
+  { id: 'aquarist', name: 'Aquarist', role: 'Feeds this wing\'s tank and cleans it when it is a small one', cost: 1000, wage: 30 },
+  { id: 'diver', name: 'Diver', role: 'Cleans this wing\'s tank from the inside, big or small', cost: 2000, wage: 45 },
+  { id: 'vet', name: 'Vet', role: 'Treats this wing\'s sick animals', cost: 3000, wage: 60 },
+  { id: 'chemist', name: 'Water chemist', role: 'Water drains 30% slower here, and they top up the tank when a species is failing', cost: 2500, wage: 50 },
 ];
 const UPGRADES = [
   { id: 'kiosk', name: 'Ticket kiosk', price: 2500, sub: 'Sells a ticket every 3.5 s when nobody is at the desk' },
@@ -133,6 +137,23 @@ export function createAquarium(game) {
     tank: {}, days: {}, seen: {}, best: 0, ...(S.aquarium || {}) };
   const A = S.aquarium;
   for (const s of AQ_STAFF) A.staff[s.id] ??= 0;
+  // wing teams; older saves had one city-wide team: spread it over the open wings
+  if (!A.wing) {
+    A.wing = {};
+    const open = TANKS.filter(id => A.ex[id]);
+    const give = (role, ids) => ids.forEach(id => { (A.wing[id] ||= {})[role] = 1; });
+    give('aquarist', open.slice(0, A.staff.aquarist || 0));
+    if (A.staff.diver) give('diver', [open.find(id => byId[id].big) || open[0]]);
+    if (A.staff.vet) give('vet', [open[0]]);
+    if (A.staff.chemist) give('chemist', [open[0]]);
+    // animals bought under the old city-wide team keep the keeper their condition needs
+    for (const [sp, ex, role] of [['clam', 'reef', 'aquarist'], ['nettle', 'jelly', 'chemist'], ['turtle', 'shark', 'vet'], ['zebra', 'shark', 'chemist'], ['hammer', 'shark', 'diver'], ['jacks', 'ship', 'diver']])
+      if (A.sp[sp] && A.staff[role]) (A.wing[ex] ||= {})[role] = 1;
+  }
+  for (const id of TANKS) { A.wing[id] ||= {}; for (const w of WING_STAFF) A.wing[id][w.id] ??= 0; }
+  const syncTotals = () => { for (const w of WING_STAFF) A.staff[w.id] = TANKS.reduce((a, id) => a + (A.wing[id][w.id] || 0), 0); };
+  syncTotals();
+  A.buzz ??= 0; // seconds of "new arrival" buzz: more visitors after you add something
   for (const u of UPGRADES) A.up[u.id] ??= 0;
   for (const id of TANKS) A.tank[id] ??= { food: 1, water: 1 };
   for (const id in A.sp) A.sp[id] = { sick: 0, fail: 0, ...A.sp[id] };
@@ -1185,11 +1206,15 @@ export function createAquarium(game) {
     }
     deskBy = null;
   }
+  // the ticket price grows with the collection: every exhibit, animal and seat upgrade adds to it
+  const seatLevels = () => Object.values(A.seats).reduce((a, n) => a + (n || 0), 0);
+  const ticketPrice = () => TICKET + 2 * Math.max(0, EXHIBITS.filter(b => owned(b.id)).length - 1) + Math.floor(Object.keys(A.sp).length / 2) + seatLevels();
   function sell(v) {
     if (deskQ[0] !== v) return;
     deskQ.shift(); v.ticket = true;
-    S.cash += TICKET; stats.tickets += TICKET; A.total++;
-    popup(v, `+${money(TICKET)}`, 'good');
+    const price = ticketPrice();
+    S.cash += price; stats.tickets += price; stats.sold = (stats.sold || 0) + 1; A.total++;
+    popup(v, `+${money(price)}`, 'good');
     game.refresh();
   }
   // fish deliveries: the truck brings crates to the dock; someone has to carry them in
@@ -1283,34 +1308,47 @@ export function createAquarium(game) {
   function makeSick(id) { if (!A.sp[id] || A.sp[id].sick) return; A.sp[id].sick = 0.01; stats.sick++; toast(`${SP[id].name} got sick: carry medicine from the back room`); }
 
   // ---------- staff ----------
-  const crew = Object.fromEntries(AQ_STAFF.map(s => [s.id, []]));
+  const crew = Object.fromEntries([...AQ_STAFF, ...WING_STAFF].map(s => [s.id, []]));
   const LOOK = {
     clerk: [0x0ea5e9, { hat: 0x0ea5e9 }], aquarist: [0x14b8a6, { pants: 0x0f766e, hat: 0x14b8a6 }], diver: [0x111827, { pants: 0x111827, vest: 0xf97316 }],
     chemist: [0xf8fafc, { vest: 0x22d3ee }], vet: [0xf8fafc, { vest: 0x16a34a, hat: 0x16a34a }], guide: [0xfacc15, { hat: 0x0ea5e9 }],
-    security: [0x111827, { pants: 0x111827, hat: 0x111827 }], host: [0xf97316, { vest: 0xfde047 }], manager: [0x312e81, { vest: 0x1e1b4b, hat: 0x312e81 }],
+    security: [0x111827, { pants: 0x111827, hat: 0x111827 }], host: [0xf97316, { vest: 0xfde047 }], buyer: [0x92400e, { vest: 0xfde68a, hat: 0x92400e }], manager: [0x312e81, { vest: 0x1e1b4b, hat: 0x312e81 }],
   };
   const lowFood = (x = 0.55) => TANKS.filter(id => owned(id) && !feedBy[id] && A.tank[id].food < x && ownedSp(id).length).sort((a, b) => A.tank[a].food - A.tank[b].food)[0];
   const lowWater = (x, f = () => true) => TANKS.filter(id => owned(id) && !cleanBy[id] && A.tank[id].water < x && f(id)).sort((a, b) => A.tank[a].water - A.tank[b].water)[0];
   const sickOne = () => Object.keys(A.sp).find(id => A.sp[id].sick && !sickBy[id]);
   const crates = () => truck && truck.phase === 'dock' && !unloadBy;
   const otherWork = () => !!(sickOne() || tappers().length || lowFood(0.35) || crates());
-  function spawnStaff(id) {
+  function spawnStaff(id, wing) {
     const [shirt, opts] = LOOK[id];
     const startRoom = id === 'clerk' || id === 'guide' || id === 'host' ? 'lobby' : 'back';
     const e = makeEnt(person(shirt, opts), startRoom, startRoom === 'back' ? [-4 + crew[id].length * 1.5, 4] : [-6, -4], 4.2, { name: id, diver: id === 'diver', host: id === 'host', mgr: id === 'manager' });
-    e.tag = css(AQ_STAFF.find(s => s.id === id).name, 'ytag mgr'); e.tag.position.set(0, 2.7, 0); e.mesh.add(e.tag);
+    e.wing = wing;
+    e.tag = css((AQ_STAFF.find(s => s.id === id) || WING_STAFF.find(s => s.id === id)).name, 'ytag mgr'); e.tag.position.set(0, 2.7, 0); e.mesh.add(e.tag);
     if (id === 'aquarist' || id === 'manager') { e.bucket = k.cyl(e.mesh, 0.25, 0.2, 0.4, 0x3b82f6, 0.45, 0.8, 0.2, 8); e.bucket.visible = false; }
     crew[id].push(e);
     const idle = function* () { yield* wait(e, 1); };
+    // a wing worker waits in their own wing
+    const home = function* () { if (e.room !== wing) yield* goTo(e, wing); yield* wait(e, 1); };
+    const mine = t => t === wing;
     const loops = {
       *clerk() { for (;;) { if (!deskBy) yield* deskShift(e); yield* idle(); } },
-      *aquarist() { for (;;) { const f = A.stock > 0 && lowFood(); if (f) { yield* feed(e, f); continue; } if (crates()) { yield* unload(e); continue; } const c = lowWater(0.5, id2 => !byId[id2].big); if (c) { yield* clean(e, c); continue; } yield* idle(); } },
-      *diver() { for (;;) { const c = lowWater(0.65, id2 => byId[id2].big); if (c) { yield* clean(e, c); continue; } yield* idle(); } },
+      *aquarist() { for (;;) {
+        if (A.stock > 0 && owned(wing) && !feedBy[wing] && A.tank[wing].food < 0.55 && ownedSp(wing).length) { yield* feed(e, wing); continue; }
+        if (crates() && !crew.buyer.length) { yield* unload(e); continue; }
+        if (owned(wing) && !byId[wing].big && !cleanBy[wing] && A.tank[wing].water < 0.5) { yield* clean(e, wing); continue; }
+        yield* home(); } },
+      *diver() { for (;;) { if (owned(wing) && !cleanBy[wing] && A.tank[wing].water < 0.65) { yield* clean(e, wing); continue; } yield* home(); } },
       *chemist() { for (;;) {
-        const id2 = TANKS.find(t => owned(t) && !cleanBy[t] && (A.tank[t].water < 0.4 || ownedSp(t).some(s => A.sp[s.id].fail > 0)));
-        if (id2) { cleanBy[id2] = e; yield* goTo(e, id2); yield* walkRoom(e, ...ROOMS[id2].spot); yield* work(e, 2); A.tank[id2].water = Math.max(A.tank[id2].water, 0.9); cleanBy[id2] = null; popup(e, 'Water fixed', 'good'); continue; }
+        const t = wing;
+        if (owned(t) && !cleanBy[t] && (A.tank[t].water < 0.4 || ownedSp(t).some(s => A.sp[s.id].fail > 0))) { cleanBy[t] = e; yield* goTo(e, t); yield* walkRoom(e, ...ROOMS[t].spot); yield* work(e, 2); A.tank[t].water = Math.max(A.tank[t].water, 0.9); cleanBy[t] = null; popup(e, 'Water fixed', 'good'); continue; }
+        yield* home(); } },
+      *vet() { for (;;) { const s = Object.keys(A.sp).find(id => A.sp[id].sick && !sickBy[id] && mine(SP[id].ex)); if (s) { yield* treat(e, s); continue; } yield* home(); } },
+      *buyer() { for (;;) {
+        if (!truck && A.stock < stockMax() * 0.4 && S.cash >= FISH_ORDER.price) { orderFish(true); popup(e, 'Fish ordered', 'good'); continue; }
+        if (crates()) { yield* unload(e); continue; }
+        if (e.room !== 'back') yield* goTo(e, 'back');
         yield* idle(); } },
-      *vet() { for (;;) { const s = sickOne(); if (s) { yield* treat(e, s); continue; } if (e.room !== 'back') yield* goTo(e, 'back'); yield* walkRoom(e, VET[0], VET[1] - 1.2); yield* idle(); } },
       *guide() { for (;;) { for (const b of TOUR) { if (b.id !== 'lobby' && b.id !== 'gift' && !owned(b.id)) continue; yield* goTo(e, b.id); const r = ROOMS[b.id]; yield* walkRoom(e, r.samples[40].x, r.samples[40].z); yield* wait(e, 5); } } },
       *security() { for (;;) { const v = tappers()[0]; if (v) { yield* calm(e, v); continue; } yield* idle(); } },
       *host() { for (;;) { if (showReady) { yield* startShow(e); continue; } yield* idle(); } },
@@ -1327,6 +1365,18 @@ export function createAquarium(game) {
     e.task = loops[id]();
   }
   for (const s of AQ_STAFF) for (let n = 0; n < A.staff[s.id]; n++) spawnStaff(s.id);
+  for (const id of TANKS) for (const w of WING_STAFF) if (A.wing[id][w.id]) spawnStaff(w.id, id);
+  function hireWing(role, wing) {
+    const w = WING_STAFF.find(x => x.id === role);
+    if (!w || !owned(wing) || A.wing[wing][role]) return '';
+    const price = wingCost(w, wing);
+    if (S.cash < price) return `${w.name} costs ${money(price)}`;
+    S.cash -= price; A.wing[wing][role] = 1; syncTotals(); spawnStaff(role, wing);
+    game.refresh(); game.save(); renderPanel();
+    return `${w.name} hired for ${byId[wing].name}`;
+  }
+  // bigger wings pay more
+  const wingCost = (w, wing) => Math.round(w.cost * (byId[wing].big ? 1.5 : 1) / 50) * 50;
   function lockReason(s) {
     if (s.needs === 'show' && !owned('show')) return 'Needs the Show arena';
     if (s.boss && AQ_STAFF.some(x => !x.boss && !A.staff[x.id])) return 'Hire everyone else first';
@@ -1478,7 +1528,7 @@ export function createAquarium(game) {
     if (owned(id)) return;
     if (b.needs && !unlocked(b.needs)) { toast(`${b.name} needs ${b.needName}`); return; }
     if (S.cash < b.price) { toast(`${b.name} costs ${money(b.price)}`); return; }
-    S.cash -= b.price; A.ex[id] = 1; A.tank[id] = { food: 1, water: 1 };
+    S.cash -= b.price; A.ex[id] = 1; A.tank[id] = { food: 1, water: 1 }; A.buzz = Math.max(A.buzz, 150);
     toast(`${b.name} is open! Buy its first species from the collection book`);
     game.refresh(); game.save(); renderPanel();
   }
@@ -1487,7 +1537,7 @@ export function createAquarium(game) {
     if (A.sp[spId] || !owned(s.ex)) return;
     if (!condOk(s)) { toast(`Needs: ${s.cond}`); return; }
     if (S.cash < s.price) { toast(`${s.name} costs ${money(s.price)}`); return; }
-    S.cash -= s.price; A.sp[spId] = { sick: 0, fail: 0 };
+    S.cash -= s.price; A.sp[spId] = { sick: 0, fail: 0 }; A.buzz = Math.max(A.buzz, 90);
     toast(`${s.name} added to ${byId[s.ex].name}`);
     if (SPECIES[s.ex].every(x => A.sp[x.id])) toast(`${byId[s.ex].name} page complete: visitors love it`);
     game.refresh(); game.save(); renderPanel();
@@ -1496,7 +1546,7 @@ export function createAquarium(game) {
     const lv = A.seats[id] || 0, cost = (id === 'park' ? PARK_SEAT_COST : SEAT_COST)[lv];
     if (cost == null) return;
     if (S.cash < cost) { toast(`More seats cost ${money(cost)}`); return; }
-    S.cash -= cost; A.seats[id] = lv + 1;
+    S.cash -= cost; A.seats[id] = lv + 1; A.buzz = Math.max(A.buzz, 45);
     toast('More seats added');
     game.refresh(); game.save(); renderPanel();
   }
@@ -1559,7 +1609,7 @@ export function createAquarium(game) {
       h = `<h4>Exhibits</h4>` + EXHIBITS.map(b => {
         if (!owned(b.id)) { const lock = b.needs && !unlocked(b.needs); return `<div class="srow"><div class="grow"><b>${b.name}</b><div class="sub">${lock ? `Needs ${b.needName}` : 'Not open yet'}</div></div>${lock ? `<span class="lockd">Locked</span>` : btn(`data-buy="${b.id}"`, b.price)}</div>`; }
         const t = A.tank[b.id], sick = ownedSp(b.id).filter(s => A.sp[s.id].sick).length;
-        return `<div class="srow aqgo" data-go="${b.id}"><div class="grow"><b>${b.name}</b><div class="sub">${ownedSp(b.id).length}/${SPECIES[b.id].length} species${sick ? ` &middot; <span class="aqbad">${sick} sick</span>` : ''}</div></div><div class="aqm">&#127860;${bar(t.food)}<br>&#128167;${bar(t.water)}</div></div>`;
+        return `<div class="srow aqgo" data-go="${b.id}"><div class="grow"><b>${b.name}</b><div class="sub">${ownedSp(b.id).length}/${SPECIES[b.id].length} species${sick ? ` &middot; <span class="aqbad">${sick} sick</span>` : ''} &middot; staff ${WING_STAFF.filter(w => A.wing[b.id][w.id]).length}/4</div></div><div class="aqm">&#127860;${bar(t.food)}<br>&#128167;${bar(t.water)}</div></div>`;
       }).join('') + `<div class="srow"><div class="grow"><b>Fountain park benches</b><div class="sub">Visitors stop in the park for a sit</div></div>${PARK_SEAT_COST[A.seats.park || 0] != null ? btn('data-seats="park"', PARK_SEAT_COST[A.seats.park || 0]) : '<span class="hired">Full</span>'}</div>`;
     } else if (cur === 'back') {
       const sick = Object.keys(A.sp).filter(id => A.sp[id].sick);
@@ -1580,10 +1630,13 @@ export function createAquarium(game) {
             if (o) return `<div class="srow"><div class="grow"><b>${s.name}</b><div class="sub">${o.sick ? '<span class="aqbad">Sick: needs medicine</span>' : o.fail ? `<span class="aqbad">Failing: ${s.liveText || s.cond}. ${Math.ceil(DAY - o.fail)}s left</span>` : s.starter ? 'Starter species' : 'Healthy'}</div></div>${o.sick && !sickBy[s.id] ? `<button class="hire" data-treat="${s.id}">Treat</button>` : '<span class="hired">&#10003;</span>'}</div>`;
             const ok = condOk(s);
             return `<div class="srow ${ok ? '' : 'aqsil'}"><div class="grow"><b>${ok ? s.name : '???'}</b><div class="sub">${s.cond ? (ok ? 'Condition met' : s.cond) : 'Always available'}</div></div>${ok ? btn(`data-sp="${s.id}"`, s.price) : `<span class="lockd">Locked</span>`}</div>`;
+          }).join('') + `<h4 style="margin-top:8px">Wing staff</h4>` + WING_STAFF.map(w => {
+            const p = wingCost(w, cur);
+            return `<div class="srow"><div class="grow"><b>${w.name}</b><div class="sub">${w.role} &middot; ${money(w.wage)}/day</div></div>${A.wing[cur][w.id] ? '<span class="hired">Hired</span>' : btn(`data-whire="${w.id}"`, p)}</div>`;
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(TICKET)} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>`;
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">The ticket price grows with your collection: +$2 for each exhibit, +$1 for every 2 animals and +$1 for each seat upgrade.${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>`;
     } else if (cur === 'gift') {
       h = `<h4>Gift shop</h4><div class="rsub">${unlocked('giftshop') ? 'Every visitor stops for a souvenir on the way out.' : 'Shelves are empty until the city has a Gift Shop: then every visitor buys a souvenir on the way out.'}</div>`;
     }
@@ -1591,6 +1644,7 @@ export function createAquarium(game) {
     $('aqroom').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buyExhibit(b.dataset.buy));
     $('aqroom').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => buySpecies(b.dataset.sp));
     $('aqroom').querySelectorAll('[data-seats]').forEach(b => b.onclick = () => buySeats(b.dataset.seats));
+    $('aqroom').querySelectorAll('[data-whire]').forEach(b => b.onclick = () => { const m = hireWing(b.dataset.whire, cur); if (m) toast(m); });
     $('aqroom').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
     $('aqroom').querySelectorAll('[data-treat]').forEach(b => b.onclick = () => addJob(`Treating the ${SP[b.dataset.treat].name.toLowerCase()}`, () => treat(player, b.dataset.treat)));
     $('aqroom').querySelectorAll('[data-job]').forEach(b => b.onclick = () => {
@@ -1607,7 +1661,7 @@ export function createAquarium(game) {
       const n = A.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
       return `<div class="srow ${s.support ? 'support' : ''}"><div class="grow"><b>${s.name}${n > 1 ? ` &times;${n}` : ''}</b><div class="sub">${s.role} &middot; ${money(s.wage)}/day</div></div>
         ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lock ? `<span class="lockd">${lock}</span>` : btn(`data-hire="${s.id}"`, price)}</div>`;
-    }).join('');
+    }).join('') + `<div class="srow"><div class="grow"><b>Wing staff</b><div class="sub">Each wing hires its own aquarist, diver, vet and water chemist: go into a wing to hire them. ${TANKS.filter(owned).map(id => `${byId[id].name} ${WING_STAFF.filter(w => A.wing[id][w.id]).length}/4`).join(' &middot; ')}</div></div></div>`;
     $('aqstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => toast(hire(b.dataset.hire)));
     $('aqups').innerHTML = UPGRADES.map(u => {
       const lock = u.needs && !owned(u.needs);
@@ -1625,10 +1679,11 @@ export function createAquarium(game) {
     if (!active || !$('aqp')) return;
     const inside = visitors().filter(v => v.ticket).length;
     $('aqstars').innerHTML = `<span class="hstar">${stars(A.stars)}</span> ${A.stars.toFixed(1)} Aquarium rating`;
-    $('aqsum').textContent = `${inside} visitors inside, ${deskQ.length} in line · today ${Math.round(stats.tickets / TICKET)} tickets, ${money(stats.tickets + stats.merch + stats.showMoney)}`;
+    $('aqsum').textContent = `${inside} visitors inside, ${deskQ.length} in line · today ${stats.sold || 0} tickets at ${money(ticketPrice())}, ${money(stats.tickets + stats.merch + stats.showMoney)}`;
     const where = player.room === 'map' ? 'walking outside' : `in ${byId[player.room].name}`;
     $('aqyou').textContent = player.doing ? `You (${where}): ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : `You are ${where} and free. Click a tank to feed or clean it`;
     $('aqday').textContent = game.dayInfo?.()?.text || '';
+    document.querySelectorAll('#aqp [data-whire]').forEach(b => { b.disabled = S.cash < wingCost(WING_STAFF.find(w => w.id === b.dataset.whire), cur); });
     document.querySelectorAll('#aqp [data-hire], #aqp [data-up], #aqp [data-sp], #aqp [data-buy], #aqp [data-seats]').forEach(b => {
       const s = AQ_STAFF.find(x => x.id === b.dataset.hire), u = UPGRADES.find(x => x.id === b.dataset.up), sp2 = SP[b.dataset.sp], ex = byId[b.dataset.buy];
       const seatId = b.dataset.seats, seatP = seatId ? (seatId === 'park' ? PARK_SEAT_COST : SEAT_COST)[A.seats[seatId] || 0] : null;
@@ -1651,13 +1706,14 @@ export function createAquarium(game) {
         if (!owned(id)) continue;
         const t = A.tank[id], n = ownedSp(id).length;
         if (n) t.food = Math.max(0, t.food - dt * (0.0035 + 0.0013 * n));
-        t.water = Math.max(0, t.water - dt * (0.003 + 0.0005 * inRoom(id)) * (A.staff.chemist ? 0.7 : 1) * (A.up.filters ? 0.75 : 1));
+        t.water = Math.max(0, t.water - dt * (0.003 + 0.0005 * inRoom(id)) * (A.wing[id].chemist ? 0.7 : 1) * (A.up.filters ? 0.75 : 1));
         t.wSum = (t.wSum || 0) + t.water * dt; t.fSum = (t.fSum || 0) + t.food * dt; t.n = (t.n || 0) + dt;
         if (n && (t.food < 0.25 || t.water < 0.25)) { t.bad = (t.bad || 0) + dt; if (t.bad > 14) { t.bad = 0; const hs = healthy(id); if (hs.length) makeSick(hs[(Math.random() * hs.length) | 0].id); } } else t.bad = 0;
       }
       // visitors arrive; school field trips come by coach once there is a Bus Station
       spawnT -= dt;
-      const rate = (0.1 + draw() * 0.02) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
+      A.buzz = Math.max(0, A.buzz - dt);
+      const rate = (0.1 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
       if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46) spawnVisitor(); }
       if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk
@@ -1754,7 +1810,7 @@ export function createAquarium(game) {
   }
   function enter() { active = true; show(cur); }
   function leave() { active = false; if (toastEl) toastEl.hidden = true; game.save(); }
-  const wages = () => AQ_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
+  const wages = () => AQ_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0) + TANKS.reduce((a, id) => a + WING_STAFF.reduce((x, w) => x + (A.wing[id][w.id] ? w.wage : 0), 0), 0);
   function nightly() {
     const s = stats, starsWas = A.stars;
     for (const id of TANKS) {

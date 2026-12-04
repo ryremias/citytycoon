@@ -9,7 +9,8 @@ import { createRestaurant } from './restaurant.js';
 import { TRATTORIA } from './trattoria.js';
 import { createCityHall } from './cityhall.js';
 import { createFarm } from './farm.js';
-import { createHotel } from './hotel.js';
+import { createHotel, TRATT_COST } from './hotel.js';
+import { createTutorial } from './tutorial.js';
 import { createBusStation } from './busstation.js';
 import { createGarage } from './garage.js';
 import { createAquarium } from './aquarium.js';
@@ -26,7 +27,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'bus', 'bestDay', 'garage', 'aquarium'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'bus', 'bestDay', 'garage', 'aquarium', 'tut'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -122,7 +123,7 @@ const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 
 let activeScene = city;
 let activeGame = null;
-let restaurant = null, farm = null, hotel = null, trattoria = null, bus = null, garage = null, aquarium = null;
+let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, bus = null, garage = null, aquarium = null;
 let pickables = [];
 const venueGroups = new Map();
 const animated = { flags: [], boats: [] };
@@ -810,6 +811,7 @@ async function enterVenue(v) {
     show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false);
   }
   state.mode = 'venue';
+  tut?.entered(v.id);
   limits = VENUE_LIMITS; applyLimits();
   // The Cantina and the Farm share one label layer: drop the last venue's labels
   // (the new scene's labels are added back on its first render).
@@ -924,6 +926,7 @@ async function leaveVenue() {
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
+  tut?.left();
   limits = CITY_LIMITS; applyLimits();
   controls.target.copy(saved.target);
   camera.position.copy(saved.target).add(camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotAngle));
@@ -974,7 +977,8 @@ const popEase = t => { const c = 1.70158 * 1.3; return 1 + (c + 1) * Math.pow(t 
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt * 1000;
-  const sdt = dt * state.speed;
+  tut?.tick(dt);
+  const sdt = tut?.paused() ? 0 : dt * state.speed;
   simTime += sdt;
   updateTweens(dt * 1000);
 
@@ -1055,6 +1059,7 @@ function safely(v, dt) {
   if (state.unlocked.includes('busstation')) bus = createBusStation(game);
   if (state.unlocked.includes('parking')) garage = createGarage(game);
   if (state.unlocked.includes('aquarium')) aquarium = createAquarium(game);
+  tut = createTutorial(game, { venues: VENUES, canUnlock, goalMet, goalText, bankCap, trattCost: TRATT_COST });
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

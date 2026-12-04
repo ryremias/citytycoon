@@ -23,7 +23,8 @@ const BREAK_RATE = 0.0045;                        // breakdowns per second of dr
 const GARAGE_STAFF = [
   { id: 'gate', name: 'Gate attendant', role: 'Takes tickets at the entry barrier: cars get in three times faster', cost: [700], wage: 20, kind: 'job' },
   { id: 'cashier', name: 'Toll booth cashier', role: 'Works the toll booth so drivers can pay and leave', cost: [900], wage: 25, kind: 'job' },
-  { id: 'janitor', name: 'Janitor', role: 'Picks up the trash drivers leave, on every floor', cost: [800, 1600], wage: 20, kind: 'job' },
+  { id: 'janitor', name: 'Janitor', role: 'Picks up the trash drivers leave, on every floor', cost: [800, 1250], wage: 20, kind: 'job' },
+  { id: 'tow', name: 'Tow truck driver', role: 'Fixes broken-down cars on their own, or tows them clear, so traffic keeps moving', cost: [1200], wage: 25, kind: 'job' },
   { id: 'security', name: 'Security guard', role: 'Walks prowlers out before they break into cars', cost: [1800], wage: 30, kind: 'job' },
   { id: 'enforcer', name: 'Parking enforcer', role: 'Tickets cars that overstay: frees the bay and earns a $15 fine', cost: [1500], wage: 30, kind: 'job' },
   { id: 'shuttle', name: 'Shuttle driver', role: 'Runs a shuttle to your venues: 5% more diners at the restaurants and 10% more drivers here', cost: [2500], wage: 40, kind: 'job' },
@@ -329,7 +330,7 @@ export function createGarage(game) {
     c.tag.visible = true; setTag(c.tag, '<div class="sn">&#9888; Broken down</div>');
     c.fixHit = addHit(2, 1.8, 3, 0, 0.9, 0, { type: 'fix', c }, c.mesh);
     stats.breaks++;
-    toast('A car broke down and is blocking traffic: go and push it');
+    toast(crew.tow.length ? 'A car broke down: the tow driver is on the way' : 'A car broke down and is blocking traffic: go and push it');
   }
   function* fixCar(w, c) {
     if (!c.broken || c.fixBy) return;
@@ -441,7 +442,7 @@ export function createGarage(game) {
   }
 
   // ---------- staff ----------
-  const crew = { gate: [], cashier: [], janitor: [], security: [], enforcer: [], shuttle: [], valet: [], manager: [] };
+  const crew = { gate: [], cashier: [], janitor: [], tow: [], security: [], enforcer: [], shuttle: [], valet: [], manager: [] };
   function spawnStaff(id) {
     if (id === 'gate') { const m = person(0x0e7490, { vest: 0xfacc15, hat: 0x0e7490 }); m.position.copy(V(GATE_POST.x - 0.6, GATE_POST.z - 0.4)); m.rotation.y = Math.PI / 2; scene.add(m); crew.gate.push(m); }
     if (id === 'cashier') { const e = makeEnt(person(0xe5484d, { hat: 0xe5484d }), V(BOOTH.x - 0.4, BOOTH.z - 1.6), 3.6, { name: 'Cashier' }); crew.cashier.push(e); e.task = (function* () { for (;;) { yield* boothShift(e); } })(); }
@@ -456,6 +457,18 @@ export function createGarage(game) {
           if (f > 0) { yield* cleanFloor(e, f); continue; }
           yield* walk(e, e.home);
           yield () => litter.some(x => !x.by) || trash.some((n, i) => i > 0 && n > 0 && !floorBy[i]);
+        }
+      })();
+    }
+    if (id === 'tow') {
+      const e = makeEnt(person(0xf97316, { vest: 0xfacc15, hat: 0xf97316 }), V(1.5, 3.3), 4.2, { name: 'Tow driver' });
+      e.home = e.mesh.position.clone(); crew.tow.push(e);
+      e.task = (function* () {
+        for (;;) {
+          yield* walk(e, e.home);
+          yield () => breakdowns.some(c => !c.fixBy);
+          const c = breakdowns.find(x => !x.fixBy);
+          if (c) yield* fixCar(e, c);
         }
       })();
     }

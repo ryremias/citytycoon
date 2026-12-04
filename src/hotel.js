@@ -31,14 +31,14 @@ const isPH = i => i === PH;
 const rateOf = i => ({ std: RATE, dlx: DELUXE_RATE, suite: SUITE_RATE, ph: PH_RATE })[tierOf(i)];
 const TIER_RANGE = { std: [0, ROOMS], dlx: [ROOMS, DLX_END], suite: [DLX_END, ALL_ROOMS], ph: [PH, N_ROOMS] };
 const UPS = { waiting: 1000, lounge: 2500, cargo: 2500 };
-const TRATT_COST = 8000;
+export const TRATT_COST = 6000;
 const SKYVIEW_COST = 25000, SKY_TICKET = 12, SKY_STAY = 22; // the roof deck: anyone in the city can buy a ticket
 const RS_MARKUP = 1.3;  // room service is billed at 30% over the Trattoria's menu price
 const TOUR = { tourist: 18, family: 15, couple: 12, business: 8 }; // what the concierge earns on a city tour
 export const HOTEL_STAFF = [
-  { id: 'receptionist', name: 'Receptionist', role: 'Checks guests in and out at their own desk spot', cost: [600, 1400, 2800], wage: 30, kind: 'job' },
-  { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 900, 1500, 2500], wage: 25, kind: 'job' },
-  { id: 'bellhop', name: 'Bellhop', role: 'Takes guests\' bags up, so they take one elevator spot and tip 15% more', cost: [800, 1800], wage: 25, kind: 'job' },
+  { id: 'receptionist', name: 'Receptionist', role: 'Checks guests in and out at their own desk spot', cost: [600, 1100, 2800], wage: 30, kind: 'job' },
+  { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 750, 1500, 2500], wage: 25, kind: 'job' },
+  { id: 'bellhop', name: 'Bellhop', role: 'Takes guests\' bags up, so they take one elevator spot and tip 15% more', cost: [800, 1400], wage: 25, kind: 'job' },
   { id: 'laundry', name: 'Laundry attendant', role: 'Loads the washer whenever dirty linen piles up', cost: [1200], wage: 25, kind: 'job' },
   { id: 'concierge', name: 'Concierge', role: 'Sells city tours to guests after check-in, and sends hotel guests to your restaurants (+10% guests there)', cost: [3500], wage: 50, kind: 'job' },
   { id: 'doorman', name: 'Doorman', role: 'Greets everyone at the door: guests in line lose patience 10% slower', cost: [1000], wage: 20, kind: 'job' },
@@ -47,7 +47,7 @@ export const HOTEL_STAFF = [
   { id: 'security', name: 'Security guard', role: 'Walks troublemakers out of the lobby before they upset anyone. Celebrities need one', cost: [2200], wage: 35, kind: 'job' },
   { id: 'butler', name: 'Butler', role: 'Looks after the Penthouse guest; needed to sell the Penthouse', cost: [6000], wage: 90, kind: 'job', needs: 'luxury' },
   { id: 'manager', name: 'Hotel manager', role: 'Runs the hotel: works the desk, walks out troublemakers, cleans rooms and loads the washer. Hire everyone else first', cost: [8000], wage: 120, kind: 'boss', needs: 'all' },
-  { id: 'runner', name: 'Room-service runner', role: 'Guests order Trattoria dishes to their rooms; a runner takes them up, billed at +30%', cost: [1200, 2400], wage: 30, kind: 'job', needs: 'trattoria' },
+  { id: 'runner', name: 'Room-service runner', role: 'Guests order Trattoria dishes to their rooms; a runner takes them up, billed at +30%', cost: [1200, 1900], wage: 30, kind: 'job', needs: 'trattoria' },
 ];
 // guest types: party size, nights, how fast they lose patience, how often they come
 const GUESTS = {
@@ -522,11 +522,14 @@ export function createHotel(game) {
     const qi = queue.indexOf(g); if (qi >= 0) queue.splice(qi, 1);
     removeEnt(g);
   }
+  // every room has a guest staying in it: anyone waiting to check in goes elsewhere (no harm to the rating)
+  const hotelFull = () => { for (let i = 0; i < nRooms(); i++) if (rooms[i].s !== 'occ') return false; return true; };
   const lobbyDrain = () => (H.up.lounge ? 0.6 : 1) * (trouble && !trouble.handled ? 1.5 : 1); // a troublemaker upsets everyone
   function* waitInLine(g) {
     queue.push(g);
     yield () => {
       if (g.spot) return true;
+      if (!g.out && hotelFull()) { g.full = true; return true; }
       const i = queue.indexOf(g);
       const seated = i >= QUEUE && H.up.waiting;
       step(g.mesh, slotPos(i), g.speed * g.dt);
@@ -538,12 +541,23 @@ export function createHotel(game) {
   }
   function* guestIn(g) {
     yield* walk(g, INSIDE);
+    if (!g.out && hotelFull()) {
+      stats.full++;
+      popup(g.mesh.position, 'Hotel full', 'bad');
+      yield* walk(g, DOOR); dropGuest(g); return;
+    }
     if (queue.length >= queueCap()) {
       stats.turned++;
       popup(g.mesh.position, 'No room in line', 'bad');
       yield* walk(g, DOOR); dropGuest(g); return;
     }
     yield* waitInLine(g);
+    if (!g.spot && g.full) { // every room is taken: they go elsewhere, and the rating doesn't suffer
+      stats.full++;
+      popup(g.mesh.position, 'Hotel full', 'bad');
+      const qi = queue.indexOf(g); if (qi >= 0) queue.splice(qi, 1);
+      yield* walk(g, DOOR); dropGuest(g); return;
+    }
     if (!g.spot) { // gave up
       stats.lost++;
       S.rep = Math.max(1, S.rep - 0.03);
@@ -986,7 +1000,7 @@ export function createHotel(game) {
 
   // ---------- panel ----------
   let stats;
-  const resetStats = () => { stats = { trouble: 0, tours: 0, rs: 0, rsN: 0, sky: 0, skyLost: 0, sat: 0, satN: 0, checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, cleaned: 0, rides: 0 }; };
+  const resetStats = () => { stats = { trouble: 0, tours: 0, rs: 0, rsN: 0, sky: 0, skyLost: 0, sat: 0, satN: 0, checkins: 0, checkouts: 0, tips: 0, lost: 0, turned: 0, full: 0, cleaned: 0, rides: 0 }; };
   resetStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;

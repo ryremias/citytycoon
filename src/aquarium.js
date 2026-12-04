@@ -104,7 +104,7 @@ const SP = {}; for (const ex in SPECIES) SPECIES[ex].forEach((s, i) => { s.ex = 
 
 const AQ_STAFF = [
   { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the entrance desk', cost: [800], wage: 25 },
-  { id: 'aquarist', name: 'Aquarist', role: 'Feeds the tanks, and cleans the small ones when nothing needs food', cost: [1200, 1200, 1200], wage: 30 },
+  { id: 'aquarist', name: 'Aquarist', role: 'Feeds the tanks, and cleans the small ones when nothing needs food', cost: [1200, 1000, 1200], wage: 30 },
   { id: 'diver', name: 'Diver', role: 'Cleans the big tanks from inside: shark tunnel, deep ocean, lagoon', cost: [2500], wage: 45 },
   { id: 'chemist', name: 'Water chemist', role: 'Water drains 30% slower everywhere, and they top up any tank whose species is failing', cost: [3000], wage: 50, support: true },
   { id: 'vet', name: 'Vet', role: 'Treats sick species from the back room', cost: [4000], wage: 60 },

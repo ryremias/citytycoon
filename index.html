@@ -184,6 +184,21 @@
   .gb .gtype.t-business { background: #1e293b; } .gb .gtype.t-family { background: var(--jade); }
   .gb .gtype.t-senior { background: #7c3aed; } .gb .gtype.t-critic { background: var(--coral); } .gb .gtype.t-tourist { background: #0ea5e9; } .gb .gtype.t-party { background: #9f1239; }
   #rtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  #tipcard { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; background: rgba(15, 23, 42, .28); }
+  #tipcard[hidden] { display: none; }
+  #tipcard .tipbody { font-size: 14.5px; line-height: 1.5; color: var(--deep-2); margin-bottom: 14px; }
+  #tipcard .tipbody .how { margin-top: 8px; }
+  #goals { position: fixed; left: 14px; bottom: 14px; width: 270px; z-index: 5; border-radius: 18px; padding: 10px 14px; font-size: 13px; }
+  #goals .ghead { all: unset; cursor: pointer; display: flex; width: 100%; justify-content: space-between; align-items: center; }
+  #goals .ghead span { color: var(--muted); font-size: 12px; }
+  #goals ol { margin: 8px 0 2px; padding-left: 18px; }
+  #goals li { margin: 4px 0; color: var(--muted); }
+  #goals li span { display: block; }
+  #goals li b { font-size: 12px; color: var(--jade-dark); }
+  #goals li.now { color: var(--deep); font-weight: 600; }
+  @media (max-width: 720px) { #goals { bottom: 70px; width: 220px; font-size: 12px; } }
+  #goals.pop { animation: gpop .6s ease; }
+  @keyframes gpop { 0% { transform: scale(1); } 40% { transform: scale(1.06); box-shadow: 0 0 0 4px var(--jade); } 100% { transform: scale(1); } }
   #daycard { position: fixed; inset: 0; display: grid; place-items: center; z-index: 8; background: rgba(15, 23, 42, .28); }
   .dc { width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; background: var(--cream); border-radius: 24px; padding: 22px 24px 0; box-shadow: var(--lift); }
   .dc .dcfoot { position: sticky; bottom: 0; background: var(--cream); padding: 0 0 20px; box-shadow: 0 -12px 12px -6px var(--cream); }
@@ -368,6 +383,8 @@
   <div id="rtoast" class="toast" hidden></div>
 </div>
 <div id="daycard" hidden></div>
+<div id="tipcard" hidden></div>
+<nav id="goals" class="frost" aria-label="Goals"></nav>
 <div id="farmui" hidden>
   <aside id="farmp">
     <section class="rcard frost"><div class="rtop"><b>Farm</b><span id="fday"></span></div><div class="rsub" id="fsum"></div><div class="rsub" id="fstars"></div>

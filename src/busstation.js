@@ -6,19 +6,21 @@ import { C, makeKit } from './kit.js';
 // Passengers come in, queue at the ticket windows and buy a ticket, then wait on the benches
 // for a coach. Coaches pull into the bays on a timer, drop off arriving riders (some head
 // straight to the Hotel), board whoever has a ticket, and pull out again.
-const TICKET = 8;                    // dollars a passenger
+const TICKET = 8;
+const SNACK = 4;                     // the snack kiosk's sale                    // dollars a passenger
 const BAY_X = [2, 6.5, 11];          // nose-in bays along the front
 const BAY_COST = [6000, 12000];      // 2nd and 3rd bay
 const DOCK_Z = 7.2, ROAD_Z = 24;     // where a coach stops, and where it drives in from
 const CAP = [12, 20], COACH_COST = 8000;
 const HALL_COST = 3000;
+const KIOSK_COST = 1500, BOARD_COST = 2500; // snack kiosk, city ad campaign
 const GAP = 34, DWELL = 13;          // seconds between coaches per bay, and time at the curb
 const WIN_X = [-9.6, -7, -4.4], WIN_Z = -5.2; // ticket windows: you work the first one
 const LINE_X = -7, LINE_Z0 = -3.9, LINE_DZ = 0.85;
 const DOOR = V(-12.6, 2.2), HOTEL_DOOR = V(11.5, -8.2), CITY_DOOR = V(-12.6, 5.2);
 const SELL_YOU = 1.6, SELL_AGENT = 2.2;
 const BUS_STAFF = [
-  { id: 'agent', name: 'Ticket agent', role: 'Opens another ticket window and sells tickets on their own', cost: [900, 2000], wage: 25, kind: 'job' },
+  { id: 'agent', name: 'Ticket agent', role: 'Opens another ticket window and sells tickets on their own', cost: [900, 1500], wage: 25, kind: 'job' },
   { id: 'porter', name: 'Porter', role: 'Loads bags: passengers board faster and tip $2', cost: [1500], wage: 25, kind: 'job' },
   { id: 'dispatcher', name: 'Dispatcher', role: 'Support: coaches come 25% more often and turn round faster', cost: [2500], wage: 40, kind: 'support' },
 ];
@@ -37,7 +39,7 @@ export function createBusStation(game) {
   const B = S.bus;
   for (const s of BUS_STAFF) B.staff[s.id] ??= 0;
   B.stars ??= 2.5; // the station's own rating
-  for (const id of ['bays', 'hall', 'coach']) B.up[id] ??= 0;
+  for (const id of ['bays', 'hall', 'coach', 'kiosk', 'ads']) B.up[id] ??= 0;
   const nBays = () => 1 + B.up.bays;
   const lineMax = () => (B.up.hall ? 10 : 6);
   const cap = () => CAP[B.up.coach];
@@ -123,6 +125,15 @@ export function createBusStation(game) {
   k.box(world, 0.2, 2.8, 2.2, 0x334155, -13.1, 0, CITY_DOOR.z);
   k.box(world, 2.2, 2.8, 0.2, 0x334155, HOTEL_DOOR.x, 0, -9.0);
   k.sign(world, 'TO HOTEL', 2.2, 0.45, HOTEL_DOOR.x, 3.0, -8.85, { bg: '#7c2d12', fg: '#fde68a' });
+  // the snack kiosk (upgrade): riders grab a snack while they wait
+  const kiosk = new THREE.Group(); world.add(kiosk);
+  k.box(kiosk, 2.2, 1.1, 1.2, 0xf59e0b, 0, 0, 0);
+  k.box(kiosk, 2.4, 0.12, 1.4, C.white, 0, 1.1, 0);
+  for (const [x, c] of [[-0.6, C.red], [0, C.green], [0.6, C.blue]]) k.box(kiosk, 0.35, 0.35, 0.35, c, x, 1.22, 0.1);
+  k.box(kiosk, 0.08, 1.3, 0.08, C.ink, -1.05, 1.1, -0.55); k.box(kiosk, 0.08, 1.3, 0.08, C.ink, 1.05, 1.1, -0.55);
+  k.box(kiosk, 2.5, 0.12, 1.0, C.red, 0, 2.4, -0.3);
+  k.sign(kiosk, 'SNACKS', 1.8, 0.4, 0, 2.75, -0.3, { bg: '#dc2626', fg: '#ffffff' });
+  kiosk.position.set(9.8, 0, -4.2); kiosk.rotation.y = -Math.PI / 2;
   const clock = new THREE.Group(); world.add(clock);
   k.cyl(clock, 0.7, 0.7, 0.12, C.white, 0, 0, 0, 20).rotation.x = Math.PI / 2;
   clock.position.set(-1, 3.0, -9.0);
@@ -276,6 +287,7 @@ export function createBusStation(game) {
         yield* walk(e, V(b.x - 1.6, 2.2));
         yield* walk(e, toHotel ? V(HOTEL_DOOR.x, HOTEL_DOOR.z + 0.6) : CITY_DOOR);
         B.riders++; stats.riders++;
+        if (!toHotel) arrived++; // riders heading into town eat out
         if (toHotel) { stats.toHotel++; game.hotel?.()?.tourBus?.(1); }
         removeEnt(e);
       })();
@@ -313,7 +325,9 @@ export function createBusStation(game) {
     yield* work(e, w.i === 0 ? SELL_YOU : SELL_AGENT, p => { w.prog = p; });
     w.pax = null; w.prog = 0; e.win = null;
     e.sold = true; B.sold++; stats.sold++; stats.tickets += TICKET; S.cash += TICKET;
-    popup(e.mesh.position, `+${money(TICKET)}`, 'good'); game.refresh();
+    popup(e.mesh.position, `+${money(TICKET)}`, 'good');
+    if (B.up.kiosk && Math.random() < 0.5) { S.cash += SNACK; stats.snacks += SNACK; stats.tickets += SNACK; setTimeout(() => e.mesh && popup(e.mesh.position, `Snack +${money(SNACK)}`, 'good'), 600); }
+    game.refresh();
     // wait on a bench for a coach
     const seat = SEATS.find(s => s.on() && !s.by);
     if (seat) { seat.by = e; e.seat = seat; yield* walk(e, seat.at); e.mesh.rotation.y = Math.PI; }
@@ -366,7 +380,7 @@ export function createBusStation(game) {
 
   // ---------- panel ----------
   let stats;
-  const resetStats = () => { stats = { sold: 0, tickets: 0, tips: 0, riders: 0, boarded: 0, toHotel: 0, lost: 0, turned: 0, coaches: 0 }; };
+  const resetStats = () => { stats = { sold: 0, tickets: 0, tips: 0, riders: 0, boarded: 0, toHotel: 0, lost: 0, turned: 0, coaches: 0, snacks: 0 }; };
   resetStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, text = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${text}</button>`;
@@ -374,6 +388,8 @@ export function createBusStation(game) {
     { id: 'bays', name: `Bay ${nBays() + 1}`, price: BAY_COST[B.up.bays] ?? null, sub: 'Another coach bay: more coaches, more riders' },
     { id: 'hall', name: 'Waiting hall', price: B.up.hall ? null : HALL_COST, sub: 'Six more bench seats, room for 10 in line, and people wait 30% longer' },
     { id: 'coach', name: 'Bigger coaches', price: B.up.coach ? null : COACH_COST, sub: `Coaches seat ${CAP[1]} instead of ${CAP[0]}, and bring more riders` },
+    { id: 'kiosk', name: 'Snack kiosk', price: B.up.kiosk ? null : KIOSK_COST, sub: `Half of ticket buyers add a ${money(SNACK)} snack, and 15% more people come` },
+    { id: 'ads', name: 'City ad campaign', price: B.up.ads ? null : BOARD_COST, sub: 'Posters all over town: 30% more people take the bus' },
   ];
   function hire(id) {
     const s = BUS_STAFF.find(x => x.id === id);
@@ -404,7 +420,7 @@ export function createBusStation(game) {
     if (!active) return;
     $('bday').textContent = `Day ${S.day}`;
     $('bsum').innerHTML = `${line.length} in line (room for ${lineMax()}) &middot; ${ents.filter(e => e.sold && !e.bay).length} waiting for a coach<br>
-      Tickets ${money(TICKET)} &middot; today ${stats.sold} sold, ${stats.riders} riders${stats.toHotel ? `, ${stats.toHotel} sent to the Hotel` : ''}${stats.lost ? `, ${stats.lost} gave up` : ''}`;
+      Tickets ${money(TICKET)} &middot; today ${stats.sold} sold, ${stats.riders} riders${stats.toHotel ? `, ${stats.toHotel} sent to the Hotel` : ''}${stats.lost ? `, ${stats.lost} gave up` : ''}${diners() > 1.01 ? ` &middot; arriving riders bring restaurants ${Math.round((diners() - 1) * 100)}% more guests` : ''}`;
     $('btotal').innerHTML = `All time: ${B.sold.toLocaleString('en-US')} tickets sold, ${B.riders.toLocaleString('en-US')} riders`;
     $('byou').textContent = youDoing ? `You: ${youDoing.toLowerCase()}${youJobs.length ? ` · next: ${youJobs.map(j => j.label.toLowerCase()).join(', ')}` : ''}` : 'You: free. Click the ticket window or a passenger to walk over and sell tickets, or a boarding coach to load bags';
     $('bstars').innerHTML = `${'&#9733;'.repeat(Math.round(B.stars))}${'&#9734;'.repeat(5 - Math.round(B.stars))} Bus Station rating ${B.stars.toFixed(1)} &middot; short lines and nobody giving up raise it`;
@@ -416,21 +432,27 @@ export function createBusStation(game) {
   }
   function showUps() {
     bayDeco.forEach((g, i) => { g.visible = i < nBays(); coneSets[i].visible = i >= nBays(); });
-    hallBench.visible = !!B.up.hall; hallPlants.visible = !!B.up.hall;
+    hallBench.visible = !!B.up.hall; hallPlants.visible = !!B.up.hall; kiosk.visible = !!B.up.kiosk;
     winClosed.forEach((m, i) => { m.visible = !wins[i].by; });
   }
   showUps();
 
   // ---------- update ----------
   let clockT = 0, uiT = 0;
+  // every venue you open is somewhere to go: more of the city takes the bus
+  const openVenues = () => ['farm', 'hotel', 'trattoria', 'parking', 'aquarium'].filter(id => game.isUnlocked(id)).length;
+  // riders who just got off a coach are hungry: restaurants get more guests for a while
+  let arrived = 0;
+  const diners = () => 1 + Math.min(0.3, arrived * 0.015);
   function update(dt) {
     clockT += dt;
+    arrived *= Math.exp(-dt / 90);
     const running = daytime();
     if (!running) dt = 0;
     if (running) {
       if (game.dayInfo?.()?.phase === 'open') {
         spawnT -= dt;
-        if (spawnT <= 0) { spawnT = (48 / (4 + 1.4 * B.stars + nBays())) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.7 : 1); spawnPax(); }
+        if (spawnT <= 0) { spawnT = (30 / (4 + 1.4 * B.stars + nBays() + 0.6 * openVenues())) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.7 : 1) / ((B.up.kiosk ? 1.15 : 1) * (B.up.ads ? 1.3 : 1)); spawnPax(); }
       }
       for (const b of bays) bayTick(b, dt);
     }
@@ -473,6 +495,6 @@ export function createBusStation(game) {
     return { ...s, stars: B.stars, starsWas };
   }
   const jobs = () => BUS_STAFF.map(s => ({ ...s, n: B.staff[s.id], price: s.cost[B.staff[s.id]] }));
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 2.0,
+  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, diners, dayStats: () => stats, zoom: 2.0,
     _t: { line, bays, ents, spawnPax, wins, B, you, youJobs, sell: () => addYouJob('Selling tickets', youSell), bags: b => addYouJob(`Loading bags at bay ${b.i + 1}`, () => youBags(b)) } };
 }

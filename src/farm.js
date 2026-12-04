@@ -29,7 +29,7 @@ const TRUCK_LOAD = 10, TRIP = 14;
 export const FRESH_CAP = 60;   // fresh ingredients the Cantina can keep
 export const FRESH_BONUS = 0.15;
 export const FARM_STAFF = [
-  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 900], wage: 20, kind: 'job' },
+  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650], wage: 20, kind: 'job' },
   { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [2500], wage: 40, kind: 'job' },
   { id: 'foreman', name: 'Foreman', role: 'Runs the farm: plants, waters and harvests, picks crops for unplanned fields, and drives loads when there is no Trucker', cost: [4000], wage: 70, kind: 'boss' },
 ];

@@ -19,6 +19,7 @@ export const ADDONS = {
   agua:    { name: 'Aguas frescas', price: 3, cost: 150, chance: 0.5,  blurb: 'Horchata and jamaica, added to bills' },
   guac:    { name: 'Guacamole',     price: 3, cost: 200, chance: 0.4,  blurb: 'Side add-on for any meal' },
   churros: { name: 'Churros',       price: 5, cost: 250, chance: 0.35, blurb: 'Dessert add-on' },
+  margarita: { name: 'Margaritas',  price: 7, cost: 900, chance: 0.4, needs: 'trattoria', needName: 'the Trattoria', blurb: 'Lime and salt, added to bills' },
 };
 // ---------- guests ----------
 // drain = how fast they lose patience, tip and eat = multipliers, needs = what must exist first.
@@ -30,7 +31,7 @@ export const GUESTS = {
   critic:   { name: 'Food critic', sizes: [1],    w: 0.6, drain: 1.4,  tip: 1,    eat: 1,   minDay: 3 },
   tourist:  { name: 'Hotel guest', sizes: [1, 2], w: 3,   drain: 1,    tip: 1.35, eat: 1,   needs: 'hotel' },
 };
-const RECIPE_ORDER = ['agua', 'guac', 'churros', 'enchiladas', 'chimichanga', 'tamales', 'fajitas'];
+const RECIPE_ORDER = ['agua', 'guac', 'churros', 'enchiladas', 'chimichanga', 'tamales', 'fajitas', 'margarita'];
 
 const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
 const ICON = {
@@ -73,9 +74,9 @@ const WINE = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 3h10c0
 const COCKTAIL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 4h16l-8 9z" fill="#f472b6" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 13v7M8 20h8" stroke="#2f3b4a" stroke-width="1.6" stroke-linecap="round"/><circle cx="16.5" cy="4.5" r="1.8" fill="#84cc16" stroke="#2f3b4a" stroke-width="1"/></svg>';
 
 const TABLES = [[-9.4, -2.6], [-4.8, -2.6], [-0.2, -2.6], [-9.4, 2.4], [-4.8, 2.4], [-0.2, 2.4]];
-const TABLE_COST = [0, 0, 0, 150, 300, 500];
+const TABLE_COST = [0, 0, 0, 110, 230, 400];
 const BOOTHS = [[5.0, -2.4], [5.0, 2.9], [-7.2, 7.4], [-1.6, 7.4]];
-const BOOTH_COST = [250, 400, 600, 800];
+const BOOTH_COST = [190, 320, 480, 650];
 const CHAIR_COLORS = [C.red, C.green, C.orange, C.blue, C.purple, C.gold];
 const BOOTH_COLORS = [C.redDark, 0x14b8a6, C.blue, C.greenDark];
 const STATIONS = [
@@ -87,18 +88,18 @@ const STATIONS = [
 
 export const STAFF = [
   // cost = price of the 1st, 2nd, 3rd hire; wage is per worker per day
-  { id: 'server', name: 'Server', role: 'Takes orders, carries plates out in pairs, collects cash', cost: [60, 150, 280], wage: 10, kind: 'job', shirt: C.green },
+  { id: 'server', name: 'Server', role: 'Takes orders, carries plates out in pairs, collects cash', cost: [60, 120, 280], wage: 10, kind: 'job', shirt: C.green },
   { id: 'host', name: 'Host', role: 'Seats waiting guests at a table that fits', cost: [80], wage: 10, kind: 'job', shirt: C.purple },
-  { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [140, 320], wage: 20, kind: 'job', shirt: C.paper },
+  { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [140, 250], wage: 20, kind: 'job', shirt: C.paper },
   { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [180], wage: 15, kind: 'support', after: 'cook', shirt: C.orange },
-  { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [65, 160], wage: 8, kind: 'job', shirt: 0x64748b },
+  { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [65, 125], wage: 8, kind: 'job', shirt: 0x64748b },
   { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger. Not needed for the manager', cost: [1800], wage: 28, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [160], wage: 13, kind: 'support', shirt: C.ink },
   { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina (and the Trattoria), and supplier orders cost 40% less', cost: [350], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
   { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1500], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
 // Decorations: each level brings 5% more guests.
-const DECOR = ['Cactus garden', 'Fiesta banners', 'String lights and a piñata'];
+const DECOR = ['Cactus garden and papel picado', 'Fiesta banners, talavera plates and chili ristras', 'String lights, a piñata, a sombrero and a guitar'];
 const makeUpgrades = (DECOR, extra = []) => [
   ...extra,
   { id: 'decor', name: 'Decorations', cost: [500, 1200, 2500], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: ${n * 5}% more guests` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, +5% guests` },
@@ -109,7 +110,7 @@ const makeUpgrades = (DECOR, extra = []) => [
 ];
 const COOK_HOMES = [[-7.8, -7.4], [-4.6, -7.4]];
 const SERVER_HOMES = [[2.4, -4.4], [1.2, -3.8], [3.0, -3.6]];
-const BUSBOY_HOMES = [[7.0, -4.0], [8.2, -3.6]];
+const BUSBOY_HOMES = [[7.0, -4.0], [8.2, -3.6], [9.3, -3.2]];
 const ORDINAL = ['1st', '2nd', '3rd'];
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
@@ -163,11 +164,13 @@ export const CANTINA = {
   id: 'restaurant', title: 'Cantina', ownsDay: true,
   store: S => S,
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, decorNames: DECOR,
-  boothName: 'booth', boothCap: 4,
+  boothName: 'booth', boothCap: 4, ceilingAt: 1,
+  // the first purchases go in this order, a short tutorial; everything else opens after the booth
+  gate: ['server', 'host', 'cook', 'table', 'prep', 'booth'],
   floor: [0xd9774a, 0xf3b27a], wall: C.adobe, trim: C.terracotta, bg: 0xf6e7cf,
   openSign: 'ABIERTO', openBg: '#3cb371', menuTitle: 'MENÚ',
   buyCost: R => (R.staff.trucker ? 9 : 15),
-  // the walls you look at: talavera tiles, painted bands, papel picado, plates, a sombrero, a guitar, chili ristras
+  // the walls you start with: talavera tiles and painted bands (the rest comes with the decoration upgrades)
   wallArt(k, room, X0) {
     const LX = X0 + 0.03, BZ = -9.97; // the left wall's and the back wall's inner faces
     const tile = [0x1d4ed8, C.paper, 0xf59e0b, C.paper, 0x0f766e, C.paper];
@@ -177,31 +180,6 @@ export const CANTINA = {
     for (const [y, h, c] of [[3.95, 0.28, 0xec4899], [4.23, 0.36, 0x14b8a6], [4.59, 0.12, C.gold]]) {
       k.box(room, 0.04, h, 20.2, c, LX, y, 0, { edges: false });
       k.box(room, 24.2, h, 0.04, c, 0, y, BZ, { edges: false });
-    }
-    // papel picado strung along both walls
-    const cols = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
-    for (let i = 0; i < 24; i++) k.flag(room, 0.55, 0.6, cols[i % 7], -11.4 + i * 0.99, 3.55, BZ + 0.08);
-    for (let i = 0; i < 20; i++) k.flag(room, 0.55, 0.6, cols[(i + 3) % 7], LX + 0.08, 3.55, -9.5 + i * 0.99).rotation.y = Math.PI / 2;
-    // talavera plates over the kitchen (the shelves sit at x 5-7)
-    const plate = [[0x1d4ed8, C.gold], [C.orange, 0x0f766e], [0x0f766e, C.paper], [C.red, C.gold], [C.gold, 0x1d4ed8]];
-    [-10.6, -8.8, -7.0, -5.2, -3.4, -1.6, 0.2, 2.0, 3.8, 8.6, 10.4].forEach((x, i) => {
-      const [a, b] = plate[i % plate.length];
-      k.cyl(room, 0.36, 0.36, 0.05, a, x, 2.9, BZ, 14, { edges: false }).rotation.x = Math.PI / 2;
-      const c = k.cyl(room, 0.2, 0.2, 0.05, b, x, 2.9, BZ + 0.03, 12, { edges: false }); c.rotation.x = Math.PI / 2;
-    });
-    // a sombrero
-    const brim = k.cyl(room, 0.95, 0.95, 0.08, C.red, LX + 0.06, 3.0, -7.4, 16); brim.rotation.z = Math.PI / 2;
-    const band = k.cyl(room, 0.42, 0.42, 0.14, C.gold, LX + 0.12, 3.0, -7.4, 12); band.rotation.z = -Math.PI / 2;
-    const crown = k.cone(room, 0.4, 0.55, C.red, LX + 0.2, 3.0, -7.4, 10); crown.rotation.z = -Math.PI / 2; crown.position.set(LX + 0.45, 3.0, -7.4);
-    // a guitar by the door
-    const body = k.cyl(room, 0.48, 0.48, 0.12, 0xb45309, LX + 0.08, 1.9, 9.0, 14); body.rotation.z = Math.PI / 2;
-    const hole = k.cyl(room, 0.15, 0.15, 0.02, C.ink, LX + 0.15, 1.9, 9.0, 10, { edges: false }); hole.rotation.z = Math.PI / 2;
-    k.box(room, 0.08, 1.3, 0.16, 0x5a3b22, LX + 0.1, 2.25, 9.0);
-    k.box(room, 0.08, 0.3, 0.24, 0x3b2a1a, LX + 0.1, 3.5, 9.0);
-    // ristras of red chilies beside the windows
-    for (const z of [-4.75, -1.65, 5.05, 8.15]) {
-      k.cyl(room, 0.02, 0.02, 1.6, C.tan, LX + 0.15, 2.2, z, 4, { edges: false });
-      for (let j = 0; j < 7; j++) { const c = k.cone(room, 0.1, 0.32, j % 3 ? C.red : 0xb91c1c, LX + 0.17, 0, z + (j % 2 ? 0.06 : -0.06), 6, { edges: false }); c.rotation.x = Math.PI; c.position.y = 2.35 + j * 0.2; }
     }
   },
   // papel picado over the dining room
@@ -288,9 +266,29 @@ export const CANTINA = {
     band.position.set(-10.6, 0, 8.6); band.rotation.y = 0.5;
     return band;
   },
-  decor(k, g, n) {
-    if (n >= 1) for (const [x, z, s] of [[-11.3, 4.6, 1.1], [-4.3, 9.4, 0.9], [2.6, 9.4, 1.0], [7.4, 9.4, 0.8]]) k.cactus(g, x, z, s);
+  decor(k, room, n) {
+    const g = room, LX = -12 + 0.03, BZ = -9.97;
+    if (n >= 1) {
+      for (const [x, z, s] of [[-11.3, 4.6, 1.1], [-4.3, 9.4, 0.9], [2.6, 9.4, 1.0], [7.4, 9.4, 0.8]]) k.cactus(g, x, z, s);
+      // papel picado strung along both walls
+      const cols = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
+      for (let i = 0; i < 24; i++) k.flag(room, 0.55, 0.6, cols[i % 7], -11.4 + i * 0.99, 3.55, BZ + 0.08);
+      for (let i = 0; i < 20; i++) k.flag(room, 0.55, 0.6, cols[(i + 3) % 7], LX + 0.08, 3.55, -9.5 + i * 0.99).rotation.y = Math.PI / 2;
+    }
     if (n >= 2) {
+      // talavera plates over the kitchen (the shelves sit at x 5-7)
+      const plate = [[0x1d4ed8, C.gold], [C.orange, 0x0f766e], [0x0f766e, C.paper], [C.red, C.gold], [C.gold, 0x1d4ed8]];
+      [-10.6, -8.8, -7.0, -5.2, -3.4, -1.6, 0.2, 2.0, 3.8, 8.6, 10.4].forEach((x, i) => {
+        const [a, b] = plate[i % plate.length];
+        k.cyl(room, 0.36, 0.36, 0.05, a, x, 2.9, BZ, 14, { edges: false }).rotation.x = Math.PI / 2;
+        const c = k.cyl(room, 0.2, 0.2, 0.05, b, x, 2.9, BZ + 0.03, 12, { edges: false }); c.rotation.x = Math.PI / 2;
+      });
+      // ristras of red chilies beside the windows
+      for (const z of [-4.75, -1.65, 5.05, 8.15]) {
+        k.cyl(room, 0.02, 0.02, 1.6, C.tan, LX + 0.15, 2.2, z, 4, { edges: false });
+        for (let j = 0; j < 7; j++) { const c = k.cone(room, 0.1, 0.32, j % 3 ? C.red : 0xb91c1c, LX + 0.17, 0, z + (j % 2 ? 0.06 : -0.06), 6, { edges: false }); c.rotation.x = Math.PI; c.position.y = 2.35 + j * 0.2; }
+      }
+
       // striped serape banners on the left wall
       const stripes = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
       [-1.45, 4.85, 8.8].forEach((z, j) => {
@@ -299,6 +297,15 @@ export const CANTINA = {
       });
     }
     if (n >= 3) {
+      // a sombrero
+      const brim = k.cyl(room, 0.95, 0.95, 0.08, C.red, LX + 0.06, 3.0, -7.4, 16); brim.rotation.z = Math.PI / 2;
+      const band = k.cyl(room, 0.42, 0.42, 0.14, C.gold, LX + 0.12, 3.0, -7.4, 12); band.rotation.z = -Math.PI / 2;
+      const crown = k.cone(room, 0.4, 0.55, C.red, LX + 0.2, 3.0, -7.4, 10); crown.rotation.z = -Math.PI / 2; crown.position.set(LX + 0.45, 3.0, -7.4);
+      // a guitar by the door
+      const body = k.cyl(room, 0.48, 0.48, 0.12, 0xb45309, LX + 0.08, 1.9, 9.0, 14); body.rotation.z = Math.PI / 2;
+      const hole = k.cyl(room, 0.15, 0.15, 0.02, C.ink, LX + 0.15, 1.9, 9.0, 10, { edges: false }); hole.rotation.z = Math.PI / 2;
+      k.box(room, 0.08, 1.3, 0.16, 0x5a3b22, LX + 0.1, 2.25, 9.0);
+      k.box(room, 0.08, 0.3, 0.24, 0x3b2a1a, LX + 0.1, 3.5, 9.0);
       // string lights between the papel picado lines, and a star piñata
       const bulbs = [C.gold, C.red, C.green, C.blue];
       for (const z of [-0.5, 4.8]) {
@@ -327,7 +334,8 @@ export function createRestaurant(game, T = CANTINA) {
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
   R.staff ||= {};
   R.stars ??= Math.max(1, Math.min(5, S.rep || 1)); // this venue's own rating; the city reputation adds every venue up
-  const rate = d => { S.rep = Math.min(5, Math.max(0, S.rep + d)); R.stars = Math.min(5, Math.max(0, R.stars + d)); };
+  // near the top, the city's reputation climbs slower and slower: 5.0 has to be earned
+  const rate = d => { S.rep = Math.min(5, Math.max(0, S.rep + (d > 0 ? d * Math.min(1, (5.15 - S.rep) / 1.6) : d))); R.stars = Math.min(5, Math.max(0, R.stars + d)); };
   for (const s of STAFF) R.staff[s.id] = Math.min(s.cost.length, +R.staff[s.id] || 0); // older saves stored true/false
   R.tables ??= 3;
   R.booths ??= 0;
@@ -382,8 +390,8 @@ export function createRestaurant(game, T = CANTINA) {
   // ---------- room ----------
   const flags = [];
   let menuBoard;
-  const passDecor = new THREE.Group(), waitDecor = new THREE.Group();
-  room.add(passDecor, waitDecor);
+  const passDecor = new THREE.Group(), waitDecor = new THREE.Group(), ceilGroup = new THREE.Group();
+  room.add(passDecor, waitDecor, ceilGroup);
   (function buildRoom() {
     for (let i = 0; i < RW / 2; i++) for (let j = 0; j < 10; j++) {
       const x = X0 + 1 + i * 2, z = -9 + j * 2;
@@ -423,7 +431,7 @@ export function createRestaurant(game, T = CANTINA) {
     k.sign(room, T.openSign, 2.4, 0.5, 12.2, 2.7, 7.2, { bg: T.openBg, fg: '#fffdf7' }).rotation.y = Math.PI / 2;
 
 
-    T.ceiling(k, room, flags);
+    T.ceiling(k, ceilGroup, flags);
     T.wallArt?.(k, room, X0);
 
     // ----- the kitchen wall: pass, door, dish window -----
@@ -505,6 +513,7 @@ export function createRestaurant(game, T = CANTINA) {
   function buildDecor() {
     decorGroup.clear();
     T.decor(k, decorGroup, R.up.decor, R.up);
+    ceilGroup.visible = R.up.decor >= (T.ceilingAt || 0); // the Cantina's papel picado ceiling comes with its first decoration
   }
   buildPassDecor(); buildWaitDecor(); buildDecor();
 
@@ -1388,7 +1397,7 @@ export function createRestaurant(game, T = CANTINA) {
         arriveT -= dt;
         if (arriveT <= 0) { spawn(); arriveT = interval(); }
       }
-      const pm = R.staff.mariachi ? 0.7 : 1;
+      const pm = (R.staff.mariachi ? 0.7 : 1) * (T.patience?.(R) || 1); // lower = guests wait longer
       for (const bg of [...guests]) {
         if (bg.state === 'walk' || bg.state === 'leave') {
           const at = step(bg.mesh, bg.path[0], 2.8 * dt);
@@ -1563,7 +1572,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1) * (game.bus?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
     const repFactor = 0.55 + 0.2 * R.stars;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1615,6 +1624,12 @@ export function createRestaurant(game, T = CANTINA) {
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
     const net = stats.revenue + stats.tips - stats.spent - wages - bill + (fs ? fs.sold - fs.spent : 0) + (hs ? hs.bill + hs.tips : 0) + (ts ? ts.revenue + ts.tips + ts.bar - ts.spent - ts.bill : 0) + (bs ? bs.tickets + bs.tips : 0) + (gs ? gs.fees + gs.fines + gs.tips : 0) + (as ? as.tickets + as.merch + as.showMoney - as.spent : 0);
+    // overnight the city's reputation is pulled toward the average rating of every open venue,
+    // and the city expects a little more every day: a 5.0 needs every venue near 5 stars
+    const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, game.farm?.() && S.farm?.stars, game.hotel?.() && S.hotel?.stars,
+      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars].filter(x => typeof x === 'number');
+    const avgStars = vstars.reduce((a, b) => a + b, 0) / vstars.length;
+    if (T.ownsDay) S.rep = Math.max(0, Math.min(5, S.rep * 0.6 + avgStars * 0.4 - 0.04));
     const dRep = S.rep - stats.rep0;
     const day = S.day;
     S.day++;
@@ -1668,6 +1683,7 @@ export function createRestaurant(game, T = CANTINA) {
         <div><span>Guests who left upset</span><b>${stats.lost}</b></div>
         ${starRow(`${T.title} rating`, R.stars, stats.stars0)}
         <div><span>City reputation</span><b class="${dRep < 0 ? 'neg' : ''}">${S.rep.toFixed(2)} (${dRep >= 0 ? '+' : ''}${dRep.toFixed(2)})</b></div>
+        <div class="sub" style="font-size:12px;color:var(--muted)">Your venues average ${avgStars.toFixed(1)}&#9733;. The city's reputation drifts toward that every night.</div>
       </div>`, `Open day ${S.day}`, startDay);
   }
 
@@ -1684,7 +1700,18 @@ export function createRestaurant(game, T = CANTINA) {
     return true;
   }
   const othersHired = () => STAFF.every(s => s.id === 'manager' || s.id === 'salsa' || R.staff[s.id] >= s.cost.length);
+  // the opening purchase order (T.gate): how many of its steps are done, and whether id may be bought now
+  const GATE_NAME = { server: 'a server', host: 'a host', cook: 'a cook', table: 'a table', prep: 'a prep cook', booth: 'a booth' };
+  const gateDone = id => id === 'table' ? R.tables > 3 : id === 'booth' ? R.booths > 0 : R.staff[id] > 0;
+  function gateStep() { const g = T.gate || []; let i = 0; while (i < g.length && gateDone(g[i])) i++; return i; }
+  function gateLock(id) {
+    const g = T.gate; if (!g) return '';
+    const step = gateStep(), i = g.indexOf(id);
+    if (i < 0) return step >= g.length ? '' : `Buy ${GATE_NAME[g[step]]} first`;
+    return i <= step ? '' : `Buy ${GATE_NAME[g[i - 1]]} first`;
+  }
   function lockReason(s) {
+    const gl = gateLock(s.id); if (gl) return gl;
     if (s.needs && !game.isUnlocked(s.needs)) return 'Needs the Farm';
     if (s.after && !R.staff[s.after]) return 'Hire a cook first';
     if (s.id === 'manager' && !othersHired()) return 'Hire everyone else first';
@@ -1724,22 +1751,22 @@ export function createRestaurant(game, T = CANTINA) {
     const tCost = TABLE_COST[R.tables], bCost = BOOTH_COST[R.booths];
     rows.push(R.tables >= TABLES.length
       ? `<div class="srow"><div class="grow"><b>${R.tables} tables</b><div class="sub">Every 2-seat table is in</div></div></div>`
-      : `<div class="srow"><div class="grow"><b>${R.tables} of ${TABLES.length} tables</b><div class="sub">2 seats each</div></div>${rowBtn('table', tCost, `Add &middot; ${money(tCost)}`)}</div>`);
+      : `<div class="srow"><div class="grow"><b>${R.tables} of ${TABLES.length} tables</b><div class="sub">2 seats each</div></div>${gateLock('table') ? `<span class="lockd">${gateLock('table')}</span>` : rowBtn('table', tCost, `Add &middot; ${money(tCost)}`)}</div>`);
     rows.push(R.booths >= BOOTHS.length
       ? `<div class="srow"><div class="grow"><b>${R.booths} booths</b><div class="sub">Every booth is in</div></div></div>`
-      : `<div class="srow"><div class="grow"><b>${R.booths} of ${BOOTHS.length} booths</b><div class="sub">Seat up to 4: brings in families. Plates go out two at a time.</div></div>${rowBtn('booth', bCost, `Add &middot; ${money(bCost)}`)}</div>`);
+      : `<div class="srow"><div class="grow"><b>${R.booths} of ${BOOTHS.length} booths</b><div class="sub">Seat up to 4: brings in families. Plates go out two at a time.</div></div>${gateLock('booth') ? `<span class="lockd">${gateLock('booth')}</span>` : rowBtn('booth', bCost, `Add &middot; ${money(bCost)}`)}</div>`);
     if (LONGS.length) {
       const lCost = LONG_COST[R.longs];
       rows.push(R.longs >= LONGS.length
         ? `<div class="srow"><div class="grow"><b>${R.longs} long tables</b><div class="sub">Every long table is in</div></div></div>`
-        : `<div class="srow"><div class="grow"><b>${R.longs} of ${LONGS.length} long tables</b><div class="sub">Seat up to 6: brings in parties of 5 and 6</div></div>${rowBtn('long', lCost, `Add &middot; ${money(lCost)}`)}</div>`);
+        : `<div class="srow"><div class="grow"><b>${R.longs} of ${LONGS.length} long tables</b><div class="sub">Seat up to 6: brings in parties of 5 and 6</div></div>${gateLock('long') ? `<span class="lockd">${gateLock('long')}</span>` : rowBtn('long', lCost, `Add &middot; ${money(lCost)}`)}</div>`);
     }
     $('rtables').innerHTML = rows.join('');
     $('rtables').querySelectorAll('.hire').forEach(b => b.onclick = () => {
       const id = b.dataset.id;
       const [cost, list, key] = id === 'long' ? [LONG_COST, longs, 'longs'] : id === 'booth' ? [BOOTH_COST, booths, 'booths'] : [TABLE_COST, tables, 'tables'];
       const price = cost[R[key]];
-      if (price == null || S.cash < price) return;
+      if (price == null || S.cash < price || gateLock(id)) return;
       S.cash -= price;
       const t = list[R[key]];
       R[key]++;
@@ -1751,13 +1778,14 @@ export function createRestaurant(game, T = CANTINA) {
     // upgrades
     $('rups').innerHTML = UPGRADES.map(u => {
       const n = R.up[u.id], price = u.cost[n];
-      const btn = price == null ? '<span class="hired">Done</span>' : rowBtn(u.id, price, money(price));
+      const gl = gateLock(u.id);
+      const btn = price == null ? '<span class="hired">Done</span>' : gl ? `<span class="lockd">${gl}</span>` : rowBtn(u.id, price, money(price));
       return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub(n)}${price != null ? ` &middot; next: ${u.next(n)}` : ''}</div></div>${btn}</div>`;
     }).join('');
     $('rups').querySelectorAll('.hire').forEach(b => b.onclick = () => {
       const u = UPGRADES.find(x => x.id === b.dataset.id);
       const price = u.cost[R.up[u.id]];
-      if (price == null || S.cash < price) return;
+      if (price == null || S.cash < price || gateLock(u.id)) return;
       S.cash -= price; R.up[u.id]++;
       if (u.id === 'pass') buildPassDecor();
       if (u.id === 'wait') buildWaitDecor();
@@ -1772,13 +1800,15 @@ export function createRestaurant(game, T = CANTINA) {
     $('rmenu').innerHTML = RECIPE_ORDER.map(id => {
       const r = DISHES[id] || ADDONS[id];
       const has = owns(id);
-      const btn = has ? '<span class="hired">On the menu</span>' : rowBtn(id, r.cost, money(r.cost));
+      const locked = r.needs && !game.isUnlocked(r.needs);
+      const gl = !has && gateLock(id);
+      const btn = has ? '<span class="hired">On the menu</span>' : locked ? `<span class="cnt">Opens with ${r.needName}</span>` : gl ? `<span class="lockd">${gl}</span>` : rowBtn(id, r.cost, money(r.cost));
       const where = DISHES[id] ? ` &middot; ${STATIONS.find(s => s.id === DISHES[id].station).name}` : '';
       return `<div class="srow"><div class="grow"><b>${r.name}</b> <span class="cnt">$${r.price}</span><div class="sub">${r.blurb}${where}</div></div>${btn}</div>`;
     }).join('');
     $('rmenu').querySelectorAll('.hire').forEach(b => b.onclick = () => {
       const id = b.dataset.id, r = DISHES[id] || ADDONS[id];
-      if (owns(id) || S.cash < r.cost) return;
+      if (owns(id) || S.cash < r.cost || (r.needs && !game.isUnlocked(r.needs)) || gateLock(id)) return;
       S.cash -= r.cost; R.recipes.push(id);
       paintMenu();
       toast(`${r.name} added to the menu`);
@@ -1906,7 +1936,7 @@ export function createRestaurant(game, T = CANTINA) {
       if (T.ownsDay && clock >= DAY_LEN) { open = false; toast('Closing time: finish serving, then clear every table'); }
     }
     bar?.update(dt);
-    const pm = R.staff.mariachi ? 0.7 : 1;
+    const pm = (R.staff.mariachi ? 0.7 : 1) * (T.patience?.(R) || 1); // lower = guests wait longer
     const lineDrain = 0.016 * pm * (R.up.wait ? 0.75 : 1);
     for (const g of [...groups]) {
       const qi = queue.indexOf(g);
@@ -2057,7 +2087,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (R.fresh > 0) R.fresh--; else R.stock--;
     return { dish: d, name: DISHES[d].name, price: DISHES[d].price };
   }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
+  return { scene, hits: () => hits, gate: () => ({ step: gateStep(), list: T.gate || [] }), update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
     clockNow: () => clock, isOpen: () => open, title: T.title, fit: T.fit || [33, 27], center: V(RCX, 0),
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

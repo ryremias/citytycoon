@@ -741,7 +741,7 @@ function onVenueClick(v) {
   if (v.id === 'trattoria' && !v.unlocked) { flash(state.unlocked.includes('hotel') ? `Open the Trattoria from the Hotel lobby` : 'The Trattoria opens with the Hotel: unlock the Hotel first'); return; }
   if (v.id === 'trattoria') { game.goTrattoria(); return; }
   if (!v.unlocked) { openPanel(v); return; }
-  if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || v.id === 'parking' || INTERIORS[v.id]) enterVenue(v);
+  if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || v.id === 'parking' || v.id === 'aquarium' || INTERIORS[v.id]) enterVenue(v);
   else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
 }
 

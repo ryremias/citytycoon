@@ -112,7 +112,7 @@ const makeUpgrades = (DECOR, extra = [], lineCost = 15000) => [
 const COOK_HOMES = [[-7.8, -7.4], [-4.6, -7.4]];
 const SERVER_HOMES = [[2.4, -4.4], [1.2, -3.8], [3.0, -3.6]];
 const BUSBOY_HOMES = [[7.0, -4.0], [8.2, -3.6], [9.3, -3.2]];
-const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 const HAIR = [C.ink, 0x5a3b22, 0x3b2a1a, 0xc9a05a, 0x8a3b2a];
@@ -330,12 +330,19 @@ export function createRestaurant(game, T = CANTINA) {
   const LONGS = T.LONGS || [], LONG_COST = T.LONG_COST || []; // banquet tables for six (the Trattoria)
   const FOOD_Y = T.cloth ? 1.17 : 1.13;
   const LONG8 = T.longCap === 8; // the Steakhouse's banquet tables seat eight
-  // an island bar in the middle of the room (the Steakhouse): stools on both long sides, the bartender works the
-  // lane down its middle and gets in and out through the open east end
-  const ISL = T.bar && T.island ? T.island : null;
+  // A round bar in the middle of the room (the Steakhouse): stools all round it, the bartender works inside the ring
+  // and gets in and out through a gate on its east side.
+  const RING = T.bar && T.ringBar ? T.ringBar : null;
   const STOOL_N = T.stools || STOOLS;
-  const B_HOME = ISL ? new THREE.Vector3(ISL.x1 - 1.0, 0, ISL.z) : BAR_HOME;
-  const GATE_IN = ISL && new THREE.Vector3(ISL.x1 - 0.3, 0, ISL.z), GATE_OUT = ISL && new THREE.Vector3(ISL.x1 + 1.5, 0, ISL.z);
+  const B_HOME = RING ? new THREE.Vector3(RING.x + RING.r - 1.3, 0, RING.z) : BAR_HOME;
+  const GATE_IN = RING && new THREE.Vector3(RING.x + RING.r - 1.0, 0, RING.z), GATE_OUT = RING && new THREE.Vector3(RING.x + RING.r + 1.6, 0, RING.z);
+  // A deeper room pushes the front wall, the door and the line out by DZ. A closed kitchen (the Steakhouse) has a solid
+  // wall at KW with only a door in it: the pass is inside, so waiters walk in to pick up and guests never see the kitchen.
+  const DZ = T.deeper || 0, FRONT = 10 + DZ;
+  const KW = T.kitchenWall ?? KZ, CLOSED = KW !== KZ;
+  const EXIT = new THREE.Vector3(15, 0, 7.2 + DZ);
+  const DOOR_IN = new THREE.Vector3(DOOR_X, 0, KW - 1.0), DOOR_OUT = new THREE.Vector3(DOOR_X, 0, KW + 1.0);
+  const SALSA = T.salsaAt ? { x: T.salsaAt[0], z: T.salsaAt[1] } : { x: 8.9, z: 0.6 + DZ };
   // The room runs X0..X1 along x (the Cantina's is -12..12); the kitchen line stays at -12..12.
   const [X0, X1] = T.room || [-12, 12], RW = X1 - X0, RCX = (X0 + X1) / 2;
   const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost);
@@ -406,15 +413,15 @@ export function createRestaurant(game, T = CANTINA) {
   const passDecor = new THREE.Group(), waitDecor = new THREE.Group(), ceilGroup = new THREE.Group();
   room.add(passDecor, waitDecor, ceilGroup);
   (function buildRoom() {
-    for (let i = 0; i < RW / 2; i++) for (let j = 0; j < 10; j++) {
+    for (let i = 0; i < RW / 2; i++) for (let j = 0; j < 10 + DZ / 2; j++) {
       const x = X0 + 1 + i * 2, z = -9 + j * 2;
-      const kitchen = z < KZ;
+      const kitchen = z < KW;
       if (!kitchen && T.diningFloor) continue;
       const col = kitchen ? ((i + j) % 2 ? 0xd9dde3 : 0xeef0f3) : ((i + j) % 2 ? T.floor[0] : T.floor[1]);
       k.box(room, 2, 0.3, 2, col, x, -0.3, z, { edges: false }).castShadow = false;
     }
     T.diningFloor?.(k, room, X0, X1);
-    k.box(room, RW + 0.4, 0.5, 20.4, C.ink, RCX, -0.8, 0);
+    k.box(room, RW + 0.4, 0.5, 20.4 + DZ, C.ink, RCX, -0.8, DZ / 2);
     // back and left walls, with windows on the left (or a door through to the next venue)
     k.box(room, RW + 0.4, 5, 0.4, T.wall, RCX, 0, -10.2);
     k.box(room, RW + 0.4, 0.5, 0.45, T.trim, RCX, 0, -10.2);
@@ -424,7 +431,7 @@ export function createRestaurant(game, T = CANTINA) {
     };
     if (T.sideDoor) {
       const [d0, d1] = T.sideDoor.z, dz = (d0 + d1) / 2;
-      leftWall(-10.2, d0); leftWall(d1, 10.2); leftWall(d0, d1, 3.4, 1.6);
+      leftWall(-10.2, d0); leftWall(d1, FRONT + 0.2); leftWall(d0, d1, 3.4, 1.6);
       k.box(room, 0.1, 3.4, d1 - d0, 0x3b2a1a, X0 - 0.38, 0, dz, { edges: false }); // the passage beyond
       for (const z of [d0, d1]) k.box(room, 0.5, 3.6, 0.3, C.gold, X0 - 0.15, 0, z);
       k.box(room, 0.5, 0.3, d1 - d0 + 0.3, C.gold, X0 - 0.15, 3.4, dz);
@@ -432,16 +439,16 @@ export function createRestaurant(game, T = CANTINA) {
       k.box(room, 2.0, 0.03, d1 - d0 - 0.4, 0x1e3a5f, X0 + 1.0, 0, dz, { edges: false }).castShadow = false; // a mat at the door
       addHit(room, 1.6, 3.4, d1 - d0, X0 + 0.5, 1.7, dz, { type: 'door' });
     } else {
-      leftWall(-10.2, 10.2);
-      for (const z of [-3.2, 6.6]) k.box(room, 0.2, 1.6, 2.4, C.glass, X0 + 0.05, 2, z);
+      leftWall(-10.2, FRONT + 0.2);
+      for (const z of T.windows || [-3.2, 6.6]) k.box(room, 0.2, 1.6, 2.4, C.glass, X0 + 0.05, 2, z);
     }
     // low front walls with the front door on the right
-    k.box(room, 0.3, 1.0, 15.6, T.wall, 12.05, 0, -2.2);
-    k.box(room, 0.3, 1.0, 1.2, T.wall, 12.05, 0, 9.4);
-    k.box(room, RW + 0.2, 1.0, 0.3, T.wall, RCX, 0, 10.05);
-    for (const z of [5.6, 8.8]) k.box(room, 0.35, 3.4, 0.35, C.wood, 12.05, 0, z);
-    k.box(room, 0.4, 0.5, 3.6, C.wood, 12.05, 3.4, 7.2);
-    k.sign(room, T.openSign, 2.4, 0.5, 12.2, 2.7, 7.2, { bg: T.openBg, fg: '#fffdf7' }).rotation.y = Math.PI / 2;
+    k.box(room, 0.3, 1.0, 15.6 + DZ, T.wall, 12.05, 0, -2.2 + DZ / 2);
+    k.box(room, 0.3, 1.0, 1.2, T.wall, 12.05, 0, 9.4 + DZ);
+    k.box(room, RW + 0.2, 1.0, 0.3, T.wall, RCX, 0, FRONT + 0.05);
+    for (const z of [5.6, 8.8]) k.box(room, 0.35, 3.4, 0.35, C.wood, 12.05, 0, z + DZ);
+    k.box(room, 0.4, 0.5, 3.6, C.wood, 12.05, 3.4, 7.2 + DZ);
+    k.sign(room, T.openSign, 2.4, 0.5, 12.2, 2.7, 7.2 + DZ, { bg: T.openBg, fg: '#fffdf7' }).rotation.y = Math.PI / 2;
 
 
     T.ceiling(k, ceilGroup, flags);
@@ -452,17 +459,30 @@ export function createRestaurant(game, T = CANTINA) {
       k.box(room, x1 - x0, 1.6, 0.35, T.wall, (x0 + x1) / 2, 0, KZ);
       k.box(room, x1 - x0 + 0.02, 0.18, 0.45, T.trim, (x0 + x1) / 2, 1.6, KZ);
     };
-    wall(X0, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12);
+    if (CLOSED) {
+      // a solid wall between the kitchen and the dining room, low enough to see over from above, with one door
+      for (const [x0, x1] of [[X0, DOOR_X - 0.8], [DOOR_X + 0.8, 12]]) {
+        k.box(room, x1 - x0, 2.2, 0.35, T.wall, (x0 + x1) / 2, 0, KW);
+        k.box(room, x1 - x0 + 0.02, 0.14, 0.45, T.trim, (x0 + x1) / 2, 2.2, KW);
+        k.box(room, x1 - x0 + 0.02, 0.06, 0.4, T.kitchenTrim ?? T.trim, (x0 + x1) / 2, 1.1, KW, { edges: false });
+      }
+      for (const x of [DOOR_X - 0.8, DOOR_X + 0.8]) k.box(room, 0.22, 2.6, 0.4, T.kitchenTrim ?? C.wood, x, 0, KW);
+      k.box(room, 1.82, 0.22, 0.4, T.kitchenTrim ?? C.wood, DOOR_X, 2.6, KW);
+      for (const s of [-1, 1]) k.box(room, 0.72, 2.0, 0.08, T.wall, DOOR_X + s * 0.38, 0.2, KW).rotation.y = s * 0.35;
+      k.sign(room, 'KITCHEN', 1.5, 0.34, DOOR_X, 3.05, KW + 0.22, { bg: '#0d0d0d', fg: '#c9a227' });
+    } else { wall(X0, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12); }
     // the pass (server line)
     k.box(room, 9.55, 1.25, 0.9, C.wood, -2.825, 0, PASS_Z);
     k.box(room, 9.65, 0.12, 1.1, C.woodLight, -2.825, 1.25, PASS_Z);
     k.sign(room, 'PASS', 1.6, 0.4, -2.8, 3.25, PASS_Z, { bg: '#e5484d', fg: '#fffdf7' });
     // kitchen door frame and swinging doors
-    for (const x of [3.2, 4.8]) k.box(room, 0.22, 2.6, 0.4, C.wood, x, 0, KZ);
-    k.box(room, 1.82, 0.22, 0.4, C.wood, DOOR_X, 2.6, KZ);
-    for (const s of [-1, 1]) {
-      const d = k.box(room, 0.72, 1.0, 0.08, C.woodLight, DOOR_X + s * 0.38, 0.45, KZ);
-      d.rotation.y = s * 0.5;
+    if (!CLOSED) {
+      for (const x of [3.2, 4.8]) k.box(room, 0.22, 2.6, 0.4, C.wood, x, 0, KZ);
+      k.box(room, 1.82, 0.22, 0.4, C.wood, DOOR_X, 2.6, KZ);
+      for (const s of [-1, 1]) {
+        const d = k.box(room, 0.72, 1.0, 0.08, C.woodLight, DOOR_X + s * 0.38, 0.45, KZ);
+        d.rotation.y = s * 0.5;
+      }
     }
     // dish window
     k.box(room, 1.7, 1.15, 0.9, C.steel, DISH_X, 0, KZ);
@@ -485,8 +505,8 @@ export function createRestaurant(game, T = CANTINA) {
     menuBoard = k.box(room, 0.15, 2.0, 5.2, C.ink, X0 + 0.1, 1.9, T.menuZ ?? 1.7);
 
     // host stand, plants
-    k.box(room, 1.0, 1.4, 0.8, C.wood, 9.2, 0, 8.6);
-    k.box(room, 1.2, 0.1, 1.0, C.red, 9.2, 1.4, 8.6);
+    k.box(room, 1.0, 1.4, 0.8, C.wood, 9.2, 0, 8.6 + DZ);
+    k.box(room, 1.2, 0.1, 1.0, C.red, 9.2, 1.4, 8.6 + DZ);
     T.plants(k, room);
   })();
   function paintMenu() {
@@ -510,11 +530,11 @@ export function createRestaurant(game, T = CANTINA) {
     waitDecor.clear();
     // rope line
     const n = Math.min(8, queueSize());
-    const z0 = 5.3, z1 = 5.3 - n * 1.3 + 0.4;
+    const z0 = 5.3 + DZ, z1 = z0 - n * 1.3 + 0.4;
     for (let z = z0; z >= z1; z -= 1.3) k.cyl(waitDecor, 0.08, 0.12, 1.0, C.gold, 10.0, 0, z, 6);
     k.box(waitDecor, 0.05, 0.05, z0 - z1, C.redDark, 10.0, 0.85, (z0 + z1) / 2, { edges: false });
     if (R.up.wait) {
-      for (const z of [-1.2, -3.6]) {
+      for (const z of [-1.2 + DZ, -3.6 + DZ]) {
         k.box(waitDecor, 0.6, 0.45, 2.0, C.wood, 11.75, 0, z);
         k.box(waitDecor, 0.12, 0.6, 2.0, C.wood, 12.0, 0.45, z);
       }
@@ -574,17 +594,20 @@ export function createRestaurant(game, T = CANTINA) {
     return m >= d;
   }
   // Staff can't walk through the kitchen wall: going in or out, head for the door first.
-  const inKitchen = p => p.z < KZ;
-  const behindBar = p => !!T.bar && (ISL ? p.x > ISL.x0 && p.x < ISL.x1 + 0.2 && Math.abs(p.z - ISL.z) < 0.45 : p.z > 8.95 && p.x < -0.6);
-  const inGap = p => !!T.bar && !ISL && p.z > 8.4 && p.x >= -0.6 && p.x < 0.8;
+  const inKitchen = p => p.z < KW;
+  const behindBar = p => !!T.bar && (RING ? Math.hypot(p.x - RING.x, p.z - RING.z) < RING.r - 0.45 || (Math.abs(p.z - RING.z) < 0.1 && p.x > RING.x && p.x < GATE_OUT.x - 0.05) : p.z > 8.95 && p.x < -0.6);
+  const inGap = p => !!T.bar && !RING && p.z > 8.4 && p.x >= -0.6 && p.x < 0.8;
   // Going behind the bar or out from it, everyone follows FRONT - OUT - IN (or back), one leg at a time.
   // Each leg is a straight lane, so someone already on a lane keeps going instead of turning back.
   const onInLane = p => Math.abs(p.z - BAR_IN.z) < 0.08 && p.x > BAR_IN.x - 0.08;         // IN to OUT
   const onFrontLane = p => Math.abs(p.x - BAR_FRONT.x) < 0.08 && p.z > BAR_FRONT.z - 0.08; // FRONT to OUT
   function barWaypoint(p, target) {
     const into = behindBar(target);
-    if (ISL) {
-      if (behindBar(p)) return into ? null : GATE_OUT;
+    if (RING) {
+      if (behindBar(p)) {
+        if (into) return Math.abs(p.z - RING.z) < 0.1 && p.x > GATE_IN.x + 0.05 ? GATE_IN : null;
+        return Math.hypot(p.x - GATE_IN.x, p.z - GATE_IN.z) < 0.15 || (Math.abs(p.z - RING.z) < 0.1 && p.x > GATE_IN.x) ? GATE_OUT : GATE_IN;
+      }
       if (!into) return null;
       return Math.hypot(p.x - GATE_OUT.x, p.z - GATE_OUT.z) < 0.15 ? GATE_IN : GATE_OUT;
     }
@@ -606,7 +629,7 @@ export function createRestaurant(game, T = CANTINA) {
   // The dining room is a grid of half-unit cells; owned tables, booths and long tables (with their
   // chairs, plus room for a body) block cells. Staff walk an A* path between them, smoothed into
   // straight legs, instead of cutting straight through the furniture.
-  const CELL = 0.5, GZ0 = KZ + 0.25, GZ1 = 11.5;
+  const CELL = 0.5, GZ0 = KW + 0.25, GZ1 = 11.5 + DZ;
   const GW = Math.ceil((X1 - X0) / CELL), GH = Math.ceil((GZ1 - GZ0) / CELL);
   let blocked = null, blockSig = '';
   const FOOT = { table: [1.75, 0.95], long: LONG8 ? [2.75, 1.6] : [2.05, 1.6], booth: T.halfBooth ? [1.75, 1.75] : [1.35, 1.7] };
@@ -615,9 +638,10 @@ export function createRestaurant(game, T = CANTINA) {
     if (blocked && sig === blockSig) return blocked;
     blockSig = sig;
     blocked = new Uint8Array(GW * GH);
-    if (ISL) for (let i = 0; i < GW; i++) for (let j = 0; j < GH; j++) {
+    const rounds = [...(RING ? [[RING.x, RING.z, RING.r + 1.25]] : []), ...(T.blockCircles || [])]; // the round bar, the stage
+    for (const [cx, cz, cr] of rounds) for (let i = 0; i < GW; i++) for (let j = 0; j < GH; j++) {
       const x = X0 + (i + 0.5) * CELL, z = GZ0 + (j + 0.5) * CELL;
-      if (x > ISL.x0 - 0.4 && x < ISL.x1 + 0.1 && Math.abs(z - ISL.z) < 1.3) blocked[j * GW + i] = 1;
+      if (Math.hypot(x - cx, z - cz) < cr) blocked[j * GW + i] = 1;
     }
     for (const t of seats) {
       if (!isOwned(t)) continue;
@@ -936,12 +960,12 @@ export function createRestaurant(game, T = CANTINA) {
   function spawnStaff(id) {
     const def = STAFF.find(s => s.id === id);
     const at = (list, i) => V(...list[Math.min(i, list.length - 1)]);
-    if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(9.2, 7.5), 3, 'Host'));
+    if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(9.2, 7.5 + DZ), 3, 'Host'));
     if (id === 'cook') workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), at(COOK_HOMES, workers.cook.length), 4.0, 'Cook'));
     if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, workers.server.length), T.serverSpeed || 4.2, 'Server'));
     if (id === 'busboy') workers.busboy.push(makeActor(person(def.shirt, { hat: 'cap', towel: true }), at(BUSBOY_HOMES, workers.busboy.length), 4.3, 'Busboy'));
     if (id === 'manager') {
-      const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0), 4.6, 'Manager');
+      const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0 + DZ), 4.6, 'Manager');
       const tag = label('Manager', 'ytag mgr');
       tag.position.set(0, 2.75, 0);
       m.mesh.add(tag);
@@ -986,7 +1010,7 @@ export function createRestaurant(game, T = CANTINA) {
     queue.push(g);
   }
   // the first 8 parties line up along the rope; with the pager system the rest wait outside the front door in two rows
-  const queueSpot = i => (i < 8 ? V(10.9, 4.6 - i * 1.3) : V(13.4 + Math.min(Math.floor((i - 8) / 2), 14) * 1.1, (i - 8) % 2 ? 8.3 : 6.4));
+  const queueSpot = i => (i < 8 ? V(10.9, 4.6 + DZ - i * 1.3) : V(13.4 + Math.min(Math.floor((i - 8) / 2), 14) * 1.1, ((i - 8) % 2 ? 8.3 : 6.4) + DZ));
   function groupStep(g, target) {
     if (inKitchen(g.anchor) || inKitchen(target)) return target;
     const sig = blockGrid() && blockSig;
@@ -1243,7 +1267,7 @@ export function createRestaurant(game, T = CANTINA) {
     } });
 
   // Wine is ordered at the table: someone fetches it from the bar's wine station and pours it there.
-  const WINE_PICK = ISL ? V(ISL.x1 + 1.3, ISL.z + 1.4) : V(-0.4, 8.1);
+  const WINE_PICK = RING ? V(RING.x + RING.r + 1.6, RING.z - 2.6) : V(-0.4, 8.1);
   function wineMesh(n) {
     const w = new THREE.Group();
     k.cyl(w, 0.09, 0.1, 0.42, 0x14532d, 0, 0, 0, 8);
@@ -1403,13 +1427,22 @@ export function createRestaurant(game, T = CANTINA) {
     const g = new THREE.Group();
     room.add(g);
     const stools = Array.from({ length: STOOL_N.at(-1) }, (_, i) => {
-      if (!ISL) return { i, x: -9.9 + i * 1.15, z: STOOL_Z, rot: 0, glassZ: BAR_Z - 0.2, work: V(-9.9 + i * 1.15, BAR_HOME.z), guest: null, hit: null };
-      const side = i % 2 ? -1 : 1, x = ISL.x0 + 0.9 + Math.floor(i / 2) * 1.3; // south and north in turn
-      return { i, x, z: ISL.z + side * 1.75, side, rot: side > 0 ? Math.PI : 0, glassZ: ISL.z + side * 0.95, work: V(x, ISL.z), guest: null, hit: null };
+      if (!RING) return { i, x: -9.9 + i * 1.15, z: STOOL_Z, rot: 0, glassZ: BAR_Z - 0.2, work: V(-9.9 + i * 1.15, BAR_HOME.z), guest: null, hit: null };
+      // round the ring, leaving the gate free; the first stools bought are spread evenly, later ones fill the gaps
+      const N = STOOL_N.at(-1), slot = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15][i % 16] * N / 16;
+      const a = (35 + (290 * (slot + 0.5)) / N) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), R0 = RING.r + 0.85;
+      return { i, a, x: RING.x + c * R0, z: RING.z + sn * R0, rot: Math.atan2(-c, -sn), glassX: RING.x + c * (RING.r - 0.35), glassZ: RING.z + sn * (RING.r - 0.35),
+        work: V(RING.x + c * (RING.r - 1.15), RING.z + sn * (RING.r - 1.15)), guest: null, hit: null };
     });
     const nStools = () => STOOL_N[R.up.stools];
     // the way to a stool: north-side guests go round the bar's open east end
-    const inPath = s => (!ISL ? [V(s.x, 6.3), V(s.x, STOOL_Z)] : s.side > 0 ? [V(s.x, ISL.z + 3.2), V(s.x, s.z)] : [V(ISL.x1 + 2.2, ISL.z - 3.2), V(s.x, ISL.z - 3.2), V(s.x, s.z)]);
+    // round the ring: in from its south-east side, along the outside of the stools, then onto the stool
+    const ringPt = a => V(RING.x + Math.cos(a) * (RING.r + 2.2), RING.z + Math.sin(a) * (RING.r + 2.2));
+    const inPath = s => {
+      if (!RING) return [V(s.x, 6.3), V(s.x, STOOL_Z)];
+      const a0 = Math.PI / 4, n = Math.ceil(Math.abs(s.a - a0) / (Math.PI / 5));
+      return [...Array.from({ length: n + 1 }, (_, j) => ringPt(a0 + (s.a - a0) * j / Math.max(1, n))), V(s.x, s.z)];
+    };
     const outPath = s => inPath(s).reverse().slice(1);
     const price = () => 10 + 3 * R.up.cocktails;
     const guests = [];
@@ -1418,15 +1451,15 @@ export function createRestaurant(game, T = CANTINA) {
     const BOTTLES = [0x166534, 0x7c2d12, 0xfde68a, 0x1e3a8a, 0xbe123c, 0xe5e7eb];
     function build() {
       g.clear();
-      if (ISL) {
-        T.islandBar(k, g, ISL, nStools());
+      if (RING) {
+        T.ringBarDraw(k, g, RING, nStools());
         wineHit ||= addHit(room, 1.4, 2.4, 1.4, WINE_PICK.x, 1.2, WINE_PICK.z, { type: 'wine' });
         for (const s of stools) {
           if (s.i >= nStools()) continue;
           k.cyl(g, 0.06, 0.06, 0.78, C.ink, s.x, 0, s.z, 6, { edges: false });
           k.cyl(g, 0.3, 0.3, 0.1, T.stoolColor || 0xb91c1c, s.x, 0.78, s.z, 12);
           k.cyl(g, 0.31, 0.31, 0.03, C.gold, s.x, 0.88, s.z, 12, { edges: false });
-          s.hit ||= addHit(room, 1.0, 2.2, 1.4, s.x, 1.1, s.z - s.side * 0.3, { type: 'bar', s });
+          s.hit ||= addHit(room, 1.1, 2.2, 1.1, s.x, 1.1, s.z, { type: 'bar', s });
         }
         return;
       }
@@ -1479,7 +1512,7 @@ export function createRestaurant(game, T = CANTINA) {
       bg.glass = new THREE.Group();
       k.cyl(bg.glass, 0.03, 0.03, 0.22, C.glass, 0, 0, 0, 6, { edges: false });
       k.cone(bg.glass, 0.17, 0.2, [0xf472b6, 0xf59e0b, 0x84cc16, 0xef4444][bg.rounds % 4], 0, 0.22, 0, 10).rotation.x = Math.PI;
-      bg.glass.position.set(bg.s.x, 1.2, bg.s.glassZ);
+      bg.glass.position.set(bg.s.glassX ?? bg.s.x, 1.2, bg.s.glassZ);
       g.add(bg.glass);
       bg.state = 'sip'; bg.t = 9 + Math.random() * 5;
     }
@@ -2219,6 +2252,6 @@ export function createRestaurant(game, T = CANTINA) {
   const _grid = () => { const B = blockGrid(); let o = ''; for (let j = 0; j < GH; j++) { for (let i = 0; i < GW; i++) o += B[j * GW + i] ? '#' : '.'; o += '\n'; } return o; };
   const _dbg = () => ({ grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' ') });
   return { scene, hits: () => hits, tipState: stateOf, _dbg, alert, gate: () => ({ step: gateStep(), list: gateList() }), update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
-    clockNow: () => clock, isOpen: () => open, title: T.title, spot, fit: T.fit || [33, 27], center: V(RCX, 0),
+    clockNow: () => clock, isOpen: () => open, title: T.title, spot, fit: T.fit || [33, 27], center: V(RCX, DZ / 2),
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

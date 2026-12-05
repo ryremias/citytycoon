@@ -3,7 +3,7 @@
 import { VENUES } from './venues.js';
 
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-const ORDINAL = ['1st', '2nd', '3rd'];
+const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 // City projects. Timed ones count down at the end of each Cantina day.
 export const PROJECTS = [

@@ -71,7 +71,7 @@ const STATIONS = [
 // for the salsa bar and the mariachis.
 const BLACK = 0x161616, LACQUER = 0x0d0d0d, RED = 0x8b1a1a, GOLD = 0xc9a227;
 const STAFF = [
-  { id: 'server', name: 'Waiter', role: 'Takes orders, carries four plates a trip on a tray, serves all three courses, brings wine from the bar, collects cash', cost: [1200, 1600, 2200, 3000, 3800, 4800], wage: 45, kind: 'job', shirt: 0xf1ead8 },
+  { id: 'server', name: 'Waiter', role: 'Takes orders, carries four plates a trip on a tray, serves all three courses, brings wine from the bar, collects cash', cost: [1200, 1600, 2200, 3000, 3800, 4800, 6000, 7500], wage: 45, kind: 'job', shirt: 0xf1ead8 },
   { id: 'host', name: 'Maître d\'', role: 'Seats waiting guests at a table that fits', cost: [1000], wage: 40, kind: 'job', shirt: RED },
   { id: 'cook', name: 'Grill chef', role: 'Starts orders at free stations', cost: [1500, 2200, 3200, 4400], wage: 60, kind: 'job', shirt: C.paper },
   { id: 'prep', name: 'Sous chef', role: 'Support: cooking is 30% faster', cost: [2500], wage: 55, kind: 'support', after: 'cook', shirt: C.paper },
@@ -83,19 +83,20 @@ const STAFF = [
   { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
 ];
 
-// The room runs x -40..12. The VIP platform is at the far left (x < -35), then the main room: half booths
-// along the back and front walls, a banquet table for eight at each end, the island bar in the middle
-// with the jazz stage beside it, and two-tops filling the rest.
-const ROOM = [-40, 12];
-const BOOTHS = [[-31, -3.4], [-26.5, -3.4], [-31, 7.6], [-26.5, 7.6], [-22, 7.6], [-17.5, 7.6], [-13, 7.6]];
+// A big, deep room: x -40..12, the dining room from the kitchen wall at z -2 to the front wall at z 22 (the kitchen
+// is its own room behind a solid wall, with one door). The VIP platform runs down the far left. Half booths line
+// the kitchen wall and the front wall, the round bar stands in the middle with the jazz stage beside it, a banquet
+// table for eight sits at each side, and two-tops fill the rest with wide aisles between.
+const ROOM = [-40, 12], DEEPER = 12, KITCHEN_WALL = -2, FRONT = 10 + DEEPER;
+const BOOTHS = [[-31, 0.4], [-25.5, 0.4], [-31, 19.8], [-25.5, 19.8], [-20, 19.8], [-14.5, 19.8], [-9, 19.8]];
 const BOOTH_COST = [1500, 2000, 2500, 3000, 3500, 4000, 4500];
-const TABLES = [[-20.5, -3.0], [-16.5, -3.0], [-12.5, -3.0], [-8.5, -3.0], [-4.5, -3.0], [-4, 0.6], [-4, 4.0],
-  [-8.6, 7.4], [-4.7, 7.4], [-0.8, 7.4], [3.1, 7.4], [7.0, 7.4]];
+const TABLES = [[-19, 0.4], [-14, 0.4], [-9, 0.4], [-4, 0.4], [-1, 5.6], [4.2, 5.6],
+  [-1, 14.4], [4.2, 14.4], [8.5, 0.4], [-3, 19.8], [2, 19.8], [-24, 14.4]];
 const TABLE_COST = [0, 0, 0, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300];
-const LONGS = [[-31, 2.2], [2.5, 2.2]];
+const LONGS = [[-29, 10], [3, 10]];
 const LONG_COST = [3000, 5000];
-const ISLAND = { x0: -21, x1: -9, z: 2.2 };
-const STAGE = { x: -24.5, z: 2.2 };
+const RING = { x: -12, z: 10, r: 3.2 };
+const STAGE = { x: -20.6, z: 10 };
 const STOOLS = [8, 12, 16];
 
 const EXTRA_UPGRADES = [
@@ -151,48 +152,47 @@ export const STEAKHOUSE = {
   id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false,
   store: S => (S.luxury ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
-  halfBooth: true, tray: 4, serverSpeed: 5.4, longCap: 8, island: ISLAND, stools: STOOLS, stoolColor: RED, trimGold: true, tableWood: LACQUER,
-  room: ROOM, fit: [56, 32], cloth: true, chairColors: [RED], boothColors: [RED], courses: true, dessert: true, winePrice: 14,
+  halfBooth: true, tray: 4, serverSpeed: 6.2, longCap: 8, ringBar: RING, blockCircles: [[STAGE.x, STAGE.z, 1.7]],
+  deeper: DEEPER, kitchenWall: KITCHEN_WALL, kitchenTrim: GOLD, windows: [], salsaAt: [8.4, 11],
+  serverHomes: [[1.4, -1.2], [2.4, -1.2], [5.8, -1.2], [6.8, -1.2], [1.4, 2.6], [2.4, 2.6], [5.8, 2.6], [6.8, 2.6]],
+  stools: STOOLS, stoolColor: RED, trimGold: true, tableWood: LACQUER,
+  room: ROOM, fit: [56, 42], cloth: true, chairColors: [RED], boothColors: [RED], courses: true, dessert: true, winePrice: 14,
   decorNames: ['Red velvet drapes', 'Gold sconces and portraits', 'Crystal chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   lineCost: 40000, // the guest pager system
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,
-  openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: -1.6,
+  openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: 3,
   demand: () => 0.45,
   patience: () => 0.65, // fine-dining guests expect to linger: they wait longer than at the Cantina // a pricey night out: fewer parties than the seat count suggests, but bigger bills
   buyCost: R => (R.staff.trucker ? 56 : 80), // prime beef: $8 a portion, $5.60 with the meat buyer
   supplierNote: R => (R.staff.trucker ? 'Your meat buyer gets whole cuts from the butcher: 30% off' : 'Prime beef costs $8 a portion. Hire the Meat buyer to cut that by 30%'),
   diningFloor(k, room, x0, x1) {
-    const m = k.box(room, x1 - x0, 0.3, 16, 0x111111, (x0 + x1) / 2, -0.3, 2, { edges: false });
+    const D = FRONT - KITCHEN_WALL;
+    const m = k.box(room, x1 - x0, 0.3, D, 0x111111, (x0 + x1) / 2, -0.3, (FRONT + KITCHEN_WALL) / 2, { edges: false });
     m.castShadow = false;
     m.material = [m.material, m.material, blackFloor(x1 - x0), m.material, m.material, m.material];
   },
   ceiling(k, g) {
-    chandelier(k, g, (ISLAND.x0 + ISLAND.x1) / 2, 3.9, ISLAND.z, 1.3);
-    chandelier(k, g, ISLAND.x0 + 2, 4.1, ISLAND.z, 0.8);
-    chandelier(k, g, ISLAND.x1 - 2, 4.1, ISLAND.z, 0.8);
+    chandelier(k, g, STAGE.x, 4.3, STAGE.z, 0.7);
   },
-  // red velvet panels in gold frames along the back and left walls, with gold sconces between
+  // red velvet panels in gold frames down the left wall, either side of the menu board, with gold sconces
   wallArt(k, room, X0) {
-    const BZ = -9.97;
-    for (let x = X0 + 2; x < 11; x += 4) {
-      k.box(room, 2.6, 2.6, 0.05, RED, x, 1.4, BZ, { edges: false });
-      k.box(room, 2.8, 0.1, 0.07, GOLD, x, 4.0, BZ, { edges: false });
-      k.box(room, 2.8, 0.1, 0.07, GOLD, x, 1.35, BZ, { edges: false });
-      k.cyl(room, 0.12, 0.08, 0.3, GOLD, x + 2, 2.9, BZ + 0.1, 8, { edges: false });
-      k.ball(room, 0.1, 0xfde68a, x + 2, 3.25, BZ + 0.12, { edges: false, emissive: 0xb45309 });
-    }
-    for (const z of [-7.6, 4.6, 8]) { // the menu board hangs between them
+    for (const z of [-0.4, 8.2, 12.6, 17.0, 21.0]) {
       k.box(room, 0.05, 2.6, 2.4, RED, X0 + 0.03, 1.4, z, { edges: false });
       k.box(room, 0.07, 0.1, 2.6, GOLD, X0 + 0.05, 4.0, z, { edges: false });
+      k.box(room, 0.07, 0.1, 2.6, GOLD, X0 + 0.05, 1.35, z, { edges: false });
+      if (z < 20) { k.cyl(room, 0.12, 0.08, 0.3, GOLD, X0 + 0.12, 2.9, z + 2.2, 8, { edges: false }); k.ball(room, 0.1, 0xfde68a, X0 + 0.14, 3.25, z + 2.2, { edges: false, emissive: 0xb45309 }); }
     }
     // the VIP platform: raised, behind a red rope (its booths come with the VIP upgrade)
-    k.box(room, 5.0, 0.18, 15.6, 0x1f1f1f, X0 + 2.5, 0, 2.0, { edges: false }).castShadow = false;
-    k.box(room, 0.1, 0.2, 15.6, GOLD, X0 + 5.0, 0, 2.0, { edges: false });
-    for (let z = -5.4; z <= 9.4; z += 1.6) k.cyl(room, 0.07, 0.11, 1.0, GOLD, X0 + 5.3, 0, z, 6);
-    k.box(room, 0.06, 0.06, 14.8, RED, X0 + 5.3, 0.85, 2.0, { edges: false });
-    k.sign(room, 'VIP', 1.2, 0.45, X0 + 2.5, 3.6, -9.9, { bg: '#0d0d0d', fg: '#c9a227' });
+    const L = FRONT - KITCHEN_WALL - 0.4, cz = (FRONT + KITCHEN_WALL) / 2;
+    k.box(room, 5.0, 0.18, L, 0x1f1f1f, X0 + 2.5, 0, cz, { edges: false }).castShadow = false;
+    k.box(room, 0.1, 0.2, L, GOLD, X0 + 5.0, 0, cz, { edges: false });
+    for (let z = KITCHEN_WALL + 0.6; z <= FRONT - 0.5; z += 1.6) k.cyl(room, 0.07, 0.11, 1.0, GOLD, X0 + 5.3, 0, z, 6);
+    k.box(room, 0.06, 0.06, L - 1, RED, X0 + 5.3, 0.85, cz, { edges: false });
+    k.sign(room, 'VIP', 1.4, 0.5, X0 + 0.1, 3.4, 14.8, { bg: '#0d0d0d', fg: '#c9a227' }).rotation.y = Math.PI / 2;
+    // gold inlay strips along the dining side of the kitchen wall
+    for (let x = X0 + 2; x < 11; x += 3) if (Math.abs(x - 4) > 1.6) k.box(room, 1.6, 1.2, 0.04, RED, x, 0.6, KITCHEN_WALL + 0.2, { edges: false });
   },
   stations(k, room, Z) {
     // two charcoal grills with glowing coals under one hood
@@ -226,30 +226,42 @@ export const STEAKHOUSE = {
     k.box(room, 4.6, 2.4, 0.2, 0x3b2a1a, x0 + 4.8, 0, -9.85);
   },
   plants(k, room) {
-    urn(k, room, ROOM[0] + 6.2, -5.2); urn(k, room, ROOM[0] + 6.2, 9.2); urn(k, room, 11.4, -5.3);
+    urn(k, room, ROOM[0] + 6.2, KITCHEN_WALL + 0.9); urn(k, room, ROOM[0] + 6.2, FRONT - 0.9); urn(k, room, 11.2, KITCHEN_WALL + 0.9);
   },
-  // the island bar: black lacquer, red leather fronts, a gold rail, a backlit bottle tower at its closed end
-  islandBar(k, g, I) {
-    const L = I.x1 - I.x0, cx = (I.x0 + I.x1) / 2;
-    for (const s of [-1, 1]) {
-      const z = I.z + s * 0.85;
-      k.box(g, L, 1.1, 0.6, LACQUER, cx, 0, z);
-      k.box(g, L + 0.1, 0.06, 0.04, GOLD, cx, 0.25, z + s * 0.32, { edges: false });
-      k.box(g, L, 0.6, 0.04, RED, cx, 0.4, z + s * 0.31, { edges: false });
-      k.box(g, L + 0.2, 0.08, 0.8, 0x1f1f1f, cx, 1.1, z);
-      k.box(g, L + 0.2, 0.03, 0.82, GOLD, cx, 1.18, z + s * 0.39, { edges: false });
+  // the round bar: a ring of black lacquer with red leather fronts, a gold rail and a gold-edged top, open at the
+  // gate on its east side. Above it hangs a gold ring of bottles and glasses under a crystal chandelier.
+  ringBarDraw(k, g, B) {
+    const seg = (a, rc, w, h, d, color, y, o) => { const m = k.box(g, w, h, d, color, B.x + Math.cos(a) * rc, y, B.z + Math.sin(a) * rc, o); m.rotation.y = -a - Math.PI / 2; return m; };
+    const N = 40, step = (Math.PI * 2) / N;
+    for (let i = 0; i < N; i++) {
+      const a = (i + 0.5) * step;
+      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.3) continue; // the gate
+      const arc = step * B.r * 1.04;
+      seg(a, B.r - 0.4, arc, 1.1, 0.7, LACQUER, 0);
+      seg(a, B.r + 0.01, arc, 0.6, 0.04, RED, 0.38, { edges: false });
+      seg(a, B.r + 0.06, arc, 0.05, 0.04, GOLD, 0.22, { edges: false });
+      seg(a, B.r - 0.35, arc * 1.04, 0.08, 0.95, 0x1f1f1f, 1.1);
+      seg(a, B.r + 0.12, arc * 1.04, 0.035, 0.05, GOLD, 1.16, { edges: false });
     }
-    // closed west end and the bottle tower
-    k.box(g, 0.6, 1.1, 2.3, LACQUER, I.x0 - 0.3, 0, I.z);
-    k.box(g, 0.9, 3.4, 1.4, 0x111111, I.x0 - 0.75, 0, I.z);
-    k.box(g, 0.05, 3.0, 1.2, 0xfde68a, I.x0 - 0.28, 0.2, I.z, { edges: false, emissive: 0x7c5a10 });
+    // the gate ends, capped in gold
+    for (const s of [-1, 1]) { const a = s * 0.33; k.cyl(g, 0.12, 0.12, 1.2, GOLD, B.x + Math.cos(a) * (B.r - 0.4), 0, B.z + Math.sin(a) * (B.r - 0.4), 8); }
+    // the hanging bottle ring: four gold rods up to the ceiling, shelves of bottles, glasses hung underneath
     const BOT = [0x166534, 0x7c2d12, 0xfde68a, 0x1e3a8a, 0xbe123c, 0xe5e7eb];
-    for (let r = 0; r < 5; r++) for (let i = 0; i < 4; i++) k.cyl(g, 0.07, 0.08, 0.36, BOT[(r + i) % 6], I.x0 - 0.22, 0.4 + r * 0.6, I.z - 0.45 + i * 0.3, 6, { edges: false });
-    k.box(g, 1.0, 0.1, 1.5, GOLD, I.x0 - 0.75, 3.4, I.z);
-    // the wine station at the open east end, where waiters pick up wine
-    k.box(g, 0.8, 1.1, 0.8, LACQUER, I.x1 + 1.3, 0, I.z + 1.95);
-    for (let i = 0; i < 6; i++) k.cyl(g, 0.06, 0.06, 0.3, 0x7f1d1d, I.x1 + 1.05 + (i % 3) * 0.25, 1.15 + Math.floor(i / 3) * 0.22, I.z + 1.95, 6, { edges: false }).rotation.x = Math.PI / 2;
-    k.sign(g, 'WINE', 0.9, 0.32, I.x1 + 1.3, 1.9, I.z + 2.37, { bg: '#8b1a1a', fg: '#c9a227' });
+    const RR = B.r - 0.9;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.box(g, 0.04, 2.2, 0.04, GOLD, B.x + Math.cos(a) * RR, 2.5, B.z + Math.sin(a) * RR, { edges: false }); }
+    for (let i = 0; i < 28; i++) {
+      const a = (i + 0.5) * Math.PI * 2 / 28;
+      seg(a, RR, RR * 0.24, 0.05, 0.42, GOLD, 2.55, { edges: false });
+      k.cyl(g, 0.06, 0.07, 0.32, BOT[i % 6], B.x + Math.cos(a) * RR, 2.6, B.z + Math.sin(a) * RR, 6, { edges: false });
+      if (i % 2) k.cone(g, 0.08, 0.14, 0xe0f2fe, B.x + Math.cos(a) * (RR - 0.18), 2.3, B.z + Math.sin(a) * (RR - 0.18), 8, { edges: false }).rotation.x = Math.PI;
+    }
+    chandelier(k, g, B.x, 3.7, B.z, 1.0);
+    k.sign(g, 'THE BAR', 1.6, 0.4, B.x, 3.25, B.z + RR + 0.25, { bg: '#0d0d0d', fg: '#c9a227' });
+    // the wine station outside the gate, where waiters pick up wine
+    const wx = B.x + B.r + 1.6, wz = B.z - 2.6;
+    k.box(g, 0.8, 1.1, 0.8, LACQUER, wx, 0, wz - 0.75);
+    for (let i = 0; i < 6; i++) k.cyl(g, 0.06, 0.06, 0.3, 0x7f1d1d, wx - 0.25 + (i % 3) * 0.25, 1.15 + Math.floor(i / 3) * 0.22, wz - 0.75, 6, { edges: false }).rotation.x = Math.PI / 2;
+    k.sign(g, 'WINE', 0.9, 0.32, wx, 1.9, wz - 0.33, { bg: '#8b1a1a', fg: '#c9a227' });
   },
   dish(k, g, d, roll) {
     const steakM = (c, w = 0.42, dd = 0.3) => k.box(g, w, 0.1, dd, c, 0, 0.06, 0, { edges: false });
@@ -296,20 +308,21 @@ export const STEAKHOUSE = {
     return g;
   },
   decor(k, g, n) {
+    const X0 = ROOM[0];
     if (n >= 1) {
-      // red velvet drapes with gold tiebacks along the front wall
-      for (let x = -33; x < 10; x += 3.4) {
-        k.box(g, 0.9, 3.4, 0.12, RED, x - 0.5, 0.6, 9.8, { edges: false });
-        k.box(g, 0.9, 3.4, 0.12, RED, x + 0.5, 0.6, 9.8, { edges: false });
-        k.box(g, 1.9, 0.12, 0.16, GOLD, x, 4.0, 9.8, { edges: false });
+      // red velvet drapes with gold tiebacks down the left wall, and urns of greenery at the corners
+      for (const z of [3.4 - 3.4, 3.4 + 3.4, 10.4, 14.8, 19.2]) {
+        k.box(g, 0.12, 3.4, 0.9, RED, X0 + 0.15, 0.6, z - 0.55, { edges: false });
+        k.box(g, 0.12, 3.4, 0.9, RED, X0 + 0.15, 0.6, z + 0.55, { edges: false });
+        k.box(g, 0.16, 0.12, 2.0, GOLD, X0 + 0.15, 4.0, z, { edges: false });
       }
-      for (const [x, z] of [[-34.4, -5.2], [-34.4, 9.2], [5.6, -5.2]]) urn(k, g, x, z);
+      for (const [x, z] of [[-34.4, KITCHEN_WALL + 0.9], [-34.4, FRONT - 0.9], [7.4, FRONT - 0.9], [-17.4, KITCHEN_WALL + 0.9]]) urn(k, g, x, z);
     }
     if (n >= 2) {
-      // gold-framed portraits on the back wall
-      for (let x = -32; x < 8; x += 8) {
-        k.box(g, 1.4, 1.8, 0.06, GOLD, x, 2.0, -9.9, { edges: false });
-        k.box(g, 1.2, 1.6, 0.04, [0x3b0a0a, 0x1e293b, 0x14532d][Math.abs(x) % 3], x, 2.1, -9.86, { edges: false });
+      // gold-framed portraits on the back of the kitchen wall's gold strip, and gold sconces round the bar
+      for (let x = -33; x < 10; x += 6) if (Math.abs(x - 4) > 1.6) {
+        k.box(g, 1.0, 1.2, 0.06, GOLD, x + 1.5, 0.75, KITCHEN_WALL + 0.24, { edges: false });
+        k.box(g, 0.85, 1.05, 0.04, [0x3b0a0a, 0x1e293b, 0x14532d][Math.abs(x) % 3], x + 1.5, 0.82, KITCHEN_WALL + 0.27, { edges: false });
       }
     }
     if (n >= 3) {

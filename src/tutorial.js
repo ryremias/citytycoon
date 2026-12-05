@@ -33,6 +33,7 @@ export function createTutorial(game, h) {
     farm: ['The Farm', `Hire a farmhand first, then click a field and choose its crop. Farmhands plant, water and harvest; the truck carries produce to the Cantina, where fresh dishes sell for more.`, '#fseeds'],
     animalfarm: ['The Animal Farm', `Hire your opening crew first: an animal keeper and a collector. Keepers fill the troughs, collectors sell eggs (and later milk, wool and truffles) at the cooler. Buy more animals in the Pens tab.`, '#afstaff'],
     hotel: ['The Hotel', `Hire your opening crew first: a receptionist, a maid and a laundry attendant. Guests check in once they are on. Full rooms turn guests away, so add rooms.`, '#hstaff'],
+    luxury: ['The Steakhouse', `Three courses: starter, main and dessert. Open with a waiter, a maître d', a grill chef and a busser. Half booths seat celebrations of 5, the banquet tables parties of 8.`, '#rstaff'],
     trattoria: ['The Trattoria', `Works like the Cantina: hire a waiter, a maître d', a cook and a busboy first, then guests come in. Hotel guests eat here too.`, '#rstaff'],
     busstation: ['The Bus Station', `Hire a ticket agent to open the station. <b>Express buses</b> (Upgrades) run riders straight to your attractions.`, '#bups'],
     parking: ['The Parking Garage', `Hire a toll booth cashier to open, then set the fee: too high and drivers go elsewhere. The <b>Shuttle driver</b> carries drivers on to your attractions.`, '#gfee'],

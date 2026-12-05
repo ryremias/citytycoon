@@ -52,7 +52,7 @@ export function createCityHall(game, api) {
   }
 
   // what each open venue is about, in a line
-  const OPEN_NOTE = { restaurant: 'Mexican food: seat, cook, serve, wash', trattoria: 'Italian dining off the hotel lobby, with a cocktail bar', animalfarm: 'Hens, cows, sheep and pigs, through the Farm gate', farm: 'Grow crops for the restaurants and the market', hotel: 'Check guests in and out, keep rooms clean',
+  const OPEN_NOTE = { restaurant: 'Mexican food: seat, cook, serve, wash', trattoria: 'Italian dining off the hotel lobby, with a cocktail bar', luxury: 'Black-and-gold steakhouse: three courses and an island bar', animalfarm: 'Hens, cows, sheep and pigs, through the Farm gate', farm: 'Grow crops for the restaurants and the market', hotel: 'Check guests in and out, keep rooms clean',
     aquarium: 'Visitors pay for each exhibit; keep the tanks healthy', busstation: 'Sell tickets and bring visitors to the attractions', parking: 'Drivers pay by the hour; keep traffic moving',
     giftshop: 'Souvenirs for aquarium visitors', theater: 'Screen films and sell snacks', warehouse: 'Orders fish and supplies for the aquarium' };
   const jobRow = (s, attr) => {
@@ -70,6 +70,7 @@ export function createCityHall(game, api) {
     const hotel = api.hotel?.();
     const hotelList = hotel ? hotel.jobs() : [];
     const tratt = api.trattoria?.();
+    const lux = api.luxury?.();
     const trattList = tratt ? tratt.jobs() : [];
     const af = api.animalfarm?.();
     const afList = af ? af.jobs() : [];
@@ -87,6 +88,7 @@ export function createCityHall(game, api) {
       ${af ? `<section class="rcard frost"><h4>Job board &middot; Animal Farm</h4>${afList.map(s => jobRow(s, 'data-ahire')).join('')}</section>` : ''}
       ${hotel ? `<section class="rcard frost"><h4>Job board &middot; Hotel</h4>${hotel.jobs().map(s => jobRow(s, 'data-hhire')).join('')}</section>` : ''}
       ${tratt ? `<section class="rcard frost"><h4>Job board &middot; Trattoria</h4>${trattList.map(s => jobRow(s, 'data-thire')).join('')}</section>` : ''}
+      ${lux ? `<section class="rcard frost"><h4>Job board &middot; Steakhouse</h4>${lux.jobs().map(s => jobRow(s, 'data-lhire')).join('')}</section>` : ''}
       <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}${hotel ? '' : 'Hotel, '}${tratt ? '' : 'Trattoria, '}Arcade and the rest show up here once those venues are playable.</div></section>`;
   }
 
@@ -124,7 +126,7 @@ export function createCityHall(game, api) {
   }
 
   // every open venue: rating, yesterday's profit, the week's profit, and a button to go there
-  const STAR_KEY = { restaurant: () => S.stars, farm: () => S.farm?.stars, hotel: () => S.hotel?.stars, trattoria: () => S.trattoria?.stars, animalfarm: () => S.animalfarm?.stars,
+  const STAR_KEY = { restaurant: () => S.stars, farm: () => S.farm?.stars, hotel: () => S.hotel?.stars, trattoria: () => S.trattoria?.stars, luxury: () => S.luxury?.stars, animalfarm: () => S.animalfarm?.stars,
     busstation: () => S.bus?.stars, parking: () => S.garage?.stars, aquarium: () => S.aquarium?.stars, theater: () => S.theater?.stars };
   function venues() {
     const hist = S.city.hist || [], last = hist[hist.length - 1];
@@ -194,6 +196,10 @@ export function createCityHall(game, api) {
     });
     el.querySelectorAll('[data-thire]').forEach(b => b.onclick = () => {
       const msg = api.trattoria?.()?.hire(b.dataset.thire);
+      if (msg) say(msg);
+    });
+    el.querySelectorAll('[data-lhire]').forEach(b => b.onclick = () => {
+      const msg = api.luxury?.()?.hire(b.dataset.lhire);
       if (msg) say(msg);
     });
     el.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => {

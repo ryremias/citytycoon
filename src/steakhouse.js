@@ -1,0 +1,319 @@
+import * as THREE from 'three';
+import { C } from './kit.js';
+import { CANTINA } from './restaurant.js';
+
+// The Steakhouse (the city's luxury restaurant): black lacquer, red leather and gold. It plays like the
+// Cantina and the Trattoria (same jobs), seats 2.5 times as many as the Trattoria, serves three courses
+// (starter, main, dessert) and has an island bar in the middle of the room.
+
+const DISHES = {
+  shrimp:     { name: 'Shrimp cocktail',   price: 18, time: 2, station: 'cold',   w: 2,   course: 'starter' },
+  caesar:     { name: 'Caesar salad',      price: 14, time: 2, station: 'cold',   w: 2,   course: 'starter' },
+  onionsoup:  { name: 'French onion soup', price: 15, time: 3, station: 'saute',  w: 1.6, course: 'starter' },
+  tartare:    { name: 'Beef tartare',      price: 22, time: 3, station: 'cold',   w: 1.4, course: 'starter', cost: 4000, blurb: 'Starter: hand-cut, raw, with a quail egg' },
+  ribeye:     { name: 'Ribeye',            price: 48, time: 4, station: 'grill',  w: 3 },
+  strip:      { name: 'New York strip',    price: 44, time: 4, station: 'grill',  w: 2.5 },
+  filet:      { name: 'Filet mignon',      price: 58, time: 5, station: 'grill',  w: 2.2 },
+  wellington: { name: 'Beef Wellington',   price: 72, time: 6, station: 'saute', w: 1.4 },
+  lobster:    { name: 'Lobster tail',      price: 64, time: 5, station: 'saute',  w: 1.2, cost: 6000, blurb: 'Main: butter-poached in the sauté pans' },
+  tomahawk:   { name: 'Tomahawk',          price: 140, time: 7, station: 'grill', w: 0.5, cost: 12000, blurb: 'Main: a 40-ounce bone-in ribeye, the big ticket' },
+  lava:       { name: 'Chocolate lava cake', price: 14, time: 3, station: 'pastry', w: 2, course: 'dessert' },
+  cheesecake: { name: 'NY cheesecake',     price: 12, time: 2, station: 'pastry', w: 2,   course: 'dessert' },
+  brulee:     { name: 'Crème brûlée',      price: 13, time: 3, station: 'pastry', w: 1.6, course: 'dessert', cost: 3000, blurb: 'Dessert, torched at the pastry station' },
+};
+const ADDONS = {
+  mash:    { name: 'Truffle mash',    price: 9,  cost: 2500, chance: 0.4,  blurb: 'Side, added to bills' },
+  spinach: { name: 'Creamed spinach', price: 8,  cost: 1500, chance: 0.35, blurb: 'Side, added to bills' },
+  whiskey: { name: 'Whiskey flight',  price: 22, cost: 4000, chance: 0.25, blurb: 'After dinner, added to bills' },
+};
+const GUESTS = {
+  couple:    { name: 'Couple',       sizes: [2],    w: 8,   drain: 1,    tip: 1.3, eat: 1.1 },
+  business:  { name: 'Business',     sizes: [1, 2], w: 5,   drain: 1.4,  tip: 1.8, eat: 0.8 },
+  regular:   { name: 'Regular',      sizes: [2],    w: 4,   drain: 1,    tip: 1.1, eat: 1 },
+  celebrate: { name: 'Celebration',  sizes: [5],    w: 3,   drain: 0.9,  tip: 1.5, eat: 1.3, needs: 'booth' },
+  party:     { name: 'Party',        sizes: [7, 8], w: 1.6, drain: 0.9,  tip: 1.4, eat: 1.4, needs: 'long' },
+  critic:    { name: 'Food critic',  sizes: [1],    w: 0.6, drain: 1.4,  tip: 1,   eat: 1 },
+  tourist:   { name: 'Hotel guest',  sizes: [1, 2], w: 4,   drain: 1,    tip: 1.5, eat: 1, needs: 'hotel' },
+};
+const RECIPE_ORDER = ['spinach', 'mash', 'brulee', 'tartare', 'whiskey', 'lobster', 'tomahawk'];
+
+const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
+const plate = '<ellipse cx="12" cy="15" rx="9" ry="4.5" fill="#fffdf7" stroke="#2f3b4a" stroke-width="1.5"/>';
+const steak = c => svg(`${plate}<ellipse cx="12" cy="13" rx="5.6" ry="3.4" fill="${c}" stroke="#2f3b4a" stroke-width="1.3"/><path d="M9 12.4l6 1.2M9.4 14l5 .9" stroke="#3b1d0e" stroke-width="1" />`);
+const ICON = {
+  shrimp: svg('<path d="M6 20h12l1-8H5z" fill="#e5e7eb" stroke="#2f3b4a" stroke-width="1.4"/><path d="M8 11c0-3 3-5 5-4s2 4 0 5" fill="none" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/><path d="M14 10c1-3 4-3 5-1" fill="none" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/>'),
+  caesar: svg(`${plate}<path d="M6 14c2-3 4-4 6-3s4 0 6 2" fill="#65a30d" stroke="#2f3b4a" stroke-width="1.2"/><rect x="10" y="11.5" width="2" height="2" fill="#e0a85a"/><rect x="13.5" y="12" width="2" height="2" fill="#e0a85a"/>`),
+  onionsoup: svg('<path d="M4 11h16a8 7 0 0 1-16 0z" fill="#7c4a1e" stroke="#2f3b4a" stroke-width="1.5"/><ellipse cx="12" cy="11" rx="8" ry="2.2" fill="#f2c94c" stroke="#2f3b4a" stroke-width="1.2"/>'),
+  tartare: svg(`${plate}<circle cx="12" cy="13" r="3.6" fill="#b91c1c" stroke="#2f3b4a" stroke-width="1.2"/><circle cx="12" cy="12.2" r="1.3" fill="#fde047"/>`),
+  ribeye: steak('#8a3b1b'), strip: steak('#7c3517'), filet: svg(`${plate}<circle cx="12" cy="13" r="3.8" fill="#6b2b12" stroke="#2f3b4a" stroke-width="1.3"/><circle cx="12" cy="13" r="2" fill="none" stroke="#3b1d0e" stroke-width="0.8"/>`),
+  wellington: svg(`${plate}<rect x="6" y="9.5" width="12" height="6" rx="3" fill="#d29a4e" stroke="#2f3b4a" stroke-width="1.3"/><path d="M8 11l2 3M11 11l2 3M14 11l2 3" stroke="#a16207" stroke-width="1"/>`),
+  lobster: svg(`${plate}<path d="M7 13c2-4 8-4 10 0-2 2-8 2-10 0z" fill="#dc2626" stroke="#2f3b4a" stroke-width="1.2"/><path d="M9 12.5h6" stroke="#fde68a" stroke-width="1"/>`),
+  tomahawk: svg(`${plate}<ellipse cx="10" cy="13" rx="5" ry="3.2" fill="#7c3517" stroke="#2f3b4a" stroke-width="1.3"/><path d="M14.5 12l6-5" stroke="#f5f0e1" stroke-width="2.2" stroke-linecap="round"/>`),
+  lava: svg(`${plate}<path d="M8 15V10a4 2 0 0 1 8 0v5z" fill="#3b1d0e" stroke="#2f3b4a" stroke-width="1.2"/><path d="M11 15c0 2 2 2 2 0" fill="#7f1d1d"/>`),
+  cheesecake: svg(`${plate}<path d="M6 14l12-5v5z" fill="#fef3c7" stroke="#2f3b4a" stroke-width="1.2"/><path d="M6 14h12" stroke="#d29a4e" stroke-width="1.6"/>`),
+  brulee: svg('<ellipse cx="12" cy="14" rx="8" ry="4" fill="#fffdf7" stroke="#2f3b4a" stroke-width="1.4"/><ellipse cx="12" cy="13" rx="6" ry="2.6" fill="#d97706" stroke="#2f3b4a" stroke-width="1"/>'),
+  mash: svg(`${plate}<path d="M7 14c0-4 10-4 10 0z" fill="#f3e3b0" stroke="#2f3b4a" stroke-width="1.2"/><circle cx="11" cy="11.6" r=".9" fill="#1f1f1f"/><circle cx="13.4" cy="12.2" r=".8" fill="#1f1f1f"/>`),
+  spinach: svg(`${plate}<path d="M7 14c0-4 10-4 10 0z" fill="#3f6212" stroke="#2f3b4a" stroke-width="1.2"/><path d="M9 12.5c1 .8 4 .8 6 0" stroke="#f5f0e1" stroke-width="1"/>`),
+  whiskey: svg('<path d="M7 8h10l-1 11H8z" fill="#fde68a" fill-opacity=".5" stroke="#2f3b4a" stroke-width="1.4"/><path d="M7.6 12h8.8l-.6 7H8.2z" fill="#b45309"/>'),
+};
+
+// a big kitchen line for a big room: two charcoal grills and two cold stations
+const STATIONS = [
+  { id: 'grill', name: 'Grill', x: -10.6 },
+  { id: 'grill', name: 'Grill', x: -8.2 },
+  { id: 'saute', name: 'Sauté', x: -5.8 },
+  { id: 'cold', name: 'Cold', x: -3.4 },
+  { id: 'cold', name: 'Cold', x: -1.0 },
+  { id: 'pastry', name: 'Pastry', x: 1.6 },
+];
+
+// The ids match the Cantina's, so every job works the same way: the sommelier and the jazz trio stand in
+// for the salsa bar and the mariachis.
+const BLACK = 0x161616, LACQUER = 0x0d0d0d, RED = 0x8b1a1a, GOLD = 0xc9a227;
+const STAFF = [
+  { id: 'server', name: 'Waiter', role: 'Takes orders, carries four plates a trip on a tray, serves all three courses, brings wine from the bar, collects cash', cost: [1200, 1600, 2200, 3000, 3800, 4800], wage: 45, kind: 'job', shirt: 0xf1ead8 },
+  { id: 'host', name: 'Maître d\'', role: 'Seats waiting guests at a table that fits', cost: [1000], wage: 40, kind: 'job', shirt: RED },
+  { id: 'cook', name: 'Grill chef', role: 'Starts orders at free stations', cost: [1500, 2200, 3200, 4400], wage: 60, kind: 'job', shirt: C.paper },
+  { id: 'prep', name: 'Sous chef', role: 'Support: cooking is 30% faster', cost: [2500], wage: 55, kind: 'support', after: 'cook', shirt: C.paper },
+  { id: 'busboy', name: 'Busser', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [800, 1200, 1800, 2500], wage: 35, kind: 'job', shirt: 0x9ca3af },
+  { id: 'bartender', name: 'Bartender', role: 'Runs the island bar: without one, bar guests are not served, and wine is slow to come', cost: [1800], wage: 50, kind: 'job', shirt: RED },
+  { id: 'trucker', name: 'Meat buyer', role: 'Support: buys whole cuts from the butcher: ingredient orders cost 30% less', cost: [2000], wage: 40, kind: 'support', shirt: 0x7c2d12 },
+  { id: 'salsa', name: 'Sommelier', role: 'Support: wine pairings at every table make all sales 5% bigger, drinks included', cost: [5000], wage: 70, kind: 'support', shirt: LACQUER },
+  { id: 'mariachi', name: 'Live jazz trio', role: 'Support: piano, bass and a singer on the stage, so guests stay patient 30% longer', cost: [4000], wage: 80, kind: 'support', shirt: LACQUER },
+  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
+];
+
+// The room runs x -40..12. The VIP platform is at the far left (x < -35), then the main room: half booths
+// along the back and front walls, a banquet table for eight at each end, the island bar in the middle
+// with the jazz stage beside it, and two-tops filling the rest.
+const ROOM = [-40, 12];
+const BOOTHS = [[-31, -3.4], [-26.5, -3.4], [-31, 7.6], [-26.5, 7.6], [-22, 7.6], [-17.5, 7.6], [-13, 7.6]];
+const BOOTH_COST = [1500, 2000, 2500, 3000, 3500, 4000, 4500];
+const TABLES = [[-20.5, -3.0], [-16.5, -3.0], [-12.5, -3.0], [-8.5, -3.0], [-4.5, -3.0], [-4, 0.6], [-4, 4.0],
+  [-8.6, 7.4], [-4.7, 7.4], [-0.8, 7.4], [3.1, 7.4], [7.0, 7.4]];
+const TABLE_COST = [0, 0, 0, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300];
+const LONGS = [[-31, 2.2], [2.5, 2.2]];
+const LONG_COST = [3000, 5000];
+const ISLAND = { x0: -21, x1: -9, z: 2.2 };
+const STAGE = { x: -24.5, z: 2.2 };
+const STOOLS = [8, 12, 16];
+
+const EXTRA_UPGRADES = [
+  { id: 'stools', name: 'More bar stools', cost: [3000, 6000], sub: n => `${STOOLS[n]} stools round the island bar`, next: n => `${STOOLS[n + 1]} stools` },
+  { id: 'cocktails', name: 'Top-shelf bottle tower', cost: [3000, 6000, 10000], sub: n => `Cocktails sell for $${10 + 3 * n}${n ? ', and guests stay for more rounds' : ''}`, next: n => `$${13 + 3 * n} cocktails` },
+];
+
+// the dining-room floor: black lacquer tiles, gold seams, a gold inlay border
+const floorMats = {};
+function blackFloor(width) {
+  if (floorMats[width]) return floorMats[width];
+  const U = 48, W = width * U, H = 16 * U;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#0a0a0a'; x.fillRect(0, 0, W, H);
+  const sq = 2 * U;
+  for (let i = 0; i < W / sq; i++) for (let j = 0; j < H / sq; j++) {
+    x.fillStyle = (i + j) % 2 ? '#161616' : '#1d1d1d';
+    x.fillRect(i * sq, j * sq, sq, sq);
+  }
+  x.strokeStyle = 'rgba(201,162,39,.35)'; x.lineWidth = 2;
+  for (let i = 0; i <= W / sq; i++) { x.beginPath(); x.moveTo(i * sq, 0); x.lineTo(i * sq, H); x.stroke(); }
+  for (let j = 0; j <= H / sq; j++) { x.beginPath(); x.moveTo(0, j * sq); x.lineTo(W, j * sq); x.stroke(); }
+  x.strokeStyle = '#c9a227'; x.lineWidth = 6;
+  x.strokeRect(0.5 * U, 0.5 * U, W - U, H - U);
+  x.strokeStyle = '#8b1a1a'; x.lineWidth = 4;
+  x.strokeRect(0.75 * U, 0.75 * U, W - 1.5 * U, H - 1.5 * U);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return (floorMats[width] = new THREE.MeshLambertMaterial({ map: tex }));
+}
+function chandelier(k, g, x, y, z, s = 1) {
+  k.box(g, 0.03, 0.8, 0.03, GOLD, x, y + 0.4, z, { edges: false });
+  for (const [r, dy, n] of [[0.9 * s, 0, 10], [0.6 * s, -0.35, 8], [0.3 * s, -0.7, 6]]) {
+    k.cyl(g, r, r, 0.06, GOLD, x, y + dy, z, 16, { edges: false });
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      k.ball(g, 0.07, 0xe0f2fe, x + Math.cos(a) * r, y + dy - 0.12, z + Math.sin(a) * r, { edges: false, emissive: 0x7dd3fc });
+      k.ball(g, 0.05, 0xfde68a, x + Math.cos(a) * r, y + dy + 0.1, z + Math.sin(a) * r, { edges: false, emissive: 0xb45309 });
+    }
+  }
+}
+function urn(k, g, x, z) {
+  k.cyl(g, 0.3, 0.45, 0.9, LACQUER, x, 0, z, 10);
+  k.cyl(g, 0.47, 0.47, 0.06, GOLD, x, 0.9, z, 12, { edges: false });
+  for (const [dx, dz] of [[0, 0], [0.2, 0.15], [-0.2, 0.1], [0.05, -0.2]]) k.cone(g, 0.22, 1.1, 0x14532d, x + dx, 0.95, z + dz, 6);
+}
+
+export const STEAKHOUSE = {
+  ...CANTINA,
+  id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false,
+  store: S => (S.luxury ||= { open: true }),
+  DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
+  halfBooth: true, tray: 4, serverSpeed: 5.4, longCap: 8, island: ISLAND, stools: STOOLS, stoolColor: RED, trimGold: true, tableWood: LACQUER,
+  room: ROOM, fit: [56, 32], cloth: true, chairColors: [RED], boothColors: [RED], courses: true, dessert: true, winePrice: 14,
+  decorNames: ['Red velvet drapes', 'Gold sconces and portraits', 'Crystal chandeliers'],
+  extraUpgrades: EXTRA_UPGRADES,
+  lineCost: 40000, // the guest pager system
+  gate: ['server', 'host', 'cook', 'busboy'],
+  floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,
+  openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: -1.6,
+  demand: () => 0.45,
+  patience: () => 0.65, // fine-dining guests expect to linger: they wait longer than at the Cantina // a pricey night out: fewer parties than the seat count suggests, but bigger bills
+  buyCost: R => (R.staff.trucker ? 56 : 80), // prime beef: $8 a portion, $5.60 with the meat buyer
+  supplierNote: R => (R.staff.trucker ? 'Your meat buyer gets whole cuts from the butcher: 30% off' : 'Prime beef costs $8 a portion. Hire the Meat buyer to cut that by 30%'),
+  diningFloor(k, room, x0, x1) {
+    const m = k.box(room, x1 - x0, 0.3, 16, 0x111111, (x0 + x1) / 2, -0.3, 2, { edges: false });
+    m.castShadow = false;
+    m.material = [m.material, m.material, blackFloor(x1 - x0), m.material, m.material, m.material];
+  },
+  ceiling(k, g) {
+    chandelier(k, g, (ISLAND.x0 + ISLAND.x1) / 2, 3.9, ISLAND.z, 1.3);
+    chandelier(k, g, ISLAND.x0 + 2, 4.1, ISLAND.z, 0.8);
+    chandelier(k, g, ISLAND.x1 - 2, 4.1, ISLAND.z, 0.8);
+  },
+  // red velvet panels in gold frames along the back and left walls, with gold sconces between
+  wallArt(k, room, X0) {
+    const BZ = -9.97;
+    for (let x = X0 + 2; x < 11; x += 4) {
+      k.box(room, 2.6, 2.6, 0.05, RED, x, 1.4, BZ, { edges: false });
+      k.box(room, 2.8, 0.1, 0.07, GOLD, x, 4.0, BZ, { edges: false });
+      k.box(room, 2.8, 0.1, 0.07, GOLD, x, 1.35, BZ, { edges: false });
+      k.cyl(room, 0.12, 0.08, 0.3, GOLD, x + 2, 2.9, BZ + 0.1, 8, { edges: false });
+      k.ball(room, 0.1, 0xfde68a, x + 2, 3.25, BZ + 0.12, { edges: false, emissive: 0xb45309 });
+    }
+    for (const z of [-7.6, 4.6, 8]) { // the menu board hangs between them
+      k.box(room, 0.05, 2.6, 2.4, RED, X0 + 0.03, 1.4, z, { edges: false });
+      k.box(room, 0.07, 0.1, 2.6, GOLD, X0 + 0.05, 4.0, z, { edges: false });
+    }
+    // the VIP platform: raised, behind a red rope (its booths come with the VIP upgrade)
+    k.box(room, 5.0, 0.18, 15.6, 0x1f1f1f, X0 + 2.5, 0, 2.0, { edges: false }).castShadow = false;
+    k.box(room, 0.1, 0.2, 15.6, GOLD, X0 + 5.0, 0, 2.0, { edges: false });
+    for (let z = -5.4; z <= 9.4; z += 1.6) k.cyl(room, 0.07, 0.11, 1.0, GOLD, X0 + 5.3, 0, z, 6);
+    k.box(room, 0.06, 0.06, 14.8, RED, X0 + 5.3, 0.85, 2.0, { edges: false });
+    k.sign(room, 'VIP', 1.2, 0.45, X0 + 2.5, 3.6, -9.9, { bg: '#0d0d0d', fg: '#c9a227' });
+  },
+  stations(k, room, Z) {
+    // two charcoal grills with glowing coals under one hood
+    for (const gx of [-10.6, -8.2]) {
+      k.box(room, 2.2, 0.3, 1.3, 0x1f1f1f, gx, 1.42, Z);
+      for (let i = 0; i < 7; i++) k.box(room, 0.05, 0.03, 1.1, 0xb91c1c, gx - 0.85 + i * 0.28, 1.74, Z, { edges: false, emissive: 0x7a1500 });
+    }
+    k.box(room, 4.8, 0.5, 1.2, C.steel, -9.4, 3.3, Z);
+    // sauté: copper pans
+    for (const x of [-6.3, -5.2]) { k.cyl(room, 0.38, 0.34, 0.2, 0xb45309, x, 1.42, Z, 12); k.box(room, 0.5, 0.05, 0.08, 0xb45309, x + 0.45, 1.55, Z, { edges: false }); }
+    // cold station: ice and greens
+    for (const cx of [-3.4, -1.0]) {
+      k.box(room, 2.0, 0.12, 1.2, 0xe0f2fe, cx, 1.42, Z);
+      for (const dx of [-0.6, 0, 0.6]) k.ball(room, 0.14, dx < 0 ? C.leaf : 0xf97316, cx + dx, 1.66, Z - 0.2, { edges: false });
+    }
+    // pastry: marble, a cake stand
+    k.box(room, 2.0, 0.08, 1.2, 0xf1f1ee, 1.6, 1.42, Z);
+    k.cyl(room, 0.3, 0.3, 0.3, 0x3b1d0e, 1.6, 1.5, Z, 12);
+    k.cyl(room, 0.06, 0.1, 0.3, GOLD, 2.2, 1.5, Z, 8);
+  },
+  // behind the kitchen wall in the long left wing: the dry-aging cabinet and the wine cellar
+  backRoom(k, room, x0, Z) {
+    k.box(room, 4.4, 2.6, 1.2, 0x1f1f1f, x0 + 14, 0, Z);
+    k.box(room, 4.0, 2.0, 0.05, 0x9fd8f5, x0 + 14, 0.3, Z + 0.62, { edges: false, emissive: 0x3b0a0a });
+    for (let i = 0; i < 5; i++) k.box(room, 0.5, 0.9, 0.3, 0x7f1d1d, x0 + 12.4 + i * 0.8, 1.1, Z);
+    k.sign(room, 'DRY AGED', 2.0, 0.42, x0 + 14, 2.9, Z + 0.65, { bg: '#0d0d0d', fg: '#c9a227' });
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 10; i++) {
+      const b = k.cyl(room, 0.08, 0.08, 0.5, i % 3 ? 0x14532d : 0x7f1d1d, x0 + 3 + i * 0.4, 0.5 + r * 0.7, -9.6, 6, { edges: false });
+      b.rotation.x = Math.PI / 2;
+    }
+    k.box(room, 4.6, 2.4, 0.2, 0x3b2a1a, x0 + 4.8, 0, -9.85);
+  },
+  plants(k, room) {
+    urn(k, room, ROOM[0] + 6.2, -5.2); urn(k, room, ROOM[0] + 6.2, 9.2); urn(k, room, 11.4, -5.3);
+  },
+  // the island bar: black lacquer, red leather fronts, a gold rail, a backlit bottle tower at its closed end
+  islandBar(k, g, I) {
+    const L = I.x1 - I.x0, cx = (I.x0 + I.x1) / 2;
+    for (const s of [-1, 1]) {
+      const z = I.z + s * 0.85;
+      k.box(g, L, 1.1, 0.6, LACQUER, cx, 0, z);
+      k.box(g, L + 0.1, 0.06, 0.04, GOLD, cx, 0.25, z + s * 0.32, { edges: false });
+      k.box(g, L, 0.6, 0.04, RED, cx, 0.4, z + s * 0.31, { edges: false });
+      k.box(g, L + 0.2, 0.08, 0.8, 0x1f1f1f, cx, 1.1, z);
+      k.box(g, L + 0.2, 0.03, 0.82, GOLD, cx, 1.18, z + s * 0.39, { edges: false });
+    }
+    // closed west end and the bottle tower
+    k.box(g, 0.6, 1.1, 2.3, LACQUER, I.x0 - 0.3, 0, I.z);
+    k.box(g, 0.9, 3.4, 1.4, 0x111111, I.x0 - 0.75, 0, I.z);
+    k.box(g, 0.05, 3.0, 1.2, 0xfde68a, I.x0 - 0.28, 0.2, I.z, { edges: false, emissive: 0x7c5a10 });
+    const BOT = [0x166534, 0x7c2d12, 0xfde68a, 0x1e3a8a, 0xbe123c, 0xe5e7eb];
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 4; i++) k.cyl(g, 0.07, 0.08, 0.36, BOT[(r + i) % 6], I.x0 - 0.22, 0.4 + r * 0.6, I.z - 0.45 + i * 0.3, 6, { edges: false });
+    k.box(g, 1.0, 0.1, 1.5, GOLD, I.x0 - 0.75, 3.4, I.z);
+    // the wine station at the open east end, where waiters pick up wine
+    k.box(g, 0.8, 1.1, 0.8, LACQUER, I.x1 + 1.3, 0, I.z + 1.95);
+    for (let i = 0; i < 6; i++) k.cyl(g, 0.06, 0.06, 0.3, 0x7f1d1d, I.x1 + 1.05 + (i % 3) * 0.25, 1.15 + Math.floor(i / 3) * 0.22, I.z + 1.95, 6, { edges: false }).rotation.x = Math.PI / 2;
+    k.sign(g, 'WINE', 0.9, 0.32, I.x1 + 1.3, 1.9, I.z + 2.37, { bg: '#8b1a1a', fg: '#c9a227' });
+  },
+  dish(k, g, d, roll) {
+    const steakM = (c, w = 0.42, dd = 0.3) => k.box(g, w, 0.1, dd, c, 0, 0.06, 0, { edges: false });
+    if (d === 'ribeye' || d === 'strip') { steakM(0x7c3517); k.box(g, 0.1, 0.03, 0.24, 0x3b1d0e, 0.05, 0.12, 0, { edges: false }); }
+    else if (d === 'filet') { k.cyl(g, 0.15, 0.15, 0.14, 0x6b2b12, 0, 0.05, 0, 10, { edges: false }); k.ball(g, 0.04, C.leaf, 0.2, 0.08, 0.1, { edges: false }); }
+    else if (d === 'tomahawk') { steakM(0x7c3517, 0.5, 0.34); k.box(g, 0.4, 0.06, 0.06, 0xf5f0e1, 0.35, 0.1, -0.1, { edges: false }); }
+    else if (d === 'wellington') { k.box(g, 0.42, 0.18, 0.22, 0xd29a4e, 0, 0.05, 0, { edges: false }); k.box(g, 0.1, 0.18, 0.18, 0x7c3517, 0.22, 0.05, 0, { edges: false }); }
+    else if (d === 'lobster') { k.box(g, 0.4, 0.1, 0.16, 0xdc2626, 0, 0.05, 0, { edges: false }); k.ball(g, 0.05, 0xfde68a, 0.22, 0.08, 0.08, { edges: false }); }
+    else if (d === 'shrimp') { k.cyl(g, 0.14, 0.08, 0.2, 0xe5e7eb, 0, 0.04, 0, 10, { edges: false }); for (const a of [0, 2, 4]) k.ball(g, 0.05, 0xf97316, Math.cos(a) * 0.13, 0.24, Math.sin(a) * 0.13, { edges: false }); }
+    else if (d === 'caesar') { k.dome(g, 0.22, 0x65a30d, 0, 0.04, 0, 8, { edges: false }); }
+    else if (d === 'onionsoup') { k.cyl(g, 0.18, 0.15, 0.16, 0x7c4a1e, 0, 0.04, 0, 10, { edges: false }); k.cyl(g, 0.17, 0.17, 0.03, 0xf2c94c, 0, 0.2, 0, 10, { edges: false }); }
+    else if (d === 'tartare') { k.cyl(g, 0.14, 0.14, 0.08, 0xb91c1c, 0, 0.04, 0, 10, { edges: false }); k.ball(g, 0.05, 0xfde047, 0, 0.14, 0, { edges: false }); }
+    else if (d === 'lava') { k.cyl(g, 0.12, 0.14, 0.18, 0x3b1d0e, 0, 0.04, 0, 10, { edges: false }); k.ball(g, 0.04, 0x7f1d1d, 0.14, 0.06, 0, { edges: false }); }
+    else if (d === 'cheesecake') { k.box(g, 0.24, 0.14, 0.2, 0xfef3c7, 0, 0.04, 0, { edges: false }); k.box(g, 0.24, 0.03, 0.2, 0xd29a4e, 0, 0.04, 0, { edges: false }); }
+    else if (d === 'brulee') { k.cyl(g, 0.17, 0.15, 0.08, C.paper, 0, 0.04, 0, 10, { edges: false }); k.cyl(g, 0.15, 0.15, 0.02, 0xd97706, 0, 0.12, 0, 10, { edges: false }); }
+    else roll(0x7c3517);
+  },
+  // the sommelier's wine cart, in the salsa bar's spot
+  salsa(k, person, def) {
+    const g = new THREE.Group();
+    k.box(g, 0.9, 1.0, 2.4, LACQUER, 0, 0.1, 0);
+    k.box(g, 1.0, 0.06, 2.5, GOLD, 0, 1.1, 0, { edges: false });
+    for (let i = 0; i < 5; i++) k.cyl(g, 0.07, 0.08, 0.4, i % 2 ? 0x7f1d1d : 0x14532d, 0, 1.16, -0.9 + i * 0.45, 6, { edges: false });
+    for (const z of [-1.0, 1.0]) k.cyl(g, 0.12, 0.12, 0.1, C.ink, 0, 0, z, 8).rotation.z = Math.PI / 2;
+    k.sign(g, 'SOMMELIER', 1.6, 0.36, 0, 1.9, 0, { bg: '#0d0d0d', fg: '#c9a227' }).rotation.y = Math.PI / 2;
+    const p = person(def.shirt, { tie: true, hair: C.ink }); p.position.set(-0.85, 0, 0); p.rotation.y = Math.PI / 2; g.add(p);
+    return { group: g, p };
+  },
+  // a jazz trio on a round stage beside the bar: grand piano, double bass and a singer
+  music(k, person, def) {
+    const g = new THREE.Group();
+    k.cyl(g, 1.3, 1.35, 0.25, LACQUER, 0, 0, 0, 18);
+    k.cyl(g, 1.32, 1.32, 0.03, GOLD, 0, 0.25, 0, 18, { edges: false });
+    // the grand piano
+    k.box(g, 1.1, 0.5, 0.8, LACQUER, -0.3, 0.75, -0.35);
+    k.box(g, 1.1, 0.04, 0.3, C.paper, -0.3, 1.0, 0.1, { edges: false });
+    for (const [x, z] of [[-0.75, -0.65], [0.15, -0.65], [-0.3, 0.0]]) k.box(g, 0.08, 0.5, 0.08, LACQUER, x, 0.25, z, { edges: false });
+    const pianist = person(LACQUER, { tie: true, hair: C.ink }); pianist.position.set(-0.3, 0.28, 0.5); pianist.rotation.y = Math.PI; g.add(pianist);
+    const bass = person(0x1f2937, { tie: true, hair: 0x5a3b22 }); bass.position.set(0.75, 0.28, 0.2); g.add(bass);
+    k.box(bass, 0.4, 1.4, 0.2, 0x7c2d12, 0.3, 0.1, 0.35);
+    const singer = person(RED, { hair: 0xc9a05a }); singer.position.set(0.3, 0.28, 0.85); g.add(singer);
+    k.cyl(g, 0.02, 0.02, 1.4, C.ink, 0.3, 0.28, 1.15, 4, { edges: false });
+    g.position.set(STAGE.x, 0, STAGE.z);
+    return g;
+  },
+  decor(k, g, n) {
+    if (n >= 1) {
+      // red velvet drapes with gold tiebacks along the front wall
+      for (let x = -33; x < 10; x += 3.4) {
+        k.box(g, 0.9, 3.4, 0.12, RED, x - 0.5, 0.6, 9.8, { edges: false });
+        k.box(g, 0.9, 3.4, 0.12, RED, x + 0.5, 0.6, 9.8, { edges: false });
+        k.box(g, 1.9, 0.12, 0.16, GOLD, x, 4.0, 9.8, { edges: false });
+      }
+      for (const [x, z] of [[-34.4, -5.2], [-34.4, 9.2], [5.6, -5.2]]) urn(k, g, x, z);
+    }
+    if (n >= 2) {
+      // gold-framed portraits on the back wall
+      for (let x = -32; x < 8; x += 8) {
+        k.box(g, 1.4, 1.8, 0.06, GOLD, x, 2.0, -9.9, { edges: false });
+        k.box(g, 1.2, 1.6, 0.04, [0x3b0a0a, 0x1e293b, 0x14532d][Math.abs(x) % 3], x, 2.1, -9.86, { edges: false });
+      }
+    }
+    if (n >= 3) {
+      for (const [x, z] of [...BOOTHS, ...LONGS]) chandelier(k, g, x, 4.2, z, 0.6);
+    }
+  },
+};

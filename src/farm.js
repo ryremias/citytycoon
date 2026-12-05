@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
+import { AF_COST } from './animalfarm.js';
 
 // ---------- crops ----------
 // seed = cost to plant one field, time = seconds to grow, yield = produce per harvest,
@@ -108,9 +109,14 @@ export function createFarm(game) {
     // fence
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     for (let x = -14.6; x <= 14.6; x += 1.95) { post(x, -10.8); post(x, 10.8); }
-    for (let z = -8.85; z <= 8.85; z += 1.95) { post(-14.8, z); post(14.8, z); }
+    for (let z = -8.85; z <= 8.85; z += 1.95) { if (Math.abs(z) > 1.6) post(-14.8, z); post(14.8, z); }
     for (const z of [-10.8, 10.8]) k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, z, { edges: false });
-    for (const x of [-14.8, 14.8]) k.box(world, 0.1, 0.12, 21.6, C.paper, x, 0.7, 0, { edges: false });
+    k.box(world, 0.1, 0.12, 21.6, C.paper, 14.8, 0.7, 0, { edges: false });
+    for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, -14.8, 0.7, s * 6.3, { edges: false });
+    // the gate at the end of the lane: through it is the Animal Farm (bought here, click twice)
+    for (const z of [-1.7, 1.7]) k.box(world, 0.3, 3.0, 0.3, C.wood, -14.8, 0, z);
+    k.box(world, 0.3, 0.3, 3.7, C.wood, -14.8, 3.0, 0);
+    k.box(world, 6, 0.04, 2.8, 0xc8a26b, -12.4, 0, 0, { edges: false }).castShadow = false;
     // dirt lane
     k.box(world, 3.4, 0.04, 21, 0xc8a26b, 6.0, 0, 0, { edges: false }).castShadow = false;
     k.box(world, 9, 0.04, 2.8, 0xc8a26b, 10.5, 0, 1.4, { edges: false }).castShadow = false;
@@ -144,7 +150,29 @@ export function createFarm(game) {
     // trees and hay
     for (const [x, z, s] of [[-13, 9, 1.2], [-13.2, -9.2, 1.0], [13.4, 9.4, 1.1]]) k.tree(world, x, z, s);
     for (const [x, z] of [[8.2, -6.4], [9.0, -7.4]]) k.cyl(world, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
+    addHit(1.4, 3.6, 4.2, -14.4, 1.8, 0, { type: 'gate', p: { x: -13.4, z: 0 } });
   })();
+  let gateSign = null;
+  function drawGateSign() {
+    if (gateSign) world.remove(gateSign);
+    const open = !!S.animalfarm?.open;
+    gateSign = k.sign(world, open ? 'ANIMAL FARM' : `ANIMAL FARM · ${money(AF_COST)}`, open ? 2.8 : 3.6, 0.5, -14.6, 3.6, 0, { bg: open ? '#fffdf7' : '#f2c94c', fg: '#b4232a' });
+    gateSign.rotation.y = Math.PI / 2;
+  }
+  drawGateSign();
+  // the gate: walk through to the Animal Farm, or buy it right here (click twice to confirm)
+  let afAsk = 0;
+  function gateClick() {
+    if (S.animalfarm?.open) { game.goVenue('animalfarm'); return; }
+    if (S.cash < AF_COST) { toast(`The Animal Farm costs ${money(AF_COST)}: you have ${money(S.cash)}`); return; }
+    if (performance.now() - afAsk > 4000) { afAsk = performance.now(); toast(`Click the gate again to open the Animal Farm for ${money(AF_COST)}`); return; }
+    afAsk = 0;
+    S.cash -= AF_COST;
+    game.openAnimalFarm();
+    drawGateSign();
+    toast('The Animal Farm is open! Walk through the gate to hire its keeper and collector.');
+    game.refresh(); renderPanel();
+  }
 
   // the farm truck
   const truck = new THREE.Group();
@@ -423,6 +451,7 @@ export function createFarm(game) {
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
+    if (a.type === 'gate') { gateClick(); return; }
     // clicking a field selects it so you can choose its crop; the farmhands do the work
     const p = a.p, f = p.f;
     select(p);

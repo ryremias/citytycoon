@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #hotelp, #busp, #garagep, #aqp, #thp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -182,7 +182,8 @@
   .bankbar { height: 10px; border-radius: 9px; background: #eef0f3; overflow: hidden; margin: 6px 0 2px; }
   .bankbar i { display: block; height: 100%; background: var(--marigold); }
   .bankbar i.full { background: var(--coral); }
-  #ftoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  #ftoast, #aftoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  .afsick { color: #fff; background: var(--coral); border-radius: 50%; width: 18px; height: 18px; font-size: 12px; line-height: 18px; text-align: center; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
   .seeds { display: grid; gap: 6px; }
   .seed { display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; align-items: center; text-align: left; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1.5px rgba(31,41,55,.08); }
   .seed i { width: 14px; height: 14px; border-radius: 50%; grid-row: span 2; }
@@ -494,6 +495,17 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="fups"></div></section>
   </aside>
   <div id="ftoast" class="toast" hidden></div>
+</div>
+<div id="afui" hidden>
+  <aside id="afp">
+    <section class="rcard frost"><div class="rtop"><b>Animal Farm</b><span id="afday"></span></div><div class="rsub" id="afsum"></div><div class="rsub" id="afstars"></div>
+      <div class="rsub">Keepers feed the animals, collectors sell what they make at the cooler. The gate leads back to the Farm.</div></section>
+    <section class="rcard frost"><h4>Pens</h4><div id="afpens"></div></section>
+    <section class="rcard frost"><h4>Feed and sales</h4><div id="affeed"></div></section>
+    <section class="rcard frost"><h4>Workers</h4><div id="afstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="afups"></div></section>
+  </aside>
+  <div id="aftoast" class="toast" hidden></div>
 </div>
 <div id="hotelui" hidden>
   <aside id="hotelp">

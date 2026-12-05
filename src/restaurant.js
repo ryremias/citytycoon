@@ -1568,6 +1568,7 @@ export function createRestaurant(game, T = CANTINA) {
   function startDay() {
     resetStats();
     game.farm?.()?.takeDayStats();
+    game.animalfarm?.()?.takeDayStats();
     clock = 0; open = true; running = true; spawnT = 1.5; lastCallOn = false;
     game.refresh();
   }
@@ -1581,13 +1582,14 @@ export function createRestaurant(game, T = CANTINA) {
     machine.load = 0; machine.t = 0;
     for (const a of actors) { a.dirty = 0; if (a.stack) { a.mesh.remove(a.stack); a.stack = null; } }
     const farmWages = game.farm?.()?.wages() || 0;
+    const afWages = game.animalfarm?.()?.wages() || 0;
     const hotelWages = game.hotel?.()?.wages() || 0;
     const trattWages = game.trattoria?.()?.wages() || 0;
     const busWages = game.bus?.()?.wages() || 0;
     const garageWages = game.garage?.()?.wages() || 0;
     const aqWages = game.aquarium?.()?.wages() || 0;
     const thWages = game.theater?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + hotelWages + trattWages + busWages + garageWages + aqWages + thWages) * (S.city.taxBreak ? 0.85 : 1));
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + busWages + garageWages + aqWages + thWages) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const bs = game.bus?.()?.nightly(); // the bus station's tickets
@@ -1601,6 +1603,7 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= bill;
     R.credit = 0;
     const fs = game.farm?.()?.takeDayStats();
+    const afs = game.animalfarm?.()?.takeDayStats();
     // every venue's day on its own line: what it took in, what it spent, its wages, and what it left you
     const tax = S.city.taxBreak ? 0.85 : 1, W = n => Math.round(n * tax);
     const ownWages = STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0);
@@ -1619,6 +1622,12 @@ export function createRestaurant(game, T = CANTINA) {
       `Market ${money(fs.sold)} &middot; seeds ${money(fs.spent)}`,
       fs.spoiled && `<span class="neg">${fs.spoiled} crops spoiled</span>`,
     ], fs.spoiled ? 'Crops are spoiling in the field' : '');
+    if (afs) add('animalfarm', 'Animal Farm', afs.sold, afs.spent, afWages, afs.stars, afs.starsWas, [
+      `${afs.collected} collected &middot; sold ${money(afs.sold)}${Object.keys(afs.byProd).length ? ` (${Object.entries(afs.byProd).map(([id, n]) => `${n} ${{ chickens: 'eggs', cows: 'milk', sheep: 'wool', pigs: 'truffles' }[id]}`).join(', ')})` : ''}`,
+      (afs.spent || afs.corn) && `Feed ${money(afs.spent)}${afs.corn ? ` &middot; ${afs.corn} corn from the Farm` : ''}`,
+      afs.sick && `${n1(afs.sick, 'animal')} fell sick${afs.treated ? `, ${afs.treated} treated by the vet` : ''}`,
+      afs.wasted && `<span class="neg">${afs.wasted} products went to waste in full pens</span>`,
+    ], afs.wasted > 5 ? 'Pens are full: hire another collector' : '');
     if (hs) add('hotel', 'Hotel', hs.bill + hs.tips + (hs.tours || 0) + (hs.rs || 0) + (hs.sky || 0), 0, hotelWages, hs.stars, hs.starsWas, [
       `${hs.checkins} checked in, ${hs.checkouts} out &middot; ${n1(hs.nights, 'night')} billed ${money(hs.bill)}`,
       `Tips ${money(hs.tips)}${hs.tours ? ` &middot; tours ${money(hs.tours)}` : ''}${hs.rsN ? ` &middot; room service ${money(hs.rs)}` : ''}${hs.sky ? ` &middot; Skyview ${money(hs.sky)}` : ''}`,
@@ -1658,7 +1667,7 @@ export function createRestaurant(game, T = CANTINA) {
     S.city.hist = [...(S.city.hist || []), { day: S.day, v: Object.fromEntries(L.map(v => [v.id, { rev: v.rev, cost: v.cost + v.wages, net: v.net, stars: +(v.stars || 0).toFixed(2) }])) }].slice(-7);
     // overnight the city's reputation is pulled toward the average rating of every open venue,
     // and the city expects a little more every day: a 5.0 needs every venue near 5 stars
-    const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, game.farm?.() && S.farm?.stars, game.hotel?.() && S.hotel?.stars,
+    const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, game.farm?.() && S.farm?.stars, game.animalfarm?.() && S.animalfarm?.stars, game.hotel?.() && S.hotel?.stars,
       game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars, game.theater?.() && S.theater?.stars].filter(x => typeof x === 'number');
     const avgStars = vstars.reduce((a, b) => a + b, 0) / vstars.length;
     if (T.ownsDay) S.rep = Math.max(0, Math.min(5, S.rep * 0.6 + avgStars * 0.4 - 0.04));

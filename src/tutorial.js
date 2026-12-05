@@ -31,6 +31,7 @@ export function createTutorial(game, h) {
   const VENUE_TIPS = {
     cityhall: ['City Hall', `Buy <b>permits</b> for new venues here. Each needs cash, city reputation and a goal. The <b>Venues</b> tab shows how every venue is doing.`, '#hall'],
     farm: ['The Farm', `Hire a farmhand first, then click a field and choose its crop. Farmhands plant, water and harvest; the truck carries produce to the Cantina, where fresh dishes sell for more.`, '#fseeds'],
+    animalfarm: ['The Animal Farm', `Hire your opening crew first: an animal keeper and a collector. Keepers fill the troughs, collectors sell eggs (and later milk, wool and truffles) at the cooler. Buy more animals in the Pens tab.`, '#afstaff'],
     hotel: ['The Hotel', `Hire your opening crew first: a receptionist, a maid and a laundry attendant. Guests check in once they are on. Full rooms turn guests away, so add rooms.`, '#hstaff'],
     trattoria: ['The Trattoria', `Works like the Cantina: hire a waiter, a maître d', a cook and a busboy first, then guests come in. Hotel guests eat here too.`, '#rstaff'],
     busstation: ['The Bus Station', `Hire a ticket agent to open the station. <b>Express buses</b> (Upgrades) run riders straight to your attractions.`, '#bups'],
@@ -60,6 +61,7 @@ export function createTutorial(game, h) {
     ...h.venues.filter(v => v.level).map(v => tip('u_' + v.id, `You can open the ${v.name}`,
       `You have everything its permit needs. Click its building on the map, or buy it at City Hall.`,
       () => !v.unlocked && h.canUnlock(v), { point: { el: '#back', venue: v.id } })),
+    tip('u_animalfarm', 'The Animal Farm is ready', `You can afford the Animal Farm. Open it from the gate at the end of the Farm's lane.`, () => opened('trattoria') && opened('farm') && !opened('animalfarm') && S.cash >= h.afCost),
     tip('u_trattoria', 'The Trattoria is ready', `You can afford the Trattoria. Open it from the Hotel lobby.`, () => opened('hotel') && !opened('trattoria') && S.cash >= h.trattCost),
     tip('margarita', 'New: Margaritas', `Add <b>Margaritas</b> in the Cantina's Menu: they ride along on bills.`, () => opened('trattoria') && here === 'restaurant', { point: { el: '#rmenu' } }),
     tip('vault', 'The vault is full', `New money is lost while the vault is full. Spend it, or open the next venue to raise the limit.`, () => S.cash >= h.bankCap(), { point: { el: '#cash' }, done: () => S.cash < h.bankCap() * 0.9 }),
@@ -139,6 +141,7 @@ export function createTutorial(game, h) {
     ['Serve 500 meals and hire a Cantina manager', () => S.meals >= 500 && staff('manager') > 0, () => `${Math.min(S.meals, 500)} / 500`, 'restaurant'],
     [`Open the Hotel (${fmt(4000)})`, () => opened('hotel'), null, 'hotel'],
     [`Open the Trattoria from the Hotel lobby (${fmt(h.trattCost)})`, () => opened('trattoria'), null, 'hotel'],
+    [`Open the Animal Farm from the Farm's gate (${fmt(h.afCost)})`, () => opened('animalfarm'), null, 'farm'],
     ['Check in 50 hotel guests', () => (S.hotel?.total || 0) >= 50, () => `${Math.min(S.hotel?.total || 0, 50)} / 50`, 'hotel'],
     [`Open the Aquarium (${fmt(12000)})`, () => opened('aquarium'), null, 'aquarium'],
     ['Decorate the Aquarium entrance hall', () => Object.keys(S.aquarium?.hall || {}).length > 0, null, 'aquarium'],

@@ -21,7 +21,7 @@ export const VENUES = [
     req: { money: 4000, rep: 3, goal: 'Serve 500 meals and hire a Cantina manager', meals: 500, manager: true },
     connects: 'Out-of-town visitors arrive by bus and stay here. Guests eat at the Cantina.' },
   // the hotel's own restaurant: not a permit, it opens from the Hotel lobby and shares a wall with it
-  { id: 'trattoria', name: 'Trattoria', level: null, at: [36, -9], pad: [8, 10], rot: 45, color: '#4d6b2f', icon: 'store', sub: 'hotel',
+  { id: 'trattoria', name: 'Trattoria', level: null, counted: true, at: [36, -9], pad: [8, 10], rot: 45, color: '#4d6b2f', icon: 'store', sub: 'hotel',
     adds: 'The Hotel\'s Italian restaurant and cocktail bar.', connects: 'Shares a wall with the Hotel.' },
   { id: 'aquarium', name: 'Aquarium', level: 5, at: [-22, -52], pad: [17, 14], rot: 45, color: '#0ea5e9',
     adds: 'Feed fish, clean tanks, sell tickets and run feeding shows. No seat limit: more visitors always means more money.',
@@ -71,11 +71,10 @@ export const VENUES = [
     adds: 'Build rides, keep them running and manage the lines.',
     req: { money: 600000, rep: 4.5, goal: 'Check in 2,000 hotel guests', track: 'hotelTotal', need: 2000 },
     connects: 'Families from the Hotel and the Airport.' },
-  // part of the Farm: its own permit once the Farm is open, built right next to it
-  { id: 'animalfarm', name: 'Animal Farm', level: 4, at: [-126, 18], pad: [22, 18], rot: 225, color: '#b4232a', sub: 'farm',
-    adds: 'Raise cows, pigs, sheep and chickens. Milk, eggs and wool for the city.',
-    req: { money: 8000, rep: 3, goal: 'Serve 1,000 meals at the Cantina', meals: 1000, after: 'farm' },
-    connects: 'Part of the Farm. Grows feed for the Zoo and wool for the Textile Mill.' },
+  // part of the Farm: not a permit, it opens from the gate at the end of the Farm's lane, like the Trattoria from the Hotel
+  { id: 'animalfarm', name: 'Animal Farm', level: null, counted: true, at: [-126, 18], pad: [22, 18], rot: 225, color: '#b4232a', sub: 'farm',
+    adds: 'Raise hens, cows, sheep and pigs. Eggs, milk, wool and truffles for the city.',
+    connects: 'Through the gate at the end of the Farm\'s lane. Eats the Farm\'s corn.' },
   { id: 'theater', name: 'Grand Movie Theater', level: 9, at: [40, -33], pad: [16, 14], rot: 45, color: '#7c2d12',
     adds: 'Program films, sell tickets and popcorn, and pack the house on premiere nights.',
     req: { money: 30000, rep: 3.5, goal: 'Check in 300 hotel guests', track: 'hotelTotal', need: 300 },

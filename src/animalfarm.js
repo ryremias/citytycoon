@@ -1,0 +1,558 @@
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { C, makeKit } from './kit.js';
+
+// The Animal Farm: part of the Farm, bought from the gate at the end of the Farm's lane.
+// Four pens (hens, cows, sheep, pigs). Keepers fill the troughs from the feed shed, collectors carry
+// eggs, milk, wool and truffles to the cooler where city buyers pay for them, a vet treats sick animals.
+export const AF_COST = 8000;
+export const ANIMALS = {
+  chickens: { name: 'Chickens', one: 'hen', many: 'hens', prod: 'eggs', every: 15, price: 3, cost: 0 },
+  cows:     { name: 'Cows', one: 'cow', many: 'cows', prod: 'milk', every: 26, price: 12, cost: 2500, parlor: true },
+  sheep:    { name: 'Sheep', one: 'sheep', many: 'sheep', prod: 'wool', every: 40, price: 16, cost: 4000, parlor: true },
+  pigs:     { name: 'Pigs', one: 'pig', many: 'pigs', prod: 'truffles', every: 36, price: 24, cost: 6500 },
+};
+const KEYS = Object.keys(ANIMALS);
+// pen centres: two on each side of the middle lane
+const PEN_AT = { chickens: [-10.5, -5.4], cows: [-3.5, -5.4], sheep: [-10.5, 5.4], pigs: [-3.5, 5.4] };
+const HW = 3.1, HD = 3.3;                         // half width / depth of a pen
+const PEN_SIZE = [3, 5, 8], PEN_COST = [3500, 9000]; // animals per pen
+const FEED_CAP = [40, 120], SILO_COST = 3000;
+const PARLOR_COST = 5000, SHADE_COST = 2500;
+const TROUGH = 12, FULL_FOR = 24;                 // a meal keeps an animal fed this many seconds
+const READY_CAP = 16, CARRY = 12, FEED_PRICE = 1, CORN_FEED = 2;
+const SICK_EVERY = 700, HEAL_ALONE = 90;          // seconds: odds of falling sick, getting better on its own
+export const AF_STAFF = [
+  { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs', cost: [400, 900], wage: 25, kind: 'job' },
+  { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900], wage: 25, kind: 'job' },
+  { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500], wage: 60, kind: 'job' },
+  { id: 'manager', name: 'Manager', role: 'Fills in on feeding and collecting when the team is stretched', cost: [5000], wage: 90, kind: 'boss' },
+];
+const GATE = ['keeper', 'collector'];
+const SHED = new THREE.Vector3(9, 0, -6), COOLER = new THREE.Vector3(9, 0, 5.6);
+const V = (x, z) => new THREE.Vector3(x, 0, z);
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+function label(html, cls) {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  return new CSS2DObject(el);
+}
+
+export function createAnimalFarm(game) {
+  const S = game.state;
+  S.animalfarm = { open: true, staff: {}, pens: {}, size: 0, feed: 30, up: {}, ...(S.animalfarm || {}) };
+  const A = S.animalfarm;
+  A.stars ??= 2.5;
+  for (const id of AF_STAFF) A.staff[id.id] ??= 0;
+  for (const id of KEYS) A.pens[id] = { own: id === 'chickens', trough: TROUGH, ready: 0, ...(A.pens[id] || {}) };
+  const penSize = () => PEN_SIZE[A.size];
+  const feedCap = () => FEED_CAP[A.up.silo ? 1 : 0];
+  const priceMul = () => (0.8 + 0.08 * A.stars) * (A.up.shade ? 1.1 : 1);
+  const crewReady = () => GATE.every(id => A.staff[id] > 0);
+  const crewLeft = () => GATE.filter(id => !A.staff[id]).map(id => AF_STAFF.find(s => s.id === id).name.toLowerCase());
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xcfe8f5);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8fbf6a, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+  sun.position.set(14, 24, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+  const k = makeKit(false);
+  const world = new THREE.Group();
+  scene.add(world);
+  const hits = [];
+  const addHit = (w, h, d, x, y, z, act) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+    m.position.set(x, y, z);
+    m.userData.act = act;
+    world.add(m); hits.push(m);
+    return m;
+  };
+
+  // ---------- the yard ----------
+  const extras = new THREE.Group(); world.add(extras); // the silo and shade trees, once bought
+  (function buildYard() {
+    k.box(world, 30, 0.6, 22, C.grass, 0, -0.6, 0, { edges: false }).castShadow = false;
+    k.box(world, 30.2, 0.4, 22.2, 0x6b4a2b, 0, -1.0, 0);
+    const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
+    for (let x = -14.6; x <= 14.6; x += 1.95) { post(x, -10.8); post(x, 10.8); }
+    for (let z = -8.85; z <= 8.85; z += 1.95) if (Math.abs(z) > 1.6) { post(-14.8, z); post(14.8, z); }
+    for (const z of [-10.8, 10.8]) k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, z, { edges: false });
+    k.box(world, 0.1, 0.12, 21.6, C.paper, -14.8, 0.7, 0, { edges: false });
+    for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, 14.8, 0.7, s * 6.3, { edges: false });
+    // the lane between the pens, out through the gate to the Farm
+    k.box(world, 29, 0.04, 3.2, 0xc8a26b, 0.5, 0, 0, { edges: false }).castShadow = false;
+    k.box(world, 3.2, 0.04, 16, 0xc8a26b, 6.6, 0, 0, { edges: false }).castShadow = false;
+    // the gate back to the Farm
+    for (const z of [-1.7, 1.7]) k.box(world, 0.3, 3.0, 0.3, C.wood, 14.8, 0, z);
+    k.box(world, 0.3, 0.3, 3.7, C.wood, 14.8, 3.0, 0);
+    k.sign(world, 'TO THE FARM', 2.8, 0.5, 15.0, 3.6, 0, { bg: '#fffdf7', fg: '#2a9459' }).rotation.y = Math.PI / 2;
+    // feed shed
+    const shed = new THREE.Group();
+    k.box(shed, 3.6, 2.4, 3.0, C.woodLight, 0, 0, 0);
+    k.prism(shed, 4.0, 1.2, 3.4, C.roofRed, 0, 2.4, 0);
+    k.box(shed, 0.1, 1.8, 1.4, C.wood, -1.82, 0, 0);
+    for (const [x, z] of [[-2.6, 0.9], [-2.6, -0.9]]) k.box(shed, 0.8, 0.6, 0.8, C.tan, x, 0, z);
+    shed.position.set(SHED.x + 1.6, 0, SHED.z);
+    world.add(shed);
+    k.sign(world, 'FEED', 1.6, 0.45, SHED.x + 1.6, 1.7, SHED.z + 1.56, { bg: '#f2c94c', fg: '#2f3b4a' });
+    // the cooler, where buyers collect
+    const cool = new THREE.Group();
+    k.box(cool, 3.0, 2.2, 2.4, C.paper, 0, 0, 0);
+    k.box(cool, 3.2, 0.2, 2.6, C.blue, 0, 2.2, 0);
+    k.box(cool, 0.1, 1.6, 1.0, C.glass, -1.52, 0.2, 0, { edges: false });
+    k.box(cool, 1.2, 0.8, 1.2, C.woodLight, -2.4, 0, 0.6);
+    cool.position.set(COOLER.x + 1.6, 0, COOLER.z);
+    world.add(cool);
+    k.sign(world, 'COOLER', 1.9, 0.45, COOLER.x + 1.6, 1.5, COOLER.z + 1.26, { bg: '#2f80ed', fg: '#ffffff' });
+    for (const [x, z, s] of [[13.2, 9.2, 1.1], [13.4, -9.4, 1.0]]) k.tree(world, x, z, s);
+    addHit(4.4, 3.6, 3.6, SHED.x + 1.4, 1.8, SHED.z, { type: 'shed', x: SHED.x, z: SHED.z });
+    addHit(4.0, 3.2, 3.0, COOLER.x + 1.4, 1.6, COOLER.z, { type: 'cooler', x: COOLER.x, z: COOLER.z });
+    addHit(1.4, 3.6, 4.2, 14.4, 1.8, 0, { type: 'gate', x: 13.4, z: 0 });
+  })();
+  function buildExtras() {
+    extras.clear();
+    if (A.up.silo) { k.cyl(extras, 1.1, 1.1, 5, C.steel, 13, 0, -7.4, 14); k.dome(extras, 1.1, 0xc9ced6, 13, 5, -7.4, 14); }
+    if (A.up.shade) for (const id of KEYS) { const [x, z] = PEN_AT[id]; k.tree(extras, x - HW + 0.7, z + Math.sign(z) * (HD - 0.7), 0.9); }
+    if (A.up.parlor) {
+      const p = new THREE.Group();
+      k.box(p, 3.4, 2.0, 2.6, C.paper, 0, 0, 0);
+      k.prism(p, 3.8, 0.9, 3.0, C.redDark, 0, 2.0, 0);
+      p.position.set(-3.5, 0, -9.6);
+      extras.add(p);
+    }
+  }
+
+  // ---------- pens and animals ----------
+  function animalMesh(id) {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const legs = (w, d, h, c) => { for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]]) k.box(body, 0.12, h, 0.12, c, x, 0, z, { edges: false }); };
+    if (id === 'chickens') {
+      k.box(body, 0.42, 0.38, 0.52, C.white, 0, 0.22, 0);
+      k.ball(body, 0.17, C.white, 0, 0.72, 0.24);
+      k.box(body, 0.06, 0.12, 0.14, C.red, 0, 0.86, 0.24, { edges: false });
+      k.box(body, 0.08, 0.06, 0.1, C.orange, 0, 0.7, 0.42, { edges: false });
+      for (const x of [-0.1, 0.1]) k.box(body, 0.05, 0.22, 0.05, C.orange, x, 0, 0, { edges: false });
+    } else if (id === 'cows') {
+      legs(0.38, 0.5, 0.6, C.white);
+      k.box(body, 0.95, 0.7, 1.4, C.white, 0, 0.6, 0);
+      for (const [x, y, z] of [[0.48, 0.8, 0.2], [-0.48, 0.95, -0.3], [0.2, 1.31, -0.35]]) k.box(body, x ? 0.04 : 0.4, 0.3, 0.4, C.ink, x, y, z, { edges: false });
+      k.box(body, 0.5, 0.5, 0.5, C.ink, 0, 0.95, 0.85);
+      k.box(body, 0.42, 0.22, 0.12, C.pink, 0, 0.92, 1.12, { edges: false });
+    } else if (id === 'sheep') {
+      legs(0.25, 0.3, 0.45, C.ink);
+      const w = k.ball(body, 0.5, 0xf4efe2, 0, 0.8, 0); w.scale.set(1, 0.9, 1.25);
+      k.box(body, 0.3, 0.34, 0.34, C.ink, 0, 0.9, 0.62);
+    } else {
+      legs(0.25, 0.35, 0.3, 0xe6a1b5);
+      k.box(body, 0.66, 0.55, 1.0, 0xf1a7bd, 0, 0.3, 0);
+      k.cyl(body, 0.13, 0.13, 0.12, 0xe28aa6, 0, 0.5, 0.56, 8).rotation.x = Math.PI / 2;
+      for (const x of [-0.18, 0.18]) k.box(body, 0.12, 0.14, 0.06, 0xe28aa6, x, 0.85, 0.42, { edges: false });
+    }
+    g.userData.body = body;
+    const cross = label('&#10010;', 'afsick'); cross.position.set(0, id === 'chickens' ? 1.3 : 2.0, 0); cross.visible = false; g.add(cross);
+    g.userData.cross = cross;
+    return g;
+  }
+  const pens = KEYS.map(id => {
+    const [x, z] = PEN_AT[id], side = Math.sign(z); // side: -1 back row, +1 front row; the trough faces the lane
+    const p = { id, x, z, side, s: A.pens[id], root: new THREE.Group(), animals: [], feedLock: { by: null }, collLock: { by: null }, vetLock: { by: null } };
+    p.trough = V(x + 1.4, z - side * (HD - 0.5));
+    p.stand = V(x + 1.4, z - side * (HD + 0.9));
+    p.root.position.set(x, 0, z);
+    world.add(p.root);
+    p.tag = label('', 'sb'); p.tag.position.set(0, 2.8, 0); p.root.add(p.tag);
+    addHit(HW * 2, 2, HD * 2, x, 1, z, { type: 'pen', p, x, z });
+    return p;
+  });
+  function buildPen(p) {
+    [...p.root.children].forEach(c => { if (c !== p.tag) p.root.remove(c); });
+    const own = p.s.own;
+    const ground = own ? (p.id === 'pigs' ? 0x8a6a4a : p.id === 'chickens' ? 0xd8c08a : 0x9ccc65) : 0xb8d99a;
+    k.box(p.root, HW * 2 - 0.2, 0.06, HD * 2 - 0.2, ground, 0, 0, 0, { edges: false }).castShadow = false;
+    const fc = own ? C.wood : 0xbfae98;
+    const rail = (w, d, x, z) => { k.box(p.root, w, 0.1, d, fc, x, 0.5, z, { edges: false }); k.box(p.root, w, 0.1, d, fc, x, 0.9, z, { edges: false }); };
+    for (const [x, z] of [[-HW, -HD], [HW, -HD], [-HW, HD], [HW, HD], [0, -HD], [0, HD], [-HW, 0], [HW, 0]]) k.box(p.root, 0.16, 1.1, 0.16, fc, x, 0, z);
+    rail(HW * 2, 0.08, 0, -HD); rail(HW * 2, 0.08, 0, HD); rail(0.08, HD * 2, -HW, 0); rail(0.08, HD * 2, HW, 0);
+    if (own) {
+      // trough on the lane side, and a little house for the hens
+      k.box(p.root, 1.8, 0.4, 0.5, C.wood, 1.4, 0, -p.side * (HD - 0.5));
+      p.feedMesh = k.box(p.root, 1.6, 0.06, 0.38, C.tan, 1.4, 0.36, -p.side * (HD - 0.5), { edges: false });
+      if (p.id === 'chickens') { k.box(p.root, 1.6, 1.0, 1.2, C.roofRed, -1.8, 0, p.side * 2); k.prism(p.root, 1.8, 0.6, 1.4, C.redDark, -1.8, 1.0, p.side * 2); }
+      if (p.id === 'pigs') { const m = k.cyl(p.root, 1.0, 1.0, 0.04, 0x6b4a2b, -1.5, 0.02, p.side * 1.6, 14, { edges: false }); m.castShadow = false; }
+    } else {
+      p.feedMesh = null;
+      k.sign(p.root, `${ANIMALS[p.id].name.toUpperCase()} · ${money(ANIMALS[p.id].cost)}`, 3.2, 0.5, 0, 1.4, HD + 0.06, { bg: '#fffdf7', fg: '#6b7280' }); // faces the camera
+    }
+  }
+  function syncAnimals(p) {
+    const want = p.s.own ? penSize() : 0;
+    while (p.animals.length < want) {
+      const mesh = animalMesh(p.id);
+      const an = { mesh, full: FULL_FOR * Math.random(), prog: Math.random() * ANIMALS[p.id].every, sick: 0, tx: 0, tz: 0, wait: Math.random() * 2 };
+      mesh.position.set(p.x + (Math.random() - 0.5) * HW * 1.4, 0, p.z + (Math.random() - 0.5) * HD * 1.4);
+      mesh.rotation.y = Math.random() * 6;
+      an.tx = mesh.position.x; an.tz = mesh.position.z;
+      scene.add(mesh); p.animals.push(an);
+    }
+    while (p.animals.length > want) scene.remove(p.animals.pop().mesh);
+  }
+  const owned = () => pens.filter(p => p.s.own);
+
+  // ---------- people ----------
+  function person(shirt, hat) {
+    const g = new THREE.Group(), body = new THREE.Group();
+    g.add(body);
+    k.box(body, 0.22, 0.8, 0.26, 0x3f5d3a, -0.14, 0, 0);
+    k.box(body, 0.22, 0.8, 0.26, 0x3f5d3a, 0.14, 0, 0);
+    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.ball(body, 0.31, 0xe0ac69, 0, 1.92, 0);
+    k.cyl(body, 0.62, 0.62, 0.05, hat, 0, 2.12, 0, 14);
+    k.cyl(body, 0.26, 0.3, 0.3, hat, 0, 2.15, 0, 10);
+    const load = new THREE.Group(); body.add(load); load.visible = false;
+    k.box(load, 0.5, 0.36, 0.4, C.woodLight, 0, 1.1, 0.36);
+    g.userData.body = body; g.userData.load = load;
+    return g;
+  }
+  const actors = [];
+  function makeActor(mesh, home, speed, name, role) {
+    const a = { mesh, home, speed, queue: [], cur: null, t: 0, name, role, carry: 0 };
+    mesh.position.copy(home);
+    scene.add(mesh);
+    actors.push(a);
+    return a;
+  }
+  const team = { keeper: [], collector: [], vet: [], manager: [] };
+  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], manager: [C.paper, 0x6b3f1f] };
+  function spawnStaff(id) {
+    const n = team[id].length;
+    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), manager: V(3, 0) }[id];
+    const a = makeActor(person(...LOOK[id]), home, id === 'manager' ? 4.2 : 3.6, AF_STAFF.find(s => s.id === id).name, id);
+    if (id === 'manager') { const tag = label('Manager', 'ytag mgr'); tag.position.set(0, 2.8, 0); a.mesh.add(tag); }
+    team[id].push(a);
+  }
+  // saves where the Animal Farm was a permit: it was already running, so its opening crew comes free, once
+  if (!A.crewGift) { if (A.gift) for (const id of GATE) if (!A.staff[id]) A.staff[id] = 1; A.crewGift = 1; }
+  for (const s of AF_STAFF) for (let n = 0; n < A.staff[s.id]; n++) spawnStaff(s.id);
+  const others = () => AF_STAFF.every(s => s.id === 'manager' || A.staff[s.id] >= s.cost.length);
+  function lockReason(s) {
+    if (!crewReady() && !GATE.includes(s.id)) return 'Hire the opening crew first';
+    if (s.id === 'manager' && !others()) return 'Hire everyone else first';
+    return '';
+  }
+
+  function step(obj, target, dist) {
+    const dx = target.x - obj.position.x, dz = target.z - obj.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.04) return true;
+    const m = Math.min(dist, d);
+    obj.position.x += (dx / d) * m; obj.position.z += (dz / d) * m;
+    obj.rotation.y = Math.atan2(dx, dz);
+    return m >= d;
+  }
+  // people walk along the lane: out of a pen's gate, along z = 0, then up to where they're going
+  function route(a, target) {
+    const p = a.mesh.position;
+    const onLane = Math.abs(p.z) < 1.6, sameCol = Math.abs(p.x - target.x) < 0.3;
+    if (sameCol || (onLane && Math.abs(target.z) < 1.6)) return target;
+    if (!onLane && Math.abs(p.x - target.x) > 0.3) return V(p.x, 0);
+    return V(target.x, 0);
+  }
+  let clockT = 0;
+  function updActor(a, dt) {
+    if (!a.cur && a.queue.length) {
+      a.cur = a.queue.shift(); a.t = 0;
+      if (!a.cur.ok()) { release(a); a.cur = null; return; }
+    }
+    const target = a.cur ? a.cur.at : a.home;
+    const arrived = step(a.mesh, route(a, target), a.speed * dt) && a.mesh.position.distanceTo(target) < 0.05;
+    a.mesh.userData.body.position.y = !arrived ? Math.abs(Math.sin(clockT * 11)) * 0.07 : 0;
+    a.mesh.userData.load.visible = a.carry > 0;
+    if (!a.cur || !arrived) return;
+    a.t += dt;
+    a.mesh.userData.body.rotation.x = Math.sin(a.t * 10) * 0.12;
+    if (a.t >= a.cur.dur) {
+      a.mesh.userData.body.rotation.x = 0;
+      if (a.cur.ok()) a.cur.run();
+      release(a);
+      a.cur = null;
+    }
+  }
+  // a job's lock stays with the worker until the last step of that job is done
+  function release(a) { const l = a.cur?.lock; if (l?.by === a && !a.queue.some(q => q.lock === l)) l.by = null; }
+  const busy = a => a.cur || a.queue.length;
+  function claim(a, lock, acts) { if (lock.by && lock.by !== a) return false; lock.by = a; a.queue.push(...acts.map(x => ({ ...x, lock }))); return true; }
+
+  // Feeding: fetch feed from the shed, tip it in the trough.
+  function feedJob(a) {
+    const p = owned().filter(p => !p.feedLock.by && p.s.trough < TROUGH * 0.5).sort((x, y) => x.s.trough - y.s.trough)[0];
+    if (!p || A.feed < 1) return false;
+    return claim(a, p.feedLock, [
+      { at: SHED.clone(), dur: 0.8, ok: () => A.feed >= 1, run: () => { const n = Math.min(Math.floor(A.feed), TROUGH - p.s.trough); A.feed -= n; a.carry = n; } },
+      { at: p.stand, dur: 1.0, ok: () => a.carry > 0, run: () => { p.s.trough = Math.min(TROUGH, p.s.trough + a.carry); a.carry = 0; } },
+    ]);
+  }
+  // Collecting: gather from a pen, carry it to the cooler, where it's sold.
+  function collectJob(a, min = 3) {
+    const p = owned().filter(p => !p.collLock.by && p.s.ready >= min).sort((x, y) => y.s.ready * ANIMALS[y.id].price - x.s.ready * ANIMALS[x.id].price)[0];
+    if (!p) return false;
+    let what = p.id;
+    return claim(a, p.collLock, [
+      { at: p.stand, dur: 1.1, ok: () => p.s.ready > 0, run: () => { a.carry = Math.min(CARRY, p.s.ready); p.s.ready -= a.carry; what = p.id; stats.collected += a.carry; } },
+      { at: COOLER.clone(), dur: 0.8, ok: () => a.carry > 0, run: () => { sellLoad(what, a.carry); a.carry = 0; } },
+    ]);
+  }
+  function vetJob(a) {
+    const p = owned().find(p => !p.vetLock.by && p.animals.some(x => x.sick > 0));
+    if (!p) return false;
+    return claim(a, p.vetLock, [{ at: p.stand, dur: 1.6, ok: () => p.animals.some(x => x.sick > 0), run: () => {
+      const an = p.animals.find(x => x.sick > 0); if (an) an.sick = 0;
+      stats.treated++; popup(V(p.x, p.z), `The vet treated a ${ANIMALS[p.id].one}`, 'good');
+    } }]);
+  }
+  let sellBag = 0;
+  function sellLoad(id, n) {
+    const cash = n * ANIMALS[id].price * priceMul();
+    sellBag += cash; stats.sold += cash;
+    stats.byProd[id] = (stats.byProd[id] || 0) + n;
+    const got = Math.floor(sellBag); sellBag -= got;
+    S.cash += got;
+    popup(COOLER, `${n} ${ANIMALS[id].prod} sold +${money(got)}`, 'good');
+    if (!active) game.income?.(got, 'Animal Farm');
+    game.refresh();
+  }
+  // the feed shed refills itself: corn from the Farm's barn first (each crate makes 2 feed), then bought feed
+  function restock() {
+    if (A.feed >= feedCap() / 3) return;
+    let need = Math.floor(feedCap() - A.feed), corn = 0;
+    const barn = S.farm?.barn;
+    if (barn?.corn) { corn = Math.min(barn.corn, Math.ceil(need / CORN_FEED)); barn.corn -= corn; need -= corn * CORN_FEED; stats.corn += corn; }
+    let bought = 0;
+    if (need > 0) { bought = Math.min(need, Math.floor(Math.max(0, S.cash - 20) / FEED_PRICE)); S.cash -= bought * FEED_PRICE; stats.spent += bought * FEED_PRICE; }
+    A.feed = Math.min(feedCap(), A.feed + corn * CORN_FEED + bought);
+    if (corn || bought) popup(SHED, `Feed delivered${corn ? `: ${corn} corn from the Farm` : ''}${bought ? `${corn ? ' +' : ':'} ${bought} bought ${money(bought * FEED_PRICE)}` : ''}`, 'good');
+    game.refresh();
+  }
+
+  // ---------- input ----------
+  function click(hit) {
+    const a = hit?.userData.act;
+    if (!a) return;
+    if (a.type === 'gate') { game.goVenue('farm'); return; }
+    if (a.type === 'shed') { toast(`Feed shed: ${Math.floor(A.feed)} / ${feedCap()}. It restocks itself, with the Farm's corn first.`); return; }
+    if (a.type === 'cooler') { toast(`Sold today: ${money(stats.sold)}. Collectors bring products here and buyers pay on the spot.`); return; }
+    const p = a.p, an = ANIMALS[p.id];
+    if (!p.s.own) { toast(`${an.name}: buy them in the Pens tab for ${money(an.cost)}`); return; }
+    const sick = p.animals.filter(x => x.sick > 0).length, hungry = p.animals.filter(x => x.full <= 0).length;
+    toast(`${an.name}: ${p.animals.length} ${an.many}, ${p.s.ready} ${an.prod} waiting, trough ${p.s.trough}/${TROUGH}${hungry ? `, ${hungry} hungry` : ''}${sick ? `, ${sick} sick` : ''}`);
+  }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
+  ring.visible = false; scene.add(ring);
+  function hover(hit) {
+    const a = hit?.userData.act;
+    ring.visible = !!a;
+    if (a) ring.position.set(a.x, 0.3, a.z);
+  }
+
+  // ---------- floating text, toasts ----------
+  const pops = [];
+  function popup(pos, text, cls) {
+    if (!active) return;
+    const o = label(text, `pop ${cls}`);
+    o.position.set(pos.x, 2.6, pos.z);
+    scene.add(o); pops.push({ o, t: 1.3 });
+  }
+  const toastEl = document.getElementById('aftoast');
+  let toastT = 0;
+  function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
+
+  // ---------- panel ----------
+  const freshStats = () => ({ sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {} });
+  let stats = freshStats();
+  const $ = id => document.getElementById(id);
+  const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
+  const perDay = id => Math.round(150 / (ANIMALS[id].every * (A.up.parlor && ANIMALS[id].parlor ? 0.65 : 1)) * penSize() * ANIMALS[id].price * priceMul());
+  function renderPanel() {
+    if (!$('afpens')) return;
+    $('afpens').innerHTML = pens.map(p => {
+      const an = ANIMALS[p.id];
+      const sub = p.s.own ? `${p.animals.length} ${an.many} &middot; ${p.s.ready} ${an.prod} waiting &middot; trough ${p.s.trough}/${TROUGH} &middot; about ${money(perDay(p.id))}/day`
+        : `${an.prod[0].toUpperCase() + an.prod.slice(1)}, ${money(an.price)} each &middot; ${penSize()} ${an.many} would make about ${money(perDay(p.id))}/day`;
+      const right = p.s.own ? '<span class="hired">Yours</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-pen="${p.id}"`, an.cost);
+      return `<div class="srow"><div class="grow"><b>${an.name}</b><div class="sub">${sub}</div></div>${right}</div>`;
+    }).join('') + `<div class="rsub">Fed animals make ${KEYS.map(id => ANIMALS[id].prod).join(', ')}. A hungry or sick animal makes nothing, and a pen holds ${READY_CAP} products before the rest go to waste.</div>`;
+    $('afpens').querySelectorAll('[data-pen]').forEach(b => b.onclick = () => buyPen(b.dataset.pen));
+
+    $('affeed').innerHTML = `<div class="rrow"><span class="grow">Feed in the shed</span><b>${Math.floor(A.feed)} / ${feedCap()}</b></div>
+      <div class="meter"><div style="width:${(A.feed / feedCap()) * 100}%"></div></div>
+      <div class="rsub">Restocks itself when it runs low: corn from the Farm's barn first (${S.farm?.barn?.corn || 0} crates there now, each makes ${CORN_FEED} feed), then feed at ${money(FEED_PRICE)} a scoop.</div>
+      <div class="rrow"><span class="grow">Sold at the cooler today</span><b>${money(stats.sold)}</b></div>
+      <div class="rsub">${KEYS.filter(id => stats.byProd[id]).map(id => `${stats.byProd[id]} ${ANIMALS[id].prod}`).join(' &middot; ') || 'Nothing yet today'}${stats.wasted ? ` &middot; <span class="neg">${stats.wasted} wasted</span>` : ''}</div>`;
+
+    $('afstaff').innerHTML = AF_STAFF.map(s => {
+      const n = A.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
+      return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ' each' : ''}</div></div>
+        ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lock ? `<span class="lockd">${lock}</span>` : btn(`data-hire="${s.id}"`, price, `${max > 1 && n ? '2nd &middot; ' : ''}${money(price)}`)}</div>`;
+    }).join('') + (!crewReady() ? `<div class="rsub"><b>Opening crew:</b> hire a keeper and a collector. The animals start working once both are on.</div>` : '');
+    $('afstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
+
+    const ups = [
+      ['size', 'Bigger pens', PEN_COST[A.size] ?? null, `${penSize()} animals a pen${A.size < 2 ? ` &middot; next: ${PEN_SIZE[A.size + 1]}` : ''}`],
+      ['silo', 'Feed silo', A.up.silo ? null : SILO_COST, `The shed holds ${feedCap()} feed${A.up.silo ? '' : ` &middot; next: ${FEED_CAP[1]}`}`],
+      ['parlor', 'Milking and shearing barn', A.up.parlor ? null : PARLOR_COST, 'Cows and sheep make milk and wool a third faster'],
+      ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
+    ];
+    $('afups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
+      ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
+    $('afups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => upgrade(b.dataset.up));
+    lastCash = S.cash;
+  }
+  function buyPen(id) {
+    const p = pens.find(x => x.id === id), cost = ANIMALS[id].cost;
+    if (p.s.own || S.cash < cost || !crewReady()) return;
+    S.cash -= cost; p.s.own = true; p.s.trough = TROUGH; p.s.ready = 0;
+    buildPen(p); syncAnimals(p);
+    toast(`${penSize()} ${ANIMALS[id].many} moved in`);
+    game.refresh(); game.save(); renderPanel();
+  }
+  function upgrade(id) {
+    const price = id === 'size' ? PEN_COST[A.size] : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST }[id];
+    if (price == null || S.cash < price || !crewReady()) return;
+    S.cash -= price;
+    if (id === 'size') A.size++; else A.up[id] = 1;
+    pens.forEach(syncAnimals); buildExtras();
+    toast('Upgrade done');
+    game.refresh(); game.save(); renderPanel();
+  }
+  function hire(id) {
+    const s = AF_STAFF.find(x => x.id === id);
+    const price = s.cost[A.staff[id]];
+    if (price == null || S.cash < price || lockReason(s)) return '';
+    S.cash -= price; A.staff[id]++;
+    spawnStaff(id);
+    game.refresh(); game.save(); renderPanel();
+    return s.id === 'manager' ? 'Manager hired: they fill in on feeding and collecting' : `${s.name} hired for the Animal Farm`;
+  }
+  const jobs = () => AF_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
+  // end of the city day: the rating moves halfway toward how today went
+  function takeDayStats() {
+    const s = { ...stats, sold: Math.round(stats.sold) }, starsWas = A.stars, t = s.fedT + s.hungryT;
+    const target = 3.1 + Math.min(0.7, s.collected / 80) - (t ? Math.min(1.5, (s.hungryT / t) * 3) : 0) - (t ? Math.min(1, (s.sickT / t) * 4) : 0) - Math.min(0.8, s.wasted * 0.02)
+      + 0.2 * (A.up.shade ? 1 : 0) + 0.15 * (A.staff.vet > 0) + 0.15 * (A.staff.manager > 0) + 0.1 * A.size;
+    if (t) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
+    stats = freshStats();
+    return { ...s, stars: A.stars, starsWas };
+  }
+  const wages = () => AF_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
+  let lastCash = null, uiT = 0, panelT = 0;
+  function updatePanel() {
+    if (!$('afsum')) return;
+    const all = owned().flatMap(p => p.animals), hungry = all.filter(x => x.full <= 0).length, sick = all.filter(x => x.sick > 0).length;
+    $('afstars').innerHTML = `${'&#9733;'.repeat(Math.round(A.stars))}${'&#9734;'.repeat(5 - Math.round(A.stars))} Rating ${A.stars.toFixed(1)} &middot; fed, healthy animals raise it; buyers pay ${Math.round(priceMul() * 100)}%`;
+    $('afsum').innerHTML = !crewReady() ? `<b style="color:var(--coral)">Hire your opening crew: ${crewLeft().join(' and ')}</b>`
+      : `${all.length} animals &middot; feed ${Math.floor(A.feed)}${hungry ? ` &middot; <b style="color:var(--coral)">${hungry} hungry</b>` : ''}${sick ? ` &middot; <b style="color:var(--coral)">${sick} sick</b>` : ''} &middot; sold ${money(stats.sold)} today`;
+    panelT -= 0.3;
+    if (S.cash !== lastCash || panelT <= 0) { panelT = 2; renderPanel(); }
+  }
+
+  // ---------- update ----------
+  function penTag(p) {
+    const el = p.tag.element, an = ANIMALS[p.id];
+    let html = '';
+    if (p.s.own) {
+      const hungry = p.animals.filter(x => x.full <= 0).length, sick = p.animals.filter(x => x.sick > 0).length;
+      html = `<div class="sn">${an.name} · ${p.s.ready} ${an.prod}</div>`
+        + (hungry ? `<div class="sc full">${hungry} hungry${p.s.trough ? '' : ': trough empty'}</div>` : '')
+        + (sick ? `<div class="sc full">${sick} sick</div>` : '')
+        + (p.s.ready >= READY_CAP ? `<div class="sc full">Full: collect it</div>` : '');
+    }
+    p.tag.visible = !!html;
+    el.classList.toggle('want', p.s.ready >= READY_CAP * 0.75);
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+  // animals amble about their pen; a hungry one heads for the trough
+  function amble(p, an, dt) {
+    const m = an.mesh;
+    if (an.full <= 0 && p.s.trough > 0) { an.tx = p.trough.x + (Math.random() - 0.5) * 1.4; an.tz = p.trough.z + p.side * 0.6; an.wait = 0; }
+    const d = Math.hypot(an.tx - m.position.x, an.tz - m.position.z);
+    if (d < 0.1) {
+      an.wait -= dt;
+      if (an.wait <= 0) { an.tx = p.x + (Math.random() - 0.5) * (HW * 2 - 1.4); an.tz = p.z + (Math.random() - 0.5) * (HD * 2 - 1.4); an.wait = 1.5 + Math.random() * 3; }
+      m.userData.body.position.y = 0;
+      return;
+    }
+    const s = Math.min(d, (an.sick ? 0.3 : 0.8) * dt);
+    m.position.x += (an.tx - m.position.x) / d * s; m.position.z += (an.tz - m.position.z) / d * s;
+    m.rotation.y = Math.atan2(an.tx - m.position.x, an.tz - m.position.z);
+    m.userData.body.position.y = Math.abs(Math.sin(clockT * 9 + m.id)) * 0.05;
+  }
+  let active = false, restockT = 0;
+  const daytime = () => game.dayRunning?.() ?? true;
+  function update(rawDt) {
+    clockT += rawDt;
+    // the animals live on the city's day, and wait for the opening crew
+    const dt = daytime() && crewReady() ? rawDt : 0;
+    for (const p of pens) {
+      if (!p.s.own) continue;
+      const an0 = ANIMALS[p.id], speed = A.up.parlor && an0.parlor ? 1 / 0.65 : 1;
+      for (const an of p.animals) {
+        if (dt > 0) {
+          if (an.sick > 0) { an.sick += dt; stats.sickT += dt; if (an.sick >= HEAL_ALONE) an.sick = 0; }
+          else if (Math.random() < dt / (SICK_EVERY * (A.up.shade ? 1.6 : 1) * (p.animals.length > 5 ? 0.8 : 1))) { an.sick = 0.001; stats.sick++; }
+          if (an.full <= 0 && p.s.trough > 0) { p.s.trough--; an.full = FULL_FOR; }
+          if (an.full > 0) {
+            an.full -= dt; stats.fedT += dt;
+            if (!an.sick) {
+              an.prog += dt * speed;
+              if (an.prog >= an0.every) { an.prog = 0; if (p.s.ready < READY_CAP) p.s.ready++; else stats.wasted++; }
+            }
+          } else stats.hungryT += dt;
+        }
+        if (active) { amble(p, an, rawDt); an.mesh.userData.cross.visible = an.sick > 0; }
+      }
+    }
+    if (dt > 0) {
+      restockT -= dt;
+      if (restockT <= 0) { restockT = 2; restock(); }
+      for (const a of team.vet) if (!busy(a)) vetJob(a);
+      for (const a of team.keeper) if (!busy(a)) feedJob(a);
+      for (const a of team.collector) if (!busy(a)) collectJob(a) || collectJob(a, 1);
+      for (const a of team.manager) if (!busy(a)) feedJob(a) || collectJob(a, 6);
+    }
+    for (const a of actors) updActor(a, dt);
+    if (!active) return;
+    for (const p of pens) {
+      penTag(p);
+      if (p.feedMesh) { p.feedMesh.visible = p.s.trough > 0; p.feedMesh.scale.x = Math.max(0.05, p.s.trough / TROUGH); }
+    }
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i];
+      p.t -= 1 / 60; p.o.position.y += 0.015;
+      if (p.t <= 0) { scene.remove(p.o); pops.splice(i, 1); }
+    }
+    if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) toastEl.hidden = true; }
+    uiT -= 1 / 60;
+    if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
+  }
+  pens.forEach(p => { buildPen(p); syncAnimals(p); });
+  buildExtras();
+  function enter() { active = true; renderPanel(); updatePanel(); }
+  function leave() { active = false; ring.visible = false; for (const p of pops) scene.remove(p.o); pops.length = 0; game.save(); }
+  function alert() {
+    if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft().join(' and ')}`, bad: true };
+    const ps = owned();
+    if (ps.some(p => p.s.ready >= READY_CAP)) return { text: 'Products are going to waste in the pens: hire another collector', bad: true };
+    if (ps.some(p => !p.s.trough && p.animals.some(x => x.full <= 0))) return { text: A.feed < 1 ? 'Out of animal feed: you need cash for feed' : 'Animals are hungry: hire another keeper', bad: true };
+    const sick = ps.reduce((n, p) => n + p.animals.filter(x => x.sick > 0).length, 0);
+    if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
+    return null;
+  }
+  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, zoom: 1.9 };
+}

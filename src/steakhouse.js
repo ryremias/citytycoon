@@ -34,7 +34,10 @@ const GUESTS = {
   party:     { name: 'Party',        sizes: [7, 8], w: 1.6, drain: 0.9,  tip: 1.4, eat: 1.4, needs: 'long' },
   critic:    { name: 'Food critic',  sizes: [1],    w: 0.6, drain: 1.4,  tip: 1,   eat: 1 },
   tourist:   { name: 'Hotel guest',  sizes: [1, 2], w: 4,   drain: 1,    tip: 1.5, eat: 1, needs: 'hotel' },
+  // celebrities and high rollers: VIP booths only, three times the tip, little patience
+  vip:       { name: 'VIP',          sizes: [2, 3, 4], w: 3,   drain: 1.5, tip: 3,  eat: 1.1, needs: 'vip' },
 };
+const STEAKS = ['ribeye', 'strip', 'filet', 'tomahawk', 'wellington', 'tartare'];
 const RECIPE_ORDER = ['spinach', 'mash', 'brulee', 'tartare', 'whiskey', 'lobster', 'tomahawk'];
 
 const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
@@ -80,6 +83,7 @@ const STAFF = [
   { id: 'trucker', name: 'Farm trucker', role: 'Support: drives prime cuts over from the Animal Farm\'s butcher at $4 a cut (they are cooked first and sell for more), and supplier orders cost 30% less', cost: [2000], wage: 40, kind: 'support', shirt: 0x7c2d12 },
   { id: 'salsa', name: 'Sommelier', role: 'Support: wine pairings at every table make all sales 5% bigger, drinks included', cost: [5000], wage: 70, kind: 'support', shirt: LACQUER },
   { id: 'mariachi', name: 'Live jazz trio', role: 'Support: piano, bass and a singer on the stage, so guests stay patient 30% longer', cost: [4000], wage: 80, kind: 'support', shirt: LACQUER },
+  { id: 'security', name: 'Security guard', role: 'Support: holds the VIP rope and walks paparazzi out. Without one, VIPs lose patience twice as fast and photographers bother your diners', cost: [2000], wage: 45, kind: 'support', shirt: 0x0d0d0d },
   { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
 ];
 
@@ -98,8 +102,18 @@ const LONG_COST = [3000, 5000];
 const RING = { x: -12, z: 10, r: 3.2 };
 const STAGE = { x: -20.6, z: 10 };
 const STOOLS = [8, 12, 16];
+// the VIP platform's three half booths, the guard's post outside the rope, and the waiting lounge by the door:
+// two sofas facing over a low gold table, an armchair at each end (one waiting party per place)
+const VIP_BOOTHS = [[-37.6, 3.4], [-37.6, 10.0], [-37.6, 16.6]];
+const GUARD_POST = [-33.9, 6.7];
+const LOUNGE_TABLE = [7.95, 12.8];
+const LOUNGE = [[6.6, 11.6], [6.6, 14.0], [9.3, 11.6], [9.3, 14.0], [7.95, 10.2], [7.95, 15.4]];
+const VALET = [14.2, 21.4];
 
 const EXTRA_UPGRADES = [
+  { id: 'vip', name: 'VIP section', cost: [15000], decor: true, sub: n => (n ? '3 VIP booths behind the rope: celebrities and high rollers tip 3 times as much' : 'Opens 3 booths on the VIP platform. VIPs tip 3 times as much; hire a security guard to keep the paparazzi out'), next: () => '3 VIP booths' },
+  { id: 'aging', name: 'Dry-aging cabinet', cost: [8000], decor: true, sub: n => (n ? 'Every steak +$6, and the rating rises with every meal' : 'A glass cabinet of aging beef by the kitchen door: every steak +$6'), next: () => 'every steak +$6' },
+  { id: 'valet', name: 'Valet stand', cost: [6000], decor: true, needs: 'parking', needName: 'Needs the Parking Garage', sub: n => (n ? 'Valets park diners\' cars at the Parking Garage: 15% more diners' : 'Diners hand their keys over at the door and the valets park at the Parking Garage: 15% more diners'), next: () => '15% more diners' },
   { id: 'stools', name: 'More bar stools', cost: [3000, 6000], sub: n => `${STOOLS[n]} stools round the island bar`, next: n => `${STOOLS[n + 1]} stools` },
   { id: 'cocktails', name: 'Top-shelf bottle tower', cost: [3000, 6000, 10000], sub: n => `Cocktails sell for $${10 + 3 * n}${n ? ', and guests stay for more rounds' : ''}`, next: n => `$${13 + 3 * n} cocktails` },
 ];
@@ -152,7 +166,10 @@ export const STEAKHOUSE = {
   id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false,
   store: S => (S.luxury ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
-  halfBooth: true, tray: 4, serverSpeed: 6.2, longCap: 8, ringBar: RING, blockCircles: [[STAGE.x, STAGE.z, 1.7]],
+  vipBooths: VIP_BOOTHS, guardPost: GUARD_POST, lounge: LOUNGE,
+  dishPlus: (R, d) => (R.up.aging && STEAKS.includes(d) ? 6 : 0),
+  mealRate: R => (R.up.aging ? 0.006 : 0),
+  halfBooth: true, tray: 4, serverSpeed: 6.2, longCap: 8, ringBar: RING, blockCircles: [[STAGE.x, STAGE.z, 1.7], [LOUNGE_TABLE[0], LOUNGE_TABLE[1], 0.8]],
   deeper: DEEPER, kitchenWall: KITCHEN_WALL, kitchenTrim: GOLD, windows: [], salsaAt: [8.4, 11],
   serverHomes: [[1.4, -1.2], [2.4, -1.2], [5.8, -1.2], [6.8, -1.2], [1.4, 2.6], [2.4, 2.6], [5.8, 2.6], [6.8, 2.6]],
   stools: STOOLS, stoolColor: RED, trimGold: true, tableWood: LACQUER,
@@ -163,7 +180,7 @@ export const STEAKHOUSE = {
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,
   openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: 3,
-  demand: () => 0.45,
+  demand: R => 0.45 * (R?.up?.valet ? 1.15 : 1),
   patience: () => 0.65, // fine-dining guests expect to linger: they wait longer than at the Cantina // a pricey night out: fewer parties than the seat count suggests, but bigger bills
   buyCost: R => (R.staff.trucker ? 56 : 80), // prime beef: $8 a portion, $5.60 with the Farm trucker
   supplierNote: R => (R.staff.trucker ? 'Your Farm trucker brings prime cuts from the Animal Farm\'s butcher, and gets 30% off the supplier' : 'Prime beef costs $8 a portion. Hire the Farm trucker: farm beef from the Animal Farm\'s butcher, and 30% off the supplier'),
@@ -190,8 +207,8 @@ export const STEAKHOUSE = {
     }
     // the VIP platform: raised, behind a red rope (its booths come with the VIP upgrade)
     const L = FRONT - KITCHEN_WALL - 0.4, cz = (FRONT + KITCHEN_WALL) / 2;
-    k.box(room, 5.0, 0.18, L, 0x1f1f1f, X0 + 2.5, 0, cz, { edges: false }).castShadow = false;
-    k.box(room, 0.1, 0.2, L, GOLD, X0 + 5.0, 0, cz, { edges: false });
+    k.box(room, 5.0, 0.05, L, 0x1f1f1f, X0 + 2.5, 0, cz, { edges: false }).castShadow = false;
+    k.box(room, 0.1, 0.08, L, GOLD, X0 + 5.0, 0, cz, { edges: false });
     for (let z = KITCHEN_WALL + 0.6; z <= FRONT - 0.5; z += 1.6) k.cyl(room, 0.07, 0.11, 1.0, GOLD, X0 + 5.3, 0, z, 6);
     k.box(room, 0.06, 0.06, L - 1, RED, X0 + 5.3, 0.85, cz, { edges: false });
     k.sign(room, 'VIP', 1.4, 0.5, X0 + 0.1, 3.4, 14.8, { bg: '#0d0d0d', fg: '#c9a227' }).rotation.y = Math.PI / 2;
@@ -311,8 +328,49 @@ export const STEAKHOUSE = {
     g.position.set(STAGE.x, 0, STAGE.z);
     return g;
   },
-  decor(k, g, n) {
+  decor(k, g, n, up = {}) {
     const X0 = ROOM[0];
+    // the waiting lounge: red leather sofas, gold-legged armchairs, a low gold table with a candle
+    const [lx, lz] = LOUNGE_TABLE;
+    k.cyl(g, 0.75, 0.75, 0.4, GOLD, lx, 0, lz, 16);
+    k.cyl(g, 0.78, 0.78, 0.05, LACQUER, lx, 0.4, lz, 16, { edges: false });
+    k.cyl(g, 0.06, 0.06, 0.24, C.paper, lx, 0.45, lz, 6, { edges: false });
+    for (const [sx, face] of [[6.25, 1], [9.65, -1]]) {
+      k.box(g, 0.9, 0.42, 3.4, RED, sx, 0, lz);
+      k.box(g, 0.24, 0.6, 3.4, RED, sx - face * 0.45, 0.42, lz);
+      for (const dz of [-1.75, 1.75]) k.box(g, 0.9, 0.62, 0.2, RED, sx, 0, lz + dz);
+      k.box(g, 0.26, 0.05, 3.42, GOLD, sx - face * 0.45, 1.02, lz, { edges: false });
+    }
+    for (const az of [10.2, 15.4]) {
+      const s = az < lz ? -1 : 1;
+      k.box(g, 1.3, 0.42, 1.0, RED, lx, 0, az);
+      k.box(g, 1.3, 0.62, 0.2, RED, lx, 0.42, az + s * 0.45);
+      for (const dx of [-0.6, 0.6]) k.box(g, 0.08, 0.42, 0.08, GOLD, lx + dx, 0, az, { edges: false });
+    }
+    k.sign(g, 'LOUNGE', 1.4, 0.36, lx, 3.2, lz + 3.3, { bg: '#0d0d0d', fg: '#c9a227' });
+    // the dry-aging cabinet by the kitchen door: glass front, beef hanging on hooks
+    if (up.aging) {
+      const ax = -0.6, az = KITCHEN_WALL + 0.3;
+      k.box(g, 2.0, 2.6, 0.5, LACQUER, ax, 0, az);
+      k.box(g, 1.8, 2.2, 0.04, 0x9fd8f5, ax, 0.2, az + 0.27, { edges: false, emissive: 0x3b0a0a });
+      for (let i = 0; i < 3; i++) { k.box(g, 0.36, 0.8, 0.2, 0x7f1d1d, ax - 0.55 + i * 0.55, 1.1, az); k.box(g, 0.04, 0.3, 0.04, C.steel, ax - 0.55 + i * 0.55, 1.9, az, { edges: false }); }
+      k.box(g, 2.04, 0.06, 0.54, GOLD, ax, 2.6, az, { edges: false });
+      k.sign(g, 'DRY AGED', 1.5, 0.34, ax, 3.0, az + 0.3, { bg: '#0d0d0d', fg: '#c9a227' });
+    }
+    // the valet stand outside the front door, with a valet and a sports car waiting
+    if (up.valet) {
+      const [vx, vz] = VALET;
+      k.box(g, 0.8, 1.2, 0.6, LACQUER, vx, 0, vz);
+      k.box(g, 0.84, 0.06, 0.64, GOLD, vx, 1.2, vz, { edges: false });
+      k.sign(g, 'VALET', 1.0, 0.3, vx, 1.6, vz + 0.32, { bg: '#8b1a1a', fg: '#c9a227' });
+      for (let i = 0; i < 6; i++) k.box(g, 0.08, 0.14, 0.04, GOLD, vx - 0.3 + i * 0.12, 1.0, vz - 0.32, { edges: false });
+      const car = new THREE.Group();
+      k.box(car, 3.6, 0.6, 1.7, 0xb91c1c, 0, 0.3, 0);
+      k.box(car, 1.8, 0.5, 1.5, 0x111111, -0.2, 0.9, 0);
+      for (const [x, z] of [[-1.2, -0.85], [-1.2, 0.85], [1.2, -0.85], [1.2, 0.85]]) { const w = k.cyl(car, 0.32, 0.32, 0.2, 0x111111, x, 0, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.32; }
+      car.position.set(vx + 3.2, 0, vz + 0.4);
+      g.add(car);
+    }
     if (n >= 1) {
       // red velvet drapes with gold tiebacks down the left wall, and urns of greenery at the corners
       for (const z of [3.4 - 3.4, 3.4 + 3.4, 10.4, 14.8, 19.2]) {

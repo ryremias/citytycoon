@@ -42,7 +42,7 @@ export const VENUES = [
   { id: 'luxury', name: 'Steakhouse', level: 10, at: [-24, 9], pad: [11, 11], rot: 225, color: '#9b51e0',
     adds: 'A black-and-gold steakhouse: three courses, filet mignon and beef Wellington, an island bar and room for 90 diners.',
     req: { money: 35000, rep: 3.5, goal: 'Serve 2,000 meals at the Cantina', meals: 2000 },
-    connects: 'Hotel guests dine here. VIP section and farm beef come later.' },
+    connects: 'Hotel guests dine here. Prime cuts come from the Animal Farm butcher, VIPs fill the VIP booths, and the valet stand works with the Parking Garage.' },
   { id: 'warehouse', name: 'Food Warehouse', level: 11, at: [-62, -12], pad: [16, 12], rot: 45, color: '#d97706',
     adds: 'Store farm produce and ship it to every food venue.',
     req: { money: 50000, rep: 3.5, goal: 'Hire a Foreman at the Farm', track: 'farmBoss', need: 1 },

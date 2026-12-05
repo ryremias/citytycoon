@@ -580,6 +580,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (type === 'critic') { const m = person(C.ink, { hat: 'beret' }); k.box(m.userData.body, 0.24, 0.32, 0.05, C.paper, 0.32, 0.95, 0.25); return m; }
     if (type === 'tourist') { const m = person(j ? 0xf472b6 : 0x22d3ee, { hat: 'sun' }); k.box(m, 0.4, 0.55, 0.25, C.purple, 0.55, 0, 0); return m; } // with a suitcase
     if (type === 'family') return person(shirt, { small: j >= 2 });
+    if (type === 'vip') { const m = person(j ? 0x7f1d1d : 0x0d0d0d, { tie: !j, hair: j ? 0xc9a05a : C.ink }); k.box(m.userData.body, 0.46, 0.09, 0.06, 0x111111, 0, 1.98, 0.3, { edges: false }); k.box(m.userData.body, 0.66, 0.06, 0.4, 0xc9a227, 0, 1.6, 0, { edges: false }); return m; }
     return person(shirt);
   }
   const bob = (m, moving, t) => { m.userData.body.position.y = moving ? Math.abs(Math.sin(t * 11)) * 0.07 : 0; };
@@ -752,8 +753,10 @@ export function createRestaurant(game, T = CANTINA) {
   const tables = TABLES.map(([x, z], i) => makeSeat('table', i, x, z));
   const booths = BOOTHS.map(([x, z], i) => makeSeat('booth', i, x, z));
   const longs = LONGS.map(([x, z], i) => makeSeat('long', i, x, z));
-  const seats = [...tables, ...booths, ...longs];
-  const isOwned = t => t.i < (t.kind === 'long' ? R.longs : t.kind === 'booth' ? R.booths : R.tables);
+  // VIP booths on the platform behind the rope (the Steakhouse): opened all at once by the VIP section upgrade
+  const vips = (T.vipBooths || []).map(([x, z], i) => { const t = makeSeat('booth', i, x, z); t.vip = true; return t; });
+  const seats = [...tables, ...booths, ...longs, ...vips];
+  const isOwned = t => (t.vip ? R.up.vip > 0 : t.i < (t.kind === 'long' ? R.longs : t.kind === 'booth' ? R.booths : R.tables));
   seats.forEach(buildSeat);
   function buildSeat(t) {
     [...t.root.children].forEach(c => { if (c !== t.cashTag) t.root.remove(c); });
@@ -845,7 +848,7 @@ export function createRestaurant(game, T = CANTINA) {
   const seatRot = (t, j) => (L8(t) ? (j < 4 ? 0 : Math.PI) : HB(t) ? Math.atan2(-Math.cos(arc(j)), -Math.sin(arc(j))) : isLong(t) ? (j < 3 ? 0 : Math.PI) : t.kind === 'booth' ? (j < 2 ? 0 : Math.PI) : (j ? -Math.PI / 2 : Math.PI / 2));
   const foodPos = (t, j) => (L8(t) ? V(t.x + (j % 4 - 1.5) * 1.25, t.z + (j < 4 ? -0.4 : 0.4), FOOD_Y) : HB(t) ? V(t.x + Math.cos(arc(j)) * 0.6, t.z + Math.sin(arc(j)) * 0.6, FOOD_Y) : isLong(t) ? V(t.x + (j % 3 - 1) * 1.2, t.z + (j < 3 ? -0.4 : 0.4), FOOD_Y) : t.kind === 'booth' ? V(t.x + (j % 2 ? 0.6 : -0.6), t.z + (j < 2 ? -0.35 : 0.35), FOOD_Y) : V(t.x + (j ? 0.45 : -0.45), t.z, FOOD_Y));
   // the smallest free table that fits the party
-  const bestSeat = g => seats.filter(t => tableFree(t) && t.cap >= g.size).sort((a, b) => a.cap - b.cap)[0];
+  const bestSeat = g => seats.filter(t => tableFree(t) && t.cap >= g.size && !!t.vip === (g.type === 'vip')).sort((a, b) => a.cap - b.cap)[0];
 
   // ---------- stations, the pass, the dish rack ----------
   const stationLive = s => menu().some(d => DISHES[d].station === s.id);
@@ -987,7 +990,7 @@ export function createRestaurant(game, T = CANTINA) {
   let gid = 0;
   function pickType() {
     const ok = Object.entries(GUESTS).filter(([, t]) =>
-      (!t.needs || (t.needs === 'booth' ? R.booths + R.longs > 0 : t.needs === 'long' ? R.longs > 0 : game.isUnlocked(t.needs))) && (!t.minDay || S.day >= t.minDay));
+      (!t.needs || (t.needs === 'booth' ? R.booths + R.longs > 0 : t.needs === 'long' ? R.longs > 0 : t.needs === 'vip' ? R.up.vip > 0 && vips.some(tableFree) && !queue.some(q => q.type === 'vip') : game.isUnlocked(t.needs))) && (!t.minDay || S.day >= t.minDay));
     let r = Math.random() * ok.reduce((a, [, t]) => a + t.w, 0);
     for (const [id, t] of ok) { r -= t.w; if (r <= 0) return id; }
     return 'regular';
@@ -1008,6 +1011,7 @@ export function createRestaurant(game, T = CANTINA) {
     g.hit = addHit(scene, 1.5, 2.4, 1.4, EXIT.x, 1.2, EXIT.z, { type: 'group', g });
     groups.push(g);
     queue.push(g);
+    if (type === 'vip' && Math.random() < 0.55) for (let n = 1 + (Math.random() < 0.4 ? 1 : 0); n > 0; n--) spawnPap(g);
   }
   // the first 8 parties line up along the rope; with the pager system the rest wait outside the front door in two rows
   const queueSpot = i => (i < 8 ? V(10.9, 4.6 + DZ - i * 1.3) : V(13.4 + Math.min(Math.floor((i - 8) / 2), 14) * 1.1, ((i - 8) % 2 ? 8.3 : 6.4) + DZ));
@@ -1061,6 +1065,7 @@ export function createRestaurant(game, T = CANTINA) {
   function angry(g) {
     stats.lost++;
     rate(-(g.table ? 0.03 : 0.015));
+    if (g.type === 'vip') { rate(-0.1); stats.vipLost = (stats.vipLost || 0) + 1; toast(R.staff.security ? 'A VIP walked out: service was too slow' : 'A VIP walked out: nobody was guarding the VIP section'); }
     if (g.type === 'critic') { rate(-0.5); stats.critic = (stats.critic || 0) - 0.5; toast('The food critic walked out. Expect a bad review: -0.5★'); }
     popup(g.table ? V(g.table.x, g.table.z) : g.anchor, 'Left upset  -★', 'bad');
     tickets = tickets.filter(tk => tk.g !== g);
@@ -1144,7 +1149,7 @@ export function createRestaurant(game, T = CANTINA) {
   }
   function finishMeal(g) {
     const t = g.table;
-    const food = Math.round([...g.orders, ...(g.prev || [])].reduce((s, d) => s + DISHES[d].price, 0) + g.bonus);
+    const food = Math.round([...g.orders, ...(g.prev || [])].reduce((s, d) => s + DISHES[d].price + (T.dishPlus?.(R, d) || 0), 0) + g.bonus);
     if (g.wineWant) { g.patience = Math.max(0, g.patience - 0.15); g.wineWant = 0; } // their wine never came
     const extras = g.extras.reduce((s, x) => s + ADDONS[x].price, 0) + g.wineServed * (T.winePrice || 0);
     const total = Math.round((food + extras) * (R.staff.salsa ? 1.05 : 1) * (1 + R.up.decor * DECOR_PCT / 100)); // the salsa bar and the decorations lift every bill
@@ -1168,6 +1173,12 @@ export function createRestaurant(game, T = CANTINA) {
       stats.critic = (stats.critic || 0) + dr;
       toast(dr > 0.3 ? 'The food critic loved it! Great review: +0.5★' : dr < 0 ? 'The food critic was unimpressed: -0.5★' : 'The food critic gave a fair review');
       popup(V(t.x, t.z), dr > 0 ? 'Rave review!' : 'Bad review', dr > 0 ? 'good' : 'bad');
+    }
+    dr += T.mealRate?.(R) || 0;
+    if (g.type === 'vip') {
+      // a happy celebrity is good press; a let-down one is not
+      stats.vips = (stats.vips || 0) + 1; stats.vipTips = (stats.vipTips || 0) + tip;
+      if (g.patience > 0.5) { dr += 0.05; popup(V(t.x, t.z), `VIP tipped ${money(tip)}!`, 'good'); }
     }
     rate(dr);
     standUp(g);
@@ -1326,8 +1337,10 @@ export function createRestaurant(game, T = CANTINA) {
   // ---------- staff AI ----------
   let hostT = 0, mgrSeatT = 0, mgrBuyT = 0;
   // Parties of 3 or 4 get a free booth first, even if smaller parties are ahead of them in line.
-  const bigParty = () => queue.find(g => g.state === 'queue' && g.size > 2);
+  const bigParty = () => queue.find(g => g.state === 'queue' && g.size > 2 && g.type !== 'vip');
   function seatSomeone() {
+    const vip = queue.find(g => g.state === 'queue' && g.type === 'vip'), vs = vip && bestSeat(vip); // VIPs go straight past the rope
+    if (vs) { seatGroup(vip, vs); return true; }
     const big = bigParty(), booth = big && bestSeat(big);
     if (booth) { seatGroup(big, booth); return true; }
     for (const g of queue) {
@@ -1651,6 +1664,83 @@ export function createRestaurant(game, T = CANTINA) {
   };
   // Guests arrive about as fast as you can serve them: more seats and staff mean more guests,
   // reputation brings more people in, and the time of day sets the demand.
+  // ---------- the waiting lounge ----------
+  // parties waiting for a table sit on the lounge sofas (patience drains half as fast); the rest line up at the rope
+  const LOUNGE = (T.lounge || []).map(([x, z]) => V(x, z));
+  function spotOf(g, qi) {
+    if (!LOUNGE.length) return queueSpot(qi);
+    if (g.lounge == null && queue.find(q => q.lounge == null) === g) {
+      const used = new Set(queue.map(q => q.lounge));
+      const f = LOUNGE.findIndex((_, i) => !used.has(i));
+      if (f >= 0) g.lounge = f;
+    }
+    if (g.lounge != null) return LOUNGE[g.lounge];
+    return queueSpot(Math.max(0, queue.filter(q => q.lounge == null).indexOf(g)));
+  }
+
+  // ---------- VIPs, paparazzi and the security guard ----------
+  // Celebrities sit only in the VIP booths and tip three times as much. Without a security guard at the rope
+  // they lose patience twice as fast, and the photographers who follow them in bother everyone nearby.
+  const VIP_ON = vips.length > 0;
+  const vipMul = g => (g.type === 'vip' && !R.staff.security ? 2 : 1);
+  const paps = [];
+  let guard = null;
+  const POST = T.guardPost ? V(...T.guardPost) : EXIT.clone();
+  function spawnPap(vip) {
+    const m = person(0x4b5563, { hair: 0x3b2a1a });
+    k.box(m.userData.body, 0.3, 0.24, 0.22, C.ink, 0, 1.2, 0.3);
+    const fl = k.ball(m.userData.body, 0.09, 0xffffff, 0, 1.32, 0.45, { edges: false, emissive: 0xffffff }); fl.visible = false;
+    m.userData.flash = fl;
+    m.position.copy(EXIT); scene.add(m);
+    paps.push({ vip, size: 1, people: [m], anchor: EXIT.clone(), state: 'in', t: 0, life: 0, off: (Math.random() - 0.5) * 2.4, by: null });
+  }
+  function papSpot(pp) {
+    const g = pp.vip, t = g.table;
+    if (t && groups.includes(g)) return V(t.x + 3.7, t.z + pp.off); // outside the rope, lenses up
+    return V(g.anchor.x - 1.4, g.anchor.z + pp.off * 0.5);
+  }
+  function vipUpdate(dt) {
+    if (R.staff.security && !guard) {
+      const m = person(0x0d0d0d, { tie: true, hair: C.ink });
+      k.box(m.userData.body, 0.46, 0.09, 0.06, 0x111111, 0, 1.98, 0.3, { edges: false });
+      m.position.copy(POST); scene.add(m);
+      guard = { size: 1, people: [m], anchor: POST.clone(), target: null };
+      const tag = label('Security', 'ytag'); tag.position.set(0, 2.75, 0); m.add(tag);
+    }
+    for (const pp of [...paps]) {
+      pp.life += dt;
+      const m = pp.people[0];
+      if (pp.state === 'out') { if (moveGroup(pp, EXIT, dt)) { scene.remove(m); paps.splice(paps.indexOf(pp), 1); } m.userData.flash.visible = false; continue; }
+      if (!groups.includes(pp.vip) || pp.vip.state === 'leave' || pp.life > 70) { pp.state = 'out'; continue; }
+      const there = moveGroup(pp, papSpot(pp), dt);
+      if (!there) { m.userData.flash.visible = false; continue; }
+      if (pp.vip.table) m.rotation.y = -Math.PI / 2;
+      m.userData.flash.visible = Math.sin(clockT * 9 + pp.off * 5) > 0.92;
+      // unguarded: the flashes and shouting wear down every diner nearby
+      if (!R.staff.security && pp.vip.table) {
+        pp.t += dt;
+        if (pp.t >= 1) {
+          pp.t = 0; stats.papT = (stats.papT || 0) + 1;
+          for (const g of groups) if (g.table && g.type !== 'vip' && Math.hypot(g.table.x - m.position.x, g.table.z - m.position.z) < 8) drain(g, 0.012);
+          rate(-0.003);
+          if (Math.random() < 0.08) popup(m.position, 'Paparazzi bothering diners', 'bad');
+        }
+      }
+    }
+    if (!guard) return;
+    // the guard walks over to a photographer, shows them out, then goes back to the rope
+    if (!guard.target || !paps.includes(guard.target) || guard.target.state === 'out') guard.target = paps.find(pp => pp.state !== 'out' && pp.life > 2) || null;
+    if (guard.target) {
+      const tp = guard.target.anchor;
+      moveGroup(guard, V(tp.x + 0.7, tp.z), dt);
+      if (Math.hypot(guard.anchor.x - tp.x, guard.anchor.z - tp.z) < 1.0) {
+        guard.target.state = 'out'; stats.paps = (stats.paps || 0) + 1;
+        popup(tp, 'Security showed the paparazzi out', 'good');
+        guard.target = null;
+      }
+    } else if (moveGroup(guard, POST, dt)) guard.people[0].rotation.y = Math.PI / 2;
+  }
+
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
@@ -1752,6 +1842,9 @@ export function createRestaurant(game, T = CANTINA) {
     if (ls) add('luxury', 'Steakhouse', ls.revenue + ls.tips + ls.bar, ls.spent + ls.bill, luxWages, ls.stars, ls.starsWas, [
       `${n1(ls.meals, 'meal')} ${money(ls.revenue)} &middot; tips ${money(ls.tips)} &middot; bar ${n1(ls.drinks, 'drink')} ${money(ls.bar)}`,
       `Prime beef and produce ${money(ls.spent + ls.bill)}${ls.supplied ? ` &middot; ${ls.supplied} prime cuts from the Animal Farm at $4` : ''}`,
+      (ls.vips || ls.vipLost) && `VIPs: ${ls.vips || 0} served, tips ${money(ls.vipTips || 0)}${ls.vipLost ? ` &middot; <span class="neg">${ls.vipLost} walked out</span>` : ''}${ls.paps ? ` &middot; security showed ${ls.paps} paparazzi out` : ''}`,
+      ls.papT && `<span class="neg">Paparazzi bothered diners for ${ls.papT} s: hire a security guard</span>`,
+      ls.lounge && `Lounge drinks ${money(ls.lounge)}`,
       ls.lost && `<span class="neg">${ls.lost} left upset</span>`,
     ], ls.lost > 4 ? 'Guests are leaving the Steakhouse upset' : '');
     if (bs) add('busstation', 'Bus Station', bs.tickets + bs.tips, 0, busWages, bs.stars, bs.starsWas, [
@@ -1943,15 +2036,16 @@ export function createRestaurant(game, T = CANTINA) {
     // upgrades
     $('rups').innerHTML = UPGRADES.map(u => {
       const n = R.up[u.id], price = u.cost[n];
-      const gl = gateLock(u.id);
+      const gl = gateLock(u.id) || (u.needs && !game.isUnlocked(u.needs) ? u.needName : '');
       const btn = price == null ? '<span class="hired">Done</span>' : gl ? `<span class="lockd">${gl}</span>` : rowBtn(u.id, price, money(price));
       return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub(n)}${price != null ? ` &middot; next: ${u.next(n)}` : ''}</div></div>${btn}</div>`;
     }).join('');
     $('rups').querySelectorAll('.hire').forEach(b => b.onclick = () => {
       const u = UPGRADES.find(x => x.id === b.dataset.id);
       const price = u.cost[R.up[u.id]];
-      if (price == null || S.cash < price || gateLock(u.id)) return;
+      if (price == null || S.cash < price || gateLock(u.id) || (u.needs && !game.isUnlocked(u.needs))) return;
       S.cash -= price; R.up[u.id]++;
+      if (u.id === 'vip') vips.forEach(buildSeat);
       if (u.id === 'pass') buildPassDecor();
       if (u.id === 'wait') buildWaitDecor();
       if (u.id === 'machine') buildMachine();
@@ -2098,16 +2192,24 @@ export function createRestaurant(game, T = CANTINA) {
     }
     bar?.update(dt);
     supplyRun(dt);
+    if (VIP_ON) vipUpdate(dt);
     const pm = (R.staff.mariachi ? 0.7 : 1) * (T.patience?.(R) || 1); // lower = guests wait longer
     const lineDrain = 0.016 * pm * (R.up.wait ? 0.75 : 1);
     for (const g of [...groups]) {
       const qi = queue.indexOf(g);
       switch (g.state) {
-        case 'enter': if (moveGroup(g, queueSpot(qi), dt)) g.state = 'queue'; break;
-        case 'queue':
-          moveGroup(g, queueSpot(qi), dt);
-          drain(g, lineDrain * g.kind.drain * dt);
+        case 'enter': if (moveGroup(g, spotOf(g, qi), dt)) g.state = 'queue'; break;
+        case 'queue': {
+          const at = moveGroup(g, spotOf(g, qi), dt), lounging = at && g.lounge != null;
+          if (lounging) {
+            g.people.forEach(p => { p.userData.body.position.y = -0.32; });
+            // the bar sends a round over to the lounge: it goes on their bill
+            g.loungeT = (g.loungeT || 0) + dt;
+            if (!g.loungeDrink && g.loungeT > 14 && R.staff.bartender && open) { g.loungeDrink = 1; const d = (T.winePrice || 14) * Math.min(2, g.size); g.bonus += d; stats.lounge = (stats.lounge || 0) + d; popup(g.anchor, `Lounge drinks +${money(d)}`, 'good'); }
+          }
+          drain(g, lineDrain * g.kind.drain * (lounging ? 0.5 : 1) * vipMul(g) * dt);
           break;
+        }
         case 'toTable':
           if (moveGroup(g, standAt(g.table), dt)) {
             sitDown(g); g.state = 'menu'; g.timer = 2.5 + Math.random() * 2;
@@ -2130,8 +2232,8 @@ export function createRestaurant(game, T = CANTINA) {
             for (let j = 0; j < g.size; j++) for (const [id, a] of Object.entries(ADDONS)) if (owns(id) && Math.random() < a.chance) g.extras.push(id);
           }
           break;
-        case 'ready': drain(g, 0.026 * pm * g.kind.drain * dt); break;
-        case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * dt); break;
+        case 'ready': drain(g, 0.026 * pm * g.kind.drain * vipMul(g) * dt); break;
+        case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * vipMul(g) * dt); break;
         case 'eating': g.timer -= dt; if (g.timer <= 0) { if (g.mains || g.desserts?.length) nextCourse(g); else finishMeal(g); } break;
         case 'leave': if (moveGroup(g, EXIT, dt)) removeGroup(g); break;
       }

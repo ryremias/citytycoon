@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -157,7 +157,7 @@
   .gfl { display: flex; align-items: center; gap: 6px; margin: 3px 0; } .gfl.locked { opacity: .45; } .gfn { width: 14px; font-size: 11px; font-weight: 700; color: #64748b; }
   .gbays { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; } .gbays i { height: 14px; border-radius: 3px; background: #cbd5e1; }
   .gbays i.free { background: #22c55e; } .gbays i.taken { background: #3b82f6; } .gbays i.over { background: #f59e0b; } .gtr, .gclean { min-width: 48px; font-size: 11px; text-align: center; }
-  #htoast, #btoast, #gtoast, #aqtoast, #thtoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
+  #htoast, #btoast, #gtoast, #aqtoast, #thtoast, #gstoast { bottom: 64px; background: var(--deep); color: #fff; z-index: 7; }
   /* aquarium */
   .aqtag { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .aqtag b { background: rgba(255,255,255,.94); color: #0f2a44; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; box-shadow: 0 4px 12px rgba(2,8,23,.3); white-space: nowrap; }
@@ -506,6 +506,17 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="afups"></div></section>
   </aside>
   <div id="aftoast" class="toast" hidden></div>
+</div>
+<div id="gsui" hidden>
+  <aside id="gsp">
+    <section class="rcard frost"><div class="rtop"><b>Gift Shop</b><span id="gsday"></span></div><div class="rsub" id="gssum"></div><div class="rsub" id="gsstars"></div>
+      <div class="rsub">Shoppers browse the shelves and pay at the lanes. Stockers refill shelves from the stockroom; the van brings orders in and takes boxes out to the kiosks.</div></section>
+    <section class="rcard frost"><h4>Products</h4><div id="gsprod"></div></section>
+    <section class="rcard frost"><h4>Kiosks</h4><div id="gskiosk"></div></section>
+    <section class="rcard frost"><h4>Workers</h4><div id="gsstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="gsups"></div></section>
+  </aside>
+  <div id="gstoast" class="toast" hidden></div>
 </div>
 <div id="hotelui" hidden>
   <aside id="hotelp">

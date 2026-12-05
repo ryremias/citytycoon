@@ -1696,7 +1696,8 @@ export function createRestaurant(game, T = CANTINA) {
     const garageWages = game.garage?.()?.wages() || 0;
     const aqWages = game.aquarium?.()?.wages() || 0;
     const thWages = game.theater?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + luxWages + busWages + garageWages + aqWages + thWages) * (S.city.taxBreak ? 0.85 : 1));
+    const gsWages = game.giftshop?.()?.wages() || 0;
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + luxWages + busWages + garageWages + aqWages + thWages + gsWages) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const ls = game.luxury?.()?.nightly(); // the Steakhouse's day
@@ -1704,6 +1705,7 @@ export function createRestaurant(game, T = CANTINA) {
     const gs = game.garage?.()?.nightly(); // parking fees
     const as = game.aquarium?.()?.nightly(); // tickets, souvenirs and shows
     const ths = game.theater?.()?.nightly(); // movie tickets, snacks and premieres
+    const gss = game.giftshop?.()?.nightly(); // souvenirs, in the shop and at the kiosks
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1775,13 +1777,19 @@ export function createRestaurant(game, T = CANTINA) {
       ths.premiere && `Premiere: ${ths.premiere.film}, ${ths.premiere.guests} guests, ${ths.premiere.score.toFixed(1)}&#9733;`,
       ths.upset && `<span class="neg">${ths.upset} left upset</span>`,
     ]);
+    if (gss) add('giftshop', 'Gift Shop', gss.sales + gss.kiosk, gss.spent, gsWages, gss.stars, gss.starsWas, [
+      `${n1(gss.orders, 'shopper')} paid ${money(gss.sales)}${gss.wrap ? ` (gift wrap ${money(gss.wrap)})` : ''}${gss.kiosk ? ` &middot; kiosks ${gss.kioskN} sold ${money(gss.kiosk)}` : ''}`,
+      gss.top && `Best sellers: ${gss.top}`,
+      gss.spent && `Stock ordered ${money(gss.spent)}`,
+      (gss.walk || gss.left) && `<span class="neg">${gss.walk ? `${gss.walk} gave up in line` : ''}${gss.walk && gss.left ? ' &middot; ' : ''}${gss.left ? `${gss.left} left empty-handed (empty shelves)` : ''}</span>`,
+    ], gss.walk > 4 ? 'Long checkout lines: another cashier' : gss.left > 4 ? 'Empty shelves: order stock or hire a stocker' : '');
     const net = L.reduce((a, v) => a + v.net, 0);
     // a week of history per venue, for City Hall's Venues tab
     S.city.hist = [...(S.city.hist || []), { day: S.day, v: Object.fromEntries(L.map(v => [v.id, { rev: v.rev, cost: v.cost + v.wages, net: v.net, stars: +(v.stars || 0).toFixed(2) }])) }].slice(-7);
     // overnight the city's reputation is pulled toward the average rating of every open venue,
     // and the city expects a little more every day: a 5.0 needs every venue near 5 stars
     const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, S.luxury?.open && S.luxury.stars, game.farm?.() && S.farm?.stars, game.animalfarm?.() && S.animalfarm?.stars, game.hotel?.() && S.hotel?.stars,
-      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars, game.theater?.() && S.theater?.stars].filter(x => typeof x === 'number');
+      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars, game.theater?.() && S.theater?.stars, game.giftshop?.() && S.giftshop?.stars].filter(x => typeof x === 'number');
     const avgStars = vstars.reduce((a, b) => a + b, 0) / vstars.length;
     if (T.ownsDay) S.rep = Math.max(0, Math.min(5, S.rep * 0.6 + avgStars * 0.4 - 0.04));
     const dRep = S.rep - stats.rep0;

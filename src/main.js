@@ -17,6 +17,7 @@ import { createBusStation } from './busstation.js';
 import { createGarage } from './garage.js';
 import { createAquarium } from './aquarium.js';
 import { createTheater } from './theater.js';
+import { createGiftShop } from './giftshop.js';
 import { chooseSlot } from './home.js';
 import { saveSlot, flush } from './saves.js';
 
@@ -30,7 +31,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 350, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'luxury', 'bus', 'bestDay', 'garage', 'aquarium', 'theater', 'animalfarm', 'tut'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'luxury', 'bus', 'bestDay', 'garage', 'aquarium', 'theater', 'animalfarm', 'giftshop', 'tut'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -130,7 +131,7 @@ const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 let activeScene = city;
 let activeGame = null;
 let here = null; // the venue you're in
-let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, luxury = null, animalfarm = null, bus = null, garage = null, aquarium = null, theater = null;
+let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, luxury = null, animalfarm = null, bus = null, garage = null, aquarium = null, theater = null, giftshop = null;
 let pickables = [];
 const venueGroups = new Map();
 const animated = { flags: [], boats: [] };
@@ -745,11 +746,12 @@ function unlockVenue(v) {
   if (v.id === 'parking') garage ||= createGarage(game);
   if (v.id === 'aquarium') aquarium ||= createAquarium(game);
   if (v.id === 'theater') theater ||= createTheater(game);
+  if (v.id === 'giftshop') giftshop ||= createGiftShop(game);
   if (v.id === 'luxury') { state.luxury ||= { open: true }; luxury ||= createRestaurant(game, STEAKHOUSE); }
   closePanel();
   refreshHUD();
   save();
-  flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : v.id === 'aquarium' ? 'Aquarium unlocked! Feed the reef tank and sell your first tickets.' : v.id === 'theater' ? 'Grand Movie Theater unlocked! Sell tickets, keep the screens clean and pick the films.' : v.id === 'luxury' ? 'Steakhouse unlocked! Hire a waiter, a maître d\', a grill chef and a busser to open.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
+  flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : v.id === 'aquarium' ? 'Aquarium unlocked! Feed the reef tank and sell your first tickets.' : v.id === 'theater' ? 'Grand Movie Theater unlocked! Sell tickets, keep the screens clean and pick the films.' : v.id === 'giftshop' ? 'Gift Shop unlocked! Hire a cashier and a stocker to open the doors.' : v.id === 'luxury' ? 'Steakhouse unlocked! Hire a waiter, a maître d\', a grill chef and a busser to open.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
 }
 function onVenueClick(v) {
   if (state.busy || state.mode !== 'city') return;
@@ -757,7 +759,7 @@ function onVenueClick(v) {
   if (v.id === 'trattoria') { game.goTrattoria(); return; }
   if (v.id === 'animalfarm' && !v.unlocked) { flash(state.unlocked.includes('farm') ? `Open the Animal Farm from the gate at the end of the Farm's lane (${money(AF_COST)})` : 'The Animal Farm opens from the Farm: unlock the Farm first'); return; }
   if (!v.unlocked) { openPanel(v); return; }
-  if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || v.id === 'parking' || v.id === 'aquarium' || v.id === 'theater' || v.id === 'animalfarm' || v.id === 'luxury' || INTERIORS[v.id]) enterVenue(v);
+  if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || v.id === 'parking' || v.id === 'aquarium' || v.id === 'theater' || v.id === 'animalfarm' || v.id === 'luxury' || v.id === 'giftshop' || INTERIORS[v.id]) enterVenue(v);
   else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
 }
 
@@ -790,7 +792,7 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, bus: () => bus, garage: () => garage, aquarium: () => aquarium, theater: () => theater,
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, bus: () => bus, garage: () => garage, aquarium: () => aquarium, theater: () => theater,
   // the Aquarium moves the camera itself, between its map and each building
   focus: (x, z, zoom) => { const f = venueFocus(x, z, zoom); controls.target.copy(f.target); camera.position.copy(f.target).add(camOffset); camera.zoom = f.zoom; camera.updateProjectionMatrix(); },
   openTrattoria() {
@@ -834,7 +836,7 @@ async function enterVenue(v) {
   await sleep(450);
   if (hop) {
     if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false);
+    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false); show('gsui', false);
   }
   state.mode = 'venue'; here = v.id;
   tut?.entered(v.id);
@@ -881,6 +883,19 @@ async function enterVenue(v) {
     gameLabels.domElement.style.display = '';
     note.hidden = true;
     animalfarm.enter();
+  } else if (v.id === 'giftshop') {
+    giftshop ||= createGiftShop(game);
+    activeGame = giftshop;
+    activeScene = giftshop.scene;
+    const side = innerWidth > 720 ? 318 : 0;
+    const [fw, fh] = giftshop.fit;
+    zoom = Math.min(giftshop.zoom, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight));
+    target = giftshop.center.clone();
+    if (side) target.add(new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom));
+    show('gsui', true);
+    gameLabels.domElement.style.display = '';
+    note.hidden = true;
+    giftshop.enter();
   } else if (v.id === 'hotel') {
     hotel ||= createHotel(game);
     activeGame = hotel;
@@ -942,7 +957,7 @@ async function enterVenue(v) {
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
     if (v.id === 'cityhall') {
-      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, bankCap, capFor, nextPermit });
+      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, bankCap, capFor, nextPermit });
       hall.render();
       show('hallui', true);
       note.hidden = true;
@@ -974,7 +989,7 @@ async function leaveVenue() {
   iris.classList.add('on');
   await sleep(450);
   if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-  show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false);
+  show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false); show('gsui', false);
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
@@ -1029,7 +1044,7 @@ const popEase = t => { const c = 1.70158 * 1.3; return 1 + (c + 1) * Math.pow(t 
 // ---------- alerts: a venue that has stalled (out of stock, a line nobody serves) gets a chip under the top bar ----------
 let alertList = [], alertT = 0, hudT = 0;
 const alertSince = {};
-const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['luxury', () => luxury], ['farm', () => farm], ['animalfarm', () => animalfarm], ['hotel', () => hotel], ['busstation', () => bus], ['parking', () => garage], ['aquarium', () => aquarium], ['theater', () => theater]];
+const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['luxury', () => luxury], ['farm', () => farm], ['animalfarm', () => animalfarm], ['hotel', () => hotel], ['busstation', () => bus], ['parking', () => garage], ['aquarium', () => aquarium], ['theater', () => theater], ['giftshop', () => giftshop]];
 function checkAlerts() {
   const now = performance.now(), list = [];
   for (const [id, get] of ALERT_SRC) {
@@ -1050,7 +1065,7 @@ function checkAlerts() {
 // venue side panels: the live status cards stay on top, everything else (staff, upgrades, menu...) sits behind tabs
 // so the panel is one short card instead of a long scroll
 const panelTabs = [];
-for (const id of ['rest', 'farmp', 'afp', 'hotelp', 'busp', 'garagep', 'aqp', 'thp']) {
+for (const id of ['rest', 'farmp', 'afp', 'hotelp', 'busp', 'garagep', 'aqp', 'thp', 'gsp']) {
   const aside = document.getElementById(id);
   const secs = [...aside.children].filter(x => x.tagName === 'SECTION' && !x.hasAttribute('data-keep') && x.querySelector(':scope > h4'));
   if (secs.length < 2) continue;
@@ -1071,7 +1086,7 @@ for (const id of ['rest', 'farmp', 'afp', 'hotelp', 'busp', 'garagep', 'aqp', 't
   panelTabs.push(show);
 }
 // the Venues pill opens a quick list of every venue you can walk into
-const PLAYABLE = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'cityhall'];
+const PLAYABLE = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'cityhall'];
 function venueMenu() {
   let m = document.getElementById('vmenu');
   if (m) { m.remove(); return; }
@@ -1145,6 +1160,7 @@ function animate() {
   if (garage && activeGame !== garage) safely(garage, sdt);
   if (aquarium && activeGame !== aquarium) safely(aquarium, sdt);
   if (theater && activeGame !== theater) safely(theater, sdt);
+  if (giftshop && activeGame !== giftshop) safely(giftshop, sdt);
 
   checkVault(dt);
   controls.update();
@@ -1184,6 +1200,7 @@ function safely(v, dt) {
   if (state.unlocked.includes('parking')) garage = createGarage(game);
   if (state.unlocked.includes('aquarium')) aquarium = createAquarium(game);
   if (state.unlocked.includes('theater')) theater = createTheater(game);
+  if (state.unlocked.includes('giftshop')) giftshop = createGiftShop(game);
   tut = createTutorial(game, { venues: VENUES, canUnlock, goalMet, goalText, bankCap, trattCost: TRATT_COST, afCost: AF_COST });
   document.getElementById('loading').hidden = true;
   clock.start();

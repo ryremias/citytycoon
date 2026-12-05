@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { C, makeKit } from './kit.js';
+import { C, makeKit, whoRows } from './kit.js';
 
 // ---------- the Grand Movie Theater ----------
 // Guests come in off the street, buy tickets at the box office, maybe stop at the concessions
@@ -8,7 +8,7 @@ import { C, makeKit } from './kit.js';
 // starts once a janitor has cleaned the room since the last one. You license films, put one on
 // each screen, unlock more rooms and, once the Grand Hall is open, stage premieres with stars on
 // the red carpet. Every job is done by walking to it; staff take the jobs over.
-const SHOW = 26, BOARD = 10, EXIT_T = 4;           // seconds: a show, doors open before it, emptying after
+const SHOW = 26, BOARD = 10, EXIT_T = 4, LATE_IN = 12; // LATE_IN: seconds into a show that latecomers can still slip in           // seconds: a show, doors open before it, emptying after
 const ROOMS = [
   { id: 's1', name: 'Screen 1', seats: 40, cost: 0, x: -5.5 },
   { id: 's2', name: 'Screen 2', seats: 40, cost: 0, x: -0.5 },
@@ -77,7 +77,7 @@ const STAFF = [
   { id: 'stock', name: 'Stock clerk', role: 'Carries snack deliveries into the stockroom', cost: [700], wage: 20 },
   { id: 'proj', name: 'Projectionist', role: 'Starts every show on time. Without one, shows start 10 seconds late', cost: [1500], wage: 35 },
   { id: 'coord', name: 'Event coordinator', role: 'Escorts stars down the red carpet on premiere nights', cost: [2500], wage: 50, needs: 'grand' },
-  { id: 'manager', name: 'Theater manager', role: 'Orders snack stock, replaces old films, and fills any gap', cost: [6000], wage: 100, needs: 'all' },
+  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster: tickets, the podium, the till, cleaning, crates and stars', cost: [6000], wage: 0, needs: 'all' },
 ];
 const MGR_NEEDS = ['clerk', 'usher', 'janitor', 'security', 'cashier', 'cook', 'proj'];
 
@@ -113,8 +113,8 @@ export function createTheater(game) {
     return { id: filmN++, name: `${pick(a)} ${pick(b)}`, genre: g, hype, cost: [0, 500, 900, 1600, 2600, 4000][hype] };
   }
   function refreshMarket(force) {
-    if (!force && H.market && S.day - H.market.day < 2) return;
-    H.market = { day: S.day, list: Array.from({ length: 4 }, newFilm) };
+    if (force || !H.market || S.day - H.market.day >= 2) { H.market = { day: S.day, list: Array.from({ length: 4 }, newFilm) }; return; }
+    while (H.market.list.length < 4) H.market.list.push(newFilm()); // top up what was bought
   }
   if (!H.films.length) { // two starter films so the doors can open
     const a = { ...newFilm(), genre: 'comedy', name: 'My Big Holiday', hype: 3 }, b = { ...newFilm(), genre: 'action', name: 'Steel Comet', hype: 3 };
@@ -122,6 +122,19 @@ export function createTheater(game) {
   }
   refreshMarket();
   let newRelease = 0;
+  // permission for you (the manager) to buy a new film when a screen's film drops below the stars you choose
+  H.filmAuto = { on: false, below: 3, ...(H.filmAuto || {}) };
+  let filmT = 0;
+  function autoFilms(dt) {
+    filmT -= dt; if (filmT > 0 || !H.filmAuto.on) return; filmT = 3;
+    for (const r of ROOMS) {
+      if (r.id === 'grand' || !isOpen(r.id)) continue;
+      const f = film(H.show[r.id]);
+      if (f && Math.round(f.hype) >= H.filmAuto.below) continue;
+      const best = H.market.list.map((m, i) => ({ m, i })).filter(({ m }) => m.hype > (f?.hype ?? 0) && S.cash >= m.cost).sort((a, b) => b.m.hype - a.m.hype)[0];
+      if (best) { const msg = license(best.i); toast(`You bought a new film: ${msg}`); return; }
+    }
+  }
   function license(i) {
     const f = H.market.list[i];
     if (!f || S.cash < f.cost) return 'Not enough cash';
@@ -392,6 +405,7 @@ export function createTheater(game) {
     let missed = false;
     yield () => {
       if (s.state === 'board' && g.forShow === s.showN + 1) return true;
+      if (s.state === 'play' && g.forShow === s.showN && s.t > SHOW - LATE_IN) { g.late = true; return true; } // slips in during the trailers
       if (g.forShow <= s.showN) { missed = true; return true; }
       g.patience -= g.dt; if (g.patience <= 0) { missed = true; return true; }
       return false;
@@ -424,7 +438,7 @@ export function createTheater(game) {
     yield* walk(g, V(30, STREET_Z));
     removeEnt(g);
   }
-  const tooLate = g => { const s = R[g.room.id]; return g.forShow <= s.showN || (s.state === 'board' && s.t < 3); };
+  const tooLate = g => { const s = R[g.room.id]; return g.forShow < s.showN || (g.forShow === s.showN && !(s.state === 'play' && s.t > SHOW - LATE_IN + 4)); };
 
   // the box office: sell to the front group, a shift until something else needs you
   let boxBy = null, boxProg = 0, podBy = null, podProg = 0, tillBy = null, tillProg = 0;
@@ -791,12 +805,25 @@ export function createTheater(game) {
   }
 
   // ---------- you ----------
-  const player = makeEnt(person(0x7f1d1d, { vest: 0xfbbf24, hat: 0x7f1d1d }), V(0, 6), 4.6, { name: 'You' });
-  const youTag = label('You', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  // You are the manager: you fill any gap nobody covers on your own, slowly until Manager training
+  const player = makeEnt(person(0x4c1d95, { vest: 0x1e1b4b, hat: 0x4c1d95 }), V(0, 6), 4.6, { name: 'You', mgr: true });
+  const youTag = label('You · Manager (slow)', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  const trainYou = () => { player.pace = H.staff.manager ? 1.6 : 0.6; youTag.element.textContent = H.staff.manager ? 'You · Manager' : 'You · Manager (slow)'; };
+  trainYou();
+  function autoJob() {
+    const d = ROOMS.find(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy);
+    if (d && !crew.janitor.length) return { label: `Cleaning ${d.name}`, run: () => clean(player, d.id) };
+    if (boxQ.length && !boxBy) return { label: 'Selling tickets', run: () => shift(player, 'box') };
+    if (podQ.length && !podBy) return { label: 'Checking tickets', run: () => shift(player, 'pod') };
+    if (snackQ.length && !tillBy) return { label: 'Taking snack orders', run: () => shift(player, 'till') };
+    const o = !crew.stock.length && crateList.find(c => !c.by); if (o) return { label: 'Carrying snack stock', run: () => carry(player, o) };
+    const st = !crew.coord.length && premStars.find(x => x.hit && !x.escort); if (st) return { label: 'Escorting a star', run: () => escort(player, st) };
+    return null;
+  }
   player.task = (function* () {
     for (;;) {
-      yield () => player.todo.length > 0;
-      const job = player.todo.shift();
+      let job = null;
+      yield () => !!(job = player.todo.shift() || autoJob());
       player.doing = job.label;
       yield* job.run();
       player.doing = '';
@@ -847,36 +874,13 @@ export function createTheater(game) {
       e = posted(id, V(-13, 7), Math.PI, 0x111827, { vest: 0xf4f4f5 }); e.home = e.mesh.position.clone();
       e.task = (function* () { for (;;) { const st = premStars.find(x => x.hit && !x.escort); if (st) { yield* escort(e, st); continue; } yield* walkTo(e, e.home); yield* wait(e, 0.4); } })();
     }
-    if (id === 'manager') { e = posted(id, V(0, 5), Math.PI, 0x4c1d95, { vest: 0x1e1b4b, hat: 0x4c1d95 }); e.mgr = true; e.home = e.mesh.position.clone(); e.task = managerLoop(e); }
+    if (id === 'manager') { trainYou(); return; } // the training makes you faster; nobody new is hired
     crew[id].push(e);
   }
   // the manager restocks, swaps out old films, and fills whatever gap is open
   function mgrWork(kind) {
     return (!boxBy && kind !== 'box' && boxQ.length > 2) || (!podBy && !crew.usher.length && kind !== 'pod' && podQ.length > 2)
       || ROOMS.some(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy && !crew.janitor.length);
-  }
-  function* managerLoop(w) {
-    for (;;) {
-      yield* walkTo(w, w.home);
-      let job = null;
-      yield () => {
-        if (H.stock < 30 && !crateList.length && stockOrdered <= 0 && S.cash > stockCost() * 3) orderStock();
-        const old = ROOMS.find(r => r.id !== 'grand' && isOpen(r.id) && (film(H.show[r.id])?.hype ?? 0) <= 1.01);
-        if (old) { const i = H.market.list.findIndex(f => f.cost * 3 < S.cash && f.hype >= 3); if (i >= 0) license(i); }
-        const d = ROOMS.find(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy);
-        if (d && !crew.janitor.length) job = ['clean', d.id];
-        else if (boxQ.length && !boxBy) job = ['box'];
-        else if (podQ.length && !podBy) job = ['pod'];
-        else if (snackQ.length && !tillBy) job = ['till'];
-        else if (crateList.some(c => !c.by) && !crew.stock.length) job = ['crate'];
-        else if (premStars.some(x => x.hit && !x.escort) && !crew.coord.length) job = ['star'];
-        return !!job;
-      };
-      if (job[0] === 'clean') yield* clean(w, job[1]);
-      else if (job[0] === 'crate') { const o = crateList.find(c => !c.by); if (o) yield* carry(w, o); }
-      else if (job[0] === 'star') { const st = premStars.find(x => x.hit && !x.escort); if (st) yield* escort(w, st); }
-      else yield* shift(w, job[0]);
-    }
   }
   for (const s of STAFF) for (let n = 0; n < H.staff[s.id]; n++) spawnStaff(s.id);
   function lockReason(s) {
@@ -983,8 +987,8 @@ export function createTheater(game) {
     if (!active) return;
     refreshMarket();
     // rooms: a chip per room, then the selected room's film, status and upgrades
-    $('throoms').innerHTML = `<div class="thchips">${ROOMS.map(r => `<button class="thchip${sel === r.id ? ' on' : ''}${isOpen(r.id) ? '' : ' lk'}" data-room="${r.id}">${r.name}</button>`).join('')}</div>${roomCard()}`;
-    $('throoms').querySelectorAll('[data-room]').forEach(b => b.onclick = () => selectRoom(b.dataset.room));
+    $('throoms').innerHTML = `<select id="throomsel" class="thsel">${ROOMS.map(r => `<option value="${r.id}" ${sel === r.id ? 'selected' : ''}>${r.name}${isOpen(r.id) ? ` · ${roomStatus(R[r.id])}` : ' · locked'}</option>`).join('')}</select>${roomCard()}`;
+    $('throomsel').onchange = e => selectRoom(e.target.value);
     $('throoms').querySelectorAll('[data-unlock]').forEach(b => b.onclick = () => { const m = unlockRoom(b.dataset.unlock); if (m) toast(m); });
     $('throoms').querySelectorAll('[data-rup]').forEach(b => b.onclick = () => {
       const u = ROOM_UPS.find(x => x.id === b.dataset.rup), lv = H.up[sel][u.id], p = u.price[lv];
@@ -993,9 +997,13 @@ export function createTheater(game) {
     });
     const fs = $('thfilm'); if (fs) fs.onchange = () => { H.show[sel] = +fs.value || null; game.save(); renderPanel(); };
     // the film market
-    $('thmarket').innerHTML = `<div class="rsub">New films every 2 days. Hype drops a star every 2 days; old films play as half-price matinees.</div>` + H.market.list.map((f, i) => `<div class="srow"><div class="grow">${filmTag(f)}</div>${btn(`data-lic="${i}"`, f.cost)}</div>`).join('') +
+    $('thmarket').innerHTML = `<div class="rsub">A new film arrives each morning for every one you bought, and the whole list changes every 2 days. Hype drops a star every 2 days; old films play as half-price matinees.</div>
+      <div class="rrow auto" style="display:flex;align-items:center;gap:8px;margin:4px 0 6px"><label class="auto grow"><input type="checkbox" id="thauto" ${H.filmAuto.on ? 'checked' : ''}> You buy a new film when a screen's film is below</label>
+      <span class="step"><button data-fa="-1" aria-label="Fewer stars">&minus;</button><b>${H.filmAuto.below}&#9733;</b><button data-fa="1" aria-label="More stars">+</button></span></div>` + H.market.list.map((f, i) => `<div class="srow"><div class="grow">${filmTag(f)}</div>${btn(`data-lic="${i}"`, f.cost)}</div>`).join('') +
       `<div class="rsub" style="margin-top:6px"><b>Your films</b></div>` + H.films.slice().sort((a, b) => b.hype - a.hype).map(f => `<div class="srow"><div class="grow">${filmTag(f)}${f.premiered ? ' <span class="cnt">premiered</span>' : ''}</div></div>`).join('');
     $('thmarket').querySelectorAll('[data-lic]').forEach(b => b.onclick = () => toast(license(+b.dataset.lic)));
+    $('thauto').onchange = e => { H.filmAuto.on = e.target.checked; game.save(); };
+    $('thmarket').querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { H.filmAuto.below = Math.max(2, Math.min(5, H.filmAuto.below + +b.dataset.fa)); game.save(); renderPanel(); });
     // concessions
     $('thsnacks').innerHTML = `<div class="srow"><div class="grow"><b>Snack stock</b> <span class="cnt">${H.stock} / ${STOCK_MAX}</span><div class="sub">${CRATES} crates of ${CRATE}. Each snack uses 1. ${crateList.length ? `${crateList.length} crates waiting at the loading door` : stockOrdered > 0 ? 'Delivery on its way' : ''}</div></div>${btn('id="thorder"', stockCost(), `Order ${money(stockCost())}`)}</div>` +
       MENU.map(m => { const lk = m.needs && !isOpen(m.needs); return `<div class="srow"><div class="grow"><b>${m.name}</b> <span class="cnt">${money(m.price)}</span><div class="sub">${m.at ? `Made at the ${m.at === 'popcorn' ? 'popcorn machine' : m.at === 'soda' ? 'soda fountain' : m.at}` : m.id === 'wine' ? 'Served at the seats in the VIP Lounge' : 'Handed over at the till'}</div></div>${!m.cost || H.menu[m.id] ? '<span class="hired">On the menu</span>' : lk ? `<span class="lockd">Needs the ${ROOMS.find(r => r.id === m.needs).name}</span>` : btn(`data-menu="${m.id}"`, m.cost)}</div>`; }).join('') +
@@ -1046,6 +1054,9 @@ export function createTheater(game) {
     $('thstars').innerHTML = `${stars(H.stars)} Theater rating ${H.stars.toFixed(1)} &middot; short lines, clean rooms, shows on time and the films people want raise it`;
     const inside = ents.filter(e => e.guest).length;
     $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
+    if ($('thwho')) { const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : ''], ['Check tickets', crew.usher.length ? 'Usher' : ''], ['Take snack orders', crew.cashier.length ? 'Cashier' : ''],
+      ['Clean screens', crew.janitor.length ? 'Janitors' : ''], ['Carry snack crates', crew.stock.length ? 'Stock clerk' : ''], ['Start shows on time', crew.proj.length ? 'Projectionist' : '!Nobody: shows start late'],
+      ['Order snacks', 'You, automatically'], ['Buy new films', H.filmAuto.on ? `You, below ${H.filmAuto.below}★` : '!Only when you buy']]); if ($('thwho').dataset.h !== h) { $('thwho').innerHTML = h; $('thwho').dataset.h = h; } }
     $('thyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Walk to the box office, podium, till, a machine, a dirty room or the projection booth';
     const st = $('thrst'); if (st) st.textContent = roomStatus(R[sel]);
     if (prem || $('thprem').dataset.live) { $('thprem').innerHTML = premCard(); $('thprem').dataset.live = prem ? '1' : ''; if (!prem) renderPanel(); }
@@ -1069,6 +1080,9 @@ export function createTheater(game) {
     if (!running) dt = 0;
     clock += dt;
     if (running) {
+      autoFilms(dt);
+      // you reorder snacks before they run out
+      if (H.stock < 30 && !crateList.length && stockOrdered <= 0 && S.cash > stockCost() * 3) orderStock();
       const phase = game.dayInfo?.()?.phase;
       if (phase === 'open') {
         H.opening = Math.max(0, H.opening - dt); newRelease = Math.max(0, newRelease - dt);
@@ -1088,7 +1102,7 @@ export function createTheater(game) {
     }
     if (S.day !== prevDay) { prevDay = S.day; clock = 0; }
     for (const e of ents) {
-      e.dt = dt;
+      e.dt = dt * (e.pace || 1);
       if (!e.task || dt === 0) continue;
       if (!e.cond) { const n = e.task.next(); if (n.done) { e.task = null; continue; } e.cond = n.value; }
       if (e.cond()) e.cond = null;
@@ -1137,7 +1151,10 @@ export function createTheater(game) {
     if (prem) { prem.stage = 'end'; tickPremiere(0); }
     const s = stats, starsWas = H.stars;
     for (const f of H.films) f.hype = Math.max(1, f.hype - 0.5);
-    H.films = H.films.filter(f => f.hype > 1 || Object.values(H.show).includes(f.id)).slice(-14);
+    const on = new Set(Object.values(H.show));
+    H.films = H.films.filter(f => on.has(f.id) || f.hype > 1);
+    while (H.films.length > 14) { const i = H.films.findIndex(f => !on.has(f.id)); if (i < 0) break; H.films.splice(i, 1); }
+    for (const id in H.show) if (!film(H.show[id])) delete H.show[id];
     refreshMarket();
     if (s.reviews.length) { const avg = s.reviews.reduce((a, b) => a + b, 0) / s.reviews.length; H.stars = Math.max(1, Math.min(5, H.stars + (avg - H.stars) * 0.5)); }
     // the night crew sweeps every room, so each day starts clean

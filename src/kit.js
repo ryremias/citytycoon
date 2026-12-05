@@ -148,3 +148,10 @@ export function roundedRectShape(w, h, r) {
   s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
+
+// "Who does what" rows for a venue's side panel: [job, who]. who '' = you do it on your own (slowly),
+// who starting with '!' = nobody covers it unless you click it yourself
+export function whoRows(list) {
+  return list.map(([job, by]) => `<div class="who ${!by ? 'you' : by[0] === '!' ? 'none' : 'staff'}"><span>${job}</span><b>${!by ? 'You (slow)' : by[0] === '!' ? by.slice(1) : by}</b></div>`).join('')
+    + '<div class="rsub" style="margin:6px 0 0">Jobs marked <b>You</b> you do on your own. Click any job to make it your next one, or several to line them up.</div>';
+}

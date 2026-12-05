@@ -428,7 +428,7 @@ export function createBusStation(game) {
     }).join('');
     $('bstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
     $('bups').innerHTML = upList().map(u => `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>
-      ${u.price == null ? '<span class="hired">Running</span>' : u.lock ? `<span class="lockd">${u.lock}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
+      ${u.price == null ? `<span class="hired">${LINES.some(l => l.id === u.id) ? 'Running' : 'Purchased'}</span>` : u.lock ? `<span class="lockd">${u.lock}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
     $('bups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const u = upList().find(x => x.id === b.dataset.up);
       if (!u || u.price == null || u.lock || S.cash < u.price) return;

@@ -22,16 +22,20 @@ const PLOTS = [];          // 3 rows of 4 fields
 for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLOTS.push([-9 + c * 4.2, -5.6 + r * 4.4]);
 // Prices are set against a maxed Cantina, which makes about $1,500 a day.
 const PLOT_SIZE = [4, 8, 12], PLOT_COST = [1100, 2600];
-const BARN_SIZE = [60, 150], BARN_COST = [900];
+const BARN_SIZE = [60, 150, 300], BARN_COST = [900, 3500];
+const BARN_PRICE = 0.15; // each barn upgrade adds cold storage: the market pays 15% more
 const SPRINKLER_COST = 1500;
 const VENDOR_EVERY = 1.0;  // seconds per unit the market vendor sells
 const TRUCK_LOAD = 10, TRIP = 14;
 export const FRESH_CAP = 60;   // fresh ingredients the Cantina can keep
 export const FRESH_BONUS = 0.15;
+// variety: every different Cantina crop growing in your fields adds 5% to fresh dishes (up to 4 crops: +30%)
+const cantinaCrops = S => new Set((S.farm?.fields || []).map(f => f.plan || f.crop).filter(c => c && CROPS[c] && !CROPS[c].for));
+export const freshBonus = S => FRESH_BONUS + 0.05 * Math.max(0, Math.min(4, cantinaCrops(S).size) - 1);
 export const FARM_STAFF = [
   { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650], wage: 20, kind: 'job' },
   { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [1850], wage: 40, kind: 'job' },
-  { id: 'foreman', name: 'Foreman', role: 'Runs the farm: plants, waters and harvests, picks crops for unplanned fields, and drives loads when there is no Trucker', cost: [4000], wage: 70, kind: 'boss' },
+  { id: 'foreman', name: 'Foreman training', role: 'You work 2.5 times faster, pick crops for unplanned fields and drive loads when there is no Trucker', cost: [4000], wage: 0, kind: 'boss' },
 ];
 const BARN = new THREE.Vector3(8.6, 0, -2.2), MARKET = new THREE.Vector3(8.6, 0, 5.6);
 const TRUCK_HOME = new THREE.Vector3(12.4, 0, 1.4);
@@ -53,7 +57,7 @@ export function createFarm(game) {
   S.farm = { plots: 0, barn: {}, seed: 'corn', sprinkler: 0, barnUp: 0, staff: {}, fields: [], ...(S.farm || {}) };
   const F = S.farm;
   F.stars ??= 2.5; // the farm's own rating: market stalls pay more for a well-run farm
-  const priceMul = () => 0.8 + 0.08 * F.stars;
+  const priceMul = () => (0.8 + 0.08 * F.stars) * (1 + BARN_PRICE * F.barnUp);
   F.staff.farmhand ??= 0;
   S.fresh ??= 0;
   for (const c of CROP_KEYS) F.barn[c] ??= 0;
@@ -272,19 +276,19 @@ export function createFarm(game) {
     actors.push(a);
     return a;
   }
-  const player = makeActor(person(C.red, C.tan), V(6, 2), 4.6, 'You');
-  const youTag = label('You', 'ytag');
+  // You run the farm: harvest, water and replant on your own, slowly until Foreman training
+  const player = makeActor(person(C.paper, 0x6b3f1f), V(6, 2), 4.6, 'You');
+  const youTag = label('You · Manager (slow)', 'ytag');
+  const trainYou = () => { player.pace = F.staff.foreman ? 1.6 : 0.6; youTag.element.textContent = F.staff.foreman ? 'You · Foreman' : 'You · Manager (slow)'; };
   youTag.position.set(0, 2.8, 0);
   player.mesh.add(youTag);
+  trainYou();
   const hands = [], crew = { vendor: null, foreman: null };
   F.staff.vendor ??= 0; F.staff.foreman ??= 0;
   function spawnStaff(id) {
     if (id === 'farmhand') hands.push(makeActor(person(0x14b8a6, C.gold), V(6, -4 + hands.length * 2.2), 3.8, 'Farmhand'));
     if (id === 'vendor') crew.vendor = makeActor(person(C.pink, C.red), V(11.4, 5.6), 3, 'Vendor');
-    if (id === 'foreman') {
-      crew.foreman = makeActor(person(C.paper, 0x6b3f1f), V(6, 6.5), 4.4, 'Foreman');
-      const tag = label('Foreman', 'ytag mgr'); tag.position.set(0, 2.8, 0); crew.foreman.mesh.add(tag);
-    }
+    if (id === 'foreman') { crew.foreman = player; trainYou(); } // the training makes you the foreman
   }
   for (const s of FARM_STAFF) for (let n = 0; n < F.staff[s.id]; n++) spawnStaff(s.id);
   const lockReason = s => (s.id === 'foreman' && !FARM_STAFF.every(x => x.id === 'foreman' || F.staff[x.id] >= x.cost.length) ? 'Hire everyone else first' : '');
@@ -305,6 +309,7 @@ export function createFarm(game) {
       if (!a.cur.ok()) { if (a.cur.p?.by === a) a.cur.p.by = null; a.cur = null; return; }
     }
     const target = a.cur ? a.cur.at : a.home;
+    dt *= a.pace || 1;
     const arrived = step(a.mesh, target, a.speed * dt);
     a.mesh.userData.body.position.y = !arrived ? Math.abs(Math.sin(clockT * 11)) * 0.07 : 0;
     if (!a.cur || !arrived) return;
@@ -330,7 +335,7 @@ export function createFarm(game) {
     const n = Math.min(c.yield, barnCap() - barnTotal());
     F.barn[p.f.crop] += n;
     stats.harvested += n;
-    popup(V(p.x, p.z), `+${n} ${c.name.toLowerCase()}`, 'good');
+    popup(V(p.x, p.z), `+${n} ${c.name.toLowerCase()} to the barn (${barnTotal()}/${barnCap()})`, 'good');
     Object.assign(p.f, { crop: null, t: 0, water: 0, ripe: 0 });
     renderPanel();
   });
@@ -378,7 +383,7 @@ export function createFarm(game) {
     if (!c) return;
     F.barn[c]--;
     vendBag += CROPS[c].sell * priceMul();
-    if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `+${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
+    if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `Stall sold produce +${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
   }
   let vendBag = 0;
 
@@ -468,6 +473,8 @@ export function createFarm(game) {
   let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
+  // where the truck is: on the way there, or how long until it is back in the yard
+  const etaText = (t, idle) => (t <= 0 ? idle : t > TRIP / 2 ? `Arrives in ${Math.ceil(t - TRIP / 2)}s` : `Back in ${Math.ceil(t)}s`);
   function renderPanel() {
     if (!$('fseeds')) return;
     const plan = sel?.f.plan;
@@ -477,8 +484,8 @@ export function createFarm(game) {
       const c = CROPS[id];
       return `<button class="seed ${plan === id ? 'on' : ''}" data-seed="${id}" aria-pressed="${plan === id}">
         <i style="background:#${c.fruit.toString(16).padStart(6, '0')}"></i><b>${c.name}</b>
-        <span>${money(c.seed)} seed &middot; ${c.time}s &middot; ${c.yield} at $${c.sell.toFixed(c.sell % 1 ? 1 : 0)}</span></button>`;
-      }).join('') + `<button class="hire allf" id="fall" ${plan ? '' : 'disabled'}>Grow ${plan ? CROPS[plan].name.toLowerCase() : 'this'} in every field</button>`;
+        <span>Seed ${money(c.seed)} &middot; ready in ${c.time}s &middot; ${c.yield} crates &middot; market $${c.sell.toFixed(c.sell % 1 ? 1 : 0)} each &middot; ${c.for ? 'Trattoria' : 'Cantina'} ingredient</span></button>`;
+      }).join('') + `<div class="sub" style="margin:4px 0">Each harvest goes to the barn. Your truck takes crates to the restaurant as fresh ingredients (dishes sell for more); the market stall sells the rest. <b>Variety pays:</b> every different Cantina crop in your fields adds 5% to fresh dishes, up to +30% (now +${Math.round(freshBonus(S) * 100)}%).</div>` + `<button class="hire allf" id="fall" ${plan ? '' : 'disabled'}>Grow ${plan ? CROPS[plan].name.toLowerCase() : 'this'} in every field</button>`;
     $('fseeds').querySelectorAll('[data-seed]').forEach(b => b.onclick = () => { setPlan(sel, b.dataset.seed); renderPanel(); });
     if ($('fall')) $('fall').onclick = () => {
       plots.filter(plotOn).forEach(p => { p.f.plan = plan; });
@@ -490,10 +497,10 @@ export function createFarm(game) {
       ${CROP_KEYS.filter(c => F.barn[c]).map(c => `<div class="srow"><div class="grow"><b>${CROPS[c].name}</b> <span class="cnt">&times;${F.barn[c]}</span>
         <div class="sub">Market pays ${money(F.barn[c] * CROPS[c].sell * priceMul())}</div></div><button class="hire" data-sell="${c}">Sell</button></div>`).join('')}
       ${DESTS.filter(d => d === 'cantina' || S.trattoria?.open).map(d => `<div class="srow"><div class="grow"><b>At the ${DEST_NAME[d]}</b> <span class="cnt">${freshAt(d)} / ${FRESH_CAP} fresh</span>
-        <div class="sub">${d === 'trattoria' ? 'Wheat and grapes. ' : ''}Dishes cooked with farm produce sell for ${FRESH_BONUS * 100}% more</div></div>
-        ${d === 'trattoria' && trattDriver() ? `<span class="hired">${tt.trip ? 'Truck out' : 'Driver hauls'}</span>`
-          : S.staff?.trucker ? `<span class="hired">${trip ? 'Truck out' : 'Trucker hauls'}</span>`
-          : `<button class="hire" data-haul="${d}" ${trip || !destTotal(d) || roomAt(d) <= 0 ? 'disabled' : ''}>${trip ? `Back in ${Math.ceil(trip)}s` : 'Drive a load'}</button>`}</div>`).join('')}
+        <div class="sub">${d === 'trattoria' ? 'Wheat and grapes. ' : ''}Dishes cooked with farm produce sell for ${Math.round((d === 'cantina' ? freshBonus(S) : FRESH_BONUS) * 100)}% more</div></div>
+        ${d === 'trattoria' && trattDriver() ? `<span class="hired feta" data-d="tt">${etaText(tt.trip, 'Driver hauls')}</span>`
+          : S.staff?.trucker ? `<span class="hired feta" data-d="c">${etaText(trip, 'Trucker hauls')}</span>`
+          : `<button class="hire feta" data-d="c" data-haul="${d}" ${trip || !destTotal(d) || roomAt(d) <= 0 ? 'disabled' : ''}>${etaText(trip, 'Drive a load')}</button>`}</div>`).join('')}
       <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has produce and a restaurant has room.' : 'Hire the Trucker at the Cantina or City Hall to haul loads automatically.'}${S.trattoria?.open && !trattDriver() ? ' The Trattoria can hire its own truck driver too.' : ''}</div>`;
     $('fbarn').querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b.dataset.sell));
     $('fbarn').querySelectorAll('[data-haul]').forEach(b => b.onclick = () => { if (startHaul(b.dataset.haul)) toast(`You drove a load to the ${DEST_NAME[b.dataset.haul]}`); });
@@ -508,13 +515,13 @@ export function createFarm(game) {
     const ups = [
       ['plots', 'More fields', PLOT_COST[F.plots], `${plotCount()} fields${F.plots < 2 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}` : ''}`],
       ['sprinkler', 'Sprinklers', F.sprinkler ? null : SPRINKLER_COST, F.sprinkler ? 'Fields never dry out' : 'Fields never need watering'],
-      ['barnUp', 'Bigger barn', BARN_COST[F.barnUp], `Holds ${barnCap()}${F.barnUp ? '' : ` &middot; next: ${BARN_SIZE[1]}`}`],
+      ['barnUp', 'Bigger barn and cold room', BARN_COST[F.barnUp] ?? null, `Holds ${barnCap()}, market pays +${Math.round(BARN_PRICE * 100 * F.barnUp)}%${F.barnUp < 2 ? ` &middot; next: holds ${BARN_SIZE[F.barnUp + 1]}, market +${Math.round(BARN_PRICE * 100 * (F.barnUp + 1))}%` : ''}`],
     ];
     $('fups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
     $('fups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const id = b.dataset.up;
-      const price = id === 'plots' ? PLOT_COST[F.plots] : id === 'barnUp' ? BARN_COST[F.barnUp] : SPRINKLER_COST;
+      const price = id === 'plots' ? PLOT_COST[F.plots] : id === 'barnUp' ? BARN_COST[F.barnUp] : F.sprinkler ? null : SPRINKLER_COST;
       if (price == null || S.cash < price) return;
       S.cash -= price;
       if (id === 'sprinkler') F.sprinkler = 1; else F[id]++;
@@ -562,9 +569,9 @@ export function createFarm(game) {
     if (plotOn(p) && !f.crop) html = `<div class="sn">${f.plan ? `Field ${p.i + 1} · ${CROPS[f.plan].name}` : `Field ${p.i + 1} · pick a crop`}</div>`;
     if (plotOn(p) && f.crop) {
       const c = CROPS[f.crop];
-      if (f.ripe) html = `<div class="sn">${c.name} ready</div>${f.ripe > SPOIL_AFTER * 0.6 ? `<div class="sc full">Spoils in ${Math.ceil(SPOIL_AFTER - f.ripe)}s</div>` : ''}`;
-      else if (f.water <= 0 && !F.sprinkler) html = `<div class="sc full">${DROP} Needs water</div>`;
-      else html = `<div class="sc">${c.name}<div class="bar"><i style="width:${(f.t / c.time) * 100}%"></i></div></div>`;
+      if (f.ripe) html = `<div class="sn">${c.name}: ready to harvest</div>${f.ripe > SPOIL_AFTER * 0.6 ? `<div class="sc full">Rots in ${Math.ceil(SPOIL_AFTER - f.ripe)}s</div>` : ''}`;
+      else if (f.water <= 0 && !F.sprinkler) html = `<div class="sc full">${DROP} ${c.name}: dry, not growing</div>`;
+      else html = `<div class="sc">${c.name}: ready in ${Math.ceil(c.time - f.t)}s<div class="bar"><i style="width:${(f.t / c.time) * 100}%"></i></div></div>`;
     }
     p.tag.visible = !!html;
     el.classList.toggle('want', !!f.ripe);
@@ -629,12 +636,13 @@ export function createFarm(game) {
       }
     }
     truck2Tag.visible = tt.trip > 0 && active;
-    if (truck2Tag.visible) truck2Tag.element.innerHTML = `<div class="sn">${tt.trip > TRIP / 2 ? 'To the Trattoria' : 'Coming back'}</div>`;
+    if (truck2Tag.visible) truck2Tag.element.innerHTML = `<div class="sn">${tt.trip > TRIP / 2 ? `To the Trattoria · ${Math.ceil(tt.trip - TRIP / 2)}s` : `Coming back · ${Math.ceil(tt.trip)}s`}</div>`;
+    if (active) $('fbarn')?.querySelectorAll('.feta').forEach(el => { const t = el.dataset.d === 'tt' ? tt.trip : trip; const txt = etaText(t, el.dataset.haul ? 'Drive a load' : el.dataset.d === 'tt' ? 'Driver hauls' : 'Trucker hauls'); if (el.textContent !== txt) el.textContent = txt; });
     truckTag.visible = trip > 0 && active;
-    if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? `To the ${DEST_NAME[truck.userData.dest || 'cantina']}` : 'Coming back'}</div>`;
+    if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? `To the ${DEST_NAME[truck.userData.dest || 'cantina']} · ${Math.ceil(trip - TRIP / 2)}s` : `Coming back · ${Math.ceil(trip)}s`}</div>`;
 
     for (const h of hands) handAI(h);
-    if (dt > 0 && crew.foreman) foremanAI(crew.foreman);
+    if (dt > 0) { if (crew.foreman) foremanAI(player); else handAI(player); } // you work the fields on your own
     if (dt > 0 && crew.vendor) vendorSell(dt);
     for (const a of actors) updActor(a, dt);
     if (!active) return;

@@ -47,11 +47,14 @@ export function createCityHall(game, api) {
     return `<section class="rcard frost"><h4>Next permits</h4>${next.map(row).join('') || '<div class="sub">Every permit is bought.</div>'}
       ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>
       <section class="rcard frost"><h4>Open venues</h4>
-      ${['Cantina', ...open.filter(v => v.id !== 'restaurant').map(v => v.name)].map((n, i) =>
-        `<div class="srow"><div class="grow"><b>${n}</b><div class="sub">${i === 0 ? (S.staff?.manager ? 'Managed: runs on its own' : 'You run it') : n === 'Farm' ? 'Plant, water and harvest crops' : n === 'Hotel' ? 'Check guests in and out, keep rooms clean' : 'Gameplay comes in a later update'}</div></div><span class="hired">Open</span></div>`).join('')}
+      ${VENUES.filter(v => v.unlocked && (v.level || v.id === 'trattoria')).map(v => `<div class="srow"><div class="grow"><b>${v.id === 'restaurant' ? 'Cantina' : v.name}</b><div class="sub">${OPEN_NOTE[v.id] || 'A landmark on the map: it adds to the city but has no floor of its own yet'}</div></div><span class="hired">Open</span></div>`).join('')}
       </section>`;
   }
 
+  // what each open venue is about, in a line
+  const OPEN_NOTE = { restaurant: 'Mexican food: seat, cook, serve, wash', trattoria: 'Italian dining off the hotel lobby, with a cocktail bar', farm: 'Grow crops for the restaurants and the market', hotel: 'Check guests in and out, keep rooms clean',
+    aquarium: 'Visitors pay for each exhibit; keep the tanks healthy', busstation: 'Sell tickets and bring visitors to the attractions', parking: 'Drivers pay by the hour; keep traffic moving',
+    giftshop: 'Souvenirs for aquarium visitors', theater: 'Screen films and sell snacks', warehouse: 'Orders fish and supplies for the aquarium' };
   const jobRow = (s, attr) => {
     const max = s.cost.length;
     const btn = s.n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>`

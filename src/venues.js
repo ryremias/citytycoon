@@ -18,7 +18,7 @@ export const VENUES = [
     connects: 'The Trucker hauls produce to the Cantina.' },
   { id: 'hotel', name: 'Hotel', level: 3, at: [26, -9], pad: [11, 11], rot: 45, color: '#2f80ed',
     adds: 'Check in guests, clean rooms and run room service. Opens the Trattoria next door.',
-    req: { money: 4000, rep: 3, goal: 'Serve 500 meals and hire a manager', meals: 500, manager: true },
+    req: { money: 4000, rep: 3, goal: 'Serve 500 meals and buy Cantina Manager training', meals: 500, manager: true },
     connects: 'Out-of-town visitors arrive by bus and stay here. Guests eat at the Cantina.' },
   // the hotel's own restaurant: not a permit, it opens from the Hotel lobby and shares a wall with it
   { id: 'trattoria', name: 'Trattoria', level: null, at: [36, -9], pad: [8, 10], rot: 45, color: '#4d6b2f', icon: 'store', sub: 'hotel',
@@ -45,7 +45,7 @@ export const VENUES = [
     connects: 'VIP hotel guests. Needs top-quality Farm produce.' },
   { id: 'warehouse', name: 'Food Warehouse', level: 11, at: [-62, -12], pad: [16, 12], rot: 45, color: '#d97706',
     adds: 'Store farm produce and ship it to every food venue.',
-    req: { money: 50000, rep: 3.5, goal: 'Hire a Foreman to run the Farm', track: 'farmBoss', need: 1 },
+    req: { money: 50000, rep: 3.5, goal: 'Buy Foreman training at the Farm', track: 'farmBoss', need: 1 },
     connects: 'Truckers deliver from here to every food venue.' },
   { id: 'stadium', name: 'Stadium', level: 14, at: [32, 52], pad: [30, 24], rot: 225, color: '#f97316',
     adds: 'Book events, sell tickets, run concessions. Game days flood the city.',
@@ -82,7 +82,7 @@ export const VENUES = [
     connects: 'Date nights fill the restaurants. Hotel guests catch a movie.' },
   { id: 'hospital', name: 'Hospital', level: 12, at: [-24, -33], pad: [18, 14], rot: 45, color: '#e5484d',
     adds: 'Run the emergency room, staff the wards and keep wait times short.',
-    req: { money: 60000, rep: 3.5, goal: 'Have managers at 2 venues', track: 'managers', need: 2 },
+    req: { money: 60000, rep: 3.5, goal: 'Manager training at 2 venues', track: 'managers', need: 2 },
     connects: 'A healthy city: every venue\'s staff call in sick less. Vets train here for the Zoo and Aquarium.' },
   { id: 'factory', name: 'Industrial Factory', level: 13, at: [-100, -22], pad: [24, 18], rot: 45, color: '#4a5563',
     adds: 'Run production lines, keep the machines maintained and ship goods.',
@@ -107,7 +107,7 @@ export const VENUES = [
     connects: 'Ships goods from the Factory and the Textile Mill. Supplies the Warehouse.' },
   { id: 'cruise', name: 'Cruise Port', level: 24, at: [26, -54], pad: [34, 12], rot: 45, color: '#7c3aed',
     adds: 'Board passengers and stock the ships. Huge waves of tourists.',
-    req: { money: 1000000, rep: 5, goal: 'Have managers at the Cantina, Trattoria, Farm and Hotel', track: 'managers', need: 4 },
+    req: { money: 1000000, rep: 5, goal: 'Manager training at the Cantina, Trattoria and Hotel, and Foreman training at the Farm', track: 'managers', need: 4 },
     connects: 'Needs the Hotel, Airport and Aquarium. Stocked from the Warehouse.' },
 ];
 

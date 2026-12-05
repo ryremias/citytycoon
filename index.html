@@ -224,12 +224,31 @@
   .ic.hallic { background: #475569; }
   @media (max-width: 900px) { .hallbtn .val { display: none; } }
   /* stalled venues: chips under the top bar */
-  #alerts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
-  #alerts .alert { pointer-events: auto; cursor: pointer; display: flex; gap: 8px; align-items: center; border: 0; font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; background: #fef3c7; color: #78350f; box-shadow: 0 4px 14px rgba(2,8,23,.25); animation: rise .25s ease; }
-  #alerts .alert.bad { background: var(--coral); color: #fff; animation: rise .25s ease, alertpulse 1.4s ease-in-out infinite; }
-  #alerts .alert em { font-style: normal; font-weight: 700; text-decoration: underline; }
+  /* the to-do list on the left: what needs you, in red */
+  #alerts { position: fixed; top: 122px; left: 14px; z-index: 6; display: flex; flex-direction: column; gap: 6px; width: 250px; pointer-events: none; }
+  #alerts .ahead { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(2,8,23,.5); }
+  #alerts .alert { pointer-events: auto; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; text-align: left; border: 0; border-left: 5px solid #b91c1c; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: #fee2e2; color: #7f1d1d; box-shadow: 0 4px 14px rgba(2,8,23,.25); animation: rise .25s ease; }
+  #alerts .alert b { grid-column: 1; } #alerts .alert span { grid-column: 1; font-size: 12.5px; }
+  #alerts .alert em { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; font-weight: 700; font-size: 12px; }
+  #alerts .alert.bad { background: var(--coral); color: #fff; border-left-color: #7f1d1d; animation: rise .25s ease, alertpulse 1.4s ease-in-out infinite; }
+  /* side panel tabs */
+  .ptabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: 14px; margin-bottom: 8px; position: sticky; top: 0; z-index: 2; }
+  .ptabs button { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--deep-2); }
+  .ptabs button:hover { background: var(--jade-soft); } .ptabs button.on { background: var(--jade); color: #fff; }
+  .ptabs button[hidden] { display: none; }
+  section.tabhid { display: none !important; }
+  /* quick venue switcher under the Venues pill */
+  .stat.frost[title="Venues unlocked"], .cashstat { cursor: pointer; }
+  #vmenu { position: fixed; z-index: 12; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 14px; min-width: 190px; box-shadow: var(--lift); }
+  #vmenu button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--deep-2); }
+  #vmenu button:hover { background: var(--jade-soft); } #vmenu button.on { background: var(--jade); color: #fff; }
   @keyframes alertpulse { 50% { box-shadow: 0 0 0 6px rgba(239,68,68,.25), 0 4px 14px rgba(2,8,23,.25); } }
-  @media (max-width: 720px) { #alerts { top: 56px; } #alerts .alert span { display: none; } }
+  @media (max-width: 720px) { #alerts { top: 110px; width: 200px; } }
+  /* who does what: staff in green, jobs that fall to you in amber, uncovered in red */
+  .who { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; border-top: 1px solid rgba(31,41,55,.06); }
+  .who > span { flex: 1 1 auto; min-width: 90px; }
+  .who b { font-weight: 700; text-align: right; max-width: 60%; }
+  .who.staff b { color: var(--jade-dark); } .who.you b { color: #b45309; } .who.none b { color: var(--coral); }
   /* goals: each one says where to go, and takes you there */
   #goals li[data-go] { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin-left: -4px; }
   #goals li[data-go]:hover { background: var(--jade-soft); }
@@ -237,11 +256,16 @@
   /* day-end recap: one line per venue, click for details */
   .vrecs { margin-bottom: 8px; }
   .vrec { border-top: 1px solid rgba(31,41,55,.08); }
-  .vrec summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 112px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; font-size: 14.5px; }
+  .vrec summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 104px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; font-size: 14.5px; }
   .vrec summary::-webkit-details-marker { display: none; }
   .vrec summary .vn { font-weight: 600; } .vrec summary b.neg, .vstat b.neg, .vl .neg, .vsum .neg { color: var(--coral); }
   .vbar { display: block; height: 7px; background: rgba(31,41,55,.07); border-radius: 6px; overflow: hidden; }
   .vbar i { display: block; height: 100%; background: var(--jade); border-radius: 6px; } .vbar i.neg { background: var(--coral); }
+  .vbars { display: flex; flex-direction: column; gap: 3px; }
+  .vbar.out { display: flex; } .vbar.out i { border-radius: 0; } .vbar.out i.w { background: var(--coral); } .vbar.out i.c { background: #f59e0b; }
+  .vio { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; } .vio small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .vtot { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin: 0 0 4px; flex-wrap: wrap; } .vtot b { color: var(--deep-2); }
+  .vtot .k { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; } .k.in { background: var(--jade); } .k.w { background: var(--coral); } .k.c { background: #f59e0b; }
   .vdet { padding: 0 0 8px 8px; font-size: 12.5px; color: var(--deep-2); }
   .vsum { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; margin-bottom: 3px; }
   .vl { color: var(--muted); line-height: 1.45; }
@@ -433,18 +457,19 @@
       <div class="rsub" id="rdoors">Closed</div>
       <div class="rsub" id="rstars"></div>
     </section>
-    <section class="rcard frost" id="rgoalsec">
+    <section class="rcard frost" id="rgoalsec" data-keep>
       <h4>Goal</h4>
       <div class="rrow"><span class="grow">Serve 100 meals to unlock the Farm</span><b id="rgoal">0 / 100</b></div>
       <div class="meter"><div id="rgoalbar" style="width:0%"></div></div>
     </section>
-    <section class="rcard frost">
+    <section class="rcard frost" data-keep>
       <h4>Pantry</h4>
       <div class="rrow"><span class="grow">Ingredients <b id="rstock">30</b><div class="rsub" style="margin:0">1 per dish</div></span><button id="rbuy">+10 for $15</button></div>
       <div class="rsub" id="rfresh" style="color:var(--jade-dark);font-weight:600"></div>
       <div class="rsub" id="rtruck">Unlock the Farm for cheaper produce</div>
       <div id="rauto"></div>
     </section>
+    <section class="rcard frost"><h4>Who does what</h4><div id="rwho"></div></section>
     <section class="rcard frost"><h4>Staff</h4><div id="rstaff"></div></section>
     <section class="rcard frost"><h4>Dining room</h4><div id="rtables"></div></section>
     <section class="rcard frost"><h4>Upgrades</h4><div id="rups"></div></section>
@@ -472,6 +497,7 @@
     <section class="rcard frost"><div class="rtop"><b>Hotel lobby</b><span id="hday"></span></div><div class="rsub" id="hstars"></div><div class="rsub" id="hsum"></div>
       <div class="rsub" id="hnight"></div><div class="rsub" id="hline"></div><div class="rsub" id="hyou"></div>
       <div class="rsub">Click a guest or the desk to check them in or out. Click a dirty room to clean it.</div></section>
+    <section class="rcard frost"><h4>Who does what</h4><div id="hwho"></div></section>
     <section class="rcard frost"><h4>Room board</h4><div id="hboard"></div>
       <div class="hkey"><span><i style="background:#22c55e"></i>Clean</span><span><i style="background:#3b82f6"></i>Occupied</span><span><i style="background:#f59e0b"></i>Checks out today</span><span><i style="background:#b45309"></i>Dirty</span><span><i style="background:#14b8a6"></i>Cleaning</span></div></section>
     <section class="rcard frost"><h4>Laundry</h4><div id="hlinen"></div></section>
@@ -496,6 +522,7 @@
     <section class="rcard frost"><div class="rtop"><b>Parking Garage</b><span id="gday"></span></div><div class="rsub" id="gstars"></div><div class="rsub" id="gsum"></div>
       <div class="rsub" id="gyou"></div>
       <div class="rsub">Click the toll booth to take payments, a broken-down car to push it, trash to pick it up, or a prowler to walk them out.</div></section>
+    <section class="rcard frost"><h4>Who does what</h4><div id="gwho"></div></section>
     <section class="rcard frost"><h4>Floors</h4><div id="gfloors"></div>
       <div class="hkey"><span><i style="background:#22c55e"></i>Free</span><span><i style="background:#3b82f6"></i>Parked</span><span><i style="background:#f59e0b"></i>Overstayed</span></div></section>
     <section class="rcard frost"><h4>Fee</h4><div id="gfee"></div></section>
@@ -509,6 +536,7 @@
     <section class="rcard frost"><div class="rtop"><b>Aquarium</b><span id="aqday"></span></div><div class="rsub" id="aqstars"></div><div class="rsub" id="aqsum"></div>
       <div class="rsub" id="aqyou"></div><div id="aqnav"></div></section>
     <section class="rcard frost" id="aqroom"></section>
+    <section class="rcard frost"><h4>Who does what</h4><div id="aqwho"></div></section>
     <section class="rcard frost"><h4>Fish stock</h4><div id="aqstock"></div></section>
     <section class="rcard frost" id="aqshowc" hidden><h4>Shows</h4><div id="aqshow"></div></section>
     <section class="rcard frost"><h4>Staff</h4><div id="aqstaff"></div></section>
@@ -522,6 +550,7 @@
     <section class="rcard frost"><div class="rtop"><b>Grand Movie Theater</b><span id="thday"></span></div><div class="rsub" id="thstars"></div><div class="rsub" id="thsum"></div>
       <div class="rsub" id="thyou"></div>
       <div class="rsub">Walk to the box office to sell tickets, the podium to check them, the till and machines for snacks, a dirty screen to clean it, or the projection booth to start shows.</div></section>
+    <section class="rcard frost"><h4>Who does what</h4><div id="thwho"></div></section>
     <section class="rcard frost"><h4>Rooms</h4><div id="throoms"></div></section>
     <section class="rcard frost"><h4>Films</h4><div id="thmarket"></div></section>
     <section class="rcard frost"><h4>Concessions</h4><div id="thsnacks"></div></section>

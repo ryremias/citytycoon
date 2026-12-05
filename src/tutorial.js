@@ -149,7 +149,7 @@ export function createTutorial(game, h) {
     ['Serve 100 meals', () => S.meals >= 100, () => `${Math.min(S.meals, 100)} / 100`, 'restaurant'],
     [`Open the Farm (${fmt(750)})`, () => opened('farm'), () => `${fmt(Math.min(S.cash, 750))} / ${fmt(750)}`, 'farm'],
     ['Plant a field and hire the Trucker', () => planted() && staff('trucker') > 0, () => `${+planted() + (staff('trucker') > 0)} / 2`, 'farm'],
-    ['Serve 500 meals and hire a Cantina manager', () => S.meals >= 500 && staff('manager') > 0, () => `${Math.min(S.meals, 500)} / 500`, 'restaurant'],
+    ['Serve 500 meals and buy Cantina Manager training', () => S.meals >= 500 && staff('manager') > 0, () => `${Math.min(S.meals, 500)} / 500`, 'restaurant'],
     [`Open the Hotel (${fmt(4000)})`, () => opened('hotel'), null, 'hotel'],
     [`Open the Trattoria from the Hotel lobby (${fmt(h.trattCost)})`, () => opened('trattoria'), null, 'hotel'],
     ['Check in 50 hotel guests', () => (S.hotel?.total || 0) >= 50, () => `${Math.min(S.hotel?.total || 0, 50)} / 50`, 'hotel'],

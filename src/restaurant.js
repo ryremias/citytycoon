@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
-import { FRESH_BONUS } from './farm.js';
+import { FRESH_BONUS, freshBonus } from './farm.js';
 
 // ---------- menu ----------
 // Dishes with a cost are recipes you buy; the rest are on the menu from day one.
 export const DISHES = {
-  taco:        { name: 'Tacos',       price: 8,  time: 4, station: 'comal', w: 3 },
-  quesadilla:  { name: 'Quesadilla',  price: 9,  time: 5, station: 'comal', w: 2 },
-  burrito:     { name: 'Burrito',     price: 12, time: 6, station: 'wrap',  w: 2.5 },
-  enchiladas:  { name: 'Enchiladas',  price: 13, time: 7, station: 'oven',  w: 2,   cost: 255, blurb: 'Baked in the oven' },
-  chimichanga: { name: 'Chimichanga', price: 15, time: 8, station: 'fryer', w: 2.5, cost: 340, blurb: 'A fried burrito' },
-  tamales:     { name: 'Tamales',     price: 12, time: 8, station: 'oven',  w: 1.8, cost: 425, blurb: 'Steamed in the oven' },
-  fajitas:     { name: 'Sizzling fajitas', price: 18, time: 9, station: 'comal', w: 1.6, cost: 680, blurb: 'Big ticket, cooked on the comal' },
+  taco:        { name: 'Tacos',       price: 9,  time: 4, station: 'comal', w: 3 },
+  quesadilla:  { name: 'Quesadilla',  price: 10, time: 5, station: 'comal', w: 2 },
+  burrito:     { name: 'Burrito',     price: 13, time: 6, station: 'wrap',  w: 2.5 },
+  enchiladas:  { name: 'Enchiladas',  price: 14, time: 7, station: 'oven',  w: 2,   cost: 255, blurb: 'Baked in the oven' },
+  chimichanga: { name: 'Chimichanga', price: 16, time: 8, station: 'fryer', w: 2.5, cost: 340, blurb: 'A fried burrito' },
+  tamales:     { name: 'Tamales',     price: 13, time: 8, station: 'oven',  w: 1.8, cost: 425, blurb: 'Steamed in the oven' },
+  fajitas:     { name: 'Sizzling fajitas', price: 20, time: 9, station: 'comal', w: 1.6, cost: 680, blurb: 'Big ticket, cooked on the comal' },
 };
 // Add-ons need no cooking: guests add them to their bill.
 export const ADDONS = {
@@ -62,7 +62,7 @@ const MACHINE_LOAD = 8, MACHINE_TIME = 10;       // the dishwasher machine
 const MACHINE_X = 10.6, LOADER = new THREE.Vector3(MACHINE_X, 0, STAND_Z);
 const EXIT = new THREE.Vector3(15, 0, 7.2);
 const DAY_LEN = 150;
-const QUEUE_SIZE = [4, 8];
+const QUEUE_SIZE = [4, 8, Infinity]; // the last tier is the queueing system: nobody is turned away, but they still lose patience
 const SALSA = { x: 8.9, z: 0.6 };
 // The Trattoria's cocktail bar runs along the front wall; staff go behind it past its open end.
 const BAR_Z = 8.5, STOOL_Z = 7.35, STOOLS = [4, 6, 8];
@@ -93,25 +93,26 @@ export const STAFF = [
   { id: 'cook', name: 'Cook', role: 'Starts orders at free stations', cost: [140, 210], wage: 20, kind: 'job', shirt: C.paper },
   { id: 'prep', name: 'Prep cook', role: 'Support: cooking is 30% faster', cost: [155], wage: 15, kind: 'support', after: 'cook', shirt: C.orange },
   { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [55, 105], wage: 8, kind: 'job', shirt: 0x64748b },
-  { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger. Not needed for the manager', cost: [1550], wage: 28, kind: 'support', shirt: C.red },
+  { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger', cost: [1550], wage: 28, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [135], wage: 13, kind: 'support', shirt: C.ink },
   { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina (and the Trattoria), and supplier orders cost 40% less', cost: [300], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
-  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, cooks, buses, washes and reorders ingredients, so the Cantina copes without you', cost: [1300], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
+  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster, and the Cantina keeps letting guests in while you are at another venue', cost: [1300], wage: 0, kind: 'boss', shirt: 0x1e3a5f },
 ];
-// Decorations: each level brings 5% more guests.
+// Decorations: each level makes every bill 8% bigger.
+const DECOR_PCT = 8;
 const DECOR = ['Cactus garden and papel picado', 'Fiesta banners, talavera plates and chili ristras', 'String lights, a piñata, a sombrero and a guitar'];
-const makeUpgrades = (DECOR, extra = []) => [
+const makeUpgrades = (DECOR, extra = [], lineCost = 3500) => [
   ...extra,
-  { id: 'decor', name: 'Decorations', cost: [425, 1000, 2100], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: ${n * 5}% more guests` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, +5% guests` },
+  { id: 'decor', name: 'Decorations', cost: [425, 1000, 2100], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: every bill ${n * DECOR_PCT}% bigger` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, bills +${DECOR_PCT}%` },
   { id: 'pass', name: 'Longer server line', cost: [170, 380], sub: n => `Holds ${PASS_SIZE[n]} plates`, next: n => `${PASS_SIZE[n + 1]} plates` },
-  { id: 'wait', name: 'Waiting area', cost: [130], sub: n => (n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: () => '8 in line' },
+  { id: 'wait', name: 'Waiting area', cost: [130, lineCost], sub: n => (n === 2 ? 'Queueing system: the line never fills, so nobody is turned away (they still lose patience)' : n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: n => (n ? 'a queueing system: an unlimited line, no one turned away' : '8 in line') },
   { id: 'rack', name: 'Bigger dish rack', cost: [170], sub: n => `Holds ${RACK_SIZE[n]} dirty plates`, next: n => `${RACK_SIZE[n + 1]} plates` },
   { id: 'machine', name: 'Dishwasher', cost: [510], sub: n => (n ? `Washes ${MACHINE_LOAD} plates in ${MACHINE_TIME} s. Someone only has to load it.` : `Hand washing takes ${HAND_WASH} s a plate`), next: () => `a machine for ${MACHINE_LOAD} plates at a time` },
 ];
 const COOK_HOMES = [[-7.8, -7.4], [-4.6, -7.4]];
 const SERVER_HOMES = [[2.4, -4.4], [1.2, -3.8], [3.0, -3.6]];
 const BUSBOY_HOMES = [[7.0, -4.0], [8.2, -3.6], [9.3, -3.2]];
-const ORDINAL = ['1st', '2nd', '3rd'];
+const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 const HAIR = [C.ink, 0x5a3b22, 0x3b2a1a, 0xc9a05a, 0x8a3b2a];
@@ -329,7 +330,7 @@ export function createRestaurant(game, T = CANTINA) {
   const FOOD_Y = T.cloth ? 1.17 : 1.13;
   // The room runs X0..X1 along x (the Cantina's is -12..12); the kitchen line stays at -12..12.
   const [X0, X1] = T.room || [-12, 12], RW = X1 - X0, RCX = (X0 + X1) / 2;
-  const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades);
+  const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost);
   const S = game.state;
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
   R.staff ||= {};
@@ -496,7 +497,7 @@ export function createRestaurant(game, T = CANTINA) {
   function buildWaitDecor() {
     waitDecor.clear();
     // rope line
-    const n = queueSize();
+    const n = Math.min(8, queueSize());
     const z0 = 5.3, z1 = 5.3 - n * 1.3 + 0.4;
     for (let z = z0; z >= z1; z -= 1.3) k.cyl(waitDecor, 0.08, 0.12, 1.0, C.gold, 10.0, 0, z, 6);
     k.box(waitDecor, 0.05, 0.05, z0 - z1, C.redDark, 10.0, 0.85, (z0 + z1) / 2, { edges: false });
@@ -875,11 +876,15 @@ export function createRestaurant(game, T = CANTINA) {
       else { scene.remove(d.mesh); drivers.splice(drivers.indexOf(d), 1); }
     }
   }
-  const player = makeActor(person(C.red, { apron: true, skin: 0xe0ac69, hair: C.ink }), null, 4.6, 'You');
+  // You are the manager: you pick up any job nobody on staff covers, slowly at first. Clicking a job
+  // makes it your next one (click several to line them up). Manager training makes you much faster.
+  const player = makeActor(person(0x1e3a5f, { tie: true, skin: 0xe0ac69, hair: C.ink }), null, 2.4, 'You');
   player.mesh.position.set(7.0, 0, 0.2);
+  const trainYou = () => { const t = R.staff.manager > 0; player.speed = t ? 5.6 : 3.2; player.work = t ? 1.6 : 0.8; youTag.element.textContent = t ? 'You · Manager' : 'You · Manager (slow)'; };
   const youTag = label('You', 'ytag');
   youTag.position.set(0, 2.75, 0);
   player.mesh.add(youTag);
+  trainYou();
 
   const workers = { host: [], cook: [], server: [], busboy: [], manager: [], bartender: [] };
   const decor = {};
@@ -890,13 +895,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (id === 'cook') workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), at(COOK_HOMES, workers.cook.length), 4.0, 'Cook'));
     if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, workers.server.length), 4.2, 'Server'));
     if (id === 'busboy') workers.busboy.push(makeActor(person(def.shirt, { hat: 'cap', towel: true }), at(BUSBOY_HOMES, workers.busboy.length), 4.3, 'Busboy'));
-    if (id === 'manager') {
-      const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0), 4.6, 'Manager');
-      const tag = label('Manager', 'ytag mgr');
-      tag.position.set(0, 2.75, 0);
-      m.mesh.add(tag);
-      workers.manager.push(m);
-    }
+    if (id === 'manager') trainYou();
     if (id === 'prep') {
       const p = person(def.shirt, { hat: 'chef' }); p.position.set(6.0, 0, STAND_Z); p.rotation.y = Math.PI; scene.add(p); decor.prep = p;
     }
@@ -933,7 +932,8 @@ export function createRestaurant(game, T = CANTINA) {
     groups.push(g);
     queue.push(g);
   }
-  const queueSpot = i => V(10.9, 4.6 - i * 1.3);
+  // the first 8 parties line up along the rope; with the queueing system the rest wait outside the front door in two rows
+  const queueSpot = i => (i < 8 ? V(10.9, 4.6 - i * 1.3) : V(13.4 + Math.min(Math.floor((i - 8) / 2), 14) * 1.1, (i - 8) % 2 ? 8.3 : 6.4));
   function groupStep(g, target) {
     if (inKitchen(g.anchor) || inKitchen(target)) return target;
     const sig = blockGrid() && blockSig;
@@ -1029,7 +1029,7 @@ export function createRestaurant(game, T = CANTINA) {
     a.hands = a.hands.filter(pl => {
       if (pl.g !== g) return true;
       pl.mesh.parent?.remove(pl.mesh);
-      if (pl.fresh) g.bonus += DISHES[pl.dish].price * FRESH_BONUS;
+      if (pl.fresh) g.bonus += DISHES[pl.dish].price * (T.ownsDay ? freshBonus(S) : FRESH_BONUS); // the Cantina earns more for a varied farm
       const m = dishMesh(pl.dish);
       const p = foodPos(t, g.size === 1 ? 0 : g.served);
       m.position.copy(p);
@@ -1055,7 +1055,7 @@ export function createRestaurant(game, T = CANTINA) {
     const food = Math.round([...g.orders, ...(g.prev || [])].reduce((s, d) => s + DISHES[d].price, 0) + g.bonus);
     if (g.wineWant) { g.patience = Math.max(0, g.patience - 0.15); g.wineWant = 0; } // their wine never came
     const extras = g.extras.reduce((s, x) => s + ADDONS[x].price, 0) + g.wineServed * (T.winePrice || 0);
-    const total = Math.round((food + extras) * (R.staff.salsa ? 1.05 : 1)); // the salsa bar lifts every bill
+    const total = Math.round((food + extras) * (R.staff.salsa ? 1.05 : 1) * (1 + R.up.decor * DECOR_PCT / 100)); // the salsa bar and the decorations lift every bill
     const tip = Math.round(total * 0.4 * g.patience * g.kind.tip * (S.city.festival > 0 ? 1.2 : 1));
     t.cash = total + tip;
     t.tip = tip;
@@ -1197,7 +1197,6 @@ export function createRestaurant(game, T = CANTINA) {
       if (g.state === 'leave' || !groups.includes(g)) return;
       g.wineServed += w.n;
       g.patience = Math.min(1, g.patience + 0.15);
-      popup(V(g.table.x, g.table.z), 'Salute!', 'good');
     } });
   const wineWaiting = () => groups.find(g => g.wineWant > 0 && !g.wineJob.by && g.table && g.state !== 'leave');
   function pourWine(a) {
@@ -1221,7 +1220,7 @@ export function createRestaurant(game, T = CANTINA) {
     bob(a.mesh, !arrived, clockT);
     if (!a.cur || !arrived) return;
     a.mesh.rotation.y = Math.PI;
-    a.t += dt;
+    a.t += dt * (a.work || 1);
     if (a.cur.wash) { washFx.on = 0.15; washFx.by = a; }
     if (a.t >= a.cur.dur) {
       if (a.cur.ok(a)) a.cur.run(a);
@@ -1270,7 +1269,8 @@ export function createRestaurant(game, T = CANTINA) {
   }
   function bus(a) {
     if (a.hands.length) return false;
-    const t = seats.find(t => t.dirty && !t.group && !t.bus.by && rackRoom() >= t.plates);
+    const dirty = seats.filter(t => t.dirty && !t.group && !t.bus.by && rackRoom() >= t.plates);
+    const t = dirty.find(t => t.kind !== 'table') || dirty[0]; // booths and long tables first
     if (!t) return false;
     if (t.cash && !t.by) enqueue(a, actCollect(t));
     enqueue(a, actBus(t));
@@ -1297,13 +1297,21 @@ export function createRestaurant(game, T = CANTINA) {
     for (const c of workers.cook) if (!busy(c)) cook(c);
     for (const sv of workers.server) {
       if (busy(sv) || finishCarrying(sv)) continue;
-      cashUp(sv) || deliver(sv) || pourWine(sv) || takeOrders(sv) || (!workers.busboy.length && !workers.manager.length && bus(sv));
+      cashUp(sv) || deliver(sv) || pourWine(sv) || takeOrders(sv) || (!workers.busboy.length && bus(sv));
     }
     for (const b of workers.busboy) {
       if (busy(b) || finishCarrying(b)) continue;
       dishes(b, rack.count >= rackSize() - 2) || bus(b) || cashUp(b) || dishes(b, true);
     }
-    for (const m of workers.manager) managerAI(m, dt);
+    // you fill in on whatever nobody else covers, unless you have orders lined up
+    const before = player.queue.length;
+    managerAI(player, dt);
+    for (let i = before; i < player.queue.length; i++) player.queue[i].auto = true;
+  }
+  // clicking a job drops whatever you'd picked for yourself, so your orders come first
+  function dropAuto() {
+    if (player.hands.length || player.dirty || player.wine) return;
+    player.queue = player.queue.filter(q => { if (!q.auto) return true; release(q, player); return false; });
   }
   // Load the machine when it's free; otherwise wash by hand if asked to (urgent = the rack is filling up).
   function dishes(a, urgent) {
@@ -1320,7 +1328,7 @@ export function createRestaurant(game, T = CANTINA) {
       if (S.cash >= buyCost()) buy(true);
     }
     mgrSeatT -= dt;
-    if (mgrSeatT <= 0 && (!workers.host.length || queue.length > 1) && seatSomeone()) mgrSeatT = 1.5;
+    if (mgrSeatT <= 0 && (!workers.host.length || queue.length > 1) && seatSomeone()) mgrSeatT = managed() ? 1.5 : 4;
     if (busy(m) || finishCarrying(m)) return;
     if (rack.count >= rackSize() - 1 && dishes(m, true)) return;
     cashUp(m) || deliver(m) || pourWine(m) || takeOrders(m) || bar?.mix(m) || cook(m) || bus(m) || (!workers.busboy.length && dishes(m, true));
@@ -1362,7 +1370,7 @@ export function createRestaurant(game, T = CANTINA) {
     // Bar trade picks up in the evening: an aperitivo crowd after work.
     function interval() {
       const x = Math.min(1, clock / DAY_LEN);
-      const perSec = (nStools() / 40) * (0.35 + 1.1 * bump(x, 0.8, 0.16)) * (0.55 + 0.2 * R.stars) * cityBoost() * (1 + 0.1 * R.up.cocktails + 0.05 * R.up.decor) * (T.demand?.(R) || 1);
+      const perSec = (nStools() / 40) * (0.35 + 1.1 * bump(x, 0.8, 0.16)) * (0.55 + 0.2 * R.stars) * cityBoost() * (1 + 0.1 * R.up.cocktails) * (T.demand?.(R) || 1);
       return THREE.MathUtils.clamp(1 / perSec, 4, 45) * (0.75 + Math.random() * 0.5);
     }
     function spawn() {
@@ -1381,7 +1389,7 @@ export function createRestaurant(game, T = CANTINA) {
     }
     function serveDrink(bg) {
       bg.rounds++;
-      const p = Math.round(price() * (R.staff.salsa ? 1.05 : 1));
+      const p = Math.round(price() * (R.staff.salsa ? 1.05 : 1) * (1 + R.up.decor * DECOR_PCT / 100));
       S.cash += p; stats.bar += p; stats.drinks++;
       if (!here) game.income?.(p, T.title);
       popup(V(bg.s.x, STOOL_Z), `+${money(p)}`, 'good');
@@ -1476,6 +1484,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (act?.type === 'door') { game.goVenue?.(T.sideDoor.go); return; }
     if (!act || !running) return;
     const a = player;
+    dropAuto();
     if (a.queue.length >= 6) { toast('Your to-do list is full'); return; }
     if (act.type === 'group') {
       if (act.g.state !== 'queue' && act.g.state !== 'enter') return;
@@ -1608,7 +1617,7 @@ export function createRestaurant(game, T = CANTINA) {
   function nextArrival() {
     const st = R.staff;
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
-    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (1 + 0.05 * R.up.decor) * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1) * (game.bus?.()?.diners?.() || 1) * (game.theater?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
+    const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1) * (game.bus?.()?.diners?.() || 1) * (game.theater?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
     const repFactor = 0.55 + 0.2 * R.stars;
     const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
@@ -1697,7 +1706,7 @@ export function createRestaurant(game, T = CANTINA) {
       bs.lost && `${bs.lost} gave up waiting`,
     ]);
     if (gs) add('parking', 'Parking Garage', gs.fees + gs.fines + gs.tips, 0, garageWages, gs.stars, gs.starsWas, [
-      `${n1(gs.cars, 'car')} parked${gs.turned ? ` &middot; ${gs.turned} drove on` : ''}`,
+      `${n1(gs.cars, 'car')} parked${gs.turned ? ` &middot; ${gs.turned} drove on (full)` : ''}${gs.priceLost >= 1 ? ` &middot; ~${Math.round(gs.priceLost)} put off by the fee` : ''}`,
       gs.shuttled && `Shuttle carried ${gs.shuttled} drivers to your attractions`,
     ]);
     if (as) add('aquarium', 'Aquarium', as.tickets + as.merch + as.showMoney + (as.cafe || 0), as.spent, aqWages, as.stars, as.starsWas, [
@@ -1730,8 +1739,10 @@ export function createRestaurant(game, T = CANTINA) {
     lastDay = `Day ${day}: ${stats.meals} meals, profit ${money(net)}`;
     S.bestDay = Math.max(S.bestDay || 0, Math.round(net)); // a permit goal counts the best day
     game.refresh();
-    const top = Math.max(1, ...L.map(v => Math.abs(v.net)));
-    const vrow = v => `<details class="vrec"><summary><span class="vn">${v.name}</span><span class="vbar"><i class="${v.net < 0 ? 'neg' : ''}" style="width:${Math.round(Math.abs(v.net) / top * 100)}%"></i></span><b class="${v.net < 0 ? 'neg' : ''}">${money(v.net)}</b></summary>
+    // each venue gets two bars on one scale: what came in (green) and where it went (red: wages, then supplies)
+    const top = Math.max(1, ...L.map(v => Math.max(v.rev, v.cost + v.wages)));
+    const pct = x => Math.round(Math.max(0, x) / top * 100);
+    const vrow = v => `<details class="vrec"><summary><span class="vn">${v.name}</span><span class="vbars"><span class="vbar"><i style="width:${pct(v.rev)}%"></i></span><span class="vbar out"><i class="w" style="width:${pct(v.wages)}%"></i><i class="c" style="width:${pct(v.cost)}%"></i></span></span><span class="vio"><small>+${money(v.rev)} &minus;${money(v.cost + v.wages)}</small><b class="${v.net < 0 ? 'neg' : ''}">${money(v.net)}</b></span></summary>
         <div class="vdet"><div class="vsum"><span>In ${money(v.rev)}</span><span>Costs ${money(v.cost)}</span><span>Wages ${money(v.wages)}</span>${typeof v.stars === 'number' && typeof v.starsWas === 'number' ? `<span class="${v.stars < v.starsWas - 0.005 ? 'neg' : ''}">${v.stars.toFixed(1)}&#9733; (${v.stars >= v.starsWas ? '+' : ''}${(v.stars - v.starsWas).toFixed(1)})</span>` : ''}</div>
         ${v.lines.map(x => `<div class="vl">${x}</div>`).join('')}${v.flag ? `<div class="vflag">&#9888; ${v.flag}</div>` : ''}</div></details>`;
     const best = [...L].sort((a, b) => b.net - a.net)[0], worst = [...L].sort((a, b) => a.net - b.net)[0];
@@ -1739,6 +1750,7 @@ export function createRestaurant(game, T = CANTINA) {
       <div class="dck">Day ${day} is done across the city</div>
       <h2 class="${net < 0 ? 'neg' : ''}">Profit ${money(net)}</h2>
       <div class="sub" style="font-size:12.5px;color:var(--muted);margin:-4px 0 8px">Each venue's takings minus its own costs and wages. Click a venue for the details.${L.length > 1 ? ` Best: <b>${best.name}</b> ${money(best.net)}${worst.net < 0 ? ` &middot; losing money: <b class="neg">${worst.name}</b>` : ''}` : ''}</div>
+      <div class="vtot"><span><i class="k in"></i>Revenue <b>${money(L.reduce((a, v) => a + v.rev, 0))}</b></span><span><i class="k w"></i>Wages <b>${money(L.reduce((a, v) => a + v.wages, 0))}</b></span><span><i class="k c"></i>Supplies <b>${money(L.reduce((a, v) => a + v.cost, 0))}</b></span></div>
       <div class="vrecs">${[...L].sort((a, b) => b.net - a.net).map(vrow).join('')}</div>
       <div class="dcrows">
         ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
@@ -1786,15 +1798,28 @@ export function createRestaurant(game, T = CANTINA) {
     S.cash -= price; R.staff[s.id]++;
     spawnStaff(s.id);
     game.refresh(); game.save(); renderPanel();
-    return s.id === 'manager' ? 'Manager hired: they fill in on every job and reorder ingredients' : `${s.name} hired for the ${T.title}`;
+    return s.id === 'manager' ? 'Manager training done: you work much faster now' : `${s.name} hired for the ${T.title}`;
   }
   const farmOn = () => T.farm !== false && game.isUnlocked('farm');
+  const autoOn = () => R.autoBuy.on && S.cash >= buyCost();
+  // who covers each job: a staff name, or '' when it falls to you
+  const duties = () => [
+    { job: 'Seat guests', by: workers.host.length ? STAFF.find(s => s.id === 'host').name : '' },
+    { job: 'Take orders, serve, collect cash', by: workers.server.length ? STAFF.find(s => s.id === 'server').name + 's' : '' },
+    { job: 'Cook', by: workers.cook.length ? 'Cooks' : '' },
+    { job: 'Clear tables, wash dishes', by: workers.busboy.length ? 'Busboys' : workers.server.length ? 'Servers (slowly)' : '' },
+    ...(T.bar ? [{ job: 'Mix drinks at the bar', by: workers.bartender.length ? 'Bartender' : '' }] : []),
+    { job: 'Reorder ingredients', by: R.autoBuy.on ? '' : 'Nobody: turned off' },
+    { job: 'Run it while you are away', by: managed() ? 'You (trained)' : 'Nobody: needs Manager training' },
+  ];
   function renderPanel() {
     if (!here) return; // the Cantina and the Trattoria share one side panel
     const farm = farmOn();
     $('rbuy').onclick = () => buy();
     $('rgoalsec').hidden = !T.ownsDay;
     $('rtitle').textContent = T.title;
+    $('rwho').innerHTML = duties().map(d => `<div class="who ${!d.by ? 'you' : d.by.startsWith('Nobody') ? 'none' : 'staff'}"><span>${d.job}</span><b>${d.by || 'You (slow)'}</b></div>`).join('')
+      + `<div class="rsub" style="margin:6px 0 0">Jobs marked <b>You</b> are done by you automatically. Click a job to make it your next one, or several to line them up.</div>`;
     $('rstaff').innerHTML = STAFF.map(s => {
       const lock = lockReason(s);
       const n = R.staff[s.id], max = s.cost.length, price = s.cost[n];
@@ -1880,14 +1905,12 @@ export function createRestaurant(game, T = CANTINA) {
     const onCredit = S.cash < cost;
     $('rbuy').textContent = onCredit ? '+10 on credit' : `+10 for ${money(cost)}`;
     $('rbuy').disabled = onCredit && R.credit + cost > CREDIT_LIMIT;
-    $('rfresh').textContent = farm ? `Fresh from the farm: ${R.fresh} (dishes sell for ${FRESH_BONUS * 100}% more)` : '';
+    $('rfresh').textContent = farm ? `Fresh from the farm: ${R.fresh} (dishes sell for ${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% more)` : '';
     $('rtruck').textContent = R.credit ? `Owed to supplier: ${money(R.credit)} (paid at closing)`
       : T.supplierNote ? T.supplierNote(R) : R.staff.trucker ? 'Trucker delivers from the Farm' : farm ? 'Hire the Trucker for cheaper farm produce' : 'Short on cash? The supplier gives credit.';
-    $('rauto').innerHTML = managed()
-      ? `<label class="auto"><input type="checkbox" id="rautoon" ${R.autoBuy.on ? 'checked' : ''}> Manager reorders when below</label>
-         <span class="step"><button data-d="-5" aria-label="Lower">&minus;</button><b>${R.autoBuy.below}</b><button data-d="5" aria-label="Raise">+</button></span>`
-      : '';
-    if (managed()) {
+    $('rauto').innerHTML = `<label class="auto"><input type="checkbox" id="rautoon" ${R.autoBuy.on ? 'checked' : ''}> You reorder when below</label>
+         <span class="step"><button data-d="-5" aria-label="Lower">&minus;</button><b>${R.autoBuy.below}</b><button data-d="5" aria-label="Raise">+</button></span>`;
+    {
       $('rautoon').onchange = e => { R.autoBuy.on = e.target.checked; game.save(); };
       $('rauto').querySelectorAll('button').forEach(b => b.onclick = () => {
         R.autoBuy.below = THREE.MathUtils.clamp(R.autoBuy.below + +b.dataset.d, 5, 60);
@@ -1905,14 +1928,14 @@ export function createRestaurant(game, T = CANTINA) {
     $('rstars').innerHTML = `${'&#9733;'.repeat(Math.round(R.stars))}${'&#9734;'.repeat(5 - Math.round(R.stars))} ${T.title} rating ${R.stars.toFixed(1)} &middot; happy guests raise it, walkouts lower it`;
     $('rclock').textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
     $('rdaybar').style.width = `${Math.min(100, (clock / DAY_LEN) * 100)}%`;
-    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length} of ${queueSize()} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
+    $('rdoors').textContent = (open ? `${demandName()} · ${queue.length}${queueSize() < Infinity ? ` of ${queueSize()}` : ''} in line` : groups.length ? 'Closing: finish serving' : clock >= DAY_LEN && !tablesCleared() ? 'Closing: clear the last tables' : 'Closed')
       + (lastDay && managed() ? ` · ${lastDay}` : '');
     const goal = Math.min(R.meals, 100);
     $('rgoal').textContent = `${goal} / 100`;
     $('rgoalbar').style.width = `${goal}%`;
     $('rstock').textContent = R.stock + R.fresh;
-    if (farmShown !== R.fresh) { farmShown = R.fresh; if (farmOn()) $('rfresh').textContent = `Fresh from the farm: ${R.fresh} (dishes sell for ${FRESH_BONUS * 100}% more)`; }
-    $('rstock').classList.toggle('low', R.stock < 5);
+    if (farmShown !== R.fresh) { farmShown = R.fresh; if (farmOn()) $('rfresh').textContent = `Fresh from the farm: ${R.fresh} (dishes sell for ${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% more)`; }
+    $('rstock').classList.toggle('low', R.stock + R.fresh < 5);
     if (Math.abs(lastCash - S.cash) > 0.5) renderPanel();
   }
 
@@ -1922,17 +1945,13 @@ export function createRestaurant(game, T = CANTINA) {
     if (g.state === 'leave') { el.className = 'gb' + (g.mad ? ' mad' : ' gone'); el.innerHTML = g.mad ? '<div class="bub">Hmph!</div>' : ''; return; }
     const pct = Math.max(0, g.patience) * 100;
     const col = g.patience > 0.6 ? '#22c55e' : g.patience > 0.3 ? '#f59e0b' : '#f43f5e';
+    // kept to the minimum: what a table is waiting to eat, and a patience bar only once they get restless
     let body = '', cls = 'gb';
-    if (g.state === 'queue' || g.state === 'enter') body = `<span class="pp">${'<i></i>'.repeat(g.size)}</span>${g.size > 4 ? 'Long table?' : g.size > 2 ? 'Booth?' : queue[0] === g ? 'Table?' : ''}`;
-    else if (g.state === 'toTable') body = '';
-    else if (g.state === 'menu') body = '<span class="dots"><i></i><i></i><i></i></span>';
-    else if (g.state === 'ready') { body = 'Order!'; cls += ' ready'; }
-    else if (g.state === 'waitFood') body = g.orders.map((d, i) => `<span class="${i < g.served ? 'done' : ''}">${ICON[d]}</span>`).join('');
-    else if (g.state === 'eating') body = g.mains ? 'Next course' : 'Yum';
-    if (g.wineWant > 0 && ['waitFood', 'eating'].includes(g.state)) body = (body === 'Yum' || body === 'Next course' ? '' : body) + WINE + (g.wineWant > 1 ? `&times;${g.wineWant}` : '');
+    if (g.state === 'waitFood') body = g.orders.map((d, i) => `<span class="${i < g.served ? 'done' : ''}">${ICON[d]}</span>`).join('');
+    if (g.wineWant > 0 && ['waitFood', 'eating'].includes(g.state)) body += WINE + (g.wineWant > 1 ? `&times;${g.wineWant}` : '');
     if (g === selected) cls += ' sel';
-    const chip = g.type !== 'regular' && g.state !== 'eating' && !g.wineWant ? `<div class="gtype t-${g.type}">${g.kind.name}</div>` : '';
-    const html = `${chip}<div class="pat"><i style="width:${pct}%;background:${col}"></i></div>${body ? `<div class="bub">${body}</div>` : ''}`;
+    const restless = g.patience < 0.6 && g.state !== 'eating' && g.state !== 'toTable';
+    const html = `${restless ? `<div class="pat"><i style="width:${pct}%;background:${col}"></i></div>` : ''}${body ? `<div class="bub">${body}</div>` : ''}`;
     if (el.className !== cls) el.className = cls;
     if (el.innerHTML !== html) el.innerHTML = html;
   }
@@ -2095,13 +2114,11 @@ export function createRestaurant(game, T = CANTINA) {
           <div class="dck">Day ${S.day}</div>
           <h2>Open the Cantina</h2>
           <ol class="how">
-            <li>Click a waiting party, then a free table. Parties of 3 or 4 need a booth.</li>
-            <li>Click a table that says <b>Order!</b> to take the order.</li>
-            <li>Click a station in the kitchen to cook what's waiting.</li>
-            <li>Pick up plates from the pass. A table's plates go out together: both for a 2-seat table, two at a time for a booth.</li>
-            <li>Click the cash, then clear the dirty plates to the dish window. Wash them at the sink before the rack fills up.</li>
+            <li>You are the manager. You do every job nobody else covers on your own, slowly: seating, orders, cooking, serving, cash, dishes and reordering.</li>
+            <li>Click a job to make it your next one: a party then a table, a station, plates on the pass, a table's cash or dirty plates, the sink. Click several to line them up.</li>
+            <li>Hire staff to take jobs off you. <b>Who does what</b> in the side panel shows who covers each job.</li>
           </ol>
-          <p class="note">Hire staff to take jobs off your hands. Once everyone else is on the team, a manager can run the cantina for you.</p>`,
+          <p class="note">Manager training makes you much faster and keeps the Cantina running while you are elsewhere.</p>`,
           'Open the doors', startDay);
       } else running = true;
     }
@@ -2165,11 +2182,11 @@ export function createRestaurant(game, T = CANTINA) {
   function alert() {
     if (!running || !card.hidden) return null;
     const waiting = queue.filter(q => q.state === 'queue').length;
-    if (R.stock <= 0 && (open || groups.length)) return { text: 'Out of ingredients: nobody can order', bad: true };
+    if (!haveFood() && (open || groups.length)) return { text: `Out of ingredients: ${autoOn() ? 'restocking' : 'buy more in the pantry'}`, bad: true };
     if (rack.count >= rackSize() && seats.some(t => t.dirty)) return { text: 'No clean plates: wash dishes at the sink', bad: true };
     if (waiting >= 4) return { text: `${waiting} parties stuck at the door`, bad: waiting >= 6 };
     if (tickets.length >= 5) return { text: `${tickets.length} orders waiting in the kitchen`, bad: false };
-    if (open && R.stock <= 4) return { text: `Only ${R.stock} ingredients left`, bad: false };
+    if (open && R.stock + R.fresh <= 4 && !autoOn()) return { text: `Only ${R.stock + R.fresh} ingredients left`, bad: false };
     const dirty = seats.filter(t => t.dirty).length;
     if (dirty >= 3) return { text: `${dirty} tables need clearing`, bad: false };
     return null;

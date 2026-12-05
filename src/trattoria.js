@@ -63,9 +63,9 @@ const STAFF = [
   { id: 'busboy', name: 'Busboy', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [450, 700, 1300], wage: 26, kind: 'job', shirt: 0x64748b },
   { id: 'bartender', name: 'Bartender', role: 'Mixes cocktails for everyone at the bar, a little faster than you', cost: [1600], wage: 42, kind: 'job', shirt: 0x7c2d12 },
   { id: 'trucker', name: 'Truck driver', role: 'Support: drives the Trattoria\'s own farm truck with wheat and grapes and carries the crates in; supplier orders cost 30% less', cost: [1000], wage: 32, kind: 'support', needs: 'farm', shirt: 0x4d6b2f },
-  { id: 'salsa', name: 'Bread station', role: 'Support: warm focaccia and olive oil at every table make all sales 5% bigger, drinks included. Not needed for the manager', cost: [4200], wage: 58, kind: 'support', shirt: C.orange },
+  { id: 'salsa', name: 'Bread station', role: 'Support: warm focaccia and olive oil at every table make all sales 5% bigger, drinks included', cost: [4200], wage: 58, kind: 'support', shirt: C.orange },
   { id: 'mariachi', name: 'String trio', role: 'Support: plays in the middle of the room, so guests stay patient 30% longer', cost: [1600], wage: 55, kind: 'support', shirt: C.ink },
-  { id: 'manager', name: 'Manager', role: 'Runs the place: seats, serves, pours wine, mixes drinks, cooks, buses, washes and reorders ingredients', cost: [4000], wage: 110, kind: 'boss', shirt: 0x14532d },
+  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster, and the Trattoria keeps letting guests in while you are at another venue', cost: [4000], wage: 0, kind: 'boss', shirt: 0x14532d },
 ];
 
 // The Trattoria is wider than the Cantina: x runs -20..12. Booths fill the new left wing by the
@@ -145,6 +145,7 @@ export const TRATTORIA = {
   cloth: true, chairColors: [0x7f1d1d], boothColors: [0x7f1d1d, 0x14532d], courses: true, winePrice: 9,
   decorNames: ['Lemon trees', 'Tricolore banners', 'Chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
+  lineCost: 9000, // the queueing system
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',
   buyCost: R => (R.staff.trucker ? 21 : 30),

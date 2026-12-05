@@ -683,7 +683,7 @@ const TRACK = {
 const have = v => TRACK[v.req.track]();
 const fmtGoal = (v, n) => (v.req.cash ? money(n) : v.req.stars ? `${n.toFixed(1)}★` : Math.floor(n).toLocaleString('en-US'));
 const goalMet = v => (v.req.track ? have(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
-const goalText = v => (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
+const goalText = v => (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager trained' : ' · no Manager training yet') : ''}` : 'Not yet');
 const afterOk = v => !v.req?.after || !!VENUES.find(x => x.id === v.req.after)?.unlocked;
 const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v) && afterOk(v);
 
@@ -1004,7 +1004,7 @@ const popEase = t => { const c = 1.70158 * 1.3; return 1 + (c + 1) * Math.pow(t 
 // ---------- alerts: a venue that has stalled (out of stock, a line nobody serves) gets a chip under the top bar ----------
 let alertList = [], alertT = 0, hudT = 0;
 const alertSince = {};
-const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['farm', () => farm], ['hotel', () => hotel], ['busstation', () => bus], ['aquarium', () => aquarium]];
+const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['farm', () => farm], ['hotel', () => hotel], ['busstation', () => bus], ['parking', () => garage], ['aquarium', () => aquarium], ['theater', () => theater]];
 function checkAlerts() {
   const now = performance.now(), list = [];
   for (const [id, get] of ALERT_SRC) {
@@ -1015,13 +1015,51 @@ function checkAlerts() {
   }
   list.sort((a, b) => b.bad - a.bad);
   alertList = list;
-  const html = list.slice(0, 3).map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>&#9888; ${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('');
+  const html = list.length ? `<div class="ahead">Needs attention</div>` + list.map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('') : '';
   const box = document.getElementById('alerts');
   if (box.dataset.h !== html) {
     box.dataset.h = html; box.innerHTML = html;
     box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (here !== b.dataset.go) game.goVenue(b.dataset.go); });
   }
 }
+// venue side panels: the live status cards stay on top, everything else (staff, upgrades, menu...) sits behind tabs
+// so the panel is one short card instead of a long scroll
+const panelTabs = [];
+for (const id of ['rest', 'farmp', 'hotelp', 'busp', 'garagep', 'aqp', 'thp']) {
+  const aside = document.getElementById(id);
+  const secs = [...aside.children].filter(x => x.tagName === 'SECTION' && !x.hasAttribute('data-keep') && x.querySelector(':scope > h4'));
+  if (secs.length < 2) continue;
+  const nav = document.createElement('nav'); nav.className = 'ptabs frost';
+  aside.insertBefore(nav, aside.children[1]); // right under the status card, so the tabs are always in reach
+  const key = `ptab-${id}`;
+  let cur = +(localStorage.getItem(key) || 0);
+  const btns = secs.map((sec, i) => {
+    const b = document.createElement('button'); b.textContent = sec.querySelector(':scope > h4').textContent;
+    b.onclick = () => { cur = i; localStorage.setItem(key, i); show(); aside.scrollTop = 0; };
+    nav.appendChild(b); return b;
+  });
+  const show = () => {
+    if (secs[cur]?.hidden) cur = 0;
+    secs.forEach((sec, i) => { sec.classList.toggle('tabhid', i !== cur); btns[i].classList.toggle('on', i === cur); btns[i].hidden = sec.hidden; });
+  };
+  show();
+  panelTabs.push(show);
+}
+// the Venues pill opens a quick list of every venue you can walk into
+const PLAYABLE = ['restaurant', 'trattoria', 'farm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'cityhall'];
+function venueMenu() {
+  let m = document.getElementById('vmenu');
+  if (m) { m.remove(); return; }
+  m = document.createElement('div'); m.id = 'vmenu'; m.className = 'frost';
+  const list = PLAYABLE.map(id => VENUES.find(v => v.id === id)).filter(v => v && (v.unlocked || v.id === 'cityhall') && (v.id !== 'trattoria' || state.trattoria?.open));
+  m.innerHTML = list.map(v => `<button data-go="${v.id}" class="${here === v.id ? 'on' : ''}">${v.id === 'restaurant' ? 'Cantina' : v.name}</button>`).join('') + (here ? '<button data-go="map">City map</button>' : '');
+  const r = document.getElementById('unlocked').closest('.stat').getBoundingClientRect();
+  m.style.left = `${r.left}px`; m.style.top = `${r.bottom + 6}px`;
+  document.body.appendChild(m);
+  m.querySelectorAll('button').forEach(b => b.onclick = () => { m.remove(); if (state.busy) return; if (b.dataset.go === 'map') leaveVenue(); else if (here !== b.dataset.go) game.goVenue(b.dataset.go); });
+}
+document.getElementById('unlocked').closest('.stat').onclick = venueMenu;
+document.getElementById('cash').closest('.stat').onclick = () => document.getElementById('hallbtn').click(); // cash: where it comes from, venue by venue
 document.getElementById('hallbtn').onclick = async () => {
   if (state.busy) return;
   if (here !== 'cityhall') await enterVenue(VENUES.find(v => v.id === 'cityhall'));
@@ -1033,7 +1071,7 @@ function animate() {
   elapsed += dt * 1000;
   tut?.tick(dt);
   alertT -= dt; if (alertT <= 0) { alertT = 0.5; checkAlerts(); }
-  hudT -= dt; if (hudT <= 0) { hudT = 0.25; refreshHUD(); }
+  hudT -= dt; if (hudT <= 0) { hudT = 0.25; refreshHUD(); panelTabs.forEach(f => f()); }
   const sdt = tut?.paused() ? 0 : dt * state.speed;
   simTime += sdt;
   updateTweens(dt * 1000);

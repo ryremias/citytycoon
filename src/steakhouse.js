@@ -77,7 +77,7 @@ const STAFF = [
   { id: 'prep', name: 'Sous chef', role: 'Support: cooking is 30% faster', cost: [2500], wage: 55, kind: 'support', after: 'cook', shirt: C.paper },
   { id: 'busboy', name: 'Busser', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [800, 1200, 1800, 2500], wage: 35, kind: 'job', shirt: 0x9ca3af },
   { id: 'bartender', name: 'Bartender', role: 'Runs the island bar: without one, bar guests are not served, and wine is slow to come', cost: [1800], wage: 50, kind: 'job', shirt: RED },
-  { id: 'trucker', name: 'Meat buyer', role: 'Support: buys whole cuts from the butcher: ingredient orders cost 30% less', cost: [2000], wage: 40, kind: 'support', shirt: 0x7c2d12 },
+  { id: 'trucker', name: 'Farm trucker', role: 'Support: drives prime cuts over from the Animal Farm\'s butcher at $4 a cut (they are cooked first and sell for more), and supplier orders cost 30% less', cost: [2000], wage: 40, kind: 'support', shirt: 0x7c2d12 },
   { id: 'salsa', name: 'Sommelier', role: 'Support: wine pairings at every table make all sales 5% bigger, drinks included', cost: [5000], wage: 70, kind: 'support', shirt: LACQUER },
   { id: 'mariachi', name: 'Live jazz trio', role: 'Support: piano, bass and a singer on the stage, so guests stay patient 30% longer', cost: [4000], wage: 80, kind: 'support', shirt: LACQUER },
   { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
@@ -165,8 +165,12 @@ export const STEAKHOUSE = {
   openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: 3,
   demand: () => 0.45,
   patience: () => 0.65, // fine-dining guests expect to linger: they wait longer than at the Cantina // a pricey night out: fewer parties than the seat count suggests, but bigger bills
-  buyCost: R => (R.staff.trucker ? 56 : 80), // prime beef: $8 a portion, $5.60 with the meat buyer
-  supplierNote: R => (R.staff.trucker ? 'Your meat buyer gets whole cuts from the butcher: 30% off' : 'Prime beef costs $8 a portion. Hire the Meat buyer to cut that by 30%'),
+  buyCost: R => (R.staff.trucker ? 56 : 80), // prime beef: $8 a portion, $5.60 with the Farm trucker
+  supplierNote: R => (R.staff.trucker ? 'Your Farm trucker brings prime cuts from the Animal Farm\'s butcher, and gets 30% off the supplier' : 'Prime beef costs $8 a portion. Hire the Farm trucker: farm beef from the Animal Farm\'s butcher, and 30% off the supplier'),
+  // the Farm trucker's run: prime cuts from the Animal Farm's butcher, carried into the kitchen
+  supply: { staff: 'trucker', source: game => game.animalfarm?.(), take: 'takeCuts', left: 'cutsLeft', price: 4, batch: 16, cap: 40, trip: 20,
+    from: 'Animal Farm', unit: 'cuts', label: 'Farm beef', popup: 'prime cuts from the Animal Farm' },
+  dispensa: [9.8, -3.4], // where the Farm trucker sets the crates down, inside the kitchen
   diningFloor(k, room, x0, x1) {
     const D = FRONT - KITCHEN_WALL;
     const m = k.box(room, x1 - x0, 0.3, D, 0x111111, (x0 + x1) / 2, -0.3, (FRONT + KITCHEN_WALL) / 2, { edges: false });

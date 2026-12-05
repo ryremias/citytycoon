@@ -873,8 +873,10 @@ async function enterVenue(v) {
     activeGame = animalfarm;
     activeScene = animalfarm.scene;
     const side = innerWidth > 720 ? 318 : 0;
-    zoom = Math.min(animalfarm.zoom, ((innerWidth - side - 20) * VIEW) / (38 * innerHeight), ((innerHeight - 90) * VIEW) / (30 * innerHeight));
-    if (side) target = new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom);
+    const [fw, fh] = animalfarm.fit || [38, 30];
+    zoom = Math.min(animalfarm.zoom, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight));
+    target = (animalfarm.center || new THREE.Vector3()).clone();
+    if (side) target.add(new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom));
     show('afui', true);
     gameLabels.domElement.style.display = '';
     note.hidden = true;

@@ -3,7 +3,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
 // The Animal Farm: part of the Farm, bought from the gate at the end of the Farm's lane.
-// Four pens (hens, cows, sheep, pigs). Keepers fill the troughs from the feed shed, collectors carry
+// Pens of hens, cows, sheep, pigs, a fish pond and beef cattle. Keepers fill the troughs from the feed shed, collectors carry
 // eggs, milk, wool and truffles to the cooler where city buyers pay for them, a vet treats sick animals.
 export const AF_COST = 8000;
 export const ANIMALS = {
@@ -13,10 +13,12 @@ export const ANIMALS = {
   pigs:     { name: 'Pigs', one: 'pig', many: 'pigs', prod: 'truffles', every: 36, price: 24, cost: 6500 },
   // fish for the feed mill: ground up with soybeans into fish feed for the Aquarium (sold at the cooler when there's no miller)
   pond:     { name: 'Fish pond', one: 'fish', many: 'fish', prod: 'fish', every: 20, price: 5, cost: 3000, double: true },
+  // beef for the Steakhouse: the butcher cuts each steer's worth into prime cuts (sold at the cooler when there's no butcher)
+  cattle:   { name: 'Beef cattle', one: 'steer', many: 'cattle', prod: 'beef', every: 30, price: 18, cost: 5000 },
 };
 const KEYS = Object.keys(ANIMALS);
 // pen centres: two on each side of the middle lane
-const PEN_AT = { chickens: [-10.5, -5.4], cows: [-3.5, -5.4], sheep: [-10.5, 5.4], pigs: [-3.5, 5.4], pond: [2.4, -6.2] };
+const PEN_AT = { chickens: [-10.5, -5.4], cows: [-3.5, -5.4], sheep: [-10.5, 5.4], pigs: [-3.5, 5.4], pond: [2.4, -6.2], cattle: [-17.5, -5.4] };
 const DIMS = { pond: [1.9, 2.5] }; // half width / depth of the smaller pond
 const HW = 3.1, HD = 3.3;                         // half width / depth of a pen
 const PEN_SIZE = [3, 5, 8], PEN_COST = [3500, 9000]; // animals per pen
@@ -25,12 +27,16 @@ const PARLOR_COST = 5000, SHADE_COST = 2500;
 const TROUGH = 12, FULL_FOR = 24;                 // a meal keeps an animal fed this many seconds
 const READY_CAP = 16, CARRY = 12, FEED_PRICE = 1, CORN_FEED = 2;
 const CHOW_CAP = 40, MILL = new THREE.Vector3(2.4, 0, 6.2), MILL_STAND = new THREE.Vector3(2.4, 0, 1.2);
+// the butcher shop, in the west end of the yard: each steer's worth of beef makes CUTS_PER prime cuts for the Steakhouse
+const CUTS_CAP = 60, CUTS_PER = 3, BUTCHER = new THREE.Vector3(-17.5, 0, 6.2), BUTCHER_STAND = new THREE.Vector3(-17.5, 0, 1.2);
+const X_W = -21.8; // the yard's west fence
 const SICK_EVERY = 700, HEAL_ALONE = 90;          // seconds: odds of falling sick, getting better on its own
 export const AF_STAFF = [
   { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs', cost: [400, 900], wage: 25, kind: 'job' },
   { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900], wage: 25, kind: 'job' },
   { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500], wage: 60, kind: 'job' },
   { id: 'miller', name: 'Feed miller', role: 'Grinds pond fish with soybeans (or wheat) from the Farm into fish feed. A Farm trucker hired at the Aquarium takes it there at a big discount', cost: [3000], wage: 35, kind: 'job', extra: true },
+  { id: 'butcher', name: 'Butcher', role: 'Cuts the beef cattle\'s beef into prime cuts for the Steakhouse. Its Farm trucker drives them over, cheaper than the supplier and they sell for more', cost: [3500], wage: 40, kind: 'job', extra: true },
   { id: 'manager', name: 'Manager', role: 'Fills in on feeding and collecting when the team is stretched', cost: [5000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['keeper', 'collector'];
@@ -84,16 +90,17 @@ export function createAnimalFarm(game) {
   // ---------- the yard ----------
   const extras = new THREE.Group(); world.add(extras); // the silo and shade trees, once bought
   (function buildYard() {
-    k.box(world, 30, 0.6, 22, C.grass, 0, -0.6, 0, { edges: false }).castShadow = false;
-    k.box(world, 30.2, 0.4, 22.2, 0x6b4a2b, 0, -1.0, 0);
+    const W = 15 - X_W + 0.2, CX = (15 + X_W - 0.2) / 2;
+    k.box(world, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+    k.box(world, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
-    for (let x = -14.6; x <= 14.6; x += 1.95) { post(x, -10.8); post(x, 10.8); }
-    for (let z = -8.85; z <= 8.85; z += 1.95) if (Math.abs(z) > 1.6) { post(-14.8, z); post(14.8, z); }
-    for (const z of [-10.8, 10.8]) k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, z, { edges: false });
-    k.box(world, 0.1, 0.12, 21.6, C.paper, -14.8, 0.7, 0, { edges: false });
+    for (let x = 14.6; x >= X_W; x -= 1.95) { post(x, -10.8); post(x, 10.8); }
+    for (let z = -8.85; z <= 8.85; z += 1.95) { post(X_W, z); if (Math.abs(z) > 1.6) post(14.8, z); }
+    for (const z of [-10.8, 10.8]) k.box(world, W - 0.6, 0.12, 0.1, C.paper, CX, 0.7, z, { edges: false });
+    k.box(world, 0.1, 0.12, 21.6, C.paper, X_W, 0.7, 0, { edges: false });
     for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, 14.8, 0.7, s * 6.3, { edges: false });
     // the lane between the pens, out through the gate to the Farm
-    k.box(world, 29, 0.04, 3.2, 0xc8a26b, 0.5, 0, 0, { edges: false }).castShadow = false;
+    k.box(world, 14.5 - X_W, 0.04, 3.2, 0xc8a26b, (14.5 + X_W) / 2 + 0.5, 0, 0, { edges: false }).castShadow = false;
     k.box(world, 3.2, 0.04, 16, 0xc8a26b, 6.6, 0, 0, { edges: false }).castShadow = false;
     // the gate back to the Farm
     for (const z of [-1.7, 1.7]) k.box(world, 0.3, 3.0, 0.3, C.wood, 14.8, 0, z);
@@ -129,6 +136,19 @@ export function createAnimalFarm(game) {
     world.add(mill);
     k.sign(world, 'FEED MILL', 2.2, 0.45, MILL.x, 1.9, MILL.z + 1.56, { bg: '#78716c', fg: '#ffffff' });
     addHit(3.8, 3.6, 3.4, MILL.x, 1.8, MILL.z, { type: 'mill', x: MILL.x, z: MILL.z });
+    // the butcher shop: white tiles, a striped awning, a cold room at the back
+    const bs = new THREE.Group();
+    k.box(bs, 3.8, 2.6, 3.2, 0xf5f5f4, 0, 0, 0);
+    k.prism(bs, 4.2, 1.0, 3.6, 0x7f1d1d, 0, 2.6, 0);
+    for (let i = 0; i < 6; i++) k.box(bs, 0.64, 0.08, 0.9, i % 2 ? 0xffffff : 0xb91c1c, -1.6 + i * 0.64, 2.1, -2.0, { edges: false });
+    k.box(bs, 1.3, 1.8, 0.1, 0x9fd8f5, 0.9, 0.2, -1.62, { edges: false });
+    k.box(bs, 1.0, 1.9, 0.1, C.wood, -0.9, 0, -1.62);
+    k.box(bs, 1.6, 0.9, 0.7, C.steel, 0.9, 0, -2.2);
+    for (let i = 0; i < 3; i++) k.box(bs, 0.34, 0.12, 0.26, 0xb91c1c, 0.4 + i * 0.5, 0.92, -2.2, { edges: false });
+    bs.position.copy(BUTCHER);
+    world.add(bs);
+    k.sign(world, 'BUTCHER', 2.0, 0.45, BUTCHER.x, 1.95, BUTCHER.z + 1.66, { bg: '#7f1d1d', fg: '#ffffff' });
+    addHit(4.2, 3.6, 3.6, BUTCHER.x, 1.8, BUTCHER.z, { type: 'butcher', x: BUTCHER.x, z: BUTCHER.z });
     addHit(4.4, 3.6, 3.6, SHED.x + 1.4, 1.8, SHED.z, { type: 'shed', x: SHED.x, z: SHED.z });
     addHit(4.0, 3.2, 3.0, COOLER.x + 1.4, 1.6, COOLER.z, { type: 'cooler', x: COOLER.x, z: COOLER.z });
     addHit(1.4, 3.6, 4.2, 14.4, 1.8, 0, { type: 'gate', x: 13.4, z: 0 });
@@ -165,6 +185,12 @@ export function createAnimalFarm(game) {
       for (const [x, y, z] of [[0.48, 0.8, 0.2], [-0.48, 0.95, -0.3], [0.2, 1.31, -0.35]]) k.box(body, x ? 0.04 : 0.4, 0.3, 0.4, C.ink, x, y, z, { edges: false });
       k.box(body, 0.5, 0.5, 0.5, C.ink, 0, 0.95, 0.85);
       k.box(body, 0.42, 0.22, 0.12, C.pink, 0, 0.92, 1.12, { edges: false });
+    } else if (id === 'cattle') {
+      legs(0.4, 0.52, 0.62, 0x3b2312);
+      k.box(body, 1.0, 0.75, 1.45, 0x7c4a1e, 0, 0.62, 0);
+      k.box(body, 0.52, 0.5, 0.5, 0x5a3416, 0, 0.98, 0.88);
+      k.box(body, 0.44, 0.2, 0.12, 0xd6a77a, 0, 0.92, 1.15, { edges: false });
+      for (const x of [-0.34, 0.34]) k.box(body, 0.22, 0.07, 0.07, 0xf5f0e1, x, 1.3, 0.84, { edges: false });
     } else if (id === 'sheep') {
       legs(0.25, 0.3, 0.45, C.ink);
       const w = k.ball(body, 0.5, 0xf4efe2, 0, 0.8, 0); w.scale.set(1, 0.9, 1.25);
@@ -181,6 +207,7 @@ export function createAnimalFarm(game) {
     return g;
   }
   const millTag = label('', 'sb'); millTag.position.set(MILL.x, 4.4, MILL.z); scene.add(millTag);
+  const butcherTag = label('', 'sb'); butcherTag.position.set(BUTCHER.x, 4.4, BUTCHER.z); scene.add(butcherTag);
   const pens = KEYS.map(id => {
     const [x, z] = PEN_AT[id], side = Math.sign(z); // side: -1 back row, +1 front row; the trough faces the lane
     const [hw, hd] = DIMS[id] || [HW, HD], tx = DIMS[id] ? 0 : 1.4;
@@ -258,11 +285,11 @@ export function createAnimalFarm(game) {
     actors.push(a);
     return a;
   }
-  const team = { keeper: [], collector: [], vet: [], miller: [], manager: [] };
-  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], miller: [0xd6d3d1, 0x78716c], manager: [C.paper, 0x6b3f1f] };
+  const team = { keeper: [], collector: [], vet: [], miller: [], butcher: [], manager: [] };
+  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], miller: [0xd6d3d1, 0x78716c], butcher: [0xffffff, 0x7f1d1d], manager: [C.paper, 0x6b3f1f] };
   function spawnStaff(id) {
     const n = team[id].length;
-    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), miller: V(2.4, 1.0), manager: V(3, 0) }[id];
+    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), miller: V(2.4, 1.0), butcher: V(-17.5, 1.0), manager: V(3, 0) }[id];
     const a = makeActor(person(...LOOK[id]), home, id === 'manager' ? 4.2 : 3.6, AF_STAFF.find(s => s.id === id).name, id);
     if (id === 'manager') { const tag = label('Manager', 'ytag mgr'); tag.position.set(0, 2.8, 0); a.mesh.add(tag); }
     team[id].push(a);
@@ -275,6 +302,8 @@ export function createAnimalFarm(game) {
     if (!crewReady() && !GATE.includes(s.id)) return 'Hire the opening crew first';
     if (s.id === 'miller' && !A.pens.pond.own) return 'Needs the Fish pond';
     if (s.id === 'miller' && !game.isUnlocked?.('aquarium')) return 'Needs the Aquarium';
+    if (s.id === 'butcher' && !A.pens.cattle.own) return 'Needs the Beef cattle';
+    if (s.id === 'butcher' && !game.isUnlocked?.('luxury')) return 'Needs the Steakhouse';
     if (s.id === 'manager' && !others()) return 'Hire everyone else first';
     return '';
   }
@@ -332,7 +361,7 @@ export function createAnimalFarm(game) {
   }
   // Collecting: gather from a pen, carry it to the cooler, where it's sold.
   function collectJob(a, min = 3) {
-    const p = owned().filter(p => !p.collLock.by && p.s.ready >= min && !(p.id === 'pond' && millerWants())).sort((x, y) => y.s.ready * ANIMALS[y.id].price - x.s.ready * ANIMALS[x.id].price)[0];
+    const p = owned().filter(p => !p.collLock.by && p.s.ready >= min && !(p.id === 'pond' && millerWants()) && !(p.id === 'cattle' && butcherWants())).sort((x, y) => y.s.ready * ANIMALS[y.id].price - x.s.ready * ANIMALS[x.id].price)[0];
     if (!p) return false;
     let what = p.id;
     return claim(a, p.collLock, [
@@ -364,6 +393,23 @@ export function createAnimalFarm(game) {
       } },
     ]);
   }
+  // The butcher: beef from the cattle pen, cut into prime cuts for the Steakhouse's Farm trucker
+  A.cuts ??= 0;
+  const cattle = pens.find(p => p.id === 'cattle');
+  const butcherWants = () => team.butcher.length > 0 && A.cuts <= CUTS_CAP - CUTS_PER;
+  function butcherJob(a) {
+    if (!cattle.s.own || !butcherWants() || cattle.s.ready < 1 || cattle.collLock.by) return false;
+    return claim(a, cattle.collLock, [
+      { at: cattle.stand, dur: 1.0, ok: () => cattle.s.ready > 0, run: () => { a.carry = Math.min(4, cattle.s.ready, Math.floor((CUTS_CAP - A.cuts) / CUTS_PER)); cattle.s.ready -= a.carry; stats.collected += a.carry; } },
+      { at: BUTCHER_STAND.clone(), dur: 2.4, ok: () => a.carry > 0, run: () => {
+        const n = a.carry * CUTS_PER; A.cuts = Math.min(CUTS_CAP, A.cuts + n); stats.cuts += n; a.carry = 0;
+        popup(BUTCHER, `+${n} prime cuts (${Math.floor(A.cuts)}/${CUTS_CAP})`, 'good');
+      } },
+    ]);
+  }
+  const cutsLeft = () => Math.floor(A.cuts);
+  // the Steakhouse's Farm trucker collects: the Steakhouse books the cost, the Animal Farm the takings (no cash changes hands)
+  function takeCuts(n, price) { const m = Math.min(n, cutsLeft()); if (m <= 0) return 0; A.cuts -= m; stats.sold += m * price; stats.cutsSold += m; if (active) popup(BUTCHER, `Farm trucker took ${m} prime cuts for the Steakhouse`, 'good'); return m; }
   const chowLeft = () => Math.floor(A.chow);
   // the Aquarium's Farm trucker collects: the Aquarium books the cost, the Animal Farm the takings (no cash changes hands)
   function takeChow(n, price) { const m = Math.min(n, chowLeft()); if (m <= 0) return 0; A.chow -= m; stats.sold += m * price; stats.chowSold += m; if (active) popup(MILL, `Farm trucker took ${m} buckets for the Aquarium`, 'good'); return m; }
@@ -398,6 +444,7 @@ export function createAnimalFarm(game) {
     if (a.type === 'gate') { game.goVenue('farm'); return; }
     if (a.type === 'shed') { toast(`Feed shed: ${Math.floor(A.feed)} / ${feedCap()}. It restocks itself, with the Farm's corn first.`); return; }
     if (a.type === 'mill') { toast(!A.staff.miller ? 'The feed mill needs a Feed miller (Workers): pond fish + soybeans make fish feed for the Aquarium' : `Fish feed: ${chowLeft()} / ${CHOW_CAP} buckets. The Aquarium's Farm trucker collects it`); return; }
+    if (a.type === 'butcher') { toast(!A.staff.butcher ? 'The butcher shop needs a Butcher (Workers): beef cattle become prime cuts for the Steakhouse' : `Prime cuts: ${cutsLeft()} / ${CUTS_CAP}. The Steakhouse's Farm trucker collects them`); return; }
     if (a.type === 'cooler') { toast(`Sold today: ${money(stats.sold)}. Collectors bring products here and buyers pay on the spot.`); return; }
     const p = a.p, an = ANIMALS[p.id];
     if (!p.s.own) { toast(`${an.name}: buy them in the Pens tab for ${money(an.cost)}`); return; }
@@ -425,7 +472,7 @@ export function createAnimalFarm(game) {
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
 
   // ---------- panel ----------
-  const freshStats = () => ({ chow: 0, chowSold: 0, sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {} });
+  const freshStats = () => ({ cuts: 0, cutsSold: 0, chow: 0, chowSold: 0, sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {} });
   let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
@@ -446,6 +493,8 @@ export function createAnimalFarm(game) {
       <div class="rsub">Restocks itself when it runs low: corn and wheat from the Farm's barn first (${S.farm?.barn?.corn || 0} corn, ${S.farm?.barn?.wheat || 0} wheat there now, each crate makes ${CORN_FEED} feed), then feed at ${money(FEED_PRICE)} a scoop.</div>
       <div class="rrow"><span class="grow">Fish feed at the mill</span><b>${chowLeft()} / ${CHOW_CAP}</b></div>
       <div class="rsub">${!A.pens.pond.own ? 'Buy the Fish pond, then hire a Feed miller: pond fish ground with soybeans make fish feed for the Aquarium.' : !A.staff.miller ? 'Hire a Feed miller to grind pond fish with soybeans into fish feed for the Aquarium.' : `1 fish + 1 crate of soybeans (or wheat) = 1 bucket. Farm barn: ${S.farm?.barn?.soybeans || 0} soybeans, ${S.farm?.barn?.wheat || 0} wheat. ${stats.chowSold ? `The Aquarium took ${stats.chowSold} buckets today.` : 'Hire a Farm trucker at the Aquarium to take it there at $12 a bucket (fish costs $30).'}`}</div>
+      <div class="rrow"><span class="grow">Prime cuts at the butcher</span><b>${cutsLeft()} / ${CUTS_CAP}</b></div>
+      <div class="rsub">${!A.pens.cattle.own ? 'Buy the Beef cattle, then hire a Butcher: their beef becomes prime cuts for the Steakhouse.' : !A.staff.butcher ? 'Hire a Butcher to cut the cattle\'s beef into prime cuts for the Steakhouse (until then, collectors sell the beef at the cooler).' : `Each steer's worth of beef makes ${CUTS_PER} prime cuts. ${stats.cutsSold ? `The Steakhouse took ${stats.cutsSold} today.` : 'Hire a Farm trucker at the Steakhouse to take them there at $4 a cut (the supplier charges $8).'}`}</div>
       <div class="rrow"><span class="grow">Sold today</span><b>${money(stats.sold)}</b></div>
       <div class="rsub">${KEYS.filter(id => stats.byProd[id]).map(id => `${stats.byProd[id]} ${ANIMALS[id].prod}`).join(' &middot; ') || 'Nothing yet today'}${stats.wasted ? ` &middot; <span class="neg">${stats.wasted} wasted</span>` : ''}</div>`;
 
@@ -501,7 +550,7 @@ export function createAnimalFarm(game) {
       + 0.2 * (A.up.shade ? 1 : 0) + 0.15 * (A.staff.vet > 0) + 0.15 * (A.staff.manager > 0) + 0.1 * A.size;
     if (t) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     stats = freshStats();
-    const prodText = KEYS.filter(id => s.byProd[id]).map(id => `${s.byProd[id]} ${ANIMALS[id].prod}`).concat(s.chowSold ? [`${s.chowSold} buckets of fish feed to the Aquarium`] : []).join(', ');
+    const prodText = KEYS.filter(id => s.byProd[id]).map(id => `${s.byProd[id]} ${ANIMALS[id].prod}`).concat(s.chowSold ? [`${s.chowSold} buckets of fish feed to the Aquarium`] : []).concat(s.cutsSold ? [`${s.cutsSold} prime cuts to the Steakhouse`] : []).join(', ');
     return { ...s, prodText, stars: A.stars, starsWas };
   }
   const wages = () => AF_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
@@ -580,10 +629,12 @@ export function createAnimalFarm(game) {
       for (const a of team.keeper) if (!busy(a)) feedJob(a);
       for (const a of team.collector) if (!busy(a)) collectJob(a) || collectJob(a, 1);
       for (const a of team.miller) if (!busy(a)) millJob(a);
+      for (const a of team.butcher) if (!busy(a)) butcherJob(a);
       for (const a of team.manager) if (!busy(a)) feedJob(a) || collectJob(a, 6);
     }
     for (const a of actors) updActor(a, dt);
     if (!active) return;
+    { const html = A.staff.butcher || A.cuts ? `<div class="sn">Prime cuts · ${cutsLeft()}/${CUTS_CAP}</div>` : ''; butcherTag.visible = !!html; if (butcherTag.element.dataset.h !== html) { butcherTag.element.innerHTML = html; butcherTag.element.dataset.h = html; } }
     { const html = A.staff.miller || A.chow ? `<div class="sn">Fish feed · ${chowLeft()}/${CHOW_CAP}</div>${A.staff.miller && !grain() ? '<div class="sc full">No soybeans or wheat in the Farm barn</div>' : ''}` : ''; millTag.visible = !!html; if (millTag.element.dataset.h !== html) { millTag.element.innerHTML = html; millTag.element.dataset.h = html; } }
     for (const p of pens) {
       penTag(p);
@@ -611,5 +662,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, zoom: 1.9 };
+  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, fit: [52, 32], center: V(X_W + 12.8, 4) }; // framed a little west of the middle: the alert list covers the left edge
 }

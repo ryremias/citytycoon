@@ -950,7 +950,7 @@ export function createRestaurant(game, T = CANTINA) {
       const arrived = step(d.mesh, wp, d.speed * Math.max(dt, 0)) && wp === target;
       bob(d.mesh, !arrived && dt > 0, clockT);
       if (!arrived) continue;
-      if (d.leg === 0) { d.crate.visible = false; d.leg = 1; popup(d.mesh.position, `+${d.n} fresh from the farm`, 'good'); }
+      if (d.leg === 0) { d.crate.visible = false; d.leg = 1; popup(d.mesh.position, `+${d.n} ${T.supply?.popup || 'fresh from the farm'}`, 'good'); }
       else { scene.remove(d.mesh); drivers.splice(drivers.indexOf(d), 1); }
     }
   }
@@ -1749,7 +1749,7 @@ export function createRestaurant(game, T = CANTINA) {
     ]);
     if (ls) add('luxury', 'Steakhouse', ls.revenue + ls.tips + ls.bar, ls.spent + ls.bill, luxWages, ls.stars, ls.starsWas, [
       `${n1(ls.meals, 'meal')} ${money(ls.revenue)} &middot; tips ${money(ls.tips)} &middot; bar ${n1(ls.drinks, 'drink')} ${money(ls.bar)}`,
-      `Prime beef and produce ${money(ls.spent + ls.bill)}`,
+      `Prime beef and produce ${money(ls.spent + ls.bill)}${ls.supplied ? ` &middot; ${ls.supplied} prime cuts from the Animal Farm at $4` : ''}`,
       ls.lost && `<span class="neg">${ls.lost} left upset</span>`,
     ], ls.lost > 4 ? 'Guests are leaving the Steakhouse upset' : '');
     if (bs) add('busstation', 'Bus Station', bs.tickets + bs.tips, 0, busWages, bs.stars, bs.starsWas, [
@@ -1853,7 +1853,26 @@ export function createRestaurant(game, T = CANTINA) {
     game.refresh(); game.save(); renderPanel();
     return s.id === 'manager' ? 'Manager hired: they fill in on every job' : `${s.name} hired for the ${T.title}`;
   }
-  const farmOn = () => T.farm !== false && game.isUnlocked('farm');
+  const farmOn = () => (T.supply ? !!T.supply.source(game) : T.farm !== false && game.isUnlocked('farm'));
+  // a theme's own supply line (the Steakhouse's Farm trucker): it drives to its source, loads up, and carries the crates in.
+  // Fresh supplies are cooked first and sell for more. The kitchen books the cost, the source the takings: no cash changes hands.
+  let supT = 0, supLoad = 0;
+  function supplyRun(dt) {
+    const sp = T.supply;
+    if (!sp || !R.staff[sp.staff] || !running) return;
+    if (supT > 0) {
+      const was = supT; supT -= dt;
+      if (was > sp.trip / 2 && supT <= sp.trip / 2 && supLoad) { R.fresh += supLoad; stats.supplied = (stats.supplied || 0) + supLoad; delivery(supLoad); supLoad = 0; }
+      return;
+    }
+    if (R.fresh > sp.cap - sp.batch / 2) return;
+    const n = sp.source(game)?.[sp.take]?.(Math.min(sp.batch, sp.cap - R.fresh), sp.price) || 0;
+    if (!n) return;
+    stats.spent += n * sp.price; supLoad = n; supT = sp.trip;
+  }
+  const freshText = () => `${T.supply?.label || 'Fresh from the farm'}: ${R.fresh} (dishes sell for ${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% more)${supplyText() ? ` · ${supplyText()}` : ''}`;
+  const supplyText = () => { const sp = T.supply; if (!sp || !R.staff[sp.staff]) return ''; const left = sp.source(game)?.[sp.left]?.() || 0;
+    return supT > sp.trip / 2 ? `Farm trucker arriving in ${Math.ceil(supT - sp.trip / 2)}s with ${supLoad} ${sp.unit}` : supT > 0 ? `Farm trucker heading back to the ${sp.from}` : left ? `The ${sp.from} has ${left} ${sp.unit} ready` : `Waiting on the ${sp.from}`; };
   const autoOn = () => R.autoBuy.on && S.cash >= buyCost();
   // who covers each job: a staff name, or 'Nobody…' when no one does
   const nobody = what => `Nobody: hire a ${what}`;
@@ -1958,7 +1977,7 @@ export function createRestaurant(game, T = CANTINA) {
     const onCredit = S.cash < cost;
     $('rbuy').textContent = onCredit ? '+10 on credit' : `+10 for ${money(cost)}`;
     $('rbuy').disabled = onCredit && R.credit + cost > CREDIT_LIMIT;
-    $('rfresh').textContent = farm ? `Fresh from the farm: ${R.fresh} (dishes sell for ${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% more)` : '';
+    $('rfresh').textContent = farm ? freshText() : '';
     $('rtruck').textContent = R.credit ? `Owed to supplier: ${money(R.credit)} (paid at closing)`
       : T.supplierNote ? T.supplierNote(R) : R.staff.trucker ? 'Trucker delivers from the Farm' : farm ? 'Hire the Trucker for cheaper farm produce' : 'Short on cash? The supplier gives credit.';
     $('rauto').innerHTML = `<label class="auto"><input type="checkbox" id="rautoon" ${R.autoBuy.on ? 'checked' : ''}> Reorder automatically when below</label>
@@ -1987,7 +2006,7 @@ export function createRestaurant(game, T = CANTINA) {
     $('rgoal').textContent = `${goal} / 100`;
     $('rgoalbar').style.width = `${goal}%`;
     $('rstock').textContent = R.stock + R.fresh;
-    if (farmShown !== R.fresh) { farmShown = R.fresh; if (farmOn()) $('rfresh').textContent = `Fresh from the farm: ${R.fresh} (dishes sell for ${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% more)`; }
+    { const ft = farmOn() ? freshText() : ''; if (farmShown !== ft) { farmShown = ft; $('rfresh').textContent = ft; } }
     $('rstock').classList.toggle('low', R.stock + R.fresh < 5);
     if (Math.abs(lastCash - S.cash) > 0.5) renderPanel();
   }
@@ -2070,6 +2089,7 @@ export function createRestaurant(game, T = CANTINA) {
       if (T.ownsDay && clock >= DAY_LEN) { open = false; toast('Closing time: finish serving, then clear every table'); }
     }
     bar?.update(dt);
+    supplyRun(dt);
     const pm = (R.staff.mariachi ? 0.7 : 1) * (T.patience?.(R) || 1); // lower = guests wait longer
     const lineDrain = 0.016 * pm * (R.up.wait ? 0.75 : 1);
     for (const g of [...groups]) {

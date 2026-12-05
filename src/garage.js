@@ -29,7 +29,7 @@ const GARAGE_STAFF = [
   { id: 'enforcer', name: 'Parking enforcer', role: 'Tickets cars that overstay: frees the bay and earns a $15 fine', cost: [1500], wage: 30, kind: 'job' },
   { id: 'shuttle', name: 'Shuttle driver', role: 'Runs a shuttle from the garage to your attractions (Aquarium, Theater): 3-5 visitors each loop, and 10% more drivers here', cost: [2500], wage: 40, kind: 'job' },
   { id: 'valet', name: 'Valet', role: 'Parks Hotel guests\' cars for tips; the Hotel rates higher with a valet', cost: [1500], wage: 30, kind: 'job', needs: 'hotel' },
-  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster: the booth, breakdowns, prowlers, trash', cost: [6000], wage: 0, kind: 'boss', needs: 'all' },
+  { id: 'manager', name: 'Garage manager', role: 'Fills in wherever needed: the booth, breakdowns, prowlers and trash', cost: [6000], wage: 90, kind: 'boss', needs: 'all' },
 ];
 const UPGRADES = [
   { id: 'machine', name: 'Fast ticket machine', price: 1500, sub: 'Drivers take a ticket in 1 second instead of 2' },
@@ -334,13 +334,17 @@ export function createGarage(game) {
     c.tag.visible = true; setTag(c.tag, '<div class="sn">&#9888; Broken down</div>');
     c.fixHit = addHit(2, 1.8, 3, 0, 0.9, 0, { type: 'fix', c }, c.mesh);
     stats.breaks++;
-    toast(crew.tow.length ? 'A car broke down: the tow driver is on the way' : 'A car broke down and is blocking traffic: go and push it');
+    c.brokeAt = clock;
+    toast(crew.tow.length ? 'A car broke down: the tow driver is on the way' : 'A car broke down and is blocking traffic: its driver will get it going (a tow truck driver is faster)');
   }
   function* fixCar(w, c) {
     if (!c.broken || c.fixBy) return;
     c.fixBy = w;
     yield* walk(w, V(c.mesh.position.x - 1.2, c.mesh.position.z));
     yield* work(w, 2.4, p => { c.fixP = p; });
+    fixed(c);
+  }
+  function fixed(c) {
     c.broken = false; c.fixBy = null; c.fixP = 0;
     const i = breakdowns.indexOf(c); if (i >= 0) breakdowns.splice(i, 1);
     if (c.fixHit) { dropHit(c.fixHit); c.fixHit = null; }
@@ -408,10 +412,10 @@ export function createGarage(game) {
   const prowlerOpen = () => prowler && !prowler.handled && !prowler.by && prowler.t > 1;
 
   // ---------- you ----------
-  // You are the manager: you fill any gap nobody covers on your own, slowly until Manager training
-  const player = makeEnt(person(0x1e3a5f, { vest: 0xfacc15, hat: 0x1e3a5f }), HOME, 4.6, { name: 'You' });
-  const youTag = label('You · Manager (slow)', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
-  const trainYou = () => { player.pace = G.staff.manager ? 1.6 : 0.6; youTag.element.textContent = G.staff.manager ? 'You · Manager' : 'You · Manager (slow)'; };
+  // the garage manager (once hired) fills whichever gap is open; until then they stay out of sight
+  const player = makeEnt(person(0x1e3a5f, { vest: 0xfacc15, hat: 0x1e3a5f }), HOME, 4.6, { name: 'Manager' });
+  const youTag = label('Manager', 'ytag mgr'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  const trainYou = () => { player.pace = 1.2; player.mesh.visible = !!G.staff.manager; };
   trainYou();
   function autoJob() {
     const b = breakdowns.find(c => !c.fixBy && !crew.tow.length); if (b) return { label: 'Pushing a broken-down car', run: () => fixCar(player, b) };
@@ -423,7 +427,7 @@ export function createGarage(game) {
   function* playerLoop() {
     for (;;) {
       let job = null;
-      yield () => !!(job = player.todo.shift() || autoJob());
+      yield () => !!(G.staff.manager && (job = autoJob()));
       player.doing = job.label;
       yield* job.run();
       player.doing = '';
@@ -447,7 +451,7 @@ export function createGarage(game) {
     let idle = 0;
     for (;;) {
       if (exitQ.length && exitQ[0].mesh.position.distanceTo(EXIT_STOP) < 0.3) { idle = 0; yield* payNext(w); continue; }
-      if (w === player && player.todo.length) break;
+      if (w === player && otherWork()) break;
       if (w !== player && w.mgr && (otherWork() || idle > 4)) break;
       let t = 0; yield () => (t += w.dt) > 0.25; idle += 0.25;
       if (w === player && idle > 6) break;
@@ -516,7 +520,7 @@ export function createGarage(game) {
       crew.shuttle.push({ van, d, t: 0 });
     }
     if (id === 'valet') { const m = person(0x7c2d12, { vest: C.paper, hat: 0x7c2d12 }); m.position.set(-11.6, 0, 7.1); scene.add(m); crew.valet.push(m); }
-    if (id === 'manager') trainYou(); // the training makes you faster; nobody new is hired
+    if (id === 'manager') trainYou(); // the manager figure is already here, out of sight until hired
   }
   const overdue = c => c.over && !c.ticketed && !c.ticketBy && (c.state === 'parked' || c.state === 'up') && clock - c.parkedAt > c.stay / 2.4 + 4;
   function ticket(c) {
@@ -525,8 +529,13 @@ export function createGarage(game) {
     if (c.state === 'parked') popup(c.mesh.position, `Ticketed: +${money(FINE)}`, 'good');
   }
   const otherWork = () => breakdowns.some(c => !c.fixBy) || prowlerOpen();
+  // saves from before the opening-crew rule: a venue that was already running gets its missing crew for free, once
+  if (!G.crewGift) { if (GARAGE_STAFF.some(s => G.staff[s.id] > 0) || (G.total || G.cars || 0) > 0) for (const id of ['cashier']) if (!G.staff[id]) G.staff[id] = 1; G.crewGift = 1; }
   for (const s of GARAGE_STAFF) for (let n = 0; n < G.staff[s.id]; n++) spawnStaff(s.id);
+  // the opening crew: a toll booth cashier, before anything else; drivers only come in once they are on
+  const crewReady = () => G.staff.cashier > 0;
   function lockReason(s) {
+    if (!crewReady() && s.id !== 'cashier') return 'Hire a toll booth cashier first';
     if (s.needs === 'hotel' && !game.hotel?.()) return 'Needs the Hotel';
     if (s.needs === 'all' && GARAGE_STAFF.some(x => x.id !== 'manager' && !G.staff[x.id])) return 'Hire everyone else first';
     return '';
@@ -538,36 +547,15 @@ export function createGarage(game) {
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
-    if (!daytime()) { toast('The garage is quiet until the next day starts'); return; }
-    if (a.type === 'booth') {
-      if (boothBy || crew.cashier.length) { toast(boothBy === player ? 'You are already at the booth' : 'Your cashier works the booth'); return; }
-      addJob('Working the toll booth', () => boothShift(player));
-    } else if (a.type === 'fix') {
-      if (a.c.fixBy) { toast('Someone is already on it'); return; }
-      addJob('Pushing a broken-down car', () => fixCar(player, a.c));
-    } else if (a.type === 'trash') {
-      if (a.t.by) { toast('Someone is already on it'); return; }
-      addJob('Picking up trash', () => pickUp(player, a.t));
-    } else if (a.type === 'prowler') {
-      if (!prowlerOpen()) { toast('Someone is already on it'); return; }
-      addJob('Walking a prowler out', () => walkOut(player));
-    } else if (a.type === 'car') {
-      const c = a.c;
-      if (overdue(c) && c.state === 'parked') {
-        c.ticketBy = player;
-        addJob('Ticketing an overstayed car', function* () {
-          yield* walk(player, V(c.mesh.position.x + 1.4, c.mesh.position.z + (c.mesh.position.z < 0 ? 1.6 : -1.6)));
-          yield* work(player, 1.0);
-          if (c.state === 'parked') ticket(c); else c.ticketBy = null;
-        });
-      } else toast(c.over ? 'Parked a while: ticket them once they overstay' : `Parked ${Math.round(clock - c.parkedAt)}s`);
-    }
+    // the staff do the work: clicks say who handles it
+    if (a.type === 'booth') toast(crew.cashier.length ? 'Your cashier works the toll booth' : 'Hire a toll booth cashier so drivers can pay and leave');
+    else if (a.type === 'fix') toast(crew.tow.length ? 'The tow driver is on the way' : 'The driver will get it going again soon. A tow truck driver clears breakdowns fast');
+    else if (a.type === 'trash') toast(crew.janitor.length ? 'Your janitor picks up trash' : 'Hire a janitor to pick up trash');
+    else if (a.type === 'prowler') toast(crew.security.length ? 'Security is on it' : 'Hire a security guard to walk prowlers out');
+    else if (a.type === 'car') { const c = a.c; toast(c.over ? (crew.enforcer.length ? 'Overstayed: the parking enforcer will ticket it' : 'Overstayed: a parking enforcer would ticket it') : `Parked ${Math.round(clock - c.parkedAt)}s`); }
   }
   function floorJob(f) {
-    if (!daytime()) { toast('Wait for the day to start'); return; }
-    if (!trash[f]) { toast(`Floor ${f + 1} is clean`); return; }
-    if (floorBy[f]) { toast('Someone is already on it'); return; }
-    addJob(`Cleaning floor ${f + 1}`, () => cleanFloor(player, f));
+    toast(!trash[f] ? `Floor ${f + 1} is clean` : crew.janitor.length ? 'Your janitor cleans the floors' : 'Hire a janitor to clean the floors');
   }
   const ringGeo = new THREE.RingGeometry(1.0, 1.2, 32); ringGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
@@ -665,9 +653,9 @@ export function createGarage(game) {
     $('gsum').innerHTML = `${used()} of ${nBays()} bays taken &middot; ${waitingOutside()} waiting outside &middot; ${exitQ.length} at the booth<br>
       Today: ${stats.cars} cars, ${money(stats.fees + stats.fines + stats.tips)} taken${stats.turned ? `, ${stats.turned} drove on (full or long line)` : ''}${stats.priceLost >= 1 ? `, ~${Math.round(stats.priceLost)} put off by the fee` : ''}${rush ? `<br><b>Rush hour: ${rush.why}</b>` : ''}`;
     if ($('gfeefx')) $('gfeefx').textContent = feeNote();
-    if ($('gwho')) { const h = whoRows([['Take payment at the booth', crew.cashier.length ? 'Cashier' : ''], ['Hand out tickets at the gate', crew.gate.length ? 'Gate attendant' : '!Drivers, slowly'], ['Push broken-down cars', crew.tow.length ? 'Tow driver' : ''],
-      ['Pick up trash', crew.janitor.length ? 'Janitor' : ''], ['Walk out prowlers', crew.security.length ? 'Security guard' : ''], ['Ticket overstaying cars', crew.enforcer.length ? 'Enforcer' : '!Only when you click']]); if ($('gwho').dataset.h !== h) { $('gwho').innerHTML = h; $('gwho').dataset.h = h; } }
-    $('gyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Click the toll booth, a broken-down car, trash or a prowler';
+    if ($('gwho')) { const h = whoRows([['Take payment at the booth', crew.cashier.length ? 'Cashier' : ''], ['Hand out tickets at the gate', crew.gate.length ? 'Gate attendant' : '!Drivers, slowly'], ['Clear broken-down cars', crew.tow.length ? 'Tow driver' : '!Their drivers, slowly'],
+      ['Pick up trash', crew.janitor.length ? 'Janitor' : ''], ['Walk out prowlers', crew.security.length ? 'Security guard' : ''], ['Ticket overstaying cars', crew.enforcer.length ? 'Enforcer' : '']]); if ($('gwho').dataset.h !== h) { $('gwho').innerHTML = h; $('gwho').dataset.h = h; } }
+    $('gyou').textContent = !crewReady() ? 'Hire your opening crew first: a toll booth cashier. Drivers come in once they are on.' : G.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : '';
     $('gfloors').innerHTML = Array.from({ length: MAX_FLOORS }, (_, j) => MAX_FLOORS - 1 - j).map(f => {
       const open = f < G.floors;
       return `<div class="gfl${open ? '' : ' locked'}"><span class="gfn">${f + 1}</span><div class="gbays">${bays[f].map(c => `<i class="${!open ? 'x' : !c ? 'free' : c.over && clock - c.parkedAt > c.stay / 2.4 + 4 && !c.ticketed ? 'over' : 'taken'}"></i>`).join('')}</div>
@@ -699,7 +687,8 @@ export function createGarage(game) {
         const demand = (0.55 + 0.14 * S.rep + 0.08 * G.floors) * feeF * (crew.shuttle.length ? 1.1 : 1) * (rush ? 2.8 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
         if (feeF < 1) stats.priceLost = (stats.priceLost || 0) + dt * (demand / feeF - demand) / 7; // drivers the price put off
         spawnT -= dt;
-        if (spawnT <= 0) { spawnT = (7 / demand) * (0.6 + Math.random() * 0.8); arrive(); }
+        if (spawnT <= 0) { spawnT = (7 / demand) * (0.6 + Math.random() * 0.8); if (crewReady()) arrive(); }
+        for (const c of [...breakdowns]) if (!c.fixBy && clock - (c.brokeAt ?? clock) > 30) fixed(c); // with no tow driver, the driver gets it going in the end
         rushT -= dt;
         if (rushT <= 0) {
           if (rush) { rush = null; rushT = 60 + Math.random() * 90; }
@@ -781,7 +770,7 @@ export function createGarage(game) {
   const jobs = () => GARAGE_STAFF.map(s => ({ ...s, n: G.staff[s.id], price: s.cost[G.staff[s.id]], lock: lockReason(s) }));
   const diners = () => 1;
   const valet = () => G.staff.valet > 0;
-  const alert = () => (breakdowns.length && stats.blockedT > 6 ? { text: 'A broken-down car is blocking the lane', bad: true } : exitQ.length >= 4 && !boothBy ? { text: `${exitQ.length} cars waiting to pay`, bad: false } : null);
+  const alert = () => (!crewReady() ? { text: 'Hire a toll booth cashier to open the garage', bad: true } : breakdowns.length && stats.blockedT > 6 ? { text: 'A broken-down car is blocking the lane', bad: true } : exitQ.length >= 4 && !boothBy ? { text: `${exitQ.length} cars waiting to pay`, bad: false } : null);
   return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, alert, dayStats: () => stats, diners, valet, zoom: 1.9,
     _t: { cars, ents, bays, trash, litter, player, exitQ, arrive, breakDown, spawnProwler, G, floorJob, rush: () => rush, setRush: on => { rush = on ? { why: 'Test' } : null; rushT = on ? 30 : 60; } } };
 }

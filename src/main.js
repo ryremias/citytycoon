@@ -26,7 +26,7 @@ const UV = (x, z) => [(x - z) * R2, (x + z) * R2];
 const DEG = Math.PI / 180;
 
 // ---------- state and saving ----------
-const state = { cash: 200, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
+const state = { cash: 350, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
 const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'bus', 'bestDay', 'garage', 'aquarium', 'theater', 'tut'];
 // The home page picks one of three save slots before the city is built.
@@ -683,7 +683,7 @@ const TRACK = {
 const have = v => TRACK[v.req.track]();
 const fmtGoal = (v, n) => (v.req.cash ? money(n) : v.req.stars ? `${n.toFixed(1)}★` : Math.floor(n).toLocaleString('en-US'));
 const goalMet = v => (v.req.track ? have(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
-const goalText = v => (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager trained' : ' · no Manager training yet') : ''}` : 'Not yet');
+const goalText = v => (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
 const afterOk = v => !v.req?.after || !!VENUES.find(x => x.id === v.req.after)?.unlocked;
 const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v) && afterOk(v);
 

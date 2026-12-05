@@ -120,7 +120,7 @@ const AQ_STAFF = [
   { id: 'guide', name: 'Tour guide', role: 'Walks with groups: visitors enjoy the visit more', cost: [1200], wage: 18, support: true },
   { id: 'security', name: 'Security guard', role: 'Stops glass-tappers before they stress the animals', cost: [1600], wage: 22 },
   { id: 'host', name: 'Show host', role: 'Runs the shows in the arena', cost: [3000], wage: 35, needs: 'show' },
-  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster: tickets, sick animals, hungry or dirty tanks, tappers, the truck', cost: [8000], wage: 0, boss: true },
+  { id: 'manager', name: 'Aquarium manager', role: 'Fills in wherever needed: tickets, sick animals, hungry or dirty tanks, tappers, the fish truck and shows', cost: [8000], wage: 110, boss: true },
 ];
 // every wing (exhibit) has its own team: hired from inside that wing, they only look after it
 const WING_STAFF = [
@@ -1266,10 +1266,10 @@ export function createAquarium(game) {
   const edgeOf = (a, b, park) => EDGES.find(ed => ((ed.a === a && ed.b === b) || (ed.a === b && ed.b === a)) && !!ed.park === !!park);
 
   // ---------- you ----------
-  // You are the manager: you fill any gap nobody covers on your own, slowly until Manager training
-  const player = makeEnt(person(0x0f766e, { vest: 0xfacc15, hat: 0x0f766e, tie: true }), 'lobby', [-8, 1.5], 4.6, { name: 'You', mgr: true });
-  const youTag = css('You · Manager (slow)', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
-  const trainYou = () => { player.pace = A.staff.manager ? 1.6 : 0.6; youTag.element.textContent = A.staff.manager ? 'You · Manager' : 'You · Manager (slow)'; };
+  // the aquarium manager (once hired) takes the most urgent open job; until then they stay out of sight
+  const player = makeEnt(person(0x0f766e, { vest: 0xfacc15, hat: 0x0f766e, tie: true }), 'lobby', [-8, 1.5], 4.6, { name: 'Manager', mgr: true });
+  const youTag = css('Manager', 'ytag mgr'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  const trainYou = () => { const on = !!A.staff.manager; player.pace = 1.2; if (!on) player.mesh.visible = false; else if (player.room === 'lobby') player.mesh.visible = true; youTag.visible = on; };
   trainYou();
   // with nothing lined up you take the most urgent open job
   function autoJob() {
@@ -1287,7 +1287,7 @@ export function createAquarium(game) {
   function* playerLoop() {
     for (;;) {
       let job = null;
-      yield () => !!(job = player.todo.shift() || autoJob());
+      yield () => !!(A.staff.manager && (job = autoJob()));
       player.doing = job.label;
       yield* job.run();
       player.doing = ''; bucket.visible = false;
@@ -1466,7 +1466,7 @@ export function createAquarium(game) {
   }
   const tappers = () => ents.filter(v => v.tapper && !v.tapper.by);
   // who treats a sick animal: that wing's Vet if it has one, otherwise you (medicine from the back-room cabinet)
-  const sickWho = id => (A.wing[SP[id].ex]?.vet ? 'its Vet is on the way' : 'you will fetch medicine from the back room (a Vet in that wing does it for you)');
+  const sickWho = id => (A.wing[SP[id].ex]?.vet ? 'its Vet is on the way' : 'with no Vet in that wing it takes a long while to get better');
   function makeSick(id) { if (!A.sp[id] || A.sp[id].sick) return; A.sp[id].sick = 0.01; stats.sick++; toast(`The ${SP[id].name.toLowerCase()} in ${byId[SP[id].ex].name} is sick: ${sickWho(id)}`); }
 
   // ---------- staff ----------
@@ -1484,7 +1484,7 @@ export function createAquarium(game) {
   const otherWork = () => !!(sickOne() || tappers().length || lowFood(0.35) || crates());
   function spawnStaff(id, wing) {
     if (id === 'ctruck') return; // out on the road between the Farm and the café
-    if (id === 'manager') { trainYou(); return; } // the training makes you faster; nobody new is hired
+    if (id === 'manager') { trainYou(); return; } // the manager figure is already on the map, out of sight until hired
     const [shirt, opts] = LOOK[id];
     const cafeJob = id === 'ccash' || id === 'ccook' || id === 'cjan';
     const startRoom = cafeJob ? 'cafe' : id === 'clerk' || id === 'guide' || id === 'host' ? 'lobby' : 'back';
@@ -1523,7 +1523,13 @@ export function createAquarium(game) {
     };
     e.task = loops[id]();
   }
+  // saves from before the opening-crew rule: a venue that was already running gets its missing crew for free, once
+  if (!A.crewGift) { if ((A.total || 0) > 0 || AQ_STAFF.some(s => A.staff[s.id] > 0)) for (const id of ['clerk', 'buyer']) if (!A.staff[id]) A.staff[id] = 1; A.crewGift = 1; }
   for (const s of AQ_STAFF) for (let n = 0; n < A.staff[s.id]; n++) spawnStaff(s.id);
+  // every open exhibit comes with its keepers: an aquarist, plus a diver for a big tank nobody else can clean
+  const keepers = id => { const w = (A.wing[id] ||= {}); w.aquarist = 1; if (byId[id].big) w.diver = 1; };
+  for (const id of TANKS) if (owned(id)) keepers(id);
+  syncTotals();
   for (const id of TANKS) for (const w of WING_STAFF) if (A.wing[id][w.id]) spawnStaff(w.id, id);
   function hireWing(role, wing) {
     const w = WING_STAFF.find(x => x.id === role);
@@ -1536,7 +1542,12 @@ export function createAquarium(game) {
   }
   // bigger wings pay more
   const wingCost = (w, wing) => Math.round(w.cost * (byId[wing].big ? 1.5 : 1) / 50) * 50;
+  // the opening crew: hired before anything else, and visitors only come in once both are on
+  const CREW = { clerk: 'a ticket clerk', buyer: 'a food buyer' };
+  const crewReady = () => Object.keys(CREW).every(id => A.staff[id] > 0);
+  const crewLeft = () => Object.keys(CREW).filter(id => !A.staff[id]).map(id => CREW[id]).join(' and ');
   function lockReason(s) {
+    if (!crewReady() && !(s.id in CREW && !A.staff[s.id])) return 'Hire the opening crew first';
     if (s.needs === 'show' && !owned('show')) return 'Needs the Show arena';
     if (s.needsFarm && !unlocked('farm')) return 'Needs the Farm';
     if (s.boss && AQ_STAFF.some(x => !x.boss && !x.cafe && !A.staff[x.id])) return 'Hire everyone else first';
@@ -1632,7 +1643,8 @@ export function createAquarium(game) {
     t.dirty = false; t.plate.visible = false; t.by = null;
     popup(w, 'Table clean', 'good');
   }
-  const cafeOpen = () => cafeQ.length < 8;
+  const cafeStaffed = () => crew.ccash.length > 0 && crew.ccook.length > 0 && crew.cjan.length > 0;
+  const cafeOpen = () => cafeQ.length < 8 && cafeStaffed(); // no diners until the café has its staff
   // a visitor stops at the cafe on their way round the park: order, wait at the pass, eat, leave
   function* visitCafe(v, from) {
     yield* walkRoom(v, ...ROOMS[from.id].doors.P);
@@ -1811,7 +1823,9 @@ export function createAquarium(game) {
     if (b.needs && !unlocked(b.needs)) { toast(`${b.name} needs ${b.needName}`); return; }
     if (S.cash < b.price) { toast(`${b.name} costs ${money(b.price)}`); return; }
     S.cash -= b.price; A.ex[id] = 1; A.tank[id] = { food: 1, water: 1 }; A.buzz = Math.max(A.buzz, 150);
-    toast(`${b.name} is open! Buy its first species from the collection book`);
+    for (const r of ['aquarist', 'diver']) { const had = A.wing[id]?.[r]; keepers(id); if (!had && A.wing[id][r]) spawnStaff(r, id); }
+    syncTotals();
+    toast(`${b.name} is open, with its own ${b.big ? 'aquarist and diver' : 'aquarist'}. Buy its first species from the collection book`);
     game.refresh(); game.save(); renderPanel();
   }
   function buySpecies(spId) {
@@ -1844,27 +1858,22 @@ export function createAquarium(game) {
   }
 
   // ---------- clicks ----------
+  // your staff do the work: clicking a tank just says who looks after it (or buys it, if it isn't open yet)
   function tankJob(id) {
     if (!owned(id)) { buyExhibit(id); return; }
-    const sick = ownedSp(id).find(s => A.sp[s.id].sick && !sickBy[s.id]);
-    if (id === 'show' && showReady && !showBy) { addJob('Starting the show', () => startShow(player)); return; }
-    if (sick && !crew.vet.length) { addJob(`Treating the ${sick.name.toLowerCase()}`, () => treat(player, sick.id)); return; }
-    const t = A.tank[id];
-    if (t.food <= t.water) { if (!ownedSp(id).length) { toast('Nothing to feed yet: buy a species'); return; } if (feedBy[id]) { toast('Someone is already feeding it'); return; } addJob(`Feeding ${byId[id].name}`, () => feed(player, id)); }
-    else { if (cleanBy[id]) { toast('Someone is already cleaning it'); return; } addJob(`Cleaning ${byId[id].name}`, () => clean(player, id)); }
+    const w = A.wing[id] || {}, t = A.tank[id];
+    toast(`${byId[id].name}: food ${Math.round(t.food * 100)}%, water ${Math.round(t.water * 100)}% · ${w.aquarist ? 'the aquarist feeds it' : 'no aquarist'}${byId[id].big ? (w.diver ? ', the diver cleans it' : ', needs a diver to clean it') : ''}${w.vet ? ', a vet treats it' : ''}`);
   }
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
     if (a.type === 'building') go(a.id);
     else if (a.type === 'tank') tankJob(a.id);
-    else if (a.type === 'tapper') { if (a.v.tapper?.by) toast('Someone is on it'); else addJob('Calming a glass-tapper', () => calm(player, a.v)); }
-    else if (a.type === 'dock') { if (truck?.phase === 'dock') { if (unloadBy) toast('Someone is unloading it'); else addJob('Unloading the fish truck', () => unload(player)); } else toast(truck ? 'The truck is still on its way' : 'No delivery waiting: order fish from the panel'); }
-    else if (a.type === 'prep') toast(`${A.stock} buckets in the freezer. Click a tank to feed it`);
-    else if (a.type === 'desk') addJob('Selling tickets', () => deskShift(player));
-    else if (a.type === 'till') { if (tillBy && tillBy !== player) toast('The cashier has the till'); else addJob('Working the café till', () => tillShift(player)); }
-    else if (a.type === 'grill') { if (!cafeOrders.some(o => !o.by)) toast('No orders waiting'); else addJob('Cooking a café order', () => cookOrder(player)); }
-    else if (a.type === 'ctable') { if (!a.t.dirty) toast('This table is clean'); else if (a.t.by) toast('Someone is on it'); else addJob('Clearing a café table', () => clearTable(player, a.t)); }
+    else if (a.type === 'tapper') toast(crew.security.length ? 'Security is on the way' : 'Hire a security guard to stop glass-tappers');
+    else if (a.type === 'dock') toast(truck?.phase === 'dock' ? (crew.buyer.length ? 'The food buyer is unloading it' : 'Hire a food buyer to unload the fish truck') : truck ? 'The truck is still on its way' : 'No delivery right now');
+    else if (a.type === 'prep') toast(`${A.stock} buckets in the freezer`);
+    else if (a.type === 'desk') toast(crew.clerk.length ? 'Your ticket clerk sells tickets here' : 'Hire a ticket clerk to sell tickets');
+    else if (a.type === 'till' || a.type === 'grill' || a.type === 'ctable') toast('The café staff handle the till, the grills and the tables');
   }
   addHit(7, 3, 7, 0, 1.2, 0, { type: 'desk' }, VIEWS.lobby.root);
   function hover() {}
@@ -1887,7 +1896,7 @@ export function createAquarium(game) {
   const stars = n => '&#9733;'.repeat(Math.round(n)) + '&#9734;'.repeat(5 - Math.round(n));
   function renderPanel() {
     if (!active || !$('aqp')) return;
-    $('aqnav').innerHTML = [['map', '&#9873; Map'], ['cafe', 'Reef caf&eacute;'], ...TOUR.map(b => [b.id, b.name]), ['back', 'Back room']].map(([id, n]) => `<button class="aqchip ${id === cur ? 'on' : ''}" data-go="${id}">${n}</button>`).join('') + (player.room !== cur && player.room !== 'map' ? `<button class="aqchip you" data-go="${player.room}">Find you</button>` : '');
+    $('aqnav').innerHTML = [['map', '&#9873; Map'], ['cafe', 'Reef caf&eacute;'], ...TOUR.map(b => [b.id, b.name]), ['back', 'Back room']].map(([id, n]) => `<button class="aqchip ${id === cur ? 'on' : ''}" data-go="${id}">${n}</button>`).join('');
     $('aqnav').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
     let h = '';
     if (cur === 'map') {
@@ -1909,10 +1918,10 @@ export function createAquarium(game) {
         const t = A.tank[cur];
         h = `<h4>${b.name}</h4>
           <div class="aqmeters"><span>&#127860; Food ${bar(t.food, 'big')}</span><span>&#128167; Water ${bar(t.water, 'big')}</span></div>
-          <div class="aqjobs"><button class="hire" data-job="feed">Feed</button><button class="hire" data-job="clean">Clean</button>${cur === 'show' ? `<button class="hire" data-job="show" ${showReady && !showBy ? '' : 'disabled'}>Start show</button>` : ''}</div>
+
           <h4 style="margin-top:8px">Collection book</h4>` + SPECIES[cur].map(s => {
             const o = A.sp[s.id];
-            if (o) return `<div class="srow"><div class="grow"><b>${s.name}</b><div class="sub">${o.sick ? `<span class="aqbad">Sick: ${sickBy[s.id] ? (sickBy[s.id] === player ? 'you are bringing medicine' : 'being treated') : 'needs medicine from the back room'}</span>` : o.fail ? `<span class="aqbad">Failing: ${s.liveText || s.cond}. ${Math.ceil(DAY - o.fail)}s left</span>` : s.starter ? 'Starter species' : 'Healthy'}</div></div>${o.sick && !sickBy[s.id] ? `<button class="hire" data-treat="${s.id}">Treat</button>` : '<span class="hired">&#10003;</span>'}</div>`;
+            if (o) return `<div class="srow"><div class="grow"><b>${s.name}</b><div class="sub">${o.sick ? `<span class="aqbad">Sick: ${sickBy[s.id] ? 'the vet is treating it' : (A.wing[s.ex]?.vet ? 'the vet is on the way' : 'hire a vet for this wing')}</span>` : o.fail ? `<span class="aqbad">Failing: ${s.liveText || s.cond}. ${Math.ceil(DAY - o.fail)}s left</span>` : s.starter ? 'Starter species' : 'Healthy'}</div></div>${o.sick ? '<span class="lockd">Sick</span>' : '<span class="hired">&#10003;</span>'}</div>`;
             const ok = condOk(s);
             return `<div class="srow ${ok ? '' : 'aqsil'}"><div class="grow"><b>${ok ? s.name : '???'}</b><div class="sub">${s.cond ? (ok ? 'Condition met' : s.cond) : 'Always available'}</div></div>${ok ? btn(`data-sp="${s.id}"`, s.price) : `<span class="lockd">Locked</span>`}</div>`;
           }).join('') + `<h4 style="margin-top:8px">Wing staff</h4>` + WING_STAFF.map(w => {
@@ -1921,7 +1930,7 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Click the desk to sell, or hire a Ticket clerk.</div><div class="rsub">Then every exhibit they walk through charges its own fee: ${money(EX_FEE)}, +$1 for each species in it and each seat upgrade. Today: ${money(stats.exFees || 0)} in exhibit fees.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ` &middot; ${deskBy === player ? 'you are' : 'staff is'} selling` : ''}</div>
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Your ticket clerk sells them.</div><div class="rsub">Then every exhibit they walk through charges its own fee: ${money(EX_FEE)}, +$1 for each species in it and each seat upgrade. Today: ${money(stats.exFees || 0)} in exhibit fees.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${deskQ.length}${deskBy ? ' &middot; selling' : ''}</div>
         <h4 style="margin-top:8px">Decorate the hall</h4>${HALL_DECOR.map(d => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${hasHall(d.id) ? '<span class="hired">Done</span>' : btn(`data-hdecor="${d.id}"`, d.price)}</div>`).join('')}${hallDraw() > 1.001 ? `<div class="rsub">Decorations draw ${Math.round((hallDraw() - 1) * 100)}% more visitors${stats.photos ? ` &middot; photos today ${money(stats.photos)}` : ''}</div>` : ''}`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;
@@ -1960,13 +1969,6 @@ export function createAquarium(game) {
     });
     $('aqroom').querySelectorAll('[data-whire]').forEach(b => b.onclick = () => { const m = hireWing(b.dataset.whire, cur); if (m) toast(m); });
     $('aqroom').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-    $('aqroom').querySelectorAll('[data-treat]').forEach(b => b.onclick = () => addJob(`Treating the ${SP[b.dataset.treat].name.toLowerCase()}`, () => treat(player, b.dataset.treat)));
-    $('aqroom').querySelectorAll('[data-job]').forEach(b => b.onclick = () => {
-      const j = b.dataset.job;
-      if (j === 'feed') { if (!ownedSp(cur).length) toast('Nothing to feed yet: buy a species'); else addJob(`Feeding ${byId[cur].name}`, () => feed(player, cur)); }
-      if (j === 'clean') addJob(`Cleaning ${byId[cur].name}`, () => clean(player, cur));
-      if (j === 'show') addJob('Starting the show', () => startShow(player));
-    });
     $('aqstock').innerHTML = `<div class="srow"><div class="grow"><b>&#128031; ${A.stock} / ${stockMax()} buckets</b><div class="sub">${truck ? (truck.phase === 'dock' ? `<span class="aqbad">${truck.crates} crates waiting at the dock</span>` : truck.phase === 'in' ? 'Truck on its way' : 'Truck leaving') : unlocked('warehouse') ? 'The Food Warehouse restocks you when you run low' : `${FISH_ORDER.n} buckets a delivery`}</div></div>${btn('id="aqorder"', FISH_ORDER.price, `Order ${money(FISH_ORDER.price)}`, truck ? 'disabled' : '')}</div>`;
     $('aqorder').onclick = () => toast(orderFish(false));
     $('aqshowc').hidden = !owned('show');
@@ -1994,15 +1996,14 @@ export function createAquarium(game) {
     const inside = visitors().filter(v => v.ticket).length;
     $('aqstars').innerHTML = `<span class="hstar">${stars(A.stars)}</span> ${A.stars.toFixed(1)} Aquarium rating`;
     $('aqsum').textContent = `${inside} visitors inside, ${deskQ.length} in line · today ${stats.sold || 0} entries, ${money(stats.tickets + stats.merch + stats.showMoney)} taken (exhibit fees ${money(stats.exFees || 0)})`;
-    const where = player.room === 'map' ? 'walking outside' : `in ${byId[player.room].name}`;
     if ($('aqwho')) {
-      const own = TANKS.filter(owned), cov = r => own.filter(id => A.wing[id][r]).length, part = (r, name) => (cov(r) === own.length && own.length ? `${name}s` : cov(r) ? `${name}s in ${cov(r)}/${own.length} wings, you the rest` : '');
-      const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : A.up.kiosk ? 'Kiosk, slowly' : ''], ['Feed tanks', part('aquarist', 'Aquarist')], ['Clean tanks', part('diver', 'Diver')], ['Treat sick animals', part('vet', 'Vet')],
+      const own = TANKS.filter(owned), cov = r => own.filter(id => A.wing[id][r]).length, part = (r, name) => (cov(r) === own.length && own.length ? `${name}s` : cov(r) ? `!${name}s in ${cov(r)} of ${own.length} wings` : '');
+      const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : A.up.kiosk ? 'Kiosk, slowly' : ''], ['Feed tanks', part('aquarist', 'Aquarist')], ['Clean tanks', own.length && own.every(id => A.wing[id].diver || (!byId[id].big && A.wing[id].aquarist)) ? 'Aquarists and divers' : '!Some tanks have nobody'], ['Treat sick animals', part('vet', 'Vet')],
         ['Order and unload fish', crew.buyer.length ? 'Food buyer' : ''], ['Calm glass-tappers', crew.security.length ? 'Security guard' : ''], ['Start shows', crew.host.length ? 'Show host' : ''],
-        ['Run the café', crew.ccash.length && crew.ccook.length ? 'Café staff' : '!Café staff needed (or click)']]);
+        ['Run the café', cafeStaffed() ? 'Café staff' : '!Closed: hire a cashier, a cook and a janitor']]);
       if ($('aqwho').dataset.h !== h) { $('aqwho').innerHTML = h; $('aqwho').dataset.h = h; }
     }
-    $('aqyou').textContent = player.doing ? `You (${where}): ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : `You are ${where} and free. Click a tank to feed or clean it`;
+    $('aqyou').textContent = !crewReady() ? `Hire your opening crew first: ${crewLeft()}. Visitors come in once they are on.` : A.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : '';
     $('aqday').textContent = game.dayInfo?.()?.text || '';
     document.querySelectorAll('#aqp [data-whire]').forEach(b => { b.disabled = S.cash < wingCost(WING_STAFF.find(w => w.id === b.dataset.whire), cur); });
     document.querySelectorAll('#aqp [data-hire], #aqp [data-up], #aqp [data-sp], #aqp [data-buy], #aqp [data-seats]').forEach(b => {
@@ -2035,7 +2036,7 @@ export function createAquarium(game) {
       spawnT -= dt;
       A.buzz = Math.max(0, A.buzz - dt); A.opening = Math.max(0, A.opening - dt);
       const rate = (A.opening > 0 ? 1.6 : 1) * promo() * hallDraw() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
-      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46) spawnVisitor(); }
+      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46 && crewReady()) spawnVisitor(); }
       if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk
       if (A.up.kiosk && !deskBy && deskQ[0]?.atFront) { kioskT += dt; if (kioskT >= 3.5) { kioskT = 0; sell(deskQ[0]); } } else kioskT = 0;
@@ -2053,7 +2054,7 @@ export function createAquarium(game) {
     for (const id in A.sp) {
       const o = A.sp[id], s = SP[id];
       if (!s) { delete A.sp[id]; continue; }
-      if (o.sick) o.sick += dt;
+      if (o.sick) { o.sick += dt; if (o.sick > 120 && !sickBy[id]) o.sick = 0; } // without a vet it recovers on its own, slowly
       if (!s.starter && !condOk(s, true)) {
         o.fail = (o.fail || 0) + dt;
         if (o.fail >= DAY) { delete A.sp[id]; stats.died.push(s.name); toast(`The ${s.name.toLowerCase()} died: its condition stopped being met`); renderPanel(); }
@@ -2122,7 +2123,7 @@ export function createAquarium(game) {
         else if (TANKS.includes(b.id)) { const t = A.tank[b.id], ic = [t.food < 0.3 && ownedSp(b.id).length ? '&#127860;' : '', t.water < 0.3 ? '&#128167;' : '', ownedSp(b.id).some(s => A.sp[s.id].sick) ? '&#10010;' : '', ownedSp(b.id).some(s => A.sp[s.id].fail) ? '&#9888;' : '', b.id === 'show' && showReady ? '&#127908;' : ''].join(''); sub = ic ? `<i class="warn">${ic}</i>` : ''; }
         else if (b.id === 'back' && truck?.phase === 'dock') sub = '<i class="warn">&#128666; unload</i>';
         else if (b.id === 'lobby' && deskQ.length > 2 && !deskBy) sub = `<i class="warn">${deskQ.length} waiting</i>`;
-        const html = `<b>${b.name}</b>${sub}${player.room === b.id ? '<i class="you">You</i>' : ''}`;
+        const html = `<b>${b.name}</b>${sub}`;
         const el = mapPins[b.id].element; if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
       }
     }
@@ -2162,11 +2163,12 @@ export function createAquarium(game) {
   return {
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {
+      if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true };
       if (!daytime()) return null;
       const hungry = TANKS.filter(id => owned(id) && ownedSp(id).length && A.tank[id].food < 0.3).length;
       if (A.stock <= 0 && hungry) return { text: 'Fish freezer empty and tanks are hungry: order fish', bad: true };
       const ill = Object.keys(A.sp).find(id => A.sp[id].sick);
-      if (ill) return { text: `Sick ${SP[ill].name.toLowerCase()} in ${byId[SP[ill].ex].name}: ${sickBy[ill] ? 'being treated' : A.wing[SP[ill].ex]?.vet ? 'the Vet is on it' : 'needs medicine (hire a Vet there)'}`, bad: !sickBy[ill] };
+      if (ill) return { text: `Sick ${SP[ill].name.toLowerCase()} in ${byId[SP[ill].ex].name}: ${sickBy[ill] ? 'being treated' : A.wing[SP[ill].ex]?.vet ? 'the Vet is on it' : 'hire a Vet for that wing'}`, bad: !sickBy[ill] };
       if (deskQ.length >= 6) return { text: `${deskQ.length} visitors stuck at the ticket desk`, bad: deskQ.length >= 9 };
       if (hungry >= 2) return { text: `${hungry} tanks are hungry`, bad: false };
       if (A.stock <= 2) return { text: `Only ${A.stock} fish buckets left`, bad: false };

@@ -150,6 +150,9 @@
   .thchip.on { background: #7f1d1d; border-color: #7f1d1d; color: #fff; } .thchip.lk { opacity: .55; }
   .thg { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 4px; vertical-align: 1px; }
   .thsel { width: 100%; margin: 4px 0; padding: 5px; border-radius: 8px; border: 1px solid #cbd5e1; font: inherit; font-size: 12.5px; }
+  .hire.ghost { background: transparent; color: var(--muted); border: 1px solid rgba(31,41,55,.15); }
+  .hire.ghost:hover { color: var(--coral); border-color: var(--coral); }
+  details.thbuy { margin-top: 8px; } details.thbuy summary { cursor: pointer; font-weight: 700; font-size: 13px; padding: 4px 0; }
   .sb.thboard .sn { display: block; text-align: left; line-height: 1.45; font-size: 11px; border-radius: 10px; padding: 5px 10px; white-space: nowrap; }
   .gfl { display: flex; align-items: center; gap: 6px; margin: 3px 0; } .gfl.locked { opacity: .45; } .gfn { width: 14px; font-size: 11px; font-weight: 700; color: #64748b; }
   .gbays { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; } .gbays i { height: 14px; border-radius: 3px; background: #cbd5e1; }
@@ -484,7 +487,7 @@
 <div id="farmui" hidden>
   <aside id="farmp">
     <section class="rcard frost"><div class="rtop"><b>Farm</b><span id="fday"></span></div><div class="rsub" id="fsum"></div><div class="rsub" id="fstars"></div>
-      <div class="rsub">Click a field to pick its crop and plant it. Water it when it dries out and harvest when it's ready.</div></section>
+      <div class="rsub">Click a field to pick its crop. Your farmhands plant, water and harvest it.</div></section>
     <section class="rcard frost"><h4 id="fseltitle">Pick a field</h4><div id="fseeds" class="seeds"></div></section>
     <section class="rcard frost"><h4>Barn</h4><div id="fbarn"></div></section>
     <section class="rcard frost"><h4>Workers</h4><div id="fstaff"></div></section>
@@ -496,7 +499,7 @@
   <aside id="hotelp">
     <section class="rcard frost"><div class="rtop"><b>Hotel lobby</b><span id="hday"></span></div><div class="rsub" id="hstars"></div><div class="rsub" id="hsum"></div>
       <div class="rsub" id="hnight"></div><div class="rsub" id="hline"></div><div class="rsub" id="hyou"></div>
-      <div class="rsub">Click a guest or the desk to check them in or out. Click a dirty room to clean it.</div></section>
+</section>
     <section class="rcard frost"><h4>Who does what</h4><div id="hwho"></div></section>
     <section class="rcard frost"><h4>Room board</h4><div id="hboard"></div>
       <div class="hkey"><span><i style="background:#22c55e"></i>Clean</span><span><i style="background:#3b82f6"></i>Occupied</span><span><i style="background:#f59e0b"></i>Checks out today</span><span><i style="background:#b45309"></i>Dirty</span><span><i style="background:#14b8a6"></i>Cleaning</span></div></section>
@@ -521,7 +524,7 @@
   <aside id="garagep">
     <section class="rcard frost"><div class="rtop"><b>Parking Garage</b><span id="gday"></span></div><div class="rsub" id="gstars"></div><div class="rsub" id="gsum"></div>
       <div class="rsub" id="gyou"></div>
-      <div class="rsub">Click the toll booth to take payments, a broken-down car to push it, trash to pick it up, or a prowler to walk them out.</div></section>
+</section>
     <section class="rcard frost"><h4>Who does what</h4><div id="gwho"></div></section>
     <section class="rcard frost"><h4>Floors</h4><div id="gfloors"></div>
       <div class="hkey"><span><i style="background:#22c55e"></i>Free</span><span><i style="background:#3b82f6"></i>Parked</span><span><i style="background:#f59e0b"></i>Overstayed</span></div></section>
@@ -549,7 +552,7 @@
   <aside id="thp">
     <section class="rcard frost"><div class="rtop"><b>Grand Movie Theater</b><span id="thday"></span></div><div class="rsub" id="thstars"></div><div class="rsub" id="thsum"></div>
       <div class="rsub" id="thyou"></div>
-      <div class="rsub">Walk to the box office to sell tickets, the podium to check them, the till and machines for snacks, a dirty screen to clean it, or the projection booth to start shows.</div></section>
+</section>
     <section class="rcard frost"><h4>Who does what</h4><div id="thwho"></div></section>
     <section class="rcard frost"><h4>Rooms</h4><div id="throoms"></div></section>
     <section class="rcard frost"><h4>Films</h4><div id="thmarket"></div></section>

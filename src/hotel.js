@@ -48,7 +48,7 @@ export const HOTEL_STAFF = [
   { id: 'auditor', name: 'Night auditor', role: 'Support: closes the books overnight for 5% more on every night\'s room bill', cost: [2000], wage: 35, kind: 'support' },
   { id: 'security', name: 'Security guard', role: 'Walks troublemakers out of the lobby before they upset anyone. Celebrities need one', cost: [2200], wage: 35, kind: 'job' },
   { id: 'butler', name: 'Butler', role: 'Looks after the Penthouse guest; needed to sell the Penthouse', cost: [6000], wage: 90, kind: 'job', needs: 'luxury' },
-  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster at the desk, in the rooms and at the washer', cost: [8000], wage: 0, kind: 'boss', needs: 'all' },
+  { id: 'manager', name: 'Hotel manager', role: 'Fills in wherever the hotel needs a hand: the desk, troublemakers, the washer and dirty rooms', cost: [8000], wage: 120, kind: 'boss' },
   { id: 'runner', name: 'Room-service runner', role: 'Guests order Trattoria dishes to their rooms; a runner takes them up, billed at +30%', cost: [1200, 1900], wage: 30, kind: 'job', needs: 'trattoria' },
 ];
 // guest types: party size, nights, how fast they lose patience, how often they come
@@ -672,10 +672,10 @@ export function createHotel(game) {
   }
 
   // ---------- workers ----------
-  // You are the manager: you do any job nobody covers on your own, slowly until Manager training
-  const player = makeEnt(person(0x312e81, { vest: 0x1e1b4b, pants: 0x111827, tie: true }), V(-1, -6), 4.6, { name: 'You' });
-  const youTag = label('You · Manager (slow)', 'ytag');
-  const trainYou = () => { player.pace = H.staff.manager ? 1.6 : 0.6; youTag.element.textContent = H.staff.manager ? 'You · Manager' : 'You · Manager (slow)'; };
+  // the hotel manager (once hired) fills whichever gap is open; until then they stay out of sight
+  const player = makeEnt(person(0x312e81, { vest: 0x1e1b4b, pants: 0x111827, tie: true }), V(-1, -6), 4.6, { name: 'Manager' });
+  const youTag = label('Manager', 'ytag mgr');
+  const trainYou = () => { if (H.staff.manager) show(player); else hide(player); };
   youTag.position.set(0, 2.8, 0);
   player.mesh.add(youTag);
   const receps = [], maids = [], bellhops = [], laundry = [], concs = [], runners = [], guards = [];
@@ -911,8 +911,15 @@ export function createHotel(game) {
     if (trouble.by) { toast('Someone is already on it'); return; }
     addJob('Walking a troublemaker out', () => walkOut(player));
   }
+  // saves from before the opening-crew rule: a venue that was already running gets its missing crew for free, once
+  if (!H.crewGift) { if (HOTEL_STAFF.some(s => H.staff[s.id] > 0) || (H.total || 0) > 0) for (const id of ['receptionist', 'maid', 'laundry']) if (!H.staff[id]) H.staff[id] = 1; H.crewGift = 1; }
   for (const s of HOTEL_STAFF) for (let n = 0; n < H.staff[s.id]; n++) spawnStaff(s.id);
+  // the opening crew: hired before anything else, and no guest checks in until all three are on
+  const CREW = { receptionist: 'a receptionist', maid: 'a maid', laundry: 'a laundry attendant' };
+  const crewReady = () => Object.keys(CREW).every(id => H.staff[id] > 0);
+  const crewLeft = () => Object.keys(CREW).filter(id => !H.staff[id]).map(id => CREW[id]).join(', ');
   function lockReason(s) {
+    if (s && !crewReady() && !(s.id in CREW && !H.staff[s.id])) return 'Hire the opening crew first';
     if (s?.needs === 'trattoria' && !S.trattoria?.open) return 'Needs the Trattoria';
     if (s?.needs === 'luxury' && !H.up.luxury) return 'Needs the Luxury suites';
     if (s?.needs === 'maid' && !H.staff.maid) return 'Needs a maid';
@@ -937,7 +944,7 @@ export function createHotel(game) {
   function* playerLoop() {
     for (;;) {
       let job = null;
-      yield () => !!(job = player.todo.shift() || (daytime() ? autoJob() : null));
+      yield () => !!(H.staff.manager && daytime() && (job = autoJob()));
       player.doing = job.label;
       yield* job.run();
       player.doing = '';
@@ -1002,12 +1009,11 @@ export function createHotel(game) {
       if (performance.now() - (trattAsk || 0) > 4000) { trattAsk = performance.now(); toast(`Click the archway again to open the Trattoria for ${money(TRATT_COST)}`); return; }
       trattAsk = 0; buyTratt(); return;
     }
-    if (!daytime()) { toast(game.dayInfo?.().phase === 'morning' ? 'The day has not started: press Start day at the top' : 'The lobby is quiet until the next day starts'); return; }
-    if (a.type === 'desk' || a.type === 'guest') deskJob();
-    else if (a.type === 'room') cleanJob(a.r);
-    else if (a.type === 'washer') washJob();
-    else if (a.type === 'trouble') troubleJob();
-    renderPanel();
+    // everything else is your staff's job: clicks just say who handles it
+    if (a.type === 'desk' || a.type === 'guest') toast(receps.length ? 'Your receptionists work the desk' : 'Hire a receptionist to check guests in');
+    else if (a.type === 'room') toast(maids.length ? 'Your maids clean dirty rooms' : 'Hire a maid to clean rooms');
+    else if (a.type === 'washer') toast(laundry.length ? 'Your laundry attendant runs the washer' : 'Hire a laundry attendant to wash linen');
+    else if (a.type === 'trouble') toast(guards.length ? 'Security is on it' : 'Hire a security guard to walk troublemakers out');
   }
   const ringGeo = new THREE.RingGeometry(1.0, 1.2, 32); ringGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
@@ -1050,14 +1056,12 @@ export function createHotel(game) {
       }
     }
     $('hboard').innerHTML = html;
-    $('hboard').querySelectorAll('[data-room]').forEach(b => b.onclick = () => { if (!daytime()) { toast('Wait for the day to start'); return; } cleanJob(+b.dataset.room); });
 
     $('hlinen').innerHTML = `<div class="srow"><div class="grow"><b>Clean linen</b> <span class="cnt">${H.linen} / ${linenTotal()}</span>
-        <div class="sub">Every room you clean uses a set. Dirty sets go to the laundry bin</div></div></div>
+        <div class="sub">Every room cleaned uses a set. Dirty sets go to the laundry bin</div></div></div>
       <div class="srow"><div class="grow"><b>Washer</b> <span class="cnt">${washer.n ? `washing ${washer.n}` : `${H.dirtyLinen} dirty`}</span>
         <div class="sub">${WASH.load[H.up.washer]} sets per load, ${WASH.time[H.up.washer]}s a cycle${laundry.length ? ' &middot; your attendant loads it' : ''}</div></div>
-        ${laundry.length ? '' : `<button class="hire" id="hwash" ${washer.n || !H.dirtyLinen ? 'disabled' : ''}>Load</button>`}</div>`;
-    if ($('hwash')) $('hwash').onclick = () => { if (!daytime()) { toast('Wait for the day to start'); return; } washJob(); renderPanel(); };
+</div>`;
 
     $('hstaff').innerHTML = HOTEL_STAFF.map(s => {
       const n = H.staff[s.id], max = s.cost.length, price = s.cost[n];
@@ -1068,10 +1072,10 @@ export function createHotel(game) {
 
     const ups = upList();
     $('hups').innerHTML = ups.map(u => `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>
-      ${u.price == null ? '<span class="hired">Done</span>' : u.lock ? `<span class="lockd">${u.lock}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
+      ${u.price == null ? '<span class="hired">Done</span>' : (u.lock || (!crewReady() && 'Hire the opening crew first')) ? `<span class="lockd">${u.lock || 'Hire the opening crew first'}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
     $('hups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const u = upList().find(x => x.id === b.dataset.up);
-      if (!u || u.price == null || u.lock || S.cash < u.price) return;
+      if (!u || u.price == null || u.lock || !crewReady() || S.cash < u.price) return;
       S.cash -= u.price;
       H.up[u.id]++;
       const tier = { deluxe: 'dlx', luxury: 'suite', penthouse: 'ph' }[u.id];
@@ -1163,7 +1167,7 @@ export function createHotel(game) {
     $('hline').textContent = (running0() && dayClock < CHECKIN_FROM ? `Check-out time · check-in opens in ${Math.ceil(CHECKIN_FROM - dayClock)}s · ` : '') + `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line${noRoom ? `, ${noRoom} waiting for a clean room` : ''}` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '') + (orders.length ? ` · ${orders.length} room-service order${orders.length > 1 ? 's' : ''}` : '');
     if ($('hwho')) { const h = whoRows([['Check guests in and out', receps.length ? 'Receptionists' : ''], ['Clean rooms', maids.length ? 'Maids' : ''], ['Load the washer', laundry.length ? 'Laundry attendant' : ''],
       ['Walk out troublemakers', guards.length ? 'Security guard' : ''], ['Carry bags up', bellhops.length ? 'Bellhops' : '!Guests carry their own']]); if ($('hwho').dataset.h !== h) { $('hwho').innerHTML = h; $('hwho').dataset.h = h; } }
-    $('hyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: nothing to do right now. Click a job (the desk, a dirty room, the washer) to make it your next one';
+    $('hyou').textContent = H.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : (crewReady() ? '' : `Hire your opening crew first: ${crewLeft()}. Guests check in once they are on.`);
     const sig = rooms.map((r, i) => r.s + (roomBy[i] ? 1 : 0)).join('');
     if (S.cash !== lastCash || sig !== lastBoard) { lastBoard = sig; renderPanel(); }
   }
@@ -1250,7 +1254,7 @@ export function createHotel(game) {
         // nobody arrives before check-in opens, and arrivals slow down while the lobby is already packed
         const packed = queue.filter(x => !x.out).length >= Math.max(4, queueCap() - 1) && !rooms.some((r, i) => i < nRooms() && r.s === 'clean');
         if (dayClock < CHECKIN_FROM) spawnT = Math.max(spawnT, 0.5);
-        else if (spawnT <= 0) { if (packed) spawnT = 5; else { spawnT = arrivalGap(); if (busGuests > 0) busGuests--; spawnGuest(); } }
+        else if (spawnT <= 0) { if (packed || !crewReady()) spawnT = 5; else { spawnT = arrivalGap(); if (busGuests > 0) busGuests--; spawnGuest(); } }
         if (H.up.skyview) {
           skyT -= dt;
           if (skyT <= 0) { skyT = (150 / (9 + 1.5 * S.rep + 2 * H.stars)) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.6 : 1); spawnVisitor(); }
@@ -1309,7 +1313,7 @@ export function createHotel(game) {
   const dayStats = () => stats;
   const diners = () => (concs.length ? 1.03 : 1); // a few hotel guests still ask for a dinner table
   const tourBus = n => { busGuests = Math.min(12, busGuests + n); };
-  const alert = () => { const n = queue.length, w = queue.filter(g => g.waitingRoom).length; if (H.linen <= 0 && rooms.some(r => r.s === 'dirty')) return { text: washer.n ? 'Out of clean linen: the washer is running' : 'Out of clean linen: rooms cannot be made up', bad: !washer.n }; return n >= queueCap() ? { text: 'The check-in line is full: guests are turning away', bad: true } : w >= 3 ? { text: `${w} guests waiting for a clean room: clean rooms`, bad: w >= 5 } : n >= Math.max(3, queueCap() - 2) ? { text: `${n} guests waiting at the desk`, bad: false } : null; };
+  const alert = () => { if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true }; const n = queue.length, w = queue.filter(g => g.waitingRoom).length; if (H.linen <= 0 && rooms.some(r => r.s === 'dirty')) return { text: washer.n ? 'Out of clean linen: the washer is running' : 'Out of clean linen: rooms cannot be made up', bad: !washer.n }; return n >= queueCap() ? { text: 'The check-in line is full: guests are turning away', bad: true } : w >= 3 ? { text: `${w} guests waiting for a clean room: hire more maids`, bad: w >= 5 } : n >= Math.max(3, queueCap() - 2) ? { text: `${n} guests waiting at the desk`, bad: false } : null; };
   return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, alert, zoom: 2.0,
     // for tests
     _t: { orders: () => orders, spawnVisitor, concs, runners, rooms, queue: () => queue, cars, lift, player, spawnGuest, spawnTrouble, ents, washer, H, cleanJob, deskJob } };

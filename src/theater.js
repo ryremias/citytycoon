@@ -77,7 +77,7 @@ const STAFF = [
   { id: 'stock', name: 'Stock clerk', role: 'Carries snack deliveries into the stockroom', cost: [700], wage: 20 },
   { id: 'proj', name: 'Projectionist', role: 'Starts every show on time. Without one, shows start 10 seconds late', cost: [1500], wage: 35 },
   { id: 'coord', name: 'Event coordinator', role: 'Escorts stars down the red carpet on premiere nights', cost: [2500], wage: 50, needs: 'grand' },
-  { id: 'manager', name: 'Manager training', role: 'You walk and work 2.5 times faster: tickets, the podium, the till, cleaning, crates and stars', cost: [6000], wage: 0, needs: 'all' },
+  { id: 'manager', name: 'Theater manager', role: 'Fills in wherever needed: tickets, the podium, the till, cleaning, crates and stars', cost: [6000], wage: 100, needs: 'all' },
 ];
 const MGR_NEEDS = ['clerk', 'usher', 'janitor', 'security', 'cashier', 'cook', 'proj'];
 
@@ -134,6 +134,17 @@ export function createTheater(game) {
       const best = H.market.list.map((m, i) => ({ m, i })).filter(({ m }) => m.hype > (f?.hype ?? 0) && S.cash >= m.cost).sort((a, b) => b.m.hype - a.m.hype)[0];
       if (best) { const msg = license(best.i); toast(`You bought a new film: ${msg}`); return; }
     }
+  }
+  // drop a film you own: any screen showing it moves on to your best film that isn't on another screen
+  function dropFilm(id) {
+    const f = film(id); if (!f) return;
+    H.films = H.films.filter(x => x.id !== id);
+    for (const r of ROOMS) if (H.show[r.id] === id) {
+      const on = new Set(Object.values(H.show));
+      H.show[r.id] = H.films.filter(x => !on.has(x.id)).sort((a, b) => b.hype - a.hype)[0]?.id ?? null;
+    }
+    toast(`${f.name} removed from your films`);
+    game.save(); renderPanel();
   }
   function license(i) {
     const f = H.market.list[i];
@@ -232,7 +243,6 @@ export function createTheater(game) {
   addHit(3, 2.8, 3, BOX.x - 0.4, 1.4, BOX.z, { type: 'box' });
   const boxTag = label('', 'sb'); boxTag.position.set(BOX.x - 0.4, 3.8, BOX.z); world.add(boxTag);
   const podTag = label('', 'sb'); podTag.position.set(POD.x, 2.8, POD.z); world.add(podTag);
-  const boardTag = label('', 'sb thboard'); boardTag.position.set(-12, 4.2, 7.4); world.add(boardTag);
   // concessions: counter, machines, pick-up shelf, stockroom and loading door
   k.box(world, 6.4, 1.1, 0.9, 0xfbbf24, 14, 0, 5.0);
   k.box(world, 6.6, 0.12, 1.1, 0x7f1d1d, 14, 1.1, 5.0);
@@ -385,7 +395,7 @@ export function createTheater(game) {
     if (!ok || !g.room) { yield* walkAway(g, ok ? 'Nothing they want to see' : 'Gave up at the box office'); return; }
     const rid = g.room.id;
     // snacks
-    if (Math.random() < 0.6 && H.stock > 0 && rid !== 'vip') {
+    if (Math.random() < 0.6 && H.stock > 0 && rid !== 'vip' && crew.cashier.length && crew.cook.length) { // the snack bar opens once it has a cashier and a cook
       const got = yield* queueAt(g, snackQ, SNACKQ, 7, 22);
       if (got && g.order) {
         yield () => g.order.ready || tooLate(g);
@@ -554,12 +564,12 @@ export function createTheater(game) {
   }
   const stockCost = () => Math.round(CRATES * CRATE * 4 * (game.isUnlocked?.('warehouse') ? 0.85 : 1) * (game.farm?.() ? 0.9 : 1));
   function dropCrates() {
+    if (!crew.stock.length) { H.stock = Math.min(STOCK_MAX, H.stock + CRATES * CRATE); return; } // no stock clerk: the driver brings it straight in
     for (let i = 0; i < CRATES; i++) {
       const c = new THREE.Group(); k.box(c, 0.7, 0.55, 0.6, 0xc08a4b, 0, 0, 0); k.box(c, 0.72, 0.06, 0.62, 0x8b5e34, 0, 0.3, 0, { edges: false });
       c.position.set(LOAD.x - 0.9 + i * 0.6, 0, LOAD.z); crates.add(c);
       const o = { g: c, by: null }; o.hit = addHit(0.9, 1, 0.9, 0, 0.4, 0, { type: 'crate', o }, c); crateList.push(o);
     }
-    toast(crew.stock.length ? 'Snack delivery: your stock clerk is carrying it in' : 'Snack delivery at the loading door: carry the crates in');
   }
   function* toStock(w) { if (w.mesh.position.x < 18.6) { yield* walkTo(w, V(18.0, 3.6)); yield* walk(w, V(18.0, 8.0)); } yield* walk(w, V(19.8, 8.0)); }
   function* carry(w, o) {
@@ -756,7 +766,7 @@ export function createTheater(game) {
     } else if (p.stage === 'arrive') {
       p.t -= dt;
       if (p.spawned < p.starsLeft && p.t <= 0) { spawnStar(); p.spawned++; p.t = 7; }
-      for (const e of premStars) if (e.mesh.visible && !e.walking && e.waitT > 15 && !e.toldLate) { e.toldLate = true; toast('A star is waiting on the carpet: escort them in'); }
+      for (const e of premStars) if (e.mesh.visible && !e.walking && e.waitT > 15 && !e.toldLate) { e.toldLate = true; toast('A star is waiting on the carpet: an event coordinator would escort them in'); }
       // fans push past the rope line now and then
       p.pushT -= dt;
       if (p.pushT <= 0 && !pushFan) {
@@ -805,10 +815,10 @@ export function createTheater(game) {
   }
 
   // ---------- you ----------
-  // You are the manager: you fill any gap nobody covers on your own, slowly until Manager training
-  const player = makeEnt(person(0x4c1d95, { vest: 0x1e1b4b, hat: 0x4c1d95 }), V(0, 6), 4.6, { name: 'You', mgr: true });
-  const youTag = label('You · Manager (slow)', 'ytag'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
-  const trainYou = () => { player.pace = H.staff.manager ? 1.6 : 0.6; youTag.element.textContent = H.staff.manager ? 'You · Manager' : 'You · Manager (slow)'; };
+  // the theater manager (once hired) fills whichever gap is open; until then they stay out of sight
+  const player = makeEnt(person(0x4c1d95, { vest: 0x1e1b4b, hat: 0x4c1d95 }), V(0, 6), 4.6, { name: 'Manager', mgr: true });
+  const youTag = label('Manager', 'ytag mgr'); youTag.position.set(0, 2.8, 0); player.mesh.add(youTag);
+  const trainYou = () => { player.pace = 1.2; player.mesh.visible = !!H.staff.manager; };
   trainYou();
   function autoJob() {
     const d = ROOMS.find(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy);
@@ -823,7 +833,7 @@ export function createTheater(game) {
   player.task = (function* () {
     for (;;) {
       let job = null;
-      yield () => !!(job = player.todo.shift() || autoJob());
+      yield () => !!(H.staff.manager && (job = autoJob()));
       player.doing = job.label;
       yield* job.run();
       player.doing = '';
@@ -874,7 +884,7 @@ export function createTheater(game) {
       e = posted(id, V(-13, 7), Math.PI, 0x111827, { vest: 0xf4f4f5 }); e.home = e.mesh.position.clone();
       e.task = (function* () { for (;;) { const st = premStars.find(x => x.hit && !x.escort); if (st) { yield* escort(e, st); continue; } yield* walkTo(e, e.home); yield* wait(e, 0.4); } })();
     }
-    if (id === 'manager') { trainYou(); return; } // the training makes you faster; nobody new is hired
+    if (id === 'manager') { trainYou(); return; } // the manager figure is already in the lobby, out of sight until hired
     crew[id].push(e);
   }
   // the manager restocks, swaps out old films, and fills whatever gap is open
@@ -882,8 +892,15 @@ export function createTheater(game) {
     return (!boxBy && kind !== 'box' && boxQ.length > 2) || (!podBy && !crew.usher.length && kind !== 'pod' && podQ.length > 2)
       || ROOMS.some(r => isOpen(r.id) && R[r.id].state === 'dirty' && !R[r.id].cleanBy && !crew.janitor.length);
   }
+  // saves from before the opening-crew rule: a venue that was already running gets its missing crew for free, once
+  if (!H.crewGift) { if (STAFF.some(s => H.staff[s.id] > 0) || (H.total || 0) > 0) for (const id of ['clerk', 'usher', 'janitor']) if (!H.staff[id]) H.staff[id] = 1; H.crewGift = 1; }
   for (const s of STAFF) for (let n = 0; n < H.staff[s.id]; n++) spawnStaff(s.id);
+  // the opening crew: hired before anything else, and no guests come until all three are on
+  const CREW = { clerk: 'a box office clerk', usher: 'an usher', janitor: 'a janitor' };
+  const crewReady = () => Object.keys(CREW).every(id => H.staff[id] > 0);
+  const crewLeft = () => Object.keys(CREW).filter(id => !H.staff[id]).map(id => CREW[id]).join(', ');
   function lockReason(s) {
+    if (!crewReady() && !(s.id in CREW && !H.staff[s.id])) return 'Hire the opening crew first';
     if (s.needs === 'grand' && !isOpen('grand')) return 'Needs the Grand Hall';
     if (s.needs === 'all' && MGR_NEEDS.some(id => !H.staff[id])) return 'Hire the core team first';
     return '';
@@ -928,28 +945,17 @@ export function createTheater(game) {
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
-    if (!daytime()) { toast('The theater opens when the next day starts'); return; }
-    if (a.type === 'box') { if (boxBy) { toast(boxBy === player ? 'You are already selling tickets' : 'Someone is at the box office'); return; } addJob('Selling tickets', () => shift(player, 'box')); }
-    else if (a.type === 'podium') { if (podBy) { toast('Someone is checking tickets'); return; } addJob('Checking tickets', () => shift(player, 'pod')); }
-    else if (a.type === 'till') { if (tillBy) { toast('Someone is at the till'); return; } addJob('Taking snack orders', () => shift(player, 'till')); }
-    else if (a.type === 'machine') {
-      if (!nextItem(a.id)) { toast(orders.length ? 'Nothing waiting for this machine' : 'No orders waiting'); return; }
-      addJob(`Cooking at the ${a.id === 'popcorn' ? 'popcorn machine' : a.id === 'soda' ? 'soda fountain' : a.id}`, () => cook(player, a.id));
-    } else if (a.type === 'room') {
-      const s = R[a.id];
-      if (!isOpen(a.id)) { selectRoom(a.id); toast(`${s.r.name}: unlock it in the panel`); return; }
-      const g = s.groups.find(x => x.unruly && x.seated && !x.thrownOut && !x.outBy);
-      if (g) { addJob('Walking out an unruly fan', () => walkOutFan(player, g)); return; }
-      if (s.state === 'dirty') { if (s.cleanBy) { toast('Someone is already cleaning it'); return; } addJob(`Cleaning ${s.r.name}`, () => clean(player, a.id)); return; }
-      selectRoom(a.id);
-      toast(`${s.r.name}: ${roomStatus(s)}`);
-    } else if (a.type === 'booth') {
-      if (crew.proj.length) { toast('Your projectionist starts every show on time'); return; }
-      addJob('Starting the shows', () => startShows(player));
-    } else if (a.type === 'crate') { if (a.o.by) { toast('Someone is carrying it'); return; } addJob('Carrying snack stock', () => carry(player, a.o)); }
-    else if (a.type === 'sneak') { if (a.e.by || a.e.caught) { toast('Someone is on it'); return; } addJob('Stopping someone sneaking in', () => stopSneak(player, a.e)); }
-    else if (a.type === 'star') { if (a.e.escort) { toast('Someone is escorting them'); return; } addJob('Escorting a star', () => escort(player, a.e)); }
-    else if (a.type === 'fan') { if (!pushFan || pushFan.calmBy) { toast('Someone is on it'); return; } addJob('Moving a fan off the carpet', () => calmFan(player)); }
+    // the staff do the work: clicks pick a screen or say who handles it
+    const who = (id, job) => crew[id].length ? `Your ${STAFF.find(x => x.id === id).name.toLowerCase()} ${job}` : `Hire a ${STAFF.find(x => x.id === id).name.toLowerCase()}: they ${job}`;
+    if (a.type === 'box') toast(who('clerk', 'sells tickets here'));
+    else if (a.type === 'podium') toast(who('usher', 'check tickets here'));
+    else if (a.type === 'till') toast(who('cashier', 'take snack orders here'));
+    else if (a.type === 'machine') toast(who('cook', 'make the snacks'));
+    else if (a.type === 'room') { const s = R[a.id]; selectRoom(a.id); toast(isOpen(a.id) ? `${s.r.name}: ${roomStatus(s)}` : `${s.r.name}: unlock it in the panel`); }
+    else if (a.type === 'booth') toast(crew.proj.length ? 'Your projectionist starts every show on time' : 'Without a projectionist, shows start 10 seconds late');
+    else if (a.type === 'crate') toast(crew.stock.length ? 'Your stock clerk carries the crates in' : 'The driver carries the crates in');
+    else if (a.type === 'sneak' || a.type === 'fan') toast(who('security', 'deal with trouble'));
+    else if (a.type === 'star') toast(who('coord', 'escort stars down the carpet'));
   }
   const ringGeo = new THREE.RingGeometry(1.0, 1.2, 32); ringGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 }));
@@ -983,6 +989,7 @@ export function createTheater(game) {
   }
   const stars = n => `${'&#9733;'.repeat(Math.round(n))}${'&#9734;'.repeat(5 - Math.round(n))}`;
   const filmTag = f => f ? `<span class="thg" style="background:${GENRES[f.genre].col}">${GENRES[f.genre].name}</span> ${f.name} <span class="cnt">${stars(f.hype)}</span>` : '<i>No film</i>';
+  let filmsOpen = false; // the films-for-sale list stays folded away unless you open it
   function renderPanel() {
     if (!active) return;
     refreshMarket();
@@ -998,9 +1005,12 @@ export function createTheater(game) {
     const fs = $('thfilm'); if (fs) fs.onchange = () => { H.show[sel] = +fs.value || null; game.save(); renderPanel(); };
     // the film market
     $('thmarket').innerHTML = `<div class="rsub">A new film arrives each morning for every one you bought, and the whole list changes every 2 days. Hype drops a star every 2 days; old films play as half-price matinees.</div>
-      <div class="rrow auto" style="display:flex;align-items:center;gap:8px;margin:4px 0 6px"><label class="auto grow"><input type="checkbox" id="thauto" ${H.filmAuto.on ? 'checked' : ''}> You buy a new film when a screen's film is below</label>
-      <span class="step"><button data-fa="-1" aria-label="Fewer stars">&minus;</button><b>${H.filmAuto.below}&#9733;</b><button data-fa="1" aria-label="More stars">+</button></span></div>` + H.market.list.map((f, i) => `<div class="srow"><div class="grow">${filmTag(f)}</div>${btn(`data-lic="${i}"`, f.cost)}</div>`).join('') +
-      `<div class="rsub" style="margin-top:6px"><b>Your films</b></div>` + H.films.slice().sort((a, b) => b.hype - a.hype).map(f => `<div class="srow"><div class="grow">${filmTag(f)}${f.premiered ? ' <span class="cnt">premiered</span>' : ''}</div></div>`).join('');
+      <div class="rrow auto" style="display:flex;align-items:center;gap:8px;margin:4px 0 6px"><label class="auto grow"><input type="checkbox" id="thauto" ${H.filmAuto.on ? 'checked' : ''}> Buy a new film automatically when a screen's film is below</label>
+      <span class="step"><button data-fa="-1" aria-label="Fewer stars">&minus;</button><b>${H.filmAuto.below}&#9733;</b><button data-fa="1" aria-label="More stars">+</button></span></div>` +
+      `<div class="rsub" style="margin-top:6px"><b>Your films</b></div>` + H.films.slice().sort((a, b) => b.hype - a.hype).map(f => { const on = ROOMS.find(r => r.id !== 'grand' && H.show[r.id] === f.id); return `<div class="srow"><div class="grow">${filmTag(f)}<div class="sub">${on ? `On ${on.name}` : 'Not on a screen'}${f.premiered ? ' &middot; premiered' : ''}</div></div><button class="hire ghost" data-drop="${f.id}" title="Remove this film">Remove</button></div>`; }).join('') +
+      `<details class="thbuy"${filmsOpen ? ' open' : ''}><summary>Buy a film (${H.market.list.length} for sale)</summary>` + H.market.list.map((f, i) => `<div class="srow"><div class="grow">${filmTag(f)}</div>${btn(`data-lic="${i}"`, f.cost)}</div>`).join('') + `</details>`;
+    $('thmarket').querySelector('.thbuy').ontoggle = e => { filmsOpen = e.target.open; };
+    $('thmarket').querySelectorAll('[data-drop]').forEach(b => b.onclick = () => dropFilm(+b.dataset.drop));
     $('thmarket').querySelectorAll('[data-lic]').forEach(b => b.onclick = () => toast(license(+b.dataset.lic)));
     $('thauto').onchange = e => { H.filmAuto.on = e.target.checked; game.save(); };
     $('thmarket').querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { H.filmAuto.below = Math.max(2, Math.min(5, H.filmAuto.below + +b.dataset.fa)); game.save(); renderPanel(); });
@@ -1056,8 +1066,8 @@ export function createTheater(game) {
     $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
     if ($('thwho')) { const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : ''], ['Check tickets', crew.usher.length ? 'Usher' : ''], ['Take snack orders', crew.cashier.length ? 'Cashier' : ''],
       ['Clean screens', crew.janitor.length ? 'Janitors' : ''], ['Carry snack crates', crew.stock.length ? 'Stock clerk' : ''], ['Start shows on time', crew.proj.length ? 'Projectionist' : '!Nobody: shows start late'],
-      ['Order snacks', 'You, automatically'], ['Buy new films', H.filmAuto.on ? `You, below ${H.filmAuto.below}★` : '!Only when you buy']]); if ($('thwho').dataset.h !== h) { $('thwho').innerHTML = h; $('thwho').dataset.h = h; } }
-    $('thyou').textContent = player.doing ? `You: ${player.doing.toLowerCase()}${player.todo.length ? ` (+${player.todo.length} more)` : ''}` : 'You: free. Walk to the box office, podium, till, a machine, a dirty room or the projection booth';
+      ['Order snacks', 'Automatic'], ['Buy new films', H.filmAuto.on ? `Automatic, below ${H.filmAuto.below}★` : '!Only when you buy']]); if ($('thwho').dataset.h !== h) { $('thwho').innerHTML = h; $('thwho').dataset.h = h; } }
+    $('thyou').textContent = !crewReady() ? `Hire your opening crew first: ${crewLeft()}. Guests come once they are on.` : H.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : '';
     const st = $('thrst'); if (st) st.textContent = roomStatus(R[sel]);
     if (prem || $('thprem').dataset.live) { $('thprem').innerHTML = premCard(); $('thprem').dataset.live = prem ? '1' : ''; if (!prem) renderPanel(); }
     document.querySelectorAll('#thui [data-hire], #thui [data-lic], #thui [data-unlock], #thui [data-rup], #thui [data-menu], #thui [data-decor], #thui [data-prep], #thorder').forEach(b => {
@@ -1089,7 +1099,7 @@ export function createTheater(game) {
         const rate = (0.06 + 0.045 * screens() + (isOpen('grand') ? 0.05 : 0)) * draw() * (0.6 + 0.15 * S.rep) * (0.55 + 0.15 * H.stars)
           * (H.opening > 0 ? 1.6 : 1) * (newRelease > 0 ? 1.3 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
         spawnT -= dt;
-        if (spawnT <= 0 && rate > 0) { spawnT = (1 / rate) * (0.6 + Math.random() * 0.8); if (boxQ.length < 10) spawnGroup(); }
+        if (spawnT <= 0 && rate > 0) { spawnT = (1 / rate) * (0.6 + Math.random() * 0.8); if (boxQ.length < 10 && crewReady()) spawnGroup(); }
         sneakT -= dt;
         if (sneakT <= 0) { sneakT = 45 + Math.random() * 50; if (H.total >= 40 && sneaks.length < 2) spawnSneak(); }
         if (H.prem && H.prem.day <= S.day && !prem && clock > 25) startPremiere();
@@ -1137,7 +1147,6 @@ export function createTheater(game) {
     plates.children.forEach((p, i) => { p.visible = i < ready; });
     stockBoxes.children.forEach((b, i) => { b.visible = i < Math.ceil(H.stock / 10); });
     partyBar.visible = !!prem && prem.stage === 'party';
-    setTag(boardTag, `<div class="sn">${ROOMS.filter(r => isOpen(r.id)).map(r => `<b>${r.name}</b> ${showing(r)?.name || '&ndash;'} &middot; ${(() => { const s = R[r.id]; return !showing(r) ? 'no film' : s.state === 'play' ? 'now playing' : s.state === 'board' ? `in ${Math.max(0, Math.ceil(s.t))}s` : s.state === 'dirty' ? 'cleaning' : 'soon'; })()}`).join('<br>')}</div>`);
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= 1 / 60; p.o.position.y += 0.015; if (p.t <= 0) { scene.remove(p.o); p.o.element.remove(); pops.splice(i, 1); } }
     if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) toastEl.hidden = true; }
     uiT -= 1 / 60;

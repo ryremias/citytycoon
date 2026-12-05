@@ -15,6 +15,8 @@ export const CROPS = {
   avocados: { name: 'Avocados', seed: 10, time: 55, yield: 6, sell: 5.5, color: 0x3b7d3a, fruit: 0x365314 },
   wheat:    { name: 'Wheat',    seed: 4,  time: 30, yield: 7, sell: 2.2, color: 0xc9a227, fruit: 0xf2c94c, for: 'trattoria' },
   grapes:   { name: 'Grapes',   seed: 9,  time: 50, yield: 6, sell: 5.0, color: 0x3b7d3a, fruit: 0x6b21a8, for: 'trattoria' },
+  // the Animal Farm's feed miller grinds soybeans with pond fish into fish feed for the Aquarium
+  soybeans: { name: 'Soybeans', seed: 3,  time: 26, yield: 7, sell: 1.6, color: 0x7a9a3a, fruit: 0xd9c27a, for: 'mill' },
 };
 const CROP_KEYS = Object.keys(CROPS);
 const DRY_AFTER = 18;      // a watered field dries out after this many seconds; growth stops while dry
@@ -67,10 +69,11 @@ export function createFarm(game) {
   const barnTotal = () => CROP_KEYS.reduce((a, c) => a + F.barn[c], 0);
   // Which restaurant each crop feeds, and how much room each one has for fresh produce.
   const forOf = c => CROPS[c].for || 'cantina';
-  const cropOn = c => forOf(c) !== 'trattoria' || !!S.trattoria?.open;
+  const cropOn = c => (forOf(c) === 'trattoria' ? !!S.trattoria?.open : forOf(c) === 'mill' ? !!S.animalfarm?.open : true);
   const DESTS = ['cantina', 'trattoria'], DEST_NAME = { cantina: 'Cantina', trattoria: 'Trattoria' };
   const freshAt = d => (d === 'trattoria' ? S.trattoria?.fresh || 0 : S.fresh);
-  const roomAt = d => (d === 'trattoria' && !S.trattoria?.open ? 0 : FRESH_CAP - freshAt(d));
+  // the mill isn't trucked to: the miller takes soybeans straight from the barn, so the stall keeps back up to 30 for them
+  const roomAt = d => (d === 'mill' ? (S.animalfarm?.staff?.miller ? 30 : 0) : d === 'trattoria' && !S.trattoria?.open ? 0 : FRESH_CAP - freshAt(d));
   const destTotal = d => CROP_KEYS.reduce((a, c) => a + (forOf(c) === d ? F.barn[c] : 0), 0);
   const haulable = d => Math.min(destTotal(d), Math.max(0, roomAt(d)));
   // with its own driver the Trattoria is served by its own truck, so the Cantina's truck keeps to the Cantina
@@ -502,7 +505,7 @@ export function createFarm(game) {
       const c = CROPS[id];
       return `<button class="seed ${plan === id ? 'on' : ''}" data-seed="${id}" aria-pressed="${plan === id}">
         <i style="background:#${c.fruit.toString(16).padStart(6, '0')}"></i><b>${c.name}</b>
-        <span>Seed ${money(c.seed)} &middot; ready in ${c.time}s &middot; ${c.yield} crates &middot; market $${c.sell.toFixed(c.sell % 1 ? 1 : 0)} each &middot; ${c.for ? 'Trattoria' : 'Cantina'} ingredient</span></button>`;
+        <span>Seed ${money(c.seed)} &middot; ready in ${c.time}s &middot; ${c.yield} crates &middot; market $${c.sell.toFixed(c.sell % 1 ? 1 : 0)} each &middot; ${c.for === 'mill' ? 'fish feed at the Animal Farm mill' : `${c.for ? 'Trattoria' : 'Cantina'} ingredient`}</span></button>`;
       }).join('') + `<div class="sub" style="margin:4px 0">Each harvest goes to the barn. Your truck takes crates to the restaurant as fresh ingredients (dishes sell for more); the market stall sells the rest. <b>Variety pays:</b> every different Cantina crop in your fields adds 5% to fresh dishes, up to +30% (now +${Math.round(freshBonus(S) * 100)}%).</div>` + `<button class="hire allf" id="fall" ${plan ? '' : 'disabled'}>Grow ${plan ? CROPS[plan].name.toLowerCase() : 'this'} in every field</button>`;
     $('fseeds').querySelectorAll('[data-seed]').forEach(b => b.onclick = () => { setPlan(sel, b.dataset.seed); renderPanel(); });
     if ($('fall')) $('fall').onclick = () => {

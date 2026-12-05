@@ -116,6 +116,7 @@ const AQ_STAFF = [
   { id: 'ccook', name: 'Café cook', role: 'Cooks Reef café orders on the grills', cost: [800, 1300], wage: 16, cafe: true },
   { id: 'cjan', name: 'Café janitor', role: 'Clears and wipes the Reef café tables', cost: [500], wage: 12, cafe: true },
   { id: 'ctruck', name: 'Café trucker', role: 'Drives fresh Farm produce to the Reef café: every order is $2 more, and the farm-fresh menu brings more diners', cost: [1000], wage: 16, cafe: true, needsFarm: true },
+  { id: 'ftruck', name: 'Farm trucker', role: 'Brings fish feed from the Animal Farm\'s mill at $12 a bucket instead of $30, and carries it into the freezer. The fish truck is only called when the mill can\'t keep up', cost: [1500], wage: 20, needsAF: true, extra: true },
   { id: 'buyer', name: 'Food buyer', role: 'Orders fish on their own whenever the freezer runs low (20% cheaper) and carries the crates in from the dock', cost: [1200], wage: 18 },
   { id: 'guide', name: 'Tour guide', role: 'Walks with groups: visitors enjoy the visit more', cost: [1200], wage: 18, support: true },
   { id: 'security', name: 'Security guard', role: 'Stops glass-tappers before they stress the animals', cost: [1600], wage: 22 },
@@ -1273,7 +1274,7 @@ export function createAquarium(game) {
   trainYou();
   // with nothing lined up you take the most urgent open job
   function autoJob() {
-    if (!crew.buyer.length && !truck && A.stock < stockMax() * 0.3 && S.cash >= FISH_ORDER.price) orderFish(false); // you reorder fish too
+    if (!crew.buyer.length && !truck && A.stock < stockMax() * 0.3 && !millCovers() && S.cash >= FISH_ORDER.price) orderFish(false); // you reorder fish too
     const s = sickOne(); if (s) return { label: `Treating the ${SP[s].name.toLowerCase()}`, run: () => treat(player, s) };
     const v = tappers()[0]; if (v && !v.tapper?.by) return { label: 'Calming a glass-tapper', run: () => calm(player, v) };
     if (!deskBy && deskQ.length > (crew.clerk.length ? 2 : 0)) return { label: 'Selling tickets', run: () => deskShift(player) };
@@ -1406,6 +1407,29 @@ export function createAquarium(game) {
     unloadBy = null;
   }
   const stockMax = () => (A.up.freezer ? STOCK_BIG : STOCK_MAX);
+  // the Farm trucker: fish feed from the Animal Farm's mill, at a big discount (the money stays in the city: the Animal Farm books it)
+  const FARM_FEED = 12, FARM_TRIP = 18;
+  let ftrip = 0, fload = 0;
+  const millFeed = () => game.animalfarm?.()?.chowLeft?.() || 0;
+  const millCovers = () => A.staff.ftruck > 0 && (ftrip > 0 || millFeed() >= 3);
+  function farmRun(dt) {
+    if (ftrip > 0) {
+      const was = ftrip; ftrip -= dt;
+      if (was > FARM_TRIP / 2 && ftrip <= FARM_TRIP / 2 && fload) {
+        A.stock = Math.min(stockMax(), A.stock + fload); stats.farmFeed = (stats.farmFeed || 0) + fload;
+        if (active) toast(`The Farm trucker carried ${fload} buckets of fish feed into the freezer`);
+        fload = 0; renderPanel();
+      }
+      if (ftrip <= 0) ftrip = 0;
+      return;
+    }
+    if (!A.staff.ftruck || A.stock > stockMax() * 0.6) return;
+    const want = Math.min(10, stockMax() - A.stock);
+    const n = game.animalfarm?.()?.takeChow?.(want, FARM_FEED) || 0;
+    if (!n) return;
+    stats.spent += n * FARM_FEED; fload = n; ftrip = FARM_TRIP;
+  }
+  const ftruckText = () => !A.staff.ftruck ? '' : ftrip > FARM_TRIP / 2 ? `Farm trucker arriving in ${Math.ceil(ftrip - FARM_TRIP / 2)}s with ${fload} buckets` : ftrip > 0 ? 'Farm trucker heading back to the Animal Farm' : millFeed() ? `The mill has ${millFeed()} buckets ready` : 'Waiting on the Animal Farm\'s mill';
   // shows
   let nextShow = SHOW_EVERY, showReady = false, showBy = null, lastShow = null;
   const performers = () => ['sealion', 'dolphin', 'penguin', 'seal', 'otter', 'leopard'].filter(id => A.sp[id] && !A.sp[id].sick);
@@ -1483,7 +1507,7 @@ export function createAquarium(game) {
   const crates = () => truck && truck.phase === 'dock' && !unloadBy;
   const otherWork = () => !!(sickOne() || tappers().length || lowFood(0.35) || crates());
   function spawnStaff(id, wing) {
-    if (id === 'ctruck') return; // out on the road between the Farm and the café
+    if (id === 'ctruck' || id === 'ftruck') return; // out on the road
     if (id === 'manager') { trainYou(); return; } // the manager figure is already on the map, out of sight until hired
     const [shirt, opts] = LOOK[id];
     const cafeJob = id === 'ccash' || id === 'ccook' || id === 'cjan';
@@ -1513,7 +1537,7 @@ export function createAquarium(game) {
       *ccook() { for (;;) { if (cafeOrders.some(o => !o.by) && grillBy.some(x => !x)) { yield* cookOrder(e); continue; } yield* walkRoom(e, -2 + crew.ccook.indexOf(e) * 3, -6.2); yield* idle(); } },
       *cjan() { for (;;) { const t = CAFE.tables.find(x => x.dirty && !x.by); if (t) { yield* clearTable(e, t); continue; } yield* walkRoom(e, 12, 0); yield* idle(); } },
       *buyer() { for (;;) {
-        if (!truck && A.stock < stockMax() * 0.4 && S.cash >= FISH_ORDER.price) { orderFish(true); popup(e, 'Fish ordered', 'good'); continue; }
+        if (!truck && A.stock < stockMax() * 0.4 && !millCovers() && S.cash >= FISH_ORDER.price) { orderFish(true); popup(e, 'Fish ordered', 'good'); continue; }
         if (crates()) { yield* unload(e); continue; }
         if (e.room !== 'back') yield* goTo(e, 'back');
         yield* idle(); } },
@@ -1550,7 +1574,8 @@ export function createAquarium(game) {
     if (!crewReady() && !(s.id in CREW && !A.staff[s.id])) return 'Hire the opening crew first';
     if (s.needs === 'show' && !owned('show')) return 'Needs the Show arena';
     if (s.needsFarm && !unlocked('farm')) return 'Needs the Farm';
-    if (s.boss && AQ_STAFF.some(x => !x.boss && !x.cafe && !A.staff[x.id])) return 'Hire everyone else first';
+    if (s.needsAF && !game.animalfarm?.()) return 'Needs the Animal Farm';
+    if (s.boss && AQ_STAFF.some(x => !x.boss && !x.cafe && !x.extra && !A.staff[x.id])) return 'Hire everyone else first';
     return '';
   }
 
@@ -1969,7 +1994,7 @@ export function createAquarium(game) {
     });
     $('aqroom').querySelectorAll('[data-whire]').forEach(b => b.onclick = () => { const m = hireWing(b.dataset.whire, cur); if (m) toast(m); });
     $('aqroom').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-    $('aqstock').innerHTML = `<div class="srow"><div class="grow"><b>&#128031; ${A.stock} / ${stockMax()} buckets</b><div class="sub">${truck ? (truck.phase === 'dock' ? `<span class="aqbad">${truck.crates} crates waiting at the dock</span>` : truck.phase === 'in' ? 'Truck on its way' : 'Truck leaving') : unlocked('warehouse') ? 'The Food Warehouse restocks you when you run low' : `${FISH_ORDER.n} buckets a delivery`}</div></div>${btn('id="aqorder"', FISH_ORDER.price, `Order ${money(FISH_ORDER.price)}`, truck ? 'disabled' : '')}</div>`;
+    $('aqstock').innerHTML = `<div class="srow"><div class="grow"><b>&#128031; ${A.stock} / ${stockMax()} buckets</b><div class="sub">${truck ? (truck.phase === 'dock' ? `<span class="aqbad">${truck.crates} crates waiting at the dock</span>` : truck.phase === 'in' ? 'Truck on its way' : 'Truck leaving') : unlocked('warehouse') ? 'The Food Warehouse restocks you when you run low' : `${FISH_ORDER.n} buckets a delivery`}${A.staff.ftruck ? `<br>&#128666; ${ftruckText()}` : ''}</div></div>${btn('id="aqorder"', FISH_ORDER.price, `Order ${money(FISH_ORDER.price)}`, truck ? 'disabled' : '')}</div>`;
     $('aqorder').onclick = () => toast(orderFish(false));
     $('aqshowc').hidden = !owned('show');
     if (owned('show')) $('aqshow').innerHTML = `<div class="rsub">${!performers().length ? 'No healthy performers: buy sea lions in the arena' : showOn > 0 ? 'Show running!' : showReady ? '<b>Show time: walk to the podium to start it</b>' : `Next show in ${Math.ceil(nextShow)}s`}</div>${lastShow ? `<div class="rsub">Last show: ${lastShow.aud} watched, ${money(lastShow.pay)}</div>` : ''}`;
@@ -2046,7 +2071,8 @@ export function createAquarium(game) {
       tapT -= dt;
       if (tapT <= 0) { tapT = 60 + Math.random() * 70; if (visitors().length > 5) spawnTapper(); }
       // automatic fish orders through the Food Warehouse
-      if (unlocked('warehouse') && !truck && A.stock < 6) orderFish(true);
+      if (unlocked('warehouse') && !truck && A.stock < 6 && !millCovers()) orderFish(true);
+      farmRun(dt);
     }
     if (showOn > 0) { showOn -= dt; if (showOn <= 0) { showOn = 0; endShow(); renderPanel(); } }
     for (const v of ents) if (v.tapper) { v.tapper.t += dt; if (v.tapper.t > 20 && !v.tapper.by) endTap(v, false); }

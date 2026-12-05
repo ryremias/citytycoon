@@ -1623,8 +1623,8 @@ export function createRestaurant(game, T = CANTINA) {
       fs.spoiled && `<span class="neg">${fs.spoiled} crops spoiled</span>`,
     ], fs.spoiled ? 'Crops are spoiling in the field' : '');
     if (afs) add('animalfarm', 'Animal Farm', afs.sold, afs.spent, afWages, afs.stars, afs.starsWas, [
-      `${afs.collected} collected &middot; sold ${money(afs.sold)}${Object.keys(afs.byProd).length ? ` (${Object.entries(afs.byProd).map(([id, n]) => `${n} ${{ chickens: 'eggs', cows: 'milk', sheep: 'wool', pigs: 'truffles' }[id]}`).join(', ')})` : ''}`,
-      (afs.spent || afs.corn) && `Feed ${money(afs.spent)}${afs.corn ? ` &middot; ${afs.corn} corn from the Farm` : ''}`,
+      `${afs.collected} collected &middot; sold ${money(afs.sold)}${afs.prodText ? ` (${afs.prodText})` : ''}`,
+      (afs.spent || afs.corn) && `Feed ${money(afs.spent)}${afs.corn ? ` &middot; ${afs.corn} crates of corn and wheat from the Farm` : ''}`,
       afs.sick && `${n1(afs.sick, 'animal')} fell sick${afs.treated ? `, ${afs.treated} treated by the vet` : ''}`,
       afs.wasted && `<span class="neg">${afs.wasted} products went to waste in full pens</span>`,
     ], afs.wasted > 5 ? 'Pens are full: hire another collector' : '');
@@ -1653,7 +1653,7 @@ export function createRestaurant(game, T = CANTINA) {
       `${n1(as.visitors, 'visitor')} &middot; tickets ${money(as.tickets)}${as.merch ? ` &middot; souvenirs ${money(as.merch)}` : ''}`,
       (as.cafe || as.shows) && `${as.cafe ? `Reef café ${as.cafeN} orders ${money(as.cafe)}` : ''}${as.cafe && as.shows ? ' &middot; ' : ''}${as.shows ? `${n1(as.shows, 'show')} ${money(as.showMoney)}` : ''}`,
       (as.fromHotel || as.fromBus) && `Sent here: ${as.fromHotel || 0} from the Hotel, ${as.fromBus || 0} by bus and shuttle`,
-      as.spent && `Fish ${money(as.spent)}`,
+      as.spent && `Fish and feed ${money(as.spent)}${as.farmFeed ? ` &middot; ${as.farmFeed} buckets from the Animal Farm's mill at $12` : ''}`,
       as.lost && `<span class="neg">${as.lost} gave up in line</span>`,
       as.died?.length && `<span class="neg">Lost: ${as.died.join(', ')}</span>`,
     ], as.lost > 5 ? 'Long ticket line: hire a clerk' : '');

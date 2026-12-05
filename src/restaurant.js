@@ -105,7 +105,7 @@ const makeUpgrades = (DECOR, extra = [], lineCost = 15000) => [
   ...extra,
   { id: 'decor', name: 'Decorations', cost: [425, 1000, 2100], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: every bill ${n * DECOR_PCT}% bigger` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, bills +${DECOR_PCT}%` },
   { id: 'pass', name: 'Longer server line', cost: [170, 380], sub: n => `Holds ${PASS_SIZE[n]} plates`, next: n => `${PASS_SIZE[n + 1]} plates` },
-  { id: 'wait', name: 'Waiting area', cost: [130, lineCost], sub: n => (n === 2 ? 'Guest pager system: everyone gets a buzzer, so the line never fills and nobody is turned away (they still lose patience)' : n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: n => (n ? 'a guest pager system: unlimited line, no one turned away' : '8 in line') },
+  { id: 'wait', name: 'Waiting area', cost: [130, lineCost], sub: n => (n === 2 ? 'Guest pager system: everyone gets a buzzer, so the line never fills (they still lose patience). After 8 pm only the 8 places inside count: the rest go home' : n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: n => (n ? 'a guest pager system: unlimited line, no one turned away' : '8 in line') },
   { id: 'rack', name: 'Bigger dish rack', cost: [170], sub: n => `Holds ${RACK_SIZE[n]} dirty plates`, next: n => `${RACK_SIZE[n + 1]} plates` },
   { id: 'machine', name: 'Dishwasher', cost: [510], sub: n => (n ? `Washes ${MACHINE_LOAD} plates in ${MACHINE_TIME} s. Someone only has to load it.` : `Hand washing takes ${HAND_WASH} s a plate`), next: () => `a machine for ${MACHINE_LOAD} plates at a time` },
 ];
@@ -357,7 +357,10 @@ export function createRestaurant(game, T = CANTINA) {
   const owns = id => !(DISHES[id]?.cost || ADDONS[id]) || R.recipes.includes(id);
   const menu = () => Object.keys(DISHES).filter(owns);
   const passSize = () => PASS_SIZE[R.up.pass];
-  const queueSize = () => QUEUE_SIZE[R.up.wait];
+  // after 8 pm (9/10 of the day: the day runs 11 am to 9 pm) only the 8 places inside count: the pager line outside goes home
+  let lastCallOn = false; // set each frame in update(), once the clock exists
+  const lastCall = () => lastCallOn;
+  const queueSize = () => (lastCall() ? Math.min(8, QUEUE_SIZE[R.up.wait]) : QUEUE_SIZE[R.up.wait]);
   const rackSize = () => RACK_SIZE[R.up.rack];
   const managed = () => R.staff.manager > 0;
   const crewReady = () => (T.gate || []).every(id => R.staff[id] > 0);
@@ -916,7 +919,7 @@ export function createRestaurant(game, T = CANTINA) {
     return 'regular';
   }
   function spawnGroup() {
-    if (queue.length >= queueSize()) { stats.lost++; toast('A guest saw the long line and walked away'); return; }
+    if (queue.length >= queueSize()) { stats.lost++; if (!lastCall()) toast('A guest saw the long line and walked away'); return; }
     const type = pickType(), kind = GUESTS[type];
     const size = kind.sizes[Math.floor(Math.random() * kind.sizes.length)];
     const g = { id: ++gid, type, kind, bonus: 0, size, state: 'enter', patience: 1, table: null, orders: [], extras: [], served: 0, timer: 0, anchor: EXIT.clone(), people: [], by: null, wineWant: 0, wineServed: 0, wineJob: { by: null } };
@@ -1001,6 +1004,19 @@ export function createRestaurant(game, T = CANTINA) {
     if (selected === g) selected = null;
     g.state = 'leave';
     g.mad = true;
+  }
+  // last call: parties waiting outside (past the 8 places inside) are sent home, politely: no rating lost
+  function sendHome() {
+    if (!lastCall() || queue.length <= 8) return;
+    const out = queue.slice(8);
+    for (const g of out) {
+      if (g.hit) { dropHit(g.hit); g.hit = null; }
+      if (selected === g) selected = null;
+      g.state = 'leave';
+      stats.lost++;
+    }
+    queue = queue.slice(0, 8);
+    popup(out[0].anchor, `Last call: ${out.length} part${out.length > 1 ? 'ies' : 'y'} sent home`, 'bad');
   }
   function addDirty(t, j) {
     const m = plateStack(1);
@@ -1552,7 +1568,7 @@ export function createRestaurant(game, T = CANTINA) {
   function startDay() {
     resetStats();
     game.farm?.()?.takeDayStats();
-    clock = 0; open = true; running = true; spawnT = 1.5;
+    clock = 0; open = true; running = true; spawnT = 1.5; lastCallOn = false;
     game.refresh();
   }
   // The day closes once the last guest has left and every table's cash and dirty plates are collected.
@@ -1923,6 +1939,8 @@ export function createRestaurant(game, T = CANTINA) {
     if (open) {
       if (T.ownsDay) clock += dt;
       spawnT -= dt;
+      lastCallOn = clock >= DAY_LEN * 0.9;
+      sendHome();
       if (spawnT <= 0 && crewReady()) { // nobody comes in until the opening crew is hired
         spawnGroup();
         spawnT = nextArrival();

@@ -123,6 +123,11 @@ export const ROADS = [
 ];
 
 // Coastline: the sea is above this line (smaller v). Flat where the harbor quay sits.
+// Spread the town out: distances along the main street (u) beyond the square grow by 40%, and the far edges move out with them.
+export const spreadU = u => { const a = Math.abs(u); return a <= 14 ? u : Math.sign(u) * (a <= 60 ? 14 + (a - 14) * 1.4 : 78.4 + (a - 60)); };
+for (const v of VENUES) v.at = [spreadU(v.at[0]), v.at[1]];
+for (const r of ROADS) if (r.name !== 'square') r.pts = r.pts.map(([u, v]) => [spreadU(u), v]);
+
 export function coastV(u) {
   const wavy = -64 + 5 * Math.sin(u / 23) + 2.5 * Math.sin(u / 9.7);
   const flat = -60;

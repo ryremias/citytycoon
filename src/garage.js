@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
 
@@ -568,7 +569,7 @@ export function createGarage(game) {
     ring.position.set(p.x, 0.05, p.z);
   }
   const pops = [];
-  function popup(pos, text, cls) {
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
     if (!active) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 3.0, pos.z); scene.add(o); pops.push({ o, t: 1.4 });
@@ -771,6 +772,6 @@ export function createGarage(game) {
   const diners = () => 1;
   const valet = () => G.staff.valet > 0;
   const alert = () => (!crewReady() ? { text: 'Hire a toll booth cashier to open the garage', bad: true } : breakdowns.length && stats.blockedT > 6 ? { text: 'A broken-down car is blocking the lane', bad: true } : exitQ.length >= 4 && !boothBy ? { text: `${exitQ.length} cars waiting to pay`, bad: false } : null);
-  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, alert, dayStats: () => stats, diners, valet, zoom: 1.9,
+  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, alert, dayStats: () => stats, diners, valet, zoom: 1.9,
     _t: { cars, ents, bays, trash, litter, player, exitQ, arrive, breakDown, spawnProwler, G, floorJob, rush: () => rush, setRush: on => { rush = on ? { why: 'Test' } : null; rushT = on ? 30 : 60; } } };
 }

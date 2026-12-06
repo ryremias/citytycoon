@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.10: The Money screen, a notification bell and a calmer game (2026-12-06)
+
+- **Money screen:** click your cash in the top bar. One tab for the whole city and one per venue: money in, running costs, wages, what it should make by closing, and yesterday. Restaurants list every dish sold and what it made.
+- **Notification bell** in the top bar instead of alerts popping up. Nothing is reported before the first day starts, and a restaurant only counts once 8 or more guests have waited over 3 seconds.
+- **Less text over the game:** only green +$ floats up. Farm fields show just a progress bar, red when a ripe crop is about to spoil. Restaurants show a notepad when a table is ready to order.
+- **New speeds:** &frac12;x, 1x, 2x and 3x, with the new 1x as fast as the old 3x. From 8:30 pm the rest of the day runs fast, and anyone who hasn't started eating heads home, so the day ends without waiting.
+- **You buy the ingredients:** automatic reordering is gone. The farm truck only drives on its own once you hire the Trucker; otherwise click Send truck.
+- **City Hall grows with your city:** each venue you open puts a model of it in the hall, and the hall gets carpet, portraits, marble, a fountain, a chandelier and more.
+- The map is more spread out. Buy the Animal Farm from the map or from City Hall. The Aquarium ticket now goes up as your collection grows.
+
 ## v0.9: Save backups (2026-12-06)
 
 - Every city on the start screen now has **Back up**: it gives you a code (and a file) holding the whole city.

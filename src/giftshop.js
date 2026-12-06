@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
@@ -564,7 +565,7 @@ export function createGiftShop(game) {
 
   // ---------- floating text, toasts ----------
   const pops = [];
-  function popup(pos, text, cls) {
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
     if (!active) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 2.6, pos.z);
@@ -760,5 +761,5 @@ export function createGiftShop(game) {
     return null;
   }
   const test = { shoppers, lanes, shelves, van, stats: () => stats, A };
-  return { scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
 }

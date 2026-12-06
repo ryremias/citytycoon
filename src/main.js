@@ -9,6 +9,7 @@ import { createRestaurant } from './restaurant.js';
 import { TRATTORIA } from './trattoria.js';
 import { STEAKHOUSE } from './steakhouse.js';
 import { createAnimalFarm, AF_COST } from './animalfarm.js';
+import { createMoney } from './money.js';
 import { createCityHall } from './cityhall.js';
 import { createFarm } from './farm.js';
 import { createHotel, TRATT_COST } from './hotel.js';
@@ -46,7 +47,7 @@ VENUES.find(v => v.id === 'animalfarm').unlocked = !!state.animalfarm?.open;
 addEventListener('pagehide', save);
 if (!loaded) save();
 
-const BOUNDS = { u: [-120, 145], v: [-82, 112] };
+const BOUNDS = { u: [-150, 170], v: [-82, 112] };
 
 // ---------- renderer, camera, controls ----------
 const app = document.getElementById('app');
@@ -447,7 +448,7 @@ function buildHouses() {
     for (let d = 3; d < r.len - 3; d += 6) {
       const t = d / r.len, p = r.curve.getPointAt(t), tan = r.curve.getTangentAt(t);
       const [u, v] = UV(p.x, p.z);
-      if (u < -85 || u > 70 || v > 80) continue;
+      if (u < -105 || u > 90 || v > 80) continue;
       for (const side of [-1, 1]) {
         if (rand() > 0.6) continue;
         const n = new THREE.Vector3(-tan.z, 0, tan.x).multiplyScalar(side * (r.w / 2 + 3.4));
@@ -753,11 +754,24 @@ function unlockVenue(v) {
   save();
   flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : v.id === 'aquarium' ? 'Aquarium unlocked! Feed the reef tank and sell your first tickets.' : v.id === 'theater' ? 'Grand Movie Theater unlocked! Sell tickets, keep the screens clean and pick the films.' : v.id === 'giftshop' ? 'Gift Shop unlocked! Hire a cashier and a stocker to open the doors.' : v.id === 'luxury' ? 'Steakhouse unlocked! Hire a waiter, a maître d\', a grill chef and a busser to open.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
 }
+let afAsk = 0;
 function onVenueClick(v) {
   if (state.busy || state.mode !== 'city') return;
   if (v.id === 'trattoria' && !v.unlocked) { flash(state.unlocked.includes('hotel') ? `Open the Trattoria from the Hotel lobby` : 'The Trattoria opens with the Hotel: unlock the Hotel first'); return; }
   if (v.id === 'trattoria') { game.goTrattoria(); return; }
-  if (v.id === 'animalfarm' && !v.unlocked) { flash(state.unlocked.includes('farm') ? `Open the Animal Farm from the gate at the end of the Farm's lane (${money(AF_COST)})` : 'The Animal Farm opens from the Farm: unlock the Farm first'); return; }
+  if (v.id === 'animalfarm' && !v.unlocked) {
+    // click once to see the price, again within 4 seconds to buy it
+    const can = state.unlocked.includes('farm') && state.cash >= AF_COST;
+    if (!can || performance.now() - afAsk > 4000) {
+      afAsk = performance.now();
+      flash(can ? `Click the Animal Farm again to buy it for ${money(AF_COST)}` : !state.unlocked.includes('farm') ? 'The Animal Farm opens next to the Farm: unlock the Farm first' : `The Animal Farm costs ${money(AF_COST)}: you have ${money(state.cash)}`);
+      return;
+    }
+    afAsk = 0;
+    const why = game.buyAnimalFarm();
+    flash(why || 'The Animal Farm is open! Click it to go in and hire its keeper and collector.');
+    return;
+  }
   if (!v.unlocked) { openPanel(v); return; }
   if (v.id === 'restaurant' || v.id === 'farm' || v.id === 'hotel' || v.id === 'busstation' || v.id === 'parking' || v.id === 'aquarium' || v.id === 'theater' || v.id === 'animalfarm' || v.id === 'luxury' || v.id === 'giftshop' || INTERIORS[v.id]) enterVenue(v);
   else flash(`The ${v.name} is open. Its gameplay comes in a later prototype.`);
@@ -806,6 +820,15 @@ const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant |
     save(); refreshHUD();
   },
   goTrattoria: () => enterVenue(VENUES.find(v => v.id === 'trattoria')),
+  // buy the Animal Farm from the map or City Hall (it also opens from the Farm's gate): '' when bought, otherwise why not
+  buyAnimalFarm() {
+    if (state.animalfarm?.open) return '';
+    if (!state.unlocked.includes('farm')) return 'The Animal Farm opens next to the Farm: unlock the Farm first';
+    if (state.cash < AF_COST) return `The Animal Farm costs ${money(AF_COST)}: you have ${money(state.cash)}`;
+    state.cash -= AF_COST;
+    game.openAnimalFarm();
+    return '';
+  },
   // walk through a door to the venue next door (the Trattoria and the Hotel share a wall)
   goVenue: id => (id === 'trattoria' ? game.goTrattoria() : enterVenue(VENUES.find(v => v.id === id))),
   // screen position of a point in the scene on show (tips point arrows at it)
@@ -954,10 +977,14 @@ async function enterVenue(v) {
     note.hidden = true;
     aquarium.enter();
   } else {
+    if (v.id === 'cityhall') { // the hall is rebuilt grander each time a venue opens
+      const owned = VENUES.filter(x => x.unlocked && x.id !== 'cityhall' && (x.level || x.counted || x.id === 'restaurant')).map(x => ({ name: x.name, color: new THREE.Color(x.color || '#e5484d').getHex() }));
+      if (interiorCache.cityhallN !== owned.length) { interiorCache.cityhall = INTERIORS.cityhall.build(owned); interiorCache.cityhallN = owned.length; }
+    }
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
     if (v.id === 'cityhall') {
-      hall ||= createCityHall(game, { canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, bankCap, capFor, nextPermit });
+      hall ||= createCityHall(game, { buyAnimalFarm: () => game.buyAnimalFarm(), canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, bankCap, capFor, nextPermit });
       hall.render();
       show('hallui', true);
       note.hidden = true;
@@ -1047,21 +1074,36 @@ const alertSince = {};
 const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['luxury', () => luxury], ['farm', () => farm], ['animalfarm', () => animalfarm], ['hotel', () => hotel], ['busstation', () => bus], ['parking', () => garage], ['aquarium', () => aquarium], ['theater', () => theater], ['giftshop', () => giftshop]];
 function checkAlerts() {
   const now = performance.now(), list = [];
+  // nothing to report until the day is under way (and nothing on day 1 before you press Start)
+  const ph = restaurant?.dayInfo()?.phase, live = ph === 'open' || ph === 'closing';
   for (const [id, get] of ALERT_SRC) {
-    let a = null; try { a = get()?.alert?.() || null; } catch { a = null; }
+    let a = null; if (live) try { a = get()?.alert?.() || null; } catch { a = null; }
     if (!a) { delete alertSince[id]; continue; }
     alertSince[id] ??= now;
     if (now - alertSince[id] > (a.bad ? 1500 : 4000)) list.push({ venue: id, name: id === 'restaurant' ? 'Cantina' : VENUES.find(v => v.id === id)?.name || id, ...a });
   }
   list.sort((a, b) => b.bad - a.bad);
   alertList = list;
-  const html = list.length ? `<div class="ahead">Needs attention</div>` + list.map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('') : '';
+  // the bell in the top bar counts them; its list opens only when you click it
+  const bell = document.getElementById('bellbtn'), cnt = document.getElementById('bcount');
+  cnt.hidden = !list.length; cnt.textContent = list.length;
+  bell.classList.toggle('has', list.length > 0); bell.classList.toggle('bad', list.some(a => a.bad));
+  const html = `<div class="ahead">Notifications</div>` + (list.length ? list.map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('') : `<div class="aok">${live ? 'All good: nothing needs you right now.' : 'Nothing yet: notifications start once the day is under way.'}</div>`);
   const box = document.getElementById('alerts');
   if (box.dataset.h !== html) {
     box.dataset.h = html; box.innerHTML = html;
-    box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (here !== b.dataset.go) game.goVenue(b.dataset.go); });
+    box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { box.hidden = true; if (here !== b.dataset.go) game.goVenue(b.dataset.go); });
   }
 }
+document.getElementById('bellbtn').onclick = e => {
+  e.stopPropagation();
+  const box = document.getElementById('alerts');
+  checkAlerts();
+  box.hidden = !box.hidden;
+  const r = document.getElementById('bellbtn').getBoundingClientRect();
+  box.style.top = `${r.bottom + 8}px`; box.style.left = `${Math.max(8, Math.min(innerWidth - 300, r.left))}px`;
+};
+document.addEventListener('pointerdown', e => { const box = document.getElementById('alerts'); if (!box.hidden && !box.contains(e.target) && !e.target.closest('#bellbtn')) box.hidden = true; });
 // venue side panels: the live status cards stay on top, everything else (staff, upgrades, menu...) sits behind tabs
 // so the panel is one short card instead of a long scroll
 const panelTabs = [];
@@ -1099,20 +1141,23 @@ function venueMenu() {
   m.querySelectorAll('button').forEach(b => b.onclick = () => { m.remove(); if (state.busy) return; if (b.dataset.go === 'map') leaveVenue(); else if (here !== b.dataset.go) game.goVenue(b.dataset.go); });
 }
 document.getElementById('unlocked').closest('.stat').onclick = venueMenu;
-document.getElementById('cash').closest('.stat').onclick = () => document.getElementById('hallbtn').click(); // cash: where it comes from, venue by venue
-document.getElementById('hallbtn').onclick = async () => {
-  if (state.busy) return;
-  if (here !== 'cityhall') await enterVenue(VENUES.find(v => v.id === 'cityhall'));
-  hall?.tab('venues');
-};
+// the money screen: click your cash for where today's money comes from and where it goes, venue by venue
+const ledger = createMoney(game, { here: () => here, get: id => ({ restaurant, trattoria, luxury, farm, animalfarm, hotel, busstation: bus, parking: garage, aquarium, theater, giftshop })[id] });
+game.dayClosing = () => ledger.closing();
+game.dayStarted = () => ledger.reset();
+document.getElementById('cash').closest('.stat').onclick = () => (ledger.isOpen() ? ledger.hide() : ledger.show());
 
+const SPEED_BASE = 3;
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt * 1000;
   tut?.tick(dt);
+  ledger.outside(here); ledger.tick(dt);
   alertT -= dt; if (alertT <= 0) { alertT = 0.5; checkAlerts(); }
   hudT -= dt; if (hudT <= 0) { hudT = 0.25; refreshHUD(); panelTabs.forEach(f => f()); }
-  const sdt = tut?.paused() ? 0 : dt * state.speed;
+  // 1x is the old 3x; from 8:30 pm the rest of the day runs fast, to the end-of-day card
+  const mul = state.speed * SPEED_BASE;
+  const sdt = tut?.paused() ? 0 : dt * (mul && restaurant?.fastForward() ? Math.max(mul, 12) : mul);
   simTime += sdt;
   updateTweens(dt * 1000);
 
@@ -1163,6 +1208,7 @@ function animate() {
   if (giftshop && activeGame !== giftshop) safely(giftshop, sdt);
 
   checkVault(dt);
+  ledger.sync();
   controls.update();
   renderer.render(activeScene, camera);
   if (state.mode === 'city') labelRenderer.render(city, camera);
@@ -1173,8 +1219,10 @@ function animate() {
 // One venue hitting a bug must not stop the whole game: log it (once a second at most) and keep going.
 let lastBug = 0;
 function safely(v, dt) {
-  try { v.update(dt); }
+  const c0 = state.cash;
+  try { const n = Math.max(1, Math.ceil(dt / 0.12)); for (let i = 0; i < n; i++) v.update(dt / n); } // big steps are cut up so fast speeds play the same
   catch (e) { if (performance.now() - lastBug > 1000) { lastBug = performance.now(); console.error('venue update failed', e); } }
+  ledger.track(v, state.cash - c0);
 }
 
 // ---------- boot ----------

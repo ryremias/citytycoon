@@ -1,6 +1,7 @@
 // City Hall: the city's control center. Buy permits, hire from the job board,
 // check city reputation and fund city-wide projects.
 import { VENUES } from './venues.js';
+import { AF_COST } from './animalfarm.js';
 
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
@@ -44,7 +45,9 @@ export function createCityHall(game, api) {
         <div class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : ''}">${t}</span>`).join('')}</div>
         ${r.meals || r.manager || r.track ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
     };
-    return `<section class="rcard frost"><h4>Next permits</h4>${next.map(row).join('') || '<div class="sub">Every permit is bought.</div>'}
+    const afRow = VENUES.find(x => x.id === 'farm')?.unlocked && !S.animalfarm?.open ? `<div class="srow"><div class="grow"><b>Animal Farm</b> <span class="cnt">With the Farm</span>
+        <div class="sub">Hens, cows, sheep and pigs next to the Farm &middot; ${money(AF_COST)}</div></div><button class="hire" data-af ${S.cash < AF_COST ? 'disabled' : ''}>Buy</button></div>` : '';
+    return `<section class="rcard frost"><h4>Next permits</h4>${afRow}${next.map(row).join('') || '<div class="sub">Every permit is bought.</div>'}
       ${locked.length > next.length ? `<div class="rsub">${locked.length - next.length} more venues after these</div>` : ''}</section>
       <section class="rcard frost"><h4>Open venues</h4>
       ${VENUES.filter(v => v.unlocked && (v.level || v.counted)).map(v => `<div class="srow"><div class="grow"><b>${v.id === 'restaurant' ? 'Cantina' : v.name}</b><div class="sub">${OPEN_NOTE[v.id] || 'A landmark on the map: it adds to the city but has no floor of its own yet'}</div></div><span class="hired">Open</span></div>`).join('')}
@@ -179,6 +182,7 @@ export function createCityHall(game, api) {
       api.unlockVenue(v);
       say(`${v.name} permit bought!`);
     });
+    el.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { const why = api.buyAnimalFarm(); say(why || 'Animal Farm bought! Go in to hire its keeper and collector.'); render(); });
     el.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => {
       const msg = api.restaurant().hire(b.dataset.hire);
       if (msg) say(msg);

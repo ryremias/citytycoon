@@ -55,8 +55,8 @@ export function createTutorial(game, h) {
       () => S.day >= 2 && seen.has('reppill'), { point: { el: '#goals' } }),
     tip('map', 'The city', `Click a building to go inside. <b>City Hall</b> sells permits for new venues.`,
       () => !here && game.mode?.() === 'city', { point: { venue: 'cityhall' } }),
-    tip('hallicon', 'Venue stats', `Click City Hall up here any time to see how every venue is doing.`,
-      () => S.day >= 3 && seen.has('goals'), { point: { el: '#hallbtn' } }),
+    tip('hallicon', 'Your money', `Click your cash up here any time to see where the money comes from and where it goes, venue by venue.`,
+      () => S.day >= 3 && seen.has('goals'), { point: { el: '.cashstat' } }),
   ];
   const EXTRA = [
     ...Object.entries(VENUE_TIPS).map(([id, [title, body, el]]) => tip('v_' + id, title, body, () => here === id, { point: { el } })),

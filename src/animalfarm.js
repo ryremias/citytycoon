@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
@@ -461,7 +462,7 @@ export function createAnimalFarm(game) {
 
   // ---------- floating text, toasts ----------
   const pops = [];
-  function popup(pos, text, cls) {
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
     if (!active) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 2.6, pos.z);
@@ -662,5 +663,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, fit: [52, 32], center: V(X_W + 12.8, 4) }; // framed a little west of the middle: the alert list covers the left edge
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, fit: [52, 32], center: V(X_W + 12.8, 4) }; // framed a little west of the middle: the alert list covers the left edge
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
@@ -346,7 +347,7 @@ export function createBusStation(game) {
     if (a) { if (a.type === 'bags') ring.position.set(a.bay.x - 1.4, 0.05, 4.2); else ring.position.set(WIN_X[0], 0.05, WIN_Z + 0.4); }
   }
   const pops = [];
-  function popup(pos, text, cls) {
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
     if (!active) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 3.2, pos.z); scene.add(o); pops.push({ o, t: 1.4 });
@@ -501,6 +502,6 @@ export function createBusStation(game) {
   }
   const jobs = () => BUS_STAFF.map(s => ({ ...s, n: B.staff[s.id], price: s.cost[B.staff[s.id]] }));
   const alert = () => (!crewReady() ? { text: 'Hire a ticket agent to open the station', bad: true } : !daytime() ? null : line.length >= lineMax() ? { text: 'The ticket line is full: riders are turning away', bad: true } : line.length >= lineMax() - 2 && !wins.some(w => w.by) ? { text: 'Riders waiting: hire another ticket agent', bad: false } : null);
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, diners, alert, dayStats: () => stats, zoom: 2.0,
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, diners, alert, dayStats: () => stats, zoom: 2.0,
     _t: { line, bays, ents, spawnPax, wins, B } };
 }

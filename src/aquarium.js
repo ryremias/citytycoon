@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, mat, whoRows } from './kit.js';
 
@@ -1367,7 +1368,9 @@ export function createAquarium(game) {
   }
   // the ticket price grows with the collection: every exhibit, animal and seat upgrade adds to it
   const seatLevels = () => Object.values(A.seats).reduce((a, n) => a + (n || 0), 0);
-  const ticketPrice = () => TICKET + (hasHall('statue') ? 1 : 0);
+  // $6 to start; +$2 for every exhibit after the first, +$1 for every 3 species, +$1 per seating upgrade (and $1 for the statue)
+  const ticketPrice = () => TICKET + 2 * Math.max(0, EXHIBITS.filter(b => owned(b.id)).length - 1)
+    + Math.floor(EXHIBITS.reduce((n, b) => n + ownedSp(b.id).length, 0) / 3) + seatLevels() + (hasHall('statue') ? 1 : 0);
   const exFee = id => EX_FEE + ownedSp(id).length + (A.seats[id] || 0);
   function sell(v) {
     if (deskQ[0] !== v) return;
@@ -1903,7 +1906,7 @@ export function createAquarium(game) {
   addHit(7, 3, 7, 0, 1.2, 0, { type: 'desk' }, VIEWS.lobby.root);
   function hover() {}
   const pops = [];
-  function popup(e, text, cls) {
+  function popup(e, text, cls) { text = popText(text, cls); if (text == null) return;
     if (!active || e.room !== cur) return;
     const o = css(text, `pop ${cls}`); o.position.copy(e.mesh.position); o.position.y = 3; VIEWS[cur].root.add(o); pops.push({ o, t: 1.4 });
   }
@@ -2020,7 +2023,7 @@ export function createAquarium(game) {
     if (!active || !$('aqp')) return;
     const inside = visitors().filter(v => v.ticket).length;
     $('aqstars').innerHTML = `<span class="hstar">${stars(A.stars)}</span> ${A.stars.toFixed(1)} Aquarium rating`;
-    $('aqsum').textContent = `${inside} visitors inside, ${deskQ.length} in line · today ${stats.sold || 0} entries, ${money(stats.tickets + stats.merch + stats.showMoney)} taken (exhibit fees ${money(stats.exFees || 0)})`;
+    $('aqsum').textContent = `Ticket ${money(ticketPrice())} (grows as the collection does) · ${inside} visitors inside, ${deskQ.length} in line · today ${stats.sold || 0} entries, ${money(stats.tickets + stats.merch + stats.showMoney)} taken (exhibit fees ${money(stats.exFees || 0)})`;
     if ($('aqwho')) {
       const own = TANKS.filter(owned), cov = r => own.filter(id => A.wing[id][r]).length, part = (r, name) => (cov(r) === own.length && own.length ? `${name}s` : cov(r) ? `!${name}s in ${cov(r)} of ${own.length} wings` : '');
       const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : A.up.kiosk ? 'Kiosk, slowly' : ''], ['Feed tanks', part('aquarist', 'Aquarist')], ['Clean tanks', own.length && own.every(id => A.wing[id].diver || (!byId[id].big && A.wing[id].aquarist)) ? 'Aquarists and divers' : '!Some tanks have nobody'], ['Treat sick animals', part('vet', 'Vet')],
@@ -2186,7 +2189,7 @@ export function createAquarium(game) {
     return out;
   }
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
-  return {
+  return { peek: () => stats,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {
       if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true };

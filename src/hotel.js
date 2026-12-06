@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
 
@@ -1028,7 +1029,7 @@ export function createHotel(game) {
 
   // ---------- popups and toasts ----------
   const pops = [];
-  function popup(pos, text, cls) {
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 3.2, pos.z);
     scene.add(o); pops.push({ o, t: 1.4 });
@@ -1164,7 +1165,7 @@ export function createHotel(game) {
     const bill = rooms.reduce((a, r, i) => a + (r.s === 'occ' || r.s === 'due' ? rateOf(i) : 0), 0);
     $('hnight').textContent = `Tonight's room bill: ${money(bill)} (${money(RATE)} a night${H.up.deluxe ? `, deluxe ${money(DELUXE_RATE)}` : ' per room'}${H.up.luxury ? `, suites ${money(SUITE_RATE)}` : ''}${H.up.penthouse ? `, penthouse ${money(PH_RATE)}` : ''})`;
     const waitIn = queue.filter(g => !g.out).length, waitOut = queue.filter(g => g.out).length, noRoom = queue.filter(g => g.waitingRoom).length;
-    $('hline').textContent = (running0() && dayClock < CHECKIN_FROM ? `Check-out time · check-in opens in ${Math.ceil(CHECKIN_FROM - dayClock)}s · ` : '') + `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line${noRoom ? `, ${noRoom} waiting for a clean room` : ''}` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '') + (orders.length ? ` · ${orders.length} room-service order${orders.length > 1 ? 's' : ''}` : '');
+    $('hline').textContent = (game.dayInfo?.()?.phase === 'closing' ? 'Done for today: no new arrivals. The city day ends as soon as the restaurants serve their last tables (it runs fast now) · ' : '') + (running0() && dayClock < CHECKIN_FROM ? `Check-out time · check-in opens in ${Math.ceil(CHECKIN_FROM - dayClock)}s · ` : '') + `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line${noRoom ? `, ${noRoom} waiting for a clean room` : ''}` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '') + (orders.length ? ` · ${orders.length} room-service order${orders.length > 1 ? 's' : ''}` : '');
     if ($('hwho')) { const h = whoRows([['Check guests in and out', receps.length ? 'Receptionists' : ''], ['Clean rooms', maids.length ? 'Maids' : ''], ['Load the washer', laundry.length ? 'Laundry attendant' : ''],
       ['Walk out troublemakers', guards.length ? 'Security guard' : ''], ['Carry bags up', bellhops.length ? 'Bellhops' : '!Guests carry their own']]); if ($('hwho').dataset.h !== h) { $('hwho').innerHTML = h; $('hwho').dataset.h = h; } }
     $('hyou').textContent = H.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : (crewReady() ? '' : `Hire your opening crew first: ${crewLeft()}. Guests check in once they are on.`);
@@ -1314,7 +1315,7 @@ export function createHotel(game) {
   const diners = () => (concs.length ? 1.03 : 1); // a few hotel guests still ask for a dinner table
   const tourBus = n => { busGuests = Math.min(12, busGuests + n); };
   const alert = () => { if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true }; const n = queue.length, w = queue.filter(g => g.waitingRoom).length; if (H.linen <= 0 && rooms.some(r => r.s === 'dirty')) return { text: washer.n ? 'Out of clean linen: the washer is running' : 'Out of clean linen: rooms cannot be made up', bad: !washer.n }; return n >= queueCap() ? { text: 'The check-in line is full: guests are turning away', bad: true } : w >= 3 ? { text: `${w} guests waiting for a clean room: hire more maids`, bad: w >= 5 } : n >= Math.max(3, queueCap() - 2) ? { text: `${n} guests waiting at the desk`, bad: false } : null; };
-  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, alert, zoom: 2.0,
+  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, alert, zoom: 2.0,
     // for tests
     _t: { orders: () => orders, spawnVisitor, concs, runners, rooms, queue: () => queue, cars, lift, player, spawnGuest, spawnTrouble, ents, washer, H, cleanJob, deskJob } };
 }

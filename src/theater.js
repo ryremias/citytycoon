@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
 
@@ -966,7 +967,7 @@ export function createTheater(game) {
     const p = new THREE.Vector3(); hit.getWorldPosition(p); ring.position.set(p.x, 0.05, p.z);
   }
   const pops = [];
-  function popup(pos, text, cls) { if (!active) return; const o = label(text, `pop ${cls}`); o.position.set(pos.x, 3.0, pos.z); scene.add(o); pops.push({ o, t: 1.4 }); }
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return; if (!active) return; const o = label(text, `pop ${cls}`); o.position.set(pos.x, 3.0, pos.z); scene.add(o); pops.push({ o, t: 1.4 }); }
   const toastEl = document.getElementById('thtoast');
   let toastT = 0;
   function toast(msg) { if (!active) return; toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.6; }
@@ -1182,6 +1183,6 @@ export function createTheater(game) {
   }
   const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
   const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
-  return { scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, sendGuests, diners, dayStats: () => stats, zoom: 1.5,
+  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, sendGuests, diners, dayStats: () => stats, zoom: 1.5,
     _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
 }

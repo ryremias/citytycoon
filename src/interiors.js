@@ -86,26 +86,31 @@ export function restaurantInterior() {
   return scene;
 }
 
-export function cityHallInterior() {
+// City Hall grows with the city: every venue you open puts a model of it on show in the hall,
+// and the hall itself gets grander (carpet, portraits, marble, a fountain, a chandelier, statues, a skylight).
+export function cityHallInterior(owned = []) {
+  const n = owned.length;
   const scene = baseScene();
   const k = makeKit(false);
   const g = new THREE.Group();
   scene.add(g);
-  checkerFloor(k, g, 8, 2, C.paper, 0xe9e2cf);
+  const marble = n >= 5;
+  checkerFloor(k, g, 8, 2, marble ? 0xffffff : C.paper, marble ? 0xd8dde6 : 0xe9e2cf);
   k.box(g, 16.4, 5.5, 0.4, C.cream, 0, 0, -8.2);
   k.box(g, 0.4, 5.5, 16.4, C.cream, -8.2, 0, 0);
-  k.box(g, 16.4, 0.5, 0.45, C.gold, 0, 5.0, -8.2);
-  k.box(g, 0.45, 0.5, 16.4, C.gold, -8.2, 5.0, 0);
-  for (const x of [-6.8, -2.25, 2.25, 6.8]) k.cyl(g, 0.4, 0.45, 5.5, C.paper, x, 0, -7.2, 10);
+  const trim = marble ? 0.8 : 0.5;
+  k.box(g, 16.4, trim, 0.45, C.gold, 0, 5.5 - trim, -8.2);
+  k.box(g, 0.45, trim, 16.4, C.gold, -8.2, 5.5 - trim, 0);
+  for (const x of [-6.8, -2.25, 2.25, 6.8]) { k.cyl(g, 0.4, 0.45, 5.5, marble ? 0xf1f3f7 : C.paper, x, 0, -7.2, 10); if (marble) k.cyl(g, 0.55, 0.55, 0.3, C.gold, x, 5.2, -7.2, 10); }
   // permit desk
   k.box(g, 6, 1.3, 1.4, C.wood, 0, 0, -3);
   k.box(g, 6.2, 0.12, 1.6, C.gold, 0, 1.3, -3);
-  const boards = [['PERMITS', -4.5, '#f2c94c'], ['JOB BOARD', 0, '#3cb371'], ['REPUTATION', 4.5, '#2f80ed']];
-  for (const [label, x, bg] of boards) {
-    const b = k.box(g, 3.4, 1.0, 0.15, C.ink, x, 3.2, -7.95);
-    b.material = [b.material, b.material, b.material, b.material,
-      textMaterial(label, { bg, fg: '#2f3b4a', aspect: 3.4 }), b.material];
-  }
+  const sign = (label, x, y, z, w, bg) => {
+    const b = k.box(g, w, 1.0, 0.15, C.ink, x, y, z);
+    b.material = [b.material, b.material, b.material, b.material, textMaterial(label, { bg, fg: '#2f3b4a', aspect: w }), b.material];
+  };
+  sign('PERMITS', -4.5, 3.2, -7.95, 3.4, '#f2c94c'); sign('JOB BOARD', 0, 3.2, -7.95, 3.4, '#3cb371'); sign('REPUTATION', 4.5, 3.2, -7.95, 3.4, '#2f80ed');
+  sign(`${n} VENUE${n === 1 ? '' : 'S'}`, 0, 4.35, -7.95, 3.4, '#fffdf7');
   // reputation star statue
   const star = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
@@ -116,8 +121,47 @@ export function cityHallInterior() {
   k.cyl(g, 0.8, 1.0, 1.0, C.paper, 4.5, 0, 3.5, 8);
   const s = k.mesh(g, sg, C.gold, 4.5, 2.2, 3.35);
   scene.userData.spin = s;
-  k.box(g, 3.4, 0.03, 9, C.red, 0, 0, 3, { edges: false });
   k.bush(g, -6.8, 6.8, 1.3); k.bush(g, -6.8, -6.8, 1.3);
+
+  // the venue gallery: a little model of every venue you own, on a pedestal along the walls
+  const slots = [];
+  for (let z = -5.4; z <= 6.6; z += 1.7) slots.push([-6.9, z]);
+  for (let x = -4.6; x <= 6.6; x += 1.9) slots.push([x, 6.9]);
+  owned.slice(0, slots.length).forEach((v, i) => {
+    const [x, z] = slots[i];
+    k.cyl(g, 0.5, 0.6, 0.9, marble ? 0xf1f3f7 : C.paper, x, 0, z, 8);
+    k.box(g, 0.75, 0.55, 0.75, v.color, x, 0.9, z);
+    k.box(g, 0.85, 0.14, 0.85, C.gold, x, 1.45, z);
+    k.box(g, 0.24, 0.3, 0.05, C.ink, x + 0.2, 0.9, z + 0.39, { edges: false });
+  });
+
+  // the hall gets grander as the city grows
+  if (n >= 2) { // a red carpet from the door to the desk, and benches
+    k.box(g, 3.4, 0.03, 9, C.red, 0, 0, 3, { edges: false });
+    for (const z of [1, 4]) { k.box(g, 0.7, 0.5, 2.2, C.wood, -3, 0, z); k.box(g, 0.7, 0.5, 2.2, C.wood, 3, 0, z); }
+  }
+  if (n >= 3) { // potted palms and portraits of the venues on the back wall
+    for (const [x, z] of [[-3.3, -6.4], [3.3, -6.4], [7.2, -6.4]]) { k.cyl(g, 0.35, 0.28, 0.6, C.terracotta, x, 0, z, 8); k.bush(g, x, z, 1.1); }
+    owned.slice(0, 6).forEach((v, i) => { const x = -1.3 + (i % 3) * 1.3 - 4.5 + (i >= 3 ? 9 : 0); k.box(g, 0.9, 0.7, 0.08, C.gold, x, 1.7, -7.97); k.box(g, 0.74, 0.54, 0.06, v.color, x, 1.78, -7.92, { edges: false }); });
+  }
+  if (n >= 7) { // a fountain in front of the desk
+    k.cyl(g, 1.5, 1.6, 0.5, marble ? 0xf1f3f7 : C.paper, 0, 0, 1.2, 16);
+    k.cyl(g, 1.3, 1.3, 0.06, C.water, 0, 0.47, 1.2, 16, { edges: false });
+    k.cyl(g, 0.18, 0.25, 1.2, C.paper, 0, 0.5, 1.2, 8);
+    k.ball(g, 0.3, C.water, 0, 1.8, 1.2);
+  }
+  if (n >= 9) { // a chandelier over the desk
+    k.cyl(g, 0.03, 0.03, 1.4, C.ink, 0, 4.1, -2.2, 4, { edges: false });
+    k.cyl(g, 1.0, 1.0, 0.12, C.gold, 0, 4.0, -2.2, 16);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.ball(g, 0.13, 0xfff3c4, Math.cos(a) * 1.0, 3.85, -2.2 + Math.sin(a) * 1.0); }
+  }
+  if (n >= 11) { // gold statues by the desk
+    for (const x of [-3.9, 3.9]) { k.cyl(g, 0.45, 0.5, 0.9, C.paper, x, 0, -4.2, 8); k.cyl(g, 0.2, 0.28, 1.1, C.gold, x, 0.9, -4.2, 8); k.ball(g, 0.25, C.gold, x, 2.2, -4.2); }
+  }
+  if (n >= 13) { // a skylight ring high above
+    k.cyl(g, 3.2, 3.2, 0.2, C.gold, 0, 5.6, -1, 24);
+    k.cyl(g, 2.9, 2.9, 0.08, C.glass, 0, 5.62, -1, 24, { edges: false });
+  }
   return scene;
 }
 

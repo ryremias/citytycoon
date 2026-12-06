@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 import { AF_COST } from './animalfarm.js';
@@ -366,7 +367,6 @@ export function createFarm(game) {
     const n = Math.min(c.yield, barnCap() - barnTotal());
     F.barn[p.f.crop] += n;
     stats.harvested += n;
-    popup(V(p.x, p.z), `+${n} ${c.name.toLowerCase()} to the barn (${barnTotal()}/${barnCap()})`, 'good');
     Object.assign(p.f, { crop: null, t: 0, water: 0, ripe: 0 });
     renderPanel();
   });
@@ -413,7 +413,7 @@ export function createFarm(game) {
     if (!c) return;
     F.barn[c]--;
     vendBag += CROPS[c].sell * priceMul();
-    if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `Stall sold produce +${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
+    if (vendBag >= 10) { const n = Math.round(vendBag); S.cash += n; stats.sold += n; vendBag = 0; popup(MARKET, `+${money(n)}`, 'good'); if (!active) game.income?.(n, 'Farm'); game.refresh(); }
   }
   let vendBag = 0;
 
@@ -458,8 +458,6 @@ export function createFarm(game) {
     // clicking a field selects it so you can choose its crop; the farmhands do the work
     const p = a.p, f = p.f;
     select(p);
-    if (!f.crop) toast(f.plan ? (crewReady() ? `Field ${p.i + 1}: a farmhand will plant ${CROPS[f.plan].name.toLowerCase()}` : 'Hire a farmhand to plant it') : `Pick a crop for field ${p.i + 1} in the panel`);
-    else toast(`${CROPS[f.crop].name}: ${f.ripe ? 'ready to harvest' : `${Math.round((f.t / CROPS[f.crop].time) * 100)}% grown`}`);
   }
   function select(p) { sel = p; selRing.visible = true; selRing.position.set(p.x, 0.28, p.z); renderPanel(); }
   // Set what a field grows; an empty field gets planted right away.
@@ -480,7 +478,7 @@ export function createFarm(game) {
 
   // ---------- floating text, toasts ----------
   const pops = [];
-  function popup(pos, text, cls) {
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 2.6, pos.z);
     scene.add(o); pops.push({ o, t: 1.3 });
@@ -521,9 +519,10 @@ export function createFarm(game) {
         <div class="sub">${d === 'trattoria' ? 'Wheat and grapes. ' : ''}Dishes cooked with farm produce sell for ${Math.round((d === 'cantina' ? freshBonus(S) : FRESH_BONUS) * 100)}% more</div></div>
         ${d === 'trattoria' && trattDriver() ? `<span class="hired feta" data-d="tt">${etaText(tt.trip, 'Driver hauls')}</span>`
           : S.staff?.trucker ? `<span class="hired feta" data-d="c">${etaText(trip, 'Trucker hauls')}</span>`
-          : `<span class="hired feta" data-d="c">${etaText(trip, 'Truck hauls')}</span>`}</div>`).join('')}
-      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has 5 crates and a restaurant has room.' : 'The farm truck drives a full load of 10 whenever a restaurant has room. A Trucker (hired at the Cantina) goes with smaller loads, more often.'}${S.trattoria?.open && !trattDriver() ? ' The Trattoria can hire its own truck driver too.' : ''}</div>`;
+          : trip > 0 ? `<span class="hired feta" data-d="c">${etaText(trip, 'Truck hauls')}</span>` : `<button class="hire" data-haul="${d}" ${destTotal(d) && roomAt(d) > 0 ? '' : 'disabled'}>Send truck</button>`}</div>`).join('')}
+      <div class="rsub">${S.staff?.trucker ? 'Your Trucker drives a load whenever the barn has 5 crates and a restaurant has room.' : 'Click Send truck to drive up to 10 crates over. Hire a Trucker (at the Cantina) and they drive loads on their own.'}${S.trattoria?.open && !trattDriver() ? ' The Trattoria can hire its own truck driver too.' : ''}</div>`;
     $('fbarn').querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b.dataset.sell));
+    $('fbarn').querySelectorAll('[data-haul]').forEach(b => b.onclick = () => { startHaul(b.dataset.haul); renderPanel(); });
 
     $('fstaff').innerHTML = FARM_STAFF.map(s => {
       const n = F.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
@@ -585,16 +584,14 @@ export function createFarm(game) {
   // ---------- update ----------
   function plotTag(p) {
     const f = p.f, el = p.tag.element;
+    // just a bar over each field: green while it grows, grey while it is dry, red counting down once it is ripe and will spoil
     let html = '';
-    if (plotOn(p) && !f.crop) html = `<div class="sn">${f.plan ? `Field ${p.i + 1} · ${CROPS[f.plan].name}` : `Field ${p.i + 1} · pick a crop`}</div>`;
     if (plotOn(p) && f.crop) {
       const c = CROPS[f.crop];
-      if (f.ripe) html = `<div class="sn">${c.name}: ready to harvest</div>${f.ripe > SPOIL_AFTER * 0.6 ? `<div class="sc full">Rots in ${Math.ceil(SPOIL_AFTER - f.ripe)}s</div>` : ''}`;
-      else if (f.water <= 0 && !F.sprinkler) html = `<div class="sc full">${DROP} ${c.name}: dry, not growing</div>`;
-      else html = `<div class="sc">${c.name}: ready in ${Math.ceil(c.time - f.t)}s<div class="bar"><i style="width:${(f.t / c.time) * 100}%"></i></div></div>`;
+      if (f.ripe) html = `<div class="pbar rot"><i style="width:${Math.max(0, 1 - f.ripe / SPOIL_AFTER) * 100}%"></i></div>`;
+      else html = `<div class="pbar ${f.water <= 0 && !F.sprinkler ? 'dry' : ''}"><i style="width:${(f.t / c.time) * 100}%"></i></div>`;
     }
     p.tag.visible = !!html;
-    el.classList.toggle('want', !!f.ripe);
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
   let active = false;
@@ -609,7 +606,6 @@ export function createFarm(game) {
       if (f.ripe) {
         f.ripe += dt;
         if (f.ripe >= SPOIL_AFTER) {
-          if (active) toast(`${CROPS[f.crop].name} spoiled in the field`);
           stats.spoiled++;
           Object.assign(f, { crop: null, t: 0, water: 0, ripe: 0 });
         }
@@ -632,7 +628,7 @@ export function createFarm(game) {
         truck.userData.load = 0; crates.clear();
       }
       if (trip <= 0) { trip = 0; truck.position.copy(TRUCK_HOME); truck.rotation.y = 0; renderPanel(); }
-    } else if (haulable(bestDest()) >= (S.staff?.trucker ? 5 : 10)) startHaul(); // the farm truck goes on its own: full loads, or any 5 crates with a Trucker
+    } else if (S.staff?.trucker && haulable(bestDest()) >= 5) startHaul(); // only a hired Trucker drives on their own; otherwise you send the truck
     // the Trattoria's driver
     truck2.visible = trattDriver() || tt.trip > 0;
     if (tt.trip > 0) {
@@ -688,5 +684,5 @@ export function createFarm(game) {
     if (dry >= 2 && !F.sprinkler) return { text: `${dry} fields are dry and have stopped growing`, bad: false };
     return null;
   }
-  return { scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, zoom: 1.9 };
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, zoom: 1.9 };
 }

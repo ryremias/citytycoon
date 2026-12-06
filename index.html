@@ -390,6 +390,16 @@
   .sno { background: #fff; color: var(--deep-2); box-shadow: inset 0 0 0 2px #e5e7eb; }
   .sdel { background: var(--coral); color: #fff; }
   .cloudst { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 8px 16px; border-radius: 999px; background: rgba(0,0,0,.14); font-size: 14px; font-weight: 500; color: #e6fbf7; }
+  .sbk { margin-top: 8px; flex: 1; padding: 8px 12px; border-radius: 999px; border: 2px solid rgba(15,23,42,.15); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .slot > .sbk { width: 100%; flex: none; }
+  .slot .srow2 { display: flex; gap: 8px; }
+  .bkmodal { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.55); display: grid; place-items: center; padding: 16px; }
+  .bkcard { background: var(--cream); color: var(--deep); border-radius: 22px; padding: 20px 22px; width: min(520px, 100%); text-align: left; box-shadow: var(--lift); }
+  .bkcard h3 { margin: 0 0 6px; } .bkcard p { margin: 0 0 10px; font-size: 14px; }
+  .bkcard textarea { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; border-radius: 12px; padding: 8px; border: 2px solid rgba(15,23,42,.15); word-break: break-all; }
+  .bkcard input[type=file] { margin: 8px 0 0; font-size: 13px; }
+  .bkcard .srow2 { display: flex; gap: 8px; margin-top: 10px; }
+  .bkmsg { margin-top: 8px; font-size: 13px; color: #0f766e; min-height: 1em; }
   .cloudst.on { background: rgba(255,255,255,.18); color: #fff; }
 
   #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 40; background: linear-gradient(135deg, var(--jade), var(--jade-dark)); color: #fff; font-size: 22px; font-weight: 600; }

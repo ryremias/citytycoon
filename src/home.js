@@ -1,5 +1,14 @@
 // Home page: pick one of three cities. Resolves with { slot, data } once the player chooses.
-import { SLOTS, migrateLegacy, connectCloud, cloudOn, listSlots, deleteSlot } from './saves.js';
+import { SLOTS, migrateLegacy, connectCloud, cloudOn, listSlots, deleteSlot, saveSlot } from './saves.js';
+
+// Backups: a city as a short text code (and a file), so progress can be kept safe or moved to another browser.
+const PREFIX = 'CITYTYCOON1:';
+const encode = rec => PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(rec))));
+function decode(text) {
+  const t = (text || '').trim().replace(/\s+/g, '');
+  const body = t.startsWith(PREFIX) ? t.slice(PREFIX.length) : t;
+  try { const rec = JSON.parse(decodeURIComponent(escape(atob(body)))); return rec && rec.data && typeof rec.data === 'object' ? rec : null; } catch { return null; }
+}
 
 const LEVELS = 16; // venues with a level, same count as the HUD
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
@@ -34,7 +43,8 @@ export function chooseSlot() {
       if (!d) {
         return `<div class="slot empty"><div class="sk">City ${n}</div>
           <div class="snew">Empty slot</div><div class="smeta">Start fresh with $200 and a small cantina.</div>
-          <button class="sgo" data-play="${n}" ${ready ? '' : 'disabled'}>${ICON.plus} New city</button></div>`;
+          <button class="sgo" data-play="${n}" ${ready ? '' : 'disabled'}>${ICON.plus} New city</button>
+          <button class="sbk" data-load="${n}">Load a backup</button></div>`;
       }
       const venues = (d.unlocked || []).length + 1; // the Cantina is open from the start
       if (confirming === n) {
@@ -51,9 +61,60 @@ export function chooseSlot() {
           <span><i class="dot" style="background:var(--sky)"></i>${(d.meals || 0).toLocaleString('en-US')} meals</span>
         </div>
         <div class="smeta">${ago(rec.updatedAt)}</div>
-        <button class="sgo" data-play="${n}" ${ready ? '' : 'disabled'}>${ICON.play} Continue</button></div>`;
+        <button class="sgo" data-play="${n}" ${ready ? '' : 'disabled'}>${ICON.play} Continue</button>
+        <div class="srow2"><button class="sbk" data-backup="${n}">Back up</button><button class="sbk" data-load="${n}">Load a backup</button></div></div>`;
     }
     function render() { grid.innerHTML = SLOTS.map(card).join(''); }
+    function modal(html) {
+      const m = document.createElement('div');
+      m.className = 'bkmodal';
+      m.innerHTML = `<div class="bkcard">${html}<div class="bkmsg"></div></div>`;
+      root.appendChild(m);
+      m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); };
+      return m;
+    }
+    function backupBox(n) {
+      const rec = slots[n];
+      if (!rec) return;
+      const code = encode(rec), day = rec.data.day || 1;
+      const m = modal(`<h3>Back up City ${n}</h3>
+        <p>Keep this code somewhere safe (a note or a message to yourself). <b>Load a backup</b> on any slot, in any browser, brings this city back as it is now, on day ${day}.</p>
+        <textarea readonly rows="5">${code}</textarea>
+        <div class="srow2"><button class="sgo" data-copy>Copy code</button><button class="sbk" data-file>Download file</button><button class="sbk" data-close>Done</button></div>`);
+      const ta = m.querySelector('textarea'), msg = m.querySelector('.bkmsg');
+      ta.onclick = () => ta.select();
+      m.querySelector('[data-copy]').onclick = async () => {
+        ta.select();
+        let ok = false;
+        try { await navigator.clipboard.writeText(code); ok = true; } catch { try { ok = document.execCommand('copy'); } catch {} }
+        msg.textContent = ok ? 'Copied. Paste it somewhere safe.' : 'Select the code above and copy it by hand.';
+      };
+      m.querySelector('[data-file]').onclick = () => {
+        try {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+          a.download = `city-tycoon-city${n}-day${day}.txt`;
+          document.body.appendChild(a); a.click(); a.remove();
+          msg.textContent = 'If no file appears, copy the code instead.';
+        } catch { msg.textContent = 'Downloads are blocked here: copy the code instead.'; }
+      };
+    }
+    function loadBox(n) {
+      const m = modal(`<h3>Load a backup into City ${n}</h3>
+        <p>Paste a backup code, or choose a backup file.${slots[n] ? ` <b>This replaces the city in this slot</b> (day ${slots[n].data.day || 1}).` : ''}</p>
+        <textarea rows="5" placeholder="CITYTYCOON1:..."></textarea>
+        <input type="file" accept=".txt,text/plain">
+        <div class="srow2"><button class="sgo" data-ok>Load</button><button class="sbk" data-close>Cancel</button></div>`);
+      const ta = m.querySelector('textarea'), msg = m.querySelector('.bkmsg');
+      m.querySelector('input').onchange = async e => { const f = e.target.files[0]; if (f) ta.value = await f.text(); };
+      m.querySelector('[data-ok]').onclick = () => {
+        const rec = decode(ta.value);
+        if (!rec) { msg.textContent = 'That is not a City Tycoon backup code.'; return; }
+        saveSlot(n, rec.data);
+        slots[n] = { data: rec.data, updatedAt: Date.now() };
+        m.remove(); confirming = null; render();
+      };
+    }
 
     grid.onclick = async e => {
       const b = e.target.closest('button');
@@ -65,6 +126,8 @@ export function chooseSlot() {
         resolve({ slot: n, data: slots[n]?.data || null });
       } else if (b.dataset.del) { confirming = +b.dataset.del; render(); }
       else if ('no' in b.dataset) { confirming = null; render(); }
+      else if (b.dataset.backup) backupBox(+b.dataset.backup);
+      else if (b.dataset.load) loadBox(+b.dataset.load);
       else if (b.dataset.yes) {
         const n = +b.dataset.yes;
         b.disabled = true; b.textContent = 'Deleting…';

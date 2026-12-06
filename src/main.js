@@ -10,6 +10,7 @@ import { TRATTORIA } from './trattoria.js';
 import { STEAKHOUSE } from './steakhouse.js';
 import { createAnimalFarm, AF_COST } from './animalfarm.js';
 import { createMoney } from './money.js';
+import { addSurroundings, footprint } from './surround.js';
 import { createCityHall } from './cityhall.js';
 import { createFarm } from './farm.js';
 import { createHotel, TRATT_COST } from './hotel.js';
@@ -754,6 +755,7 @@ function unlockVenue(v) {
   save();
   flash(v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : v.id === 'aquarium' ? 'Aquarium unlocked! Feed the reef tank and sell your first tickets.' : v.id === 'theater' ? 'Grand Movie Theater unlocked! Sell tickets, keep the screens clean and pick the films.' : v.id === 'giftshop' ? 'Gift Shop unlocked! Hire a cashier and a stocker to open the doors.' : v.id === 'luxury' ? 'Steakhouse unlocked! Hire a waiter, a maître d\', a grill chef and a busser to open.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
 }
+const SURROUNDED = new Set(['restaurant', 'trattoria', 'luxury', 'hotel', 'busstation', 'parking', 'giftshop', 'theater', 'cityhall']);
 let afAsk = 0;
 function onVenueClick(v) {
   if (state.busy || state.mode !== 'city') return;
@@ -996,6 +998,8 @@ async function enterVenue(v) {
       note.hidden = false;
     }
   }
+  // the street outside: grass, sidewalk, roads, trees and houses round the building (once per venue)
+  if (SURROUNDED.has(v.id) && !activeScene.userData.surround) { activeScene.userData.surround = true; const fb = footprint(activeScene); window.__fp = { ...(window.__fp || {}), [v.id]: [fb.min.toArray().map(n => +n.toFixed(1)), fb.max.toArray().map(n => +n.toFixed(1))] }; addSurroundings(activeScene, fb, v.id.length * 7 + 3); }
   controls.target.copy(target);
   camera.position.copy(target).add(camOffset);
   camera.zoom = zoom; camera.updateProjectionMatrix();

@@ -10,6 +10,7 @@ export const CHANGELOG = [
       '<b>New speeds:</b> &frac12;x, 1x, 2x and 3x, with the new 1x as fast as the old 3x. From 8:30 pm the rest of the day runs fast, and anyone who hasn\'t started eating heads home, so the day ends without waiting.',
       '<b>You buy the ingredients:</b> automatic reordering is gone. The farm truck only drives on its own once you hire the Trucker; otherwise click Send truck.',
       '<b>City Hall grows with your city:</b> each venue you open puts a model of it in the hall, and the hall gets carpet, portraits, marble, a fountain, a chandelier and more.',
+      '<b>Venues sit in the city:</b> step inside a building and you see grass, sidewalks, streets, trees and houses around it instead of a plain colour.',
       'The map is more spread out. Buy the Animal Farm from the map or from City Hall. The Aquarium ticket now goes up as your collection grows.',
     ],
   },

@@ -1,0 +1,89 @@
+// What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
+// and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
+export const CHANGELOG = [
+  {
+    v: '0.9', date: '2026-12-06', title: 'Save backups',
+    items: [
+      'Every city on the start screen now has <b>Back up</b>: it gives you a code (and a file) holding the whole city.',
+      '<b>Load a backup</b> on any slot, in any browser, brings that city back. Use it to keep your progress safe, or to move to another computer.',
+      'Handy if the start screen says <i>Saved in this browser only</i>: clearing the browser would otherwise lose your cities.',
+      'This <b>What\'s new</b> page, so you can see what changed since you last played.',
+    ],
+  },
+  {
+    v: '0.8', date: '2026-12-05', title: 'Steakhouse extras: VIPs, paparazzi and the lounge',
+    items: [
+      '<b>Waiting lounge:</b> parties waiting for a table sit on red leather sofas by the door and lose patience half as fast. With a bartender on, the bar sends them a round (it goes on their bill).',
+      '<b>VIP section</b> upgrade: opens three booths on the raised platform behind the rope. Celebrities sit only there and tip three times as much, but they don\'t wait long.',
+      '<b>Paparazzi</b> sometimes follow a VIP in. A <b>Security guard</b> walks them out; without one, VIPs get impatient twice as fast and the photographers wear down nearby diners and the rating.',
+      '<b>Dry-aging cabinet:</b> every steak sells for $6 more, and the rating creeps up with each meal.',
+      '<b>Valet stand</b> (needs the Parking Garage): 15% more diners.',
+      'The day recap shows VIPs served, their tips, and paparazzi shown out.',
+    ],
+  },
+  {
+    v: '0.7', date: '2026-12-05', title: 'The Gift Shop',
+    items: [
+      'A new venue: shoppers browse the shelves, pick souvenirs, queue at a checkout lane and pay. Stockers carry boxes from the stockroom to the shelves; the van brings your orders in.',
+      '<b>Every venue you own unlocks a souvenir</b>, from postcards and hot sauce to plush lambs, bathrobes, shark plushies and $85 steak knife sets. Click a shelf to change what it sells.',
+      '<b>Branch kiosks</b> in the Aquarium, Bus Station, Hotel lobby, Movie Theater and Steakhouse sell while those venues are open; the van keeps them stocked.',
+      'Hire cashiers, stockers, a buyer (reorders by themselves, 20% cheaper), a visual merchandiser and a manager. Upgrades: more shelves and lanes, a display window, gift wrapping, loyalty cards.',
+      'Animal Farm wool makes plush lambs cheaper; bus riders and hotel guests drop in.',
+    ],
+  },
+  {
+    v: '0.6', date: '2026-12-05', title: 'The Steakhouse and the beef chain',
+    items: [
+      'The city\'s luxury restaurant opens: black, red and gold, room for about 90 diners, a round island bar, a jazz trio, a sommelier and three courses (starter, main, dessert).',
+      'Half booths for celebrations of five, banquet tables for parties of eight, and a closed kitchen behind its own door.',
+      '<b>Beef cattle</b> at the Animal Farm and a <b>Butcher</b> who cuts their beef into prime cuts. The Steakhouse\'s <b>Farm trucker</b> drives them over, cheaper than the supplier.',
+    ],
+  },
+  {
+    v: '0.5', date: '2026-12-05', title: 'The Animal Farm, and staff run everything',
+    items: [
+      'The <b>Animal Farm</b> opens through the Farm\'s gate: hens, cows, sheep, pigs and a fish pond. Keepers fill the troughs, collectors sell eggs, milk, wool and truffles, a vet treats sick animals.',
+      '<b>Fish feed chain:</b> pond fish and Farm soybeans go through the feed mill and on to the Aquarium.',
+      'Every venue is now run by its staff: each one opens once its <b>opening crew</b> is hired.',
+      'Restaurants call last orders at 8 pm, so the evening line doesn\'t run past closing.',
+      'Lots of smaller fixes and quality-of-life changes.',
+    ],
+  },
+  {
+    v: '0.4', date: '2026-12-04', title: 'The Movie Theater, tips and the day recap',
+    items: [
+      'The <b>Grand Movie Theater</b> is playable: sell tickets and snacks, keep the screens clean, pick the films, host premieres.',
+      'Eight more venues appear on the map for later.',
+      'Tips with pointers for new players, a list of goals, and red alerts when a venue stalls.',
+      'The end-of-day card breaks down every venue: what came in, what went out, and its rating. City Hall shows a week of history.',
+      'The Aquarium grows: keepers per wing, divers, a vet and a chemist, a food buyer, and the <b>Reef café</b> in the park.',
+      'A gentler start: cheaper early staff and ingredients.',
+    ],
+  },
+  {
+    v: '0.3', date: '2026-12-03', title: 'Bus Station, Parking Garage and the Aquarium',
+    items: [
+      'The <b>Bus Station</b> brings visitors from out of town; express buses run them to your attractions.',
+      'The <b>Parking Garage</b>: barriers, floors, a parking fee and a shuttle.',
+      'The <b>Aquarium</b>: a campus of exhibit buildings with glass walkways, a fountain park, orcas, a giant squid and more.',
+      'Every venue now has its <b>own star rating</b>, and together they move the city\'s reputation.',
+    ],
+  },
+  {
+    v: '0.2', date: '2026-12-03', title: 'The Hotel and the Trattoria',
+    items: [
+      'The <b>Hotel</b>: check-in and check-out, a room board, elevators, housekeeping and laundry, a concierge, room service, Deluxe floors, Luxury suites and the Skyview roof deck.',
+      'The <b>Trattoria</b>, the hotel\'s Italian restaurant: courses, table wine, a cocktail bar and a string trio.',
+      'The City Hall bank vault: it holds about twice the price of your next permit.',
+    ],
+  },
+  {
+    v: '0.1', date: '2026-12-03', title: 'The Cantina, the Farm and City Hall',
+    items: [
+      'The <b>Cantina</b>: seat guests, cook, serve and wash up, with booths, a waiting area, recipes, decorations and a manager.',
+      '<b>City Hall</b>: buy permits for new venues, hire from the job board.',
+      'The <b>Farm</b>: plant crops; the trucker brings fresh produce to the Cantina.',
+      'One day clock for the whole city, and venues keep earning while you\'re somewhere else.',
+    ],
+  },
+];

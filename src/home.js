@@ -1,5 +1,6 @@
 // Home page: pick one of three cities. Resolves with { slot, data } once the player chooses.
 import { SLOTS, migrateLegacy, connectCloud, cloudOn, listSlots, deleteSlot, saveSlot } from './saves.js';
+import { CHANGELOG } from './changelog.js';
 
 // Backups: a city as a short text code (and a file), so progress can be kept safe or moved to another browser.
 const PREFIX = 'CITYTYCOON1:';
@@ -135,6 +136,25 @@ export function chooseSlot() {
         slots[n] = null; confirming = null; render();
       }
     };
+
+    // What's new: the changelog, with a badge until the newest version has been read
+    const SEEN = 'city-tycoon-news-seen', latest = CHANGELOG[0].v;
+    const newsBtn = root.querySelector('.newsbtn');
+    const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    function drawNewsBtn() {
+      let seen = null; try { seen = localStorage.getItem(SEEN); } catch {}
+      newsBtn.innerHTML = `What's new &middot; v${latest}${seen !== latest ? ' <span class="nbadge">New</span>' : ''}`;
+    }
+    if (newsBtn) {
+      drawNewsBtn();
+      newsBtn.onclick = () => {
+        const m = modal(`<h3>What's new in City Tycoon</h3>${CHANGELOG.map((e, i) => `<div class="nv"><div class="nh"><b>v${e.v} &middot; ${e.title}</b>${i ? '' : '<span class="ntag">Latest</span>'}<span>${fmtDate(e.date)}</span></div>
+          <ul>${e.items.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}<div class="srow2"><button class="sgo" data-close>Close</button></div>`);
+        m.querySelector('.bkcard').classList.add('news');
+        try { localStorage.setItem(SEEN, latest); } catch {}
+        drawNewsBtn();
+      };
+    }
 
     grid.classList.add('intro');
     setTimeout(() => grid.classList.remove('intro'), 700);

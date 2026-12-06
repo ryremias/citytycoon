@@ -400,6 +400,16 @@
   .bkcard input[type=file] { margin: 8px 0 0; font-size: 13px; }
   .bkcard .srow2 { display: flex; gap: 8px; margin-top: 10px; }
   .bkmsg { margin-top: 8px; font-size: 13px; color: #0f766e; min-height: 1em; }
+  .newsbtn { margin-top: 12px; padding: 8px 16px; border-radius: 999px; border: 0; background: rgba(255,255,255,.18); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+  .newsbtn:hover { background: rgba(255,255,255,.28); }
+  .newsbtn .nbadge { background: var(--marigold); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+  .bkcard.news { width: min(640px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; }
+  .news .nv { border-top: 1px solid rgba(15,23,42,.1); padding: 12px 0 4px; }
+  .news .nv:first-of-type { border-top: 0; }
+  .news .nh { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .news .nh b { font-size: 16px; } .news .nh span { font-size: 12px; opacity: .65; }
+  .news .ntag { background: var(--jade); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
+  .news ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.45; } .news li { margin: 3px 0; }
   .cloudst.on { background: rgba(255,255,255,.18); color: #fff; }
 
   #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 40; background: linear-gradient(135deg, var(--jade), var(--jade-dark)); color: #fff; font-size: 22px; font-weight: 600; }
@@ -611,6 +621,7 @@
     <p class="htag">Run a cantina, hire a crew, and grow a whole city.</p>
     <div class="slots"></div>
     <div class="cloudst"></div>
+    <div><button class="newsbtn" type="button">What's new</button></div>
   </div>
 </section>
 

@@ -1,0 +1,70 @@
+# City Tycoon changelog
+
+What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
+
+## v0.9: Save backups (2026-12-06)
+
+- Every city on the start screen now has **Back up**: it gives you a code (and a file) holding the whole city.
+- **Load a backup** on any slot, in any browser, brings that city back. Use it to keep your progress safe, or to move to another computer.
+- Handy if the start screen says *Saved in this browser only*: clearing the browser would otherwise lose your cities.
+- This **What's new** page, so you can see what changed since you last played.
+
+## v0.8: Steakhouse extras: VIPs, paparazzi and the lounge (2026-12-05)
+
+- **Waiting lounge:** parties waiting for a table sit on red leather sofas by the door and lose patience half as fast. With a bartender on, the bar sends them a round (it goes on their bill).
+- **VIP section** upgrade: opens three booths on the raised platform behind the rope. Celebrities sit only there and tip three times as much, but they don't wait long.
+- **Paparazzi** sometimes follow a VIP in. A **Security guard** walks them out; without one, VIPs get impatient twice as fast and the photographers wear down nearby diners and the rating.
+- **Dry-aging cabinet:** every steak sells for $6 more, and the rating creeps up with each meal.
+- **Valet stand** (needs the Parking Garage): 15% more diners.
+- The day recap shows VIPs served, their tips, and paparazzi shown out.
+
+## v0.7: The Gift Shop (2026-12-05)
+
+- A new venue: shoppers browse the shelves, pick souvenirs, queue at a checkout lane and pay. Stockers carry boxes from the stockroom to the shelves; the van brings your orders in.
+- **Every venue you own unlocks a souvenir**, from postcards and hot sauce to plush lambs, bathrobes, shark plushies and $85 steak knife sets. Click a shelf to change what it sells.
+- **Branch kiosks** in the Aquarium, Bus Station, Hotel lobby, Movie Theater and Steakhouse sell while those venues are open; the van keeps them stocked.
+- Hire cashiers, stockers, a buyer (reorders by themselves, 20% cheaper), a visual merchandiser and a manager. Upgrades: more shelves and lanes, a display window, gift wrapping, loyalty cards.
+- Animal Farm wool makes plush lambs cheaper; bus riders and hotel guests drop in.
+
+## v0.6: The Steakhouse and the beef chain (2026-12-05)
+
+- The city's luxury restaurant opens: black, red and gold, room for about 90 diners, a round island bar, a jazz trio, a sommelier and three courses (starter, main, dessert).
+- Half booths for celebrations of five, banquet tables for parties of eight, and a closed kitchen behind its own door.
+- **Beef cattle** at the Animal Farm and a **Butcher** who cuts their beef into prime cuts. The Steakhouse's **Farm trucker** drives them over, cheaper than the supplier.
+
+## v0.5: The Animal Farm, and staff run everything (2026-12-05)
+
+- The **Animal Farm** opens through the Farm's gate: hens, cows, sheep, pigs and a fish pond. Keepers fill the troughs, collectors sell eggs, milk, wool and truffles, a vet treats sick animals.
+- **Fish feed chain:** pond fish and Farm soybeans go through the feed mill and on to the Aquarium.
+- Every venue is now run by its staff: each one opens once its **opening crew** is hired.
+- Restaurants call last orders at 8 pm, so the evening line doesn't run past closing.
+- Lots of smaller fixes and quality-of-life changes.
+
+## v0.4: The Movie Theater, tips and the day recap (2026-12-04)
+
+- The **Grand Movie Theater** is playable: sell tickets and snacks, keep the screens clean, pick the films, host premieres.
+- Eight more venues appear on the map for later.
+- Tips with pointers for new players, a list of goals, and red alerts when a venue stalls.
+- The end-of-day card breaks down every venue: what came in, what went out, and its rating. City Hall shows a week of history.
+- The Aquarium grows: keepers per wing, divers, a vet and a chemist, a food buyer, and the **Reef café** in the park.
+- A gentler start: cheaper early staff and ingredients.
+
+## v0.3: Bus Station, Parking Garage and the Aquarium (2026-12-03)
+
+- The **Bus Station** brings visitors from out of town; express buses run them to your attractions.
+- The **Parking Garage**: barriers, floors, a parking fee and a shuttle.
+- The **Aquarium**: a campus of exhibit buildings with glass walkways, a fountain park, orcas, a giant squid and more.
+- Every venue now has its **own star rating**, and together they move the city's reputation.
+
+## v0.2: The Hotel and the Trattoria (2026-12-03)
+
+- The **Hotel**: check-in and check-out, a room board, elevators, housekeeping and laundry, a concierge, room service, Deluxe floors, Luxury suites and the Skyview roof deck.
+- The **Trattoria**, the hotel's Italian restaurant: courses, table wine, a cocktail bar and a string trio.
+- The City Hall bank vault: it holds about twice the price of your next permit.
+
+## v0.1: The Cantina, the Farm and City Hall (2026-12-03)
+
+- The **Cantina**: seat guests, cook, serve and wash up, with booths, a waiting area, recipes, decorations and a manager.
+- **City Hall**: buy permits for new venues, hire from the job board.
+- The **Farm**: plant crops; the trucker brings fresh produce to the Cantina.
+- One day clock for the whole city, and venues keep earning while you're somewhere else.

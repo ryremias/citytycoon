@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.11: Big cities run smoothly (2026-12-07)
+
+- **The city map draws about 7 times faster.** Each building, and all the houses, trees and roads, used to be hundreds of separate pieces; they are now joined into a few, so large cities no longer lag.
+- On a slower computer the game lowers its resolution a little by itself when frames start to drag, instead of stuttering.
+- Fast speeds do less work per frame, with the same results.
+
 ## v0.10: The Money screen, a notification bell and a calmer game (2026-12-06)
 
 - **Money screen:** click your cash in the top bar. One tab for the whole city and one per venue: money in, running costs, wages, what it should make by closing, and yesterday. Restaurants list every dish sold and what it made.

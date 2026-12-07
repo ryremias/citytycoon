@@ -2,6 +2,14 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.11', date: '2026-12-07', title: 'Big cities run smoothly',
+    items: [
+      '<b>The city map draws about 7 times faster.</b> Each building, and all the houses, trees and roads, used to be hundreds of separate pieces; they are now joined into a few, so large cities no longer lag.',
+      'On a slower computer the game lowers its resolution a little by itself when frames start to drag, instead of stuttering.',
+      'Fast speeds do less work per frame, with the same results.',
+    ],
+  },
+  {
     v: '0.10', date: '2026-12-06', title: 'The Money screen, a notification bell and a calmer game',
     items: [
       '<b>Money screen:</b> click your cash in the top bar. One tab for the whole city and one per venue: money in, running costs, wages, what it should make by closing, and yesterday. Restaurants list every dish sold and what it made.',

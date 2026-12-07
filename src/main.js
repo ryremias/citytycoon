@@ -4,6 +4,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { C, makeKit, rng, roundedRectShape } from './kit.js';
 import { VENUES, ROADS, coastV, harborWeight } from './venues.js';
 import { BUILDERS, buildHouse } from './buildings.js';
+import { bakeStatic } from './bake.js';
 import { INTERIORS } from './interiors.js';
 import { createRestaurant } from './restaurant.js';
 import { TRATTORIA } from './trattoria.js';
@@ -420,6 +421,7 @@ function buildVenue(v, popAt) {
   const label = new CSS2DObject(makeLabel(v));
   label.position.set(0, Math.min(box.max.y + 0.8, 7), v.id === 'cruise' ? 1 : 0);
   group.add(label);
+  bakeStatic(group, b.userData.flags || []); // one mesh per material: far fewer draw calls on the map
   group.traverse(o => { if (o.isMesh) { o.userData.venueId = v.id; pickables.push(o); } });
   if (v.unlocked) (b.userData.flags || []).forEach(f => animated.flags.push(f));
   group.scale.setScalar(0.001);
@@ -1152,8 +1154,21 @@ game.dayStarted = () => ledger.reset();
 document.getElementById('cash').closest('.stat').onclick = () => (ledger.isOpen() ? ledger.hide() : ledger.show());
 
 const SPEED_BASE = 3;
+// A slow computer gets fewer pixels: when frames keep taking longer than ~1/30 s, the picture is drawn at a lower
+// resolution (it only ever steps down, so it never flickers back and forth).
+const perf = { t: 0, n: 0 };
+function watchFrames(raw) {
+  if (raw > 0.25) return; // a hidden tab or a hitch says nothing about the computer
+  perf.t += raw; perf.n++;
+  if (perf.t < 3) return;
+  const avg = perf.t / perf.n, pr = renderer.getPixelRatio();
+  perf.t = perf.n = 0;
+  if (avg > 1 / 30 && pr > 0.75) renderer.setPixelRatio(Math.max(0.75, pr >= 1.5 ? pr - 0.5 : pr - 0.25));
+}
 function animate() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta();
+  watchFrames(raw);
+  const dt = Math.min(raw, 0.05);
   elapsed += dt * 1000;
   tut?.tick(dt);
   ledger.outside(here); ledger.tick(dt);
@@ -1224,7 +1239,7 @@ function animate() {
 let lastBug = 0;
 function safely(v, dt) {
   const c0 = state.cash;
-  try { const n = Math.max(1, Math.ceil(dt / 0.12)); for (let i = 0; i < n; i++) v.update(dt / n); } // big steps are cut up so fast speeds play the same
+  try { const n = Math.max(1, Math.ceil(dt / 0.15 - 1e-6)); for (let i = 0; i < n; i++) v.update(dt / n); } // big steps are cut up so fast speeds play the same
   catch (e) { if (performance.now() - lastBug > 1000) { lastBug = performance.now(); console.error('venue update failed', e); } }
   ledger.track(v, state.cash - c0);
 }
@@ -1240,6 +1255,8 @@ function safely(v, dt) {
   buildHouses();
   buildCountryside();
   buildCars();
+  // houses, trees, roads and hills never move: merge them by material (venues are baked on their own, cars and boats move)
+  bakeStatic(city, [...[...venueGroups.values()].map(r => r.group), ...animated.boats.map(b => b.g), ...cars.map(c => c.g)]);
   if (state.cash > bankCap()) state.cash = bankCap(); // older saves: trim to the vault without counting it as lost
   restaurant = createRestaurant(game); // its day is the city's day
   refreshHUD();

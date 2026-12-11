@@ -2,6 +2,13 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.19.1', date: '2026-12-11', title: 'Animal Farm dishes fixed',
+    items: [
+      '<b>Chicken wings, turkey breast and pork chops can now be bought in the Menu tab</b> of the Cantina ($600), the Trattoria ($1,200) and the Steakhouse ($2,500), once the Food Warehouse is open. They are cooked while the warehouse has delivered that meat.',
+      'Fixed: these dishes showed as "undefined" in order bubbles and on the cooking stations. They now have their own pictures.',
+    ],
+  },
+  {
     v: '0.19', date: '2026-12-11', title: 'The Shopping Mall opens, and a gentler closing time',
     items: [
       '<b>The Shopping Mall (level 17) is open.</b> Hire a janitor, a security guard and a customer service desk to open it. It has three views, like the Aquarium\'s rooms: Floor 1, Floor 2 and the Food court. Shops are their front windows: shoppers walk in and come back out with a bag.',

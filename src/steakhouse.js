@@ -15,7 +15,7 @@ const DISHES = {
   strip:      { name: 'New York strip',    price: 44, time: 4, station: 'grill',  w: 2.5 },
   filet:      { name: 'Filet mignon',      price: 58, time: 5, station: 'grill',  w: 2.2 },
   wellington: { name: 'Beef Wellington',   price: 72, time: 6, station: 'saute', w: 1.4 },
-  chops:      { name: 'Pork chop',         price: 38, time: 5, station: 'grill',  w: 2,   meat: 'chops' }, // while the Food Warehouse has chops
+  chops:      { name: 'Pork chop',         price: 38, time: 5, station: 'grill',  w: 2,   meat: 'chops', cost: 2500, needs: 'warehouse', needName: 'the Food Warehouse', blurb: 'Main: Animal Farm pork from the Food Warehouse, cooked while it has delivered some' },
   lobster:    { name: 'Lobster tail',      price: 64, time: 5, station: 'saute',  w: 1.2, cost: 6000, blurb: 'Main: butter-poached in the sauté pans' },
   tomahawk:   { name: 'Tomahawk',          price: 140, time: 7, station: 'grill', w: 0.5, cost: 12000, blurb: 'Main: a 40-ounce bone-in ribeye, the big ticket' },
   lava:       { name: 'Chocolate lava cake', price: 14, time: 3, station: 'pastry', w: 2, course: 'dessert' },
@@ -39,12 +39,13 @@ const GUESTS = {
   vip:       { name: 'VIP',          sizes: [2, 3, 4], w: 3,   drain: 1.5, tip: 3,  eat: 1.1, needs: 'vip' },
 };
 const STEAKS = ['ribeye', 'strip', 'filet', 'tomahawk', 'wellington', 'tartare'];
-const RECIPE_ORDER = ['spinach', 'mash', 'brulee', 'tartare', 'whiskey', 'lobster', 'tomahawk'];
+const RECIPE_ORDER = ['spinach', 'mash', 'brulee', 'tartare', 'whiskey', 'chops', 'lobster', 'tomahawk'];
 
 const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
 const plate = '<ellipse cx="12" cy="15" rx="9" ry="4.5" fill="#fffdf7" stroke="#2f3b4a" stroke-width="1.5"/>';
 const steak = c => svg(`${plate}<ellipse cx="12" cy="13" rx="5.6" ry="3.4" fill="${c}" stroke="#2f3b4a" stroke-width="1.3"/><path d="M9 12.4l6 1.2M9.4 14l5 .9" stroke="#3b1d0e" stroke-width="1" />`);
 const ICON = {
+  chops: svg('<path d="M4 13c0-4.4 3.6-8 8-8 3.4 0 6 2.2 6 5.2 0 1.6-.8 2.6-.8 3.8 0 2.4 2.4 3 2.4 4.6 0 1.6-1.6 2.4-3.6 2.4H9c-3 0-5-3.4-5-8z" fill="#f9a8a8" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.6 12.6c0-3 2.4-5.4 5.4-5.4" stroke="#fff1f2" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M13 16.5h5" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round"/><path d="M13 16.5h5" stroke="#2f3b4a" stroke-width="0.8" stroke-linecap="round" opacity=".4"/>'),
   shrimp: svg('<path d="M6 20h12l1-8H5z" fill="#e5e7eb" stroke="#2f3b4a" stroke-width="1.4"/><path d="M8 11c0-3 3-5 5-4s2 4 0 5" fill="none" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/><path d="M14 10c1-3 4-3 5-1" fill="none" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/>'),
   caesar: svg(`${plate}<path d="M6 14c2-3 4-4 6-3s4 0 6 2" fill="#65a30d" stroke="#2f3b4a" stroke-width="1.2"/><rect x="10" y="11.5" width="2" height="2" fill="#e0a85a"/><rect x="13.5" y="12" width="2" height="2" fill="#e0a85a"/>`),
   onionsoup: svg('<path d="M4 11h16a8 7 0 0 1-16 0z" fill="#7c4a1e" stroke="#2f3b4a" stroke-width="1.5"/><ellipse cx="12" cy="11" rx="8" ry="2.2" fill="#f2c94c" stroke="#2f3b4a" stroke-width="1.2"/>'),

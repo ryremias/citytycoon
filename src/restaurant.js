@@ -15,7 +15,7 @@ export const DISHES = {
   enchiladas:  { name: 'Enchiladas',  price: 14, time: 7, station: 'oven',  w: 2,   cost: 255, blurb: 'Baked in the oven' },
   chimichanga: { name: 'Chimichanga', price: 16, time: 8, station: 'fryer', w: 2.5, cost: 340, blurb: 'A fried burrito' },
   tamales:     { name: 'Tamales',     price: 13, time: 8, station: 'oven',  w: 1.8, cost: 425, blurb: 'Steamed in the oven' },
-  wings:       { name: 'Chicken wings', price: 12, time: 5, station: 'comal', w: 2.5, meat: 'wings' }, // only while the Food Warehouse has delivered wings
+  wings:       { name: 'Chicken wings', price: 12, time: 5, station: 'comal', w: 2.5, meat: 'wings', cost: 600, needs: 'warehouse', needName: 'the Food Warehouse', blurb: 'Animal Farm wings from the Food Warehouse: cooked while it has delivered some' },
   fajitas:     { name: 'Sizzling fajitas', price: 20, time: 9, station: 'comal', w: 1.6, cost: 680, blurb: 'Big ticket, cooked on the comal' },
 };
 // Add-ons need no cooking: guests add them to their bill.
@@ -35,10 +35,11 @@ export const GUESTS = {
   critic:   { name: 'Food critic', sizes: [1],    w: 0.6, drain: 1.4,  tip: 1,    eat: 1,   minDay: 3 },
   tourist:  { name: 'Hotel guest', sizes: [1, 2], w: 3,   drain: 1,    tip: 1.35, eat: 1,   needs: 'hotel' },
 };
-const RECIPE_ORDER = ['agua', 'guac', 'churros', 'enchiladas', 'chimichanga', 'tamales', 'fajitas', 'margarita'];
+const RECIPE_ORDER = ['agua', 'guac', 'churros', 'enchiladas', 'chimichanga', 'tamales', 'wings', 'fajitas', 'margarita'];
 
 const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
 const ICON = {
+  wings: svg('<path d="M8 15.5c-3.2 0-5-2.6-4.4-5.4.6-3 3.8-4.8 6.8-4 3 .8 4.6 3.6 3.8 6.2l3.6 3.6" fill="#c2410c" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M14.2 12.4l3.6 3.6" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="18.6" cy="17.4" r="1.6" fill="#fff7ed" stroke="#2f3b4a" stroke-width="1.3"/><circle cx="19.6" cy="15.6" r="1.3" fill="#fff7ed" stroke="#2f3b4a" stroke-width="1.3"/><path d="M6 10.5c.8-1.6 2.4-2.4 4-2.2" stroke="#fdba74" stroke-width="1.3" fill="none" stroke-linecap="round"/>'),
   taco: svg('<path d="M3 17a9 9 0 0 1 18 0z" fill="#f2c94c" stroke="#2f3b4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.6 14c1.5-1.6 3.3-2.4 5.4-2.4s3.9.8 5.4 2.4" fill="none" stroke="#3cb371" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="12.9" r="1.1" fill="#e5484d"/><circle cx="14.2" cy="12.9" r="1.1" fill="#e5484d"/>'),
   quesadilla: svg('<path d="M4 18.5L12 5l8 13.5z" fill="#f6c768" stroke="#2f3b4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.4 15h7.2M10.2 12h3.6" stroke="#e08a1e" stroke-width="1.6" stroke-linecap="round"/>'),
   burrito: svg('<rect x="2.5" y="8" width="19" height="8.5" rx="4.2" fill="#ecd3a0" stroke="#2f3b4a" stroke-width="1.6"/><path d="M9 8.3l-2.2 8M14.5 8.3l-2.2 8" stroke="#c89b6a" stroke-width="1.5"/><circle cx="19" cy="12.2" r="1.6" fill="#3cb371"/>'),
@@ -2037,7 +2038,7 @@ export function createRestaurant(game, T = CANTINA) {
     stats.spent += n * sp.price; supLoad = n; supT = sp.trip;
   }
   const meatId = Object.keys(DISHES).find(d => DISHES[d].meat);
-  const meatLine = () => (meatId && S.warehouse ? `${farmOn() ? ' · ' : ''}${DISHES[meatId].name} from the Food Warehouse: ${R.meat}${R.meat ? '' : ' (off the menu until a delivery)'}` : '');
+  const meatLine = () => (meatId && S.warehouse ? `${farmOn() ? ' · ' : ''}${DISHES[meatId].name} from the Food Warehouse: ${R.meat}${!owns(meatId) ? ' (buy the recipe in the Menu tab to cook it)' : R.meat ? '' : ' (off the menu until a delivery)'}` : '');
   const freshText = () => `${T.supply?.label || 'Fresh from the farm'}: ${R.fresh} (dishes sell for ${Math.round(freshPct() * 100)}% more)${supplyText() ? ` · ${supplyText()}` : ''}`;
   const supplyText = () => { const sp = T.supply; if (!sp || !R.staff[sp.staff]) return ''; const left = sp.source(game)?.[sp.left]?.() || 0;
     return supT > sp.trip / 2 ? `Farm trucker arriving in ${Math.ceil(supT - sp.trip / 2)}s with ${supLoad} ${sp.unit}` : supT > 0 ? `Farm trucker heading back to the ${sp.from}` : left ? `The ${sp.from} has ${left} ${sp.unit} ready` : `Waiting on the ${sp.from}`; };

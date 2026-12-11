@@ -14,7 +14,7 @@ const DISHES = {
   spaghetti:  { name: 'Spaghetti',  price: 12, time: 5, station: 'pasta', w: 3 },
   lasagna:    { name: 'Lasagna',    price: 20, time: 8, station: 'pizza', w: 2,   cost: 600,  blurb: 'Baked in the wood oven' },
   risotto:    { name: 'Risotto',    price: 22, time: 9, station: 'pasta', w: 1.8, cost: 800,  blurb: 'Slow-stirred on the pasta range' },
-  turkey:     { name: 'Turkey breast', price: 22, time: 7, station: 'grill', w: 2, meat: 'turkey' }, // while the Food Warehouse has turkey
+  turkey:     { name: 'Turkey breast', price: 22, time: 7, station: 'grill', w: 2, meat: 'turkey', cost: 1200, needs: 'warehouse', needName: 'the Food Warehouse', blurb: 'Animal Farm turkey from the Food Warehouse, on the grill: cooked while it has delivered some' },
   ossobuco:   { name: 'Ossobuco',   price: 32, time: 10, station: 'grill', w: 1.4, cost: 1200, blurb: 'Big ticket, braised on the grill' },
 };
 const ADDONS = {
@@ -32,10 +32,11 @@ const GUESTS = {
   tourist:  { name: 'Hotel guest', sizes: [1, 2], w: 7,   drain: 1,    tip: 1.4,  eat: 1 },
   party:    { name: 'Party',       sizes: [5, 6], w: 2,   drain: 0.9,  tip: 1.3,  eat: 1.3, needs: 'long' },
 };
-const RECIPE_ORDER = ['espresso', 'cannoli', 'tiramisu', 'arancini', 'calamari', 'lasagna', 'risotto', 'ossobuco'];
+const RECIPE_ORDER = ['espresso', 'cannoli', 'tiramisu', 'arancini', 'calamari', 'lasagna', 'risotto', 'turkey', 'ossobuco'];
 
 const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20">${body}</svg>`;
 const ICON = {
+  turkey: svg('<ellipse cx="12" cy="16" rx="9" ry="3" fill="#e5e7eb" stroke="#2f3b4a" stroke-width="1.4"/><path d="M5 14.5c0-4 3-7.5 7-7.5s7 3.5 7 7.5z" fill="#f5deb3" stroke="#2f3b4a" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.5 14.5c.4-2.6 1.4-4.4 2.4-5.4M12 14.5c.2-2.8 1-4.6 2-5.6M15.3 14.5c0-2 .4-3.4 1-4.4" stroke="#b45309" stroke-width="1.2" fill="none" stroke-linecap="round"/><circle cx="18.5" cy="8.5" r="1.6" fill="#65a30d"/>'),
   arancini: svg('<circle cx="8" cy="13" r="4.2" fill="#e08a1e" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="16" cy="13" r="4.2" fill="#e08a1e" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="12" cy="8" r="4.2" fill="#f4a52a" stroke="#2f3b4a" stroke-width="1.5"/>'),
   calamari: svg('<ellipse cx="12" cy="15" rx="9" ry="4.5" fill="#fffdf7" stroke="#2f3b4a" stroke-width="1.5"/><circle cx="8.5" cy="13" r="2.4" fill="none" stroke="#e9c27a" stroke-width="2"/><circle cx="13" cy="12" r="2.4" fill="none" stroke="#e9c27a" stroke-width="2"/><circle cx="15.5" cy="15.5" r="2.2" fill="none" stroke="#e9c27a" stroke-width="2"/><path d="M17.5 10.5l2-1.5" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>'),
   margherita: svg('<circle cx="12" cy="12" r="9" fill="#f6c768" stroke="#2f3b4a" stroke-width="1.6"/><circle cx="12" cy="12" r="6.8" fill="#e5484d"/><circle cx="9.5" cy="10" r="1.6" fill="#fffdf7"/><circle cx="14.6" cy="13.5" r="1.6" fill="#fffdf7"/><path d="M13 8.6l2 1.2M9 14.6l1.8-.8" stroke="#3cb371" stroke-width="1.8" stroke-linecap="round"/>'),

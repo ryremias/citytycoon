@@ -1118,7 +1118,11 @@ export function createRestaurant(game, T = CANTINA) {
   // closing time is over: whoever hasn't started eating heads home (no rating lost), so the day can end
   const seated = () => groups.some(g => g.table && g.state !== 'leave');
   function closeOut(force = false) {
-    for (const g of [...groups]) if (g.state !== 'leave' && g.state !== 'eating' && (force || g.state === 'enter' || g.state === 'queue')) angry(g, true);
+    // they go one party at a time, a second or so apart, so the room doesn't empty in a single instant
+    const going = groups.filter(g => g.state !== 'leave' && g.state !== 'eating' && g.homeIn == null && (force || g.state === 'enter' || g.state === 'queue'))
+      .sort((x, y) => (x.table ? 1 : 0) - (y.table ? 1 : 0) || x.patience - y.patience);
+    const already = groups.filter(g => g.homeIn != null && g.state !== 'leave').length;
+    going.forEach((g, i) => { g.homeIn = (already + i) * 1.6 + Math.random() * 0.8; });
     bar?.closeUp?.();
   }
   // last call: parties waiting outside (past the 8 places inside) are sent home, politely: no rating lost
@@ -2295,6 +2299,7 @@ export function createRestaurant(game, T = CANTINA) {
     const pm = (R.staff.mariachi ? 0.7 : 1) * (T.patience?.(R) || 1); // lower = guests wait longer
     const lineDrain = 0.016 * pm * (R.up.wait ? 0.75 : 1);
     for (const g of [...groups]) {
+      if (g.homeIn != null && g.state !== 'leave' && g.state !== 'eating' && (g.homeIn -= dt) <= 0) { angry(g, true); continue; }
       const qi = queue.indexOf(g);
       switch (g.state) {
         case 'enter': if (moveGroup(g, spotOf(g, qi), dt)) g.state = 'queue'; break;
@@ -2332,8 +2337,8 @@ export function createRestaurant(game, T = CANTINA) {
           }
           break;
         case 'ready': drain(g, 0.026 * pm * g.kind.drain * vipMul(g) * dt); break;
-        // the next course is easier to wait for than the first, and after last call diners are more forgiving
-        case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * vipMul(g) * (g.prev ? 0.5 : 1) * (lastCall() ? 0.5 : 1) * dt); break;
+        // the next course is easier to wait for than the first
+        case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * vipMul(g) * (g.prev ? 0.5 : 1) * dt); break;
         case 'eating': g.timer -= dt; if (g.timer <= 0) { if (g.mains || g.desserts?.length) nextCourse(g); else finishMeal(g); } break;
         case 'leave': if (moveGroup(g, EXIT, dt)) removeGroup(g); break;
       }
@@ -2383,8 +2388,7 @@ export function createRestaurant(game, T = CANTINA) {
       // the line is turned away a little after 9pm; every other venue empties on its own (visitors walk out from 8pm),
       // and only if something is stuck long after closing is everyone sent home at once
       if (closeT > 25 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); }
-      // seated tables get much longer to finish their meal before anyone is sent home
-      if (closeT > (seated() || game.trattoria?.()?.seated?.() || game.luxury?.()?.seated?.() ? 160 : 75) && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
+      if (closeT > 75 && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
     }
     if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && tablesCleared() && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true) && (swept === 2 || (game.venuesIdle?.() ?? true))) { if (swept !== 2) game.closeVenues?.(); endDay(); }
     uiT -= dt;

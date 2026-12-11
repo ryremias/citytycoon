@@ -1093,7 +1093,7 @@ export function createRestaurant(game, T = CANTINA) {
   }
   function angry(g, quiet = false) {
     if (!quiet) {
-    stats.lost++;
+    stats.lost++; (stats.lostAt ||= {})[g.state] = (stats.lostAt[g.state] || 0) + 1;
     rate(-(g.table ? 0.03 : 0.015));
     if (g.type === 'vip') { rate(-0.1); stats.vipLost = (stats.vipLost || 0) + 1; toast(R.staff.security ? 'A VIP walked out: service was too slow' : 'A VIP walked out: nobody was guarding the VIP section'); }
     if (g.type === 'critic') { rate(-0.5); stats.critic = (stats.critic || 0) - 0.5; toast('The food critic walked out. Expect a bad review: -0.5★'); }
@@ -1116,6 +1116,7 @@ export function createRestaurant(game, T = CANTINA) {
     g.mad = !quiet;
   }
   // closing time is over: whoever hasn't started eating heads home (no rating lost), so the day can end
+  const seated = () => groups.some(g => g.table && g.state !== 'leave');
   function closeOut(force = false) {
     for (const g of [...groups]) if (g.state !== 'leave' && g.state !== 'eating' && (force || g.state === 'enter' || g.state === 'queue')) angry(g, true);
     bar?.closeUp?.();
@@ -1454,8 +1455,10 @@ export function createRestaurant(game, T = CANTINA) {
     if (sl) { enqueue(a, actPickup(sl)); return true; }
     // nothing more to pick up: go out, unless it's a lone plate whose partner is nearly cooked
     const gs = [...new Set(a.hands.map(p => p.g))];
-    const waitForPartner = a.hands.length === 1 && left(gs[0]) > 1 && !passJammed() && cap(a) > 1;
-    if (waitForPartner && (a.passWait = (a.passWait || 0) + 1) < 240) return true; // wait at the pass for the other plate (a few seconds at most)
+    // only while the other plate is actually on a stove, and nobody else is waiting on this waiter
+    const otherWork = groups.some(g => g.state === 'ready' && !g.by) || seats.some(t => t.cash && !t.by);
+    const waitForPartner = a.hands.length === 1 && left(gs[0]) > 1 && !passJammed() && cap(a) > 1 && !otherWork && stations.some(st => st.ticket?.g === gs[0]);
+    if (waitForPartner && (a.passWait = (a.passWait || 0) + 1) < 120) return true; // wait at the pass for the other plate (a second or two at most)
     a.passWait = 0;
     const at = a.mesh.position;
     gs.sort((x, y) => standAt(x.table).distanceTo(at) - standAt(y.table).distanceTo(at));
@@ -1477,10 +1480,14 @@ export function createRestaurant(game, T = CANTINA) {
     const t = seats.find(t => t.cash && !t.by);
     return t ? enqueue(a, actCollect(t)) : false;
   }
+  // the table that has waited longest to order goes first
+  const nextOrder = () => groups.filter(g => g.state === 'ready' && !g.by).sort((x, y) => x.patience - y.patience)[0];
   function takeOrders(a) {
-    const g = groups.find(g => g.state === 'ready' && !g.by);
+    const g = nextOrder();
     return g ? enqueue(a, actTakeOrder(g)) : false;
   }
+  // a table getting restless while it waits to order is seen before the next plate run
+  const urgentOrder = () => (nextOrder()?.patience ?? 1) < 0.6;
   function cook(a) {
     const s = stations.find(s => !s.ticket && !s.by && pendingFor(s));
     return s && haveFood() ? enqueue(a, actCook(s)) : false;
@@ -1494,7 +1501,7 @@ export function createRestaurant(game, T = CANTINA) {
     for (const a of [...workers.server, ...workers.manager]) if (a.cart && !a.hands.length && !busy(a)) dropCart(a); // the cart goes back by the pass
     for (const sv of workers.server) {
       if (busy(sv) || finishCarrying(sv)) continue;
-      cashUp(sv) || deliver(sv) || pourWine(sv) || takeOrders(sv) || (!workers.busboy.length && bus(sv));
+      cashUp(sv) || (urgentOrder() && takeOrders(sv)) || deliver(sv) || pourWine(sv) || takeOrders(sv) || (!workers.busboy.length && bus(sv));
     }
     for (const b of workers.busboy) {
       if (busy(b) || finishCarrying(b)) continue;
@@ -1516,7 +1523,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (mgrSeatT <= 0 && (!workers.host.length || queue.length > 1) && seatSomeone()) mgrSeatT = 1.5;
     if (busy(m) || finishCarrying(m)) return;
     if (rack.count >= rackSize() - 1 && dishes(m, true)) return;
-    cashUp(m) || deliver(m) || pourWine(m) || takeOrders(m) || bar?.mix(m) || cook(m) || bus(m) || (!workers.busboy.length && dishes(m, true));
+    cashUp(m) || (urgentOrder() && takeOrders(m)) || deliver(m) || pourWine(m) || takeOrders(m) || bar?.mix(m) || cook(m) || bus(m) || (!workers.busboy.length && dishes(m, true));
   }
 
   // ---------- the cocktail bar (the Trattoria) ----------
@@ -2325,7 +2332,8 @@ export function createRestaurant(game, T = CANTINA) {
           }
           break;
         case 'ready': drain(g, 0.026 * pm * g.kind.drain * vipMul(g) * dt); break;
-        case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * vipMul(g) * dt); break;
+        // the next course is easier to wait for than the first, and after last call diners are more forgiving
+        case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * vipMul(g) * (g.prev ? 0.5 : 1) * (lastCall() ? 0.5 : 1) * dt); break;
         case 'eating': g.timer -= dt; if (g.timer <= 0) { if (g.mains || g.desserts?.length) nextCourse(g); else finishMeal(g); } break;
         case 'leave': if (moveGroup(g, EXIT, dt)) removeGroup(g); break;
       }
@@ -2375,7 +2383,8 @@ export function createRestaurant(game, T = CANTINA) {
       // the line is turned away a little after 9pm; every other venue empties on its own (visitors walk out from 8pm),
       // and only if something is stuck long after closing is everyone sent home at once
       if (closeT > 25 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); }
-      if (closeT > 75 && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
+      // seated tables get much longer to finish their meal before anyone is sent home
+      if (closeT > (seated() || game.trattoria?.()?.seated?.() || game.luxury?.()?.seated?.() ? 160 : 75) && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
     }
     if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && tablesCleared() && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true) && (swept === 2 || (game.venuesIdle?.() ?? true))) { if (swept !== 2) game.closeVenues?.(); endDay(); }
     uiT -= dt;
@@ -2463,6 +2472,9 @@ export function createRestaurant(game, T = CANTINA) {
     if (!running || !card.hidden) return null;
     if (!haveFood() && (open || groups.length)) return { text: `Out of ingredients: buy more in the pantry`, bad: true };
     if (rack.count >= rackSize() && seats.some(t => t.dirty)) return { text: 'No clean plates: hire another busboy', bad: true };
+    // seated tables going red while they wait to order, or while their food sits on the pass: not enough waiters
+    const restless = groups.filter(g => g.patience < 0.35 && (g.state === 'ready' || (g.state === 'waitFood' && onPass(g).length))).length;
+    if (restless >= 2) return { text: `${restless} seated tables are getting restless: hire another waiter`, bad: true };
     // a line only counts once 8 or more guests have been waiting for over 3 seconds
     const people = queue.filter(q => q.state === 'queue').reduce((n, q) => n + q.size, 0);
     if (people >= 8) { const nowS = performance.now() / 1000; lineSince ??= nowS; if (nowS - lineSince > 3) return { text: `${people} guests waiting at the door`, bad: true }; }
@@ -2472,7 +2484,7 @@ export function createRestaurant(game, T = CANTINA) {
   const stateOf = () => ({ queue: queue.filter(q => q.state === 'queue').length, tickets: tickets.length, plates: slots.filter(x => x.plate).length,
     cash: seats.filter(x => x.cash > 0).length, dirty: seats.filter(x => x.dirty).length, rack: rack.count, stock: S.stock });
   const _grid = () => { const B = blockGrid(); let o = ''; for (let j = 0; j < GH; j++) { for (let i = 0; i < GW; i++) o += B[j * GW + i] ? '#' : '.'; o += '\n'; } return o; };
-  const _dbg = () => ({ grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' ') });
+  const _dbg = () => ({ grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
   return { peek: () => stats, mults: () => [
       R.staff.salsa && ['Salsa bar', '+5% on every bill'], R.up.decor && ['Decorations', `+${R.up.decor * DECOR_PCT}% on every bill`],
       R.fresh > 0 && ['Farm-fresh dishes', `+${Math.round(freshPct() * 100)}% on dishes cooked with farm produce`],
@@ -2482,7 +2494,7 @@ export function createRestaurant(game, T = CANTINA) {
     warehouseDrop({ stock = 0, fresh = 0, meat = 0 }) { R.stock += stock; R.fresh = Math.min(FRESH_CAP, R.fresh + fresh); R.meat += meat; if (stock || fresh || meat) delivery?.(stock + fresh + meat); game.refresh(); },
     stockCost: () => buyCost(),
     credit: () => R.credit, staffList: () => STAFF.filter(s => R.staff[s.id]).map(s => ({ name: s.name, n: R.staff[s.id], wage: s.wage })), scene, hits: () => hits, tipState: stateOf, _dbg, alert, gate: () => ({ step: gateStep(), list: gateList() }), update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
-    clockNow: () => clock, isOpen: () => open, closeOut,
+    clockNow: () => clock, isOpen: () => open, closeOut, seated,
     // from last call on, the player can choose to run the rest of the day fast, to the end-of-day card
     canSkip: () => running && card.hidden && clock >= DAY_LEN * 0.9,
     skipToClose(on = !ffOn) { ffOn = !!on; },

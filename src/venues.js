@@ -48,7 +48,7 @@ export const VENUES = [
     req: { money: 110000, rep: 3.5, goal: "Buy the Steakhouse's dry-aging cabinet", own: 'luxAging' },
     connects: 'Delivery drivers stock the Cantina, Trattoria, Steakhouse and Aquarium. Theater snacks cost less.' },
   { id: 'stadium', name: 'Stadium', level: 14, at: [32, 52], pad: [30, 24], rot: 225, color: '#f97316',
-    adds: 'Home of the City Stars: a home game every 5 days, and concerts, the circus, monster trucks and festivals you book. Win to climb from the local team to the major league.',
+    adds: 'Home of the City Stars: a home game every other day, and concerts, the circus, monster trucks and festivals you book. Win to climb from the local team to the major league.',
     req: { money: 220000, rep: 4, goal: 'Open the Shark tunnel at the Aquarium', own: 'aqShark' },
     connects: 'Unlocks the Aquarium\'s Show arena and a Gift Shop stadium kiosk. Snacks 15% off with the Food Warehouse.' },
   { id: 'tram', name: 'City Transit', level: 15, at: [-38, 10], pad: [13, 11], rot: 225, color: '#16a34a',

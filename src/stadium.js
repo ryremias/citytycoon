@@ -3,9 +3,9 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
 
-// The Stadium: events, not a daily trade. The home team, the City Stars, plays at home every 5 days and climbs from a
+// The Stadium: events, not a daily trade. The home team, the City Stars, plays at home every other day and climbs from a
 // local team to the minor and major leagues by winning; on other days you book concerts, the circus, monster trucks or a
-// festival, at most 4 events (games included) in any 7 days. Fans are dots: they queue at the gates, buy food on the
+// festival on the days in between. Fans are dots: they queue at the gates, buy food on the
 // concourse, fill the seats, and stream out when it ends.
 export const LEAGUES = [
   { name: 'Local team', ticket: 15, draw: 90, needs: null },
@@ -47,7 +47,7 @@ const UPS = {
 };
 const SEATS = { lower: 120, upper: 150, club: 30 }, SUITE = 300, ADS = 600;
 const SNACK_PACK = 100, SNACK_COST = 250, SNACK_PRICE = 8;
-const WEEK = 7, MAX_IN_WEEK = 4, GAME_EVERY = 5;
+const WEEK = 7, GAME_EVERY = 2;
 const OPEN = 0.25, START = 0.5, END = 0.85, LAST_IN = 0.47; // the event day, as fractions of the city day
 const GATE_RATE = 3, SERVE_RATE = 1.3, FOOD_WAIT = 10, GATE_WAIT = 25;
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
@@ -78,7 +78,7 @@ function label(html, cls) {
 
 export function createStadium(game) {
   const S = game.state;
-  S.stadium = { staff: {}, up: {}, sched: {}, snacks: 120, field: 100, litter: 0, ...(S.stadium || {}) };
+  S.stadium = { staff: {}, up: {}, sched: {}, snacks: 120, field: 100, litter: 0, autoSnack: true, ...(S.stadium || {}) };
   const A = S.stadium;
   A.stars ??= 2.5;
   A.team ??= { league: 0, results: [], wins: 0, losses: 0 };
@@ -100,12 +100,8 @@ export function createStadium(game) {
     p += (A.field - 70) / 300;
     return Math.max(0.05, Math.min(0.9, p));
   }
-  // at most 4 events in any 7 days, home games included
-  function weekOk(d) {
-    for (let s = d - WEEK + 1; s <= d; s++) { let n = 0; for (let x = s; x < s + WEEK; x++) if (x === d || eventOn(x)) n++; if (n > MAX_IN_WEEK) return false; }
-    return true;
-  }
-  const canBook = d => d >= S.day && d < S.day + WEEK && !eventOn(d) && weekOk(d) && !(d === S.day && (phase !== 'idle' || frac() >= LAST_IN - 0.12));
+  // any free day in the next week can be booked: home games take every other day
+  const canBook = d => d >= S.day && d < S.day + WEEK && !eventOn(d) && !(d === S.day && (phase !== 'idle' || frac() >= LAST_IN - 0.12));
   function demand(id) {
     const lights = A.up.lights ? 1.15 : 1;
     if (id === 'game') { const r = T.results.slice(-5), form = r.length ? winsIn(r) / r.length : 0.5; return Math.round(L().draw * (0.75 + 0.5 * form) * lights); }
@@ -509,6 +505,17 @@ export function createStadium(game) {
     return `${e.name} booked for day ${d}`;
   }
   const snackCost = () => Math.round(SNACK_PACK * SNACK_COST / 100 * (game.isUnlocked?.('warehouse') ? 0.85 : 1));
+  // how many snacks today's crowd should eat, with some to spare
+  const snacksNeeded = () => { const id = eventOn(S.day); if (!id) return 0; const e = evDef(id); return Math.ceil(Math.min(capacity(), demand(id) * 1.2) * (e.food ?? 0.6) * (e.twice ? 1.6 : 1)) + 20; };
+  let snackT = 0;
+  // the boss restocks the stands before (and during) an event day, if auto-ordering is on
+  function autoSnacks(dt) {
+    if (!A.autoSnack || (snackT -= dt) > 0) return; snackT = 1;
+    if (!eventOn(S.day) || phase === 'out' || phase === 'done') return;
+    let n = 0;
+    while (A.snacks < snacksNeeded() && S.cash >= snackCost() + 500 && n < 10) { const c = snackCost(); S.cash -= c; A.snacks += SNACK_PACK; stats.snacks += c; n++; }
+    if (n) { toast(`The boss ordered ${n * SNACK_PACK} snacks for ${money(n * snackCost())}`); game.refresh(); }
+  }
   function buySnacks() {
     const c = snackCost(); if (S.cash < c) return `Snacks cost ${money(c)}`;
     S.cash -= c; A.snacks += SNACK_PACK; stats.snacks += c; game.refresh(); renderPanel(); return `${SNACK_PACK} snacks bought for ${money(c)}`;
@@ -550,16 +557,18 @@ export function createStadium(game) {
     for (let d = S.day; d < S.day + WEEK; d++) {
       const on = eventOn(d), label = d === S.day ? `Today (day ${d})` : `Day ${d}`;
       if (on) { const e = evDef(on); rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub">${e.icon} ${e.name}${on === 'game' ? '' : ' · booked'}</div></div></div>`); continue; }
-      if (!canBook(d)) { rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub">${d === S.day ? 'Too late to book today' : 'Full: 4 events this week already'}</div></div></div>`); continue; }
+      if (!canBook(d)) { rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub">${d === S.day ? 'Too late to book today' : 'Home game day'}</div></div></div>`); continue; }
       const opts = Object.entries(EVENTS).map(([id, e]) => `<option value="${id}" ${S.cash < e.fee ? 'disabled' : ''}>${e.icon} ${e.name.replace('Concert: ', '')} ($${(e.fee / 1000).toFixed(0)}k)</option>`).join('');
       rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub"><select data-stsel="${d}" style="width:100%;max-width:190px">${opts}</select></div></div>${crewReady() ? `<button class="hire" data-stbook="${d}">Book</button>` : '<span class="lockd">Crew first</span>'}</div>`);
     }
-    $('stevents').innerHTML = rows.join('') + `<div class="rsub">At most ${MAX_IN_WEEK} events in any ${WEEK} days, home games included. Each event's fee is paid on its day. ${A.staff.manager ? 'Your event manager books free days on their own.' : 'An Event manager (Staff) books on their own.'}</div>`
+    $('stevents').innerHTML = rows.join('') + `<div class="rsub">The City Stars play at home every other day; book the days in between. Each event's fee is paid on its day. ${A.staff.manager ? 'Your event manager books free days on their own.' : 'An Event manager (Staff) books on their own.'}</div>`
       + `<div class="rsub">${Object.values(EVENTS).map(e => `${e.icon} ${e.name}: ${money(e.ticket)} tickets, about ${Math.min(capacity(), Math.round(e.draw * (A.up.lights ? 1.15 : 1)))} fans`).join(' &middot; ')}</div>`;
     $('stevents').querySelectorAll('[data-stbook]').forEach(b => b.onclick = () => { const d = +b.dataset.stbook, id = $('stevents').querySelector(`[data-stsel="${d}"]`).value; const m = book(d, id); toast(m || `Can't book that: ${S.cash < EVENTS[id].fee ? 'not enough cash' : 'that day is full'}`); });
 
     $('stfood').innerHTML = `<div class="rrow"><span class="grow">Snacks in stock</span><b>${A.snacks}</b></div>
-      <div class="srow"><div class="grow"><b>Order ${SNACK_PACK} snacks</b><div class="sub">Fans pay ${money(SNACK_PRICE)} each${game.isUnlocked?.('warehouse') ? ' · 15% off through the Food Warehouse' : ''} &middot; ${A.staff.vendor} stand${A.staff.vendor === 1 ? '' : 's'} open</div></div>${btn('data-stsnack', snackCost(), `Buy &middot; ${money(snackCost())}`)}</div>`;
+      <div class="srow"><div class="grow"><b>Order ${SNACK_PACK} snacks</b><div class="sub">Fans pay ${money(SNACK_PRICE)} each${game.isUnlocked?.('warehouse') ? ' · 15% off through the Food Warehouse' : ''} &middot; ${A.staff.vendor} stand${A.staff.vendor === 1 ? '' : 's'} open</div></div>${btn('data-stsnack', snackCost(), `Buy &middot; ${money(snackCost())}`)}</div>
+      <label class="srow" style="cursor:pointer"><input type="checkbox" data-stauto ${A.autoSnack ? 'checked' : ''}> <span class="grow"><b>Order snacks automatically</b><div class="sub">On event days the boss tops the stands up to ${snacksNeeded() || 'what the crowd needs'}${snacksNeeded() ? ' snacks' : ''}</div></span></label>`;
+    $('stfood').querySelector('[data-stauto]')?.addEventListener('change', e => { A.autoSnack = e.target.checked; game.save(); renderPanel(); });
     $('stfood').querySelector('[data-stsnack]')?.addEventListener('click', () => toast(buySnacks()));
 
     const group = (title, kinds) => `<div class="rsub" style="margin-top:6px"><b>${title}</b></div>` + ST_STAFF.filter(s => kinds.includes(s.kind)).map(s => {
@@ -602,7 +611,7 @@ export function createStadium(game) {
     // an event booked for today after the day began still runs, if fans have time to arrive
     else if (run && phase === 'idle' && !today && eventOn(S.day) && frac() < LAST_IN - 0.12) startDay();
     running = run;
-    if (run) { eventTick(dt); gateTick(dt); serveFood(dt); for (const f of fans) fanTick(f, dt); fans = fans.filter(f => !f.done); managerTick(dt); }
+    if (run) { eventTick(dt); gateTick(dt); serveFood(dt); for (const f of fans) fanTick(f, dt); fans = fans.filter(f => !f.done); managerTick(dt); autoSnacks(dt); }
     // janitors clean during the day
     A.litter = Math.max(0, A.litter - dt * 0.12 * A.staff.janitor);
     gk.sync();

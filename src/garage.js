@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
@@ -81,15 +82,15 @@ export function createGarage(game) {
   const dropHit = h => { hits = hits.filter(x => x !== h); h.parent?.remove(h); };
 
   // concrete deck, walls, columns, lines
-  k.box(world, 29, 0.2, 15.6, 0xb8bec6, 0.5, -0.2, -1.6, { edges: false });
-  k.box(world, 29, 3.2, 0.4, 0x9aa3ad, 0.5, 0, -9.6);
-  k.box(world, 0.4, 3.2, 15.6, 0x9aa3ad, -14.2, 0, -1.6);
-  k.box(world, 29, 0.35, 0.45, 0xf2c94c, 0.5, 3.2, -9.6);
-  for (const x of [-11, -4.25, 3.25, 10.5]) for (const z of [-9.1, 5.6]) k.box(world, 0.6, 3.2, 0.6, 0x9aa3ad, x, 0, z);
-  k.box(world, 29, 0.6, 0.6, 0x9aa3ad, 0.5, 2.8, 5.6); // the edge beam over the open front
+  k.S.box(world, 29, 0.2, 15.6, 0xb8bec6, 0.5, -0.2, -1.6, { edges: false });
+  k.S.box(world, 29, 3.2, 0.4, 0x9aa3ad, 0.5, 0, -9.6);
+  k.S.box(world, 0.4, 3.2, 15.6, 0x9aa3ad, -14.2, 0, -1.6);
+  k.S.box(world, 29, 0.35, 0.45, 0xf2c94c, 0.5, 3.2, -9.6);
+  for (const x of [-11, -4.25, 3.25, 10.5]) for (const z of [-9.1, 5.6]) k.S.box(world, 0.6, 3.2, 0.6, 0x9aa3ad, x, 0, z);
+  k.S.box(world, 29, 0.6, 0.6, 0x9aa3ad, 0.5, 2.8, 5.6); // the edge beam over the open front
   for (const x of BAY_X) {
     for (const [z0, z1] of [[-9.2, -5.0], [-2.0, 2.0]]) {
-      for (const dx of [-1.25, 1.25]) k.box(world, 0.1, 0.02, z1 - z0, C.white, x + dx, 0, (z0 + z1) / 2, { edges: false });
+      for (const dx of [-1.25, 1.25]) k.S.box(world, 0.1, 0.02, z1 - z0, C.white, x + dx, 0, (z0 + z1) / 2, { edges: false });
     }
   }
   // one-way arrows on the aisle and the loop
@@ -99,60 +100,61 @@ export function createGarage(game) {
   // the ramp to the upper floors (closed off until there is a floor 2)
   const ramp = new THREE.Group(); world.add(ramp);
   const slope = k.box(ramp, 2.6, 0.3, 4.2, 0x8a939e, LOOP_X, 0.6, -8.2); slope.rotation.x = -0.32;
-  k.box(ramp, 0.2, 1.2, 4.2, C.gold, LOOP_X - 1.4, 0, -8.0); k.box(ramp, 0.2, 1.2, 4.2, C.gold, LOOP_X + 1.4, 0, -8.0);
+  k.S.box(ramp, 0.2, 1.2, 4.2, C.gold, LOOP_X - 1.4, 0, -8.0); k.S.box(ramp, 0.2, 1.2, 4.2, C.gold, LOOP_X + 1.4, 0, -8.0);
   k.sign(ramp, 'UP', 1.4, 0.5, LOOP_X, 2.4, -9.35, { bg: '#1f2937', fg: '#f2c94c' });
   const rampCones = new THREE.Group(); world.add(rampCones);
-  for (const dx of [-0.8, 0, 0.8]) k.cone(rampCones, 0.25, 0.7, C.orange, LOOP_X + dx, 0, -6.4, 8);
+  for (const dx of [-0.8, 0, 0.8]) k.S.cone(rampCones, 0.25, 0.7, C.orange, LOOP_X + dx, 0, -6.4, 8);
   // stairs for you and the staff
-  k.box(world, 2.2, 3.0, 2.2, 0x64748b, STAIRS.x, 0, STAIRS.z - 0.6);
+  k.S.box(world, 2.2, 3.0, 2.2, 0x64748b, STAIRS.x, 0, STAIRS.z - 0.6);
   k.sign(world, 'STAIRS', 1.6, 0.45, STAIRS.x, 2.4, STAIRS.z + 0.55, { bg: '#0ea5a4', fg: '#ffffff' });
   // the street out front
-  k.box(world, 46, 0.05, 5.2, 0x4a5563, 0, -0.3, 11.7, { edges: false });
-  for (let x = -22; x < 23; x += 3) k.box(world, 1.4, 0.02, 0.14, C.white, x, -0.26, 11.7, { edges: false });
-  k.box(world, 46, 0.25, 1.1, 0xd9dde3, 0, -0.3, 14.7, { edges: false });
+  k.S.box(world, 46, 0.05, 5.2, 0x4a5563, 0, -0.3, 11.7, { edges: false });
+  for (let x = -22; x < 23; x += 3) k.S.box(world, 1.4, 0.02, 0.14, C.white, x, -0.26, 11.7, { edges: false });
+  k.S.box(world, 46, 0.25, 1.1, 0xd9dde3, 0, -0.3, 14.7, { edges: false });
   // entry and exit driveways
-  k.box(world, 3, 0.05, 6, 0x4a5563, ENTRY_X, -0.28, 8.2, { edges: false });
-  k.box(world, 3, 0.05, 6, 0x4a5563, LOOP_X, -0.28, 8.2, { edges: false });
+  k.S.box(world, 3, 0.05, 6, 0x4a5563, ENTRY_X, -0.28, 8.2, { edges: false });
+  k.S.box(world, 3, 0.05, 6, 0x4a5563, LOOP_X, -0.28, 8.2, { edges: false });
 
   // barriers: a striped arm on a post that swings up for each car
   function barrier(x, z, side) {
     const post = k.box(world, 0.45, 1.1, 0.45, 0xfacc15, x + side * 1.6, 0, z);
     const pivot = new THREE.Group(); pivot.position.set(x + side * 1.6, 0.95, z); world.add(pivot);
-    for (let i = 0; i < 6; i++) k.box(pivot, 0.5, 0.14, 0.14, i % 2 ? C.white : C.red, -side * (0.25 + i * 0.5), -0.07, 0, { edges: false });
+    for (let i = 0; i < 6; i++) k.S.box(pivot, 0.5, 0.14, 0.14, i % 2 ? C.white : C.red, -side * (0.25 + i * 0.5), -0.07, 0, { edges: false });
     return { post, pivot, open: 0, want: false, side };
   }
   const entryArm = barrier(ENTRY_X, 4.4, -1), exitArm = barrier(LOOP_X, 4.6, 1);
   // ticket machine at the entry
-  k.box(world, 0.6, 1.3, 0.5, 0x334155, GATE_POST.x, 0, GATE_POST.z + 0.4);
-  k.box(world, 0.4, 0.3, 0.05, 0x22d3ee, GATE_POST.x, 1.0, GATE_POST.z + 0.67, { edges: false });
+  k.S.box(world, 0.6, 1.3, 0.5, 0x334155, GATE_POST.x, 0, GATE_POST.z + 0.4);
+  k.S.box(world, 0.4, 0.3, 0.05, 0x22d3ee, GATE_POST.x, 1.0, GATE_POST.z + 0.67, { edges: false });
   const gateTag = label('', 'sb'); gateTag.position.set(ENTRY_X, 3.0, 4.6); world.add(gateTag);
   const fullSign = label('', 'sb'); fullSign.position.set(ENTRY_X, 4.4, 5.6); world.add(fullSign);
   // toll booth at the exit
-  k.box(world, 1.6, 2.4, 1.6, 0xf4efe2, BOOTH.x - 0.2, 0, BOOTH.z);
-  k.box(world, 1.8, 0.2, 1.8, 0xe5484d, BOOTH.x - 0.2, 2.4, BOOTH.z);
-  k.box(world, 0.05, 0.8, 1.0, C.glass, BOOTH.x + 0.61, 1.2, BOOTH.z, { edges: false });
+  k.S.box(world, 1.6, 2.4, 1.6, 0xf4efe2, BOOTH.x - 0.2, 0, BOOTH.z);
+  k.S.box(world, 1.8, 0.2, 1.8, 0xe5484d, BOOTH.x - 0.2, 2.4, BOOTH.z);
+  k.S.box(world, 0.05, 0.8, 1.0, C.glass, BOOTH.x + 0.61, 1.2, BOOTH.z, { edges: false });
   k.sign(world, 'PAY', 1.0, 0.4, BOOTH.x - 0.2, 2.65, BOOTH.z + 0.8, { bg: '#e5484d', fg: '#ffffff' });
   addHit(2.2, 2.6, 2.2, BOOTH.x - 0.2, 1.3, BOOTH.z, { type: 'booth' });
   const boothTag = label('', 'sb'); boothTag.position.set(BOOTH.x - 0.2, 3.6, BOOTH.z); world.add(boothTag);
   // the floors board on the back wall
-  k.box(world, 6.8, 2.2, 0.15, 0x111827, -1, 0.6, -9.35);
+  k.S.box(world, 6.8, 2.2, 0.15, 0x111827, -1, 0.6, -9.35);
   const board = label('', 'sb gboard'); board.position.set(-1, 3.2, -9.2); world.add(board);
   // valet stand and shuttle stop, shown once hired
   const valetStand = new THREE.Group(); world.add(valetStand);
-  k.box(valetStand, 0.9, 1.1, 0.6, 0x7c2d12, -11.6, 0, 8.0); k.sign(valetStand, 'VALET', 1.2, 0.4, -11.6, 1.5, 8.35, { bg: '#7c2d12', fg: '#fde68a' });
+  k.S.box(valetStand, 0.9, 1.1, 0.6, 0x7c2d12, -11.6, 0, 8.0); k.sign(valetStand, 'VALET', 1.2, 0.4, -11.6, 1.5, 8.35, { bg: '#7c2d12', fg: '#fde68a' });
   const shuttleStop = new THREE.Group(); world.add(shuttleStop);
-  k.cyl(shuttleStop, 0.07, 0.07, 2.4, C.steel, 1, 0, 14.0, 6); k.sign(shuttleStop, 'SHUTTLE', 1.6, 0.45, 1, 2.2, 14.1, { bg: '#0ea5a4', fg: '#ffffff' });
+  k.S.cyl(shuttleStop, 0.07, 0.07, 2.4, C.steel, 1, 0, 14.0, 6); k.sign(shuttleStop, 'SHUTTLE', 1.6, 0.45, 1, 2.2, 14.1, { bg: '#0ea5a4', fg: '#ffffff' });
 
   // ---------- people and cars ----------
   const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];
   function person(shirt, opts = {}) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    if (opts.vest) k.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
-    k.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
-    if (opts.hat) k.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
+    k.S.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (opts.vest) k.S.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
+    k.S.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
+    if (opts.hat) k.S.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
+    bakeStatic(body);
     g.userData.body = body;
     return g;
   }
@@ -160,9 +162,9 @@ export function createGarage(game) {
   function carMesh(col, kind) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const long = kind === 'van' ? 3.0 : 2.5;
-    k.box(body, 1.4, 0.6, long, col, 0, 0.25, 0);
-    k.box(body, 1.25, 0.5, long * 0.52, kind === 'van' ? col : 0xdbeafe, 0, 0.85, kind === 'van' ? -0.1 : -0.15);
-    if (kind === 'van') k.box(body, 1.3, 0.3, 0.06, 0xdbeafe, 0, 1.0, long / 2 - 0.05, { edges: false });
+    k.S.box(body, 1.4, 0.6, long, col, 0, 0.25, 0);
+    k.S.box(body, 1.25, 0.5, long * 0.52, kind === 'van' ? col : 0xdbeafe, 0, 0.85, kind === 'van' ? -0.1 : -0.15);
+    if (kind === 'van') k.S.box(body, 1.3, 0.3, 0.06, 0xdbeafe, 0, 1.0, long / 2 - 0.05, { edges: false });
     for (const z of [-long * 0.32, long * 0.32]) for (const x of [-0.7, 0.7]) { const w = k.cyl(body, 0.27, 0.27, 0.2, 0x111827, x, 0, z, 10, { edges: false }); w.rotation.z = Math.PI / 2; w.position.y = 0.27; }
     g.userData.body = body;
     return g;
@@ -356,8 +358,8 @@ export function createGarage(game) {
   const litter = []; // ground floor pieces
   function dropTrash(x, z) {
     const g = new THREE.Group();
-    k.box(g, 0.35, 0.25, 0.3, [0xfacc15, 0xe5484d, 0xf4f4f5][(Math.random() * 3) | 0], 0, 0, 0);
-    k.cyl(g, 0.12, 0.12, 0.3, 0x93c5fd, 0.35, 0, 0.15, 6);
+    k.S.box(g, 0.35, 0.25, 0.3, [0xfacc15, 0xe5484d, 0xf4f4f5][(Math.random() * 3) | 0], 0, 0, 0);
+    k.S.cyl(g, 0.12, 0.12, 0.3, 0x93c5fd, 0.35, 0, 0.15, 6);
     g.position.set(x, 0, z); g.rotation.y = Math.random() * 6; world.add(g);
     const t = { g, by: null };
     t.hit = addHit(1.2, 1, 1.2, 0, 0.4, 0, { type: 'trash', t }, g);

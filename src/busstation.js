@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
@@ -75,44 +76,44 @@ export function createBusStation(game) {
   };
 
   // hall floor, walls, the road and the bays
-  k.box(world, 27, 0.2, 13.6, 0xe7e2d6, 0, -0.2, -2.2, { edges: false });
-  for (let x = -12; x <= 12; x += 2) for (let z = -8; z <= 3; z += 2) if ((x + z) % 4 === 0) k.box(world, 2, 0.02, 2, 0xd6cfbf, x + 1, 0, z + 1, { edges: false });
-  k.box(world, 27, 4.2, 0.4, 0xf4efe2, 0, 0, -9.2);
-  k.box(world, 0.4, 4.2, 13.6, 0xf4efe2, -13.3, 0, -2.2);
-  k.box(world, 27, 0.3, 0.5, 0x0ea5a4, 0, 4.2, -9.2);
-  k.box(world, 0.5, 0.3, 13.6, 0x0ea5a4, -13.3, 4.2, -2.2);
-  k.box(world, 27, 0.25, 1.2, 0xbfc5cc, 0, -0.1, 4.6); // the curb
-  k.box(world, 27, 0.1, 0.12, C.gold, 0, 0.15, 4.0, { edges: false });
-  k.box(world, 28, 0.05, 11, 0x4a5563, 0, -0.3, 10.6, { edges: false }); // the apron
+  k.S.box(world, 27, 0.2, 13.6, 0xe7e2d6, 0, -0.2, -2.2, { edges: false });
+  for (let x = -12; x <= 12; x += 2) for (let z = -8; z <= 3; z += 2) if ((x + z) % 4 === 0) k.S.box(world, 2, 0.02, 2, 0xd6cfbf, x + 1, 0, z + 1, { edges: false });
+  k.S.box(world, 27, 4.2, 0.4, 0xf4efe2, 0, 0, -9.2);
+  k.S.box(world, 0.4, 4.2, 13.6, 0xf4efe2, -13.3, 0, -2.2);
+  k.S.box(world, 27, 0.3, 0.5, 0x0ea5a4, 0, 4.2, -9.2);
+  k.S.box(world, 0.5, 0.3, 13.6, 0x0ea5a4, -13.3, 4.2, -2.2);
+  k.S.box(world, 27, 0.25, 1.2, 0xbfc5cc, 0, -0.1, 4.6); // the curb
+  k.S.box(world, 27, 0.1, 0.12, C.gold, 0, 0.15, 4.0, { edges: false });
+  k.S.box(world, 28, 0.05, 11, 0x4a5563, 0, -0.3, 10.6, { edges: false }); // the apron
   const bayDeco = [];
   BAY_X.forEach((x, i) => {
     const g = new THREE.Group(); world.add(g);
-    for (const dx of [-1.8, 1.8]) k.box(g, 0.14, 0.02, 8.5, C.white, x + dx, -0.24, 9.4, { edges: false });
-    k.cyl(g, 0.08, 0.08, 3, C.steel, x - 1.9, 0, 4.4, 8);
+    for (const dx of [-1.8, 1.8]) k.S.box(g, 0.14, 0.02, 8.5, C.white, x + dx, -0.24, 9.4, { edges: false });
+    k.S.cyl(g, 0.08, 0.08, 3, C.steel, x - 1.9, 0, 4.4, 8);
     k.sign(g, `BAY ${i + 1}`, 1.4, 0.5, x - 1.9, 2.6, 4.5, { bg: '#0ea5a4', fg: '#ffffff' });
-    k.box(g, 3.2, 0.12, 1.4, 0x0ea5a4, x, 3.1, 4.4); // a little canopy
-    for (const dx of [-1.4, 1.4]) k.cyl(g, 0.06, 0.06, 3.1, C.steel, x + dx, 0, 3.9, 6);
+    k.S.box(g, 3.2, 0.12, 1.4, 0x0ea5a4, x, 3.1, 4.4); // a little canopy
+    for (const dx of [-1.4, 1.4]) k.S.cyl(g, 0.06, 0.06, 3.1, C.steel, x + dx, 0, 3.9, 6);
     bayDeco.push(g);
   });
   // a closed bay shows cones across it
-  const coneSets = BAY_X.map(x => { const g = new THREE.Group(); for (const dx of [-1, 0, 1]) k.cone(g, 0.25, 0.7, C.orange, x + dx, -0.2, 5.6, 8); world.add(g); return g; });
+  const coneSets = BAY_X.map(x => { const g = new THREE.Group(); for (const dx of [-1, 0, 1]) k.S.cone(g, 0.25, 0.7, C.orange, x + dx, -0.2, 5.6, 8); world.add(g); return g; });
 
   // ticket counter and windows
-  k.box(world, 8.4, 1.1, 1.0, C.wood, -7, 0, -6.2);
-  k.box(world, 8.6, 0.1, 1.2, C.woodLight, -7, 1.1, -6.2);
+  k.S.box(world, 8.4, 1.1, 1.0, C.wood, -7, 0, -6.2);
+  k.S.box(world, 8.6, 0.1, 1.2, C.woodLight, -7, 1.1, -6.2);
   const pane = k.box(world, 8.6, 2.0, 0.1, C.glass, -7, 1.2, -5.8, { edges: false });
   pane.material = pane.material.clone(); pane.material.transparent = true; pane.material.opacity = 0.35;
-  k.box(world, 8.6, 0.6, 0.4, 0x0ea5a4, -7, 3.2, -6.4);
+  k.S.box(world, 8.6, 0.6, 0.4, 0x0ea5a4, -7, 3.2, -6.4);
   k.sign(world, 'TICKETS', 3, 0.5, -7, 3.25, -6.15, { bg: '#0ea5a4', fg: '#ffffff' });
   const winTags = WIN_X.map((x, i) => {
-    k.box(world, 0.06, 2.0, 1.0, C.wood, x + 1.3, 1.2, -6.2);
+    k.S.box(world, 0.06, 2.0, 1.0, C.wood, x + 1.3, 1.2, -6.2);
     const t = label('', 'sb'); t.position.set(x, 3.0, -5.4); world.add(t);
     if (i === 0) addHit(2.4, 2.4, 1.4, x, 1.2, -5.6, { type: 'sell' });
     return t;
   });
   const winClosed = WIN_X.map(x => k.box(world, 2.3, 1.8, 0.06, 0x94a3b8, x, 1.25, -5.72));
   // the departures board
-  k.box(world, 6.4, 2.4, 0.2, 0x111827, 3, 1.6, -9.0);
+  k.S.box(world, 6.4, 2.4, 0.2, 0x111827, 3, 1.6, -9.0);
   const board = label('', 'sb bboard'); board.position.set(3, 3.4, -8.8); world.add(board);
   // benches (the waiting hall upgrade adds a second block)
   const SEATS = [];
@@ -120,8 +121,8 @@ export function createBusStation(game) {
     const g = new THREE.Group(); world.add(g);
     for (let r = 0; r < 2; r++) {
       const z = z0 + r * 2.1;
-      k.box(g, 3.6, 0.45, 0.7, 0x0e7490, x0, 0, z);
-      k.box(g, 3.6, 0.7, 0.15, 0x0e7490, x0, 0.45, z - 0.35);
+      k.S.box(g, 3.6, 0.45, 0.7, 0x0e7490, x0, 0, z);
+      k.S.box(g, 3.6, 0.7, 0.15, 0x0e7490, x0, 0.45, z - 0.35);
       for (let s = 0; s < 3; s++) SEATS.push({ at: V(x0 - 1.2 + s * 1.2, z + 0.15), by: null, on });
     }
     return g;
@@ -129,25 +130,25 @@ export function createBusStation(game) {
   benchBlock(-1, -5.2, () => true);
   const hallBench = benchBlock(4.8, -5.2, () => !!B.up.hall);
   const hallPlants = new THREE.Group(); world.add(hallPlants);
-  for (const [x, z] of [[8.6, -7.6], [-12.2, -7.8], [8.6, -1]]) { k.cyl(hallPlants, 0.45, 0.35, 0.6, C.terracotta, x, 0, z, 8); k.ball(hallPlants, 0.6, C.leaf, x, 1.0, z); }
+  for (const [x, z] of [[8.6, -7.6], [-12.2, -7.8], [8.6, -1]]) { k.S.cyl(hallPlants, 0.45, 0.35, 0.6, C.terracotta, x, 0, z, 8); k.S.ball(hallPlants, 0.6, C.leaf, x, 1.0, z); }
   // doors: to the street on the left, through to the Hotel at the back right
-  k.box(world, 0.2, 2.8, 2.2, 0x334155, -13.1, 0, DOOR.z);
-  k.box(world, 0.2, 2.8, 2.2, 0x334155, -13.1, 0, CITY_DOOR.z);
-  k.box(world, 2.2, 2.8, 0.2, 0x334155, HOTEL_DOOR.x, 0, -9.0);
+  k.S.box(world, 0.2, 2.8, 2.2, 0x334155, -13.1, 0, DOOR.z);
+  k.S.box(world, 0.2, 2.8, 2.2, 0x334155, -13.1, 0, CITY_DOOR.z);
+  k.S.box(world, 2.2, 2.8, 0.2, 0x334155, HOTEL_DOOR.x, 0, -9.0);
   k.sign(world, 'TO HOTEL', 2.2, 0.45, HOTEL_DOOR.x, 3.0, -8.85, { bg: '#7c2d12', fg: '#fde68a' });
   // the snack kiosk (upgrade): riders grab a snack while they wait
   const kiosk = new THREE.Group(); world.add(kiosk);
-  k.box(kiosk, 2.2, 1.1, 1.2, 0xf59e0b, 0, 0, 0);
-  k.box(kiosk, 2.4, 0.12, 1.4, C.white, 0, 1.1, 0);
-  for (const [x, c] of [[-0.6, C.red], [0, C.green], [0.6, C.blue]]) k.box(kiosk, 0.35, 0.35, 0.35, c, x, 1.22, 0.1);
-  k.box(kiosk, 0.08, 1.3, 0.08, C.ink, -1.05, 1.1, -0.55); k.box(kiosk, 0.08, 1.3, 0.08, C.ink, 1.05, 1.1, -0.55);
-  k.box(kiosk, 2.5, 0.12, 1.0, C.red, 0, 2.4, -0.3);
+  k.S.box(kiosk, 2.2, 1.1, 1.2, 0xf59e0b, 0, 0, 0);
+  k.S.box(kiosk, 2.4, 0.12, 1.4, C.white, 0, 1.1, 0);
+  for (const [x, c] of [[-0.6, C.red], [0, C.green], [0.6, C.blue]]) k.S.box(kiosk, 0.35, 0.35, 0.35, c, x, 1.22, 0.1);
+  k.S.box(kiosk, 0.08, 1.3, 0.08, C.ink, -1.05, 1.1, -0.55); k.S.box(kiosk, 0.08, 1.3, 0.08, C.ink, 1.05, 1.1, -0.55);
+  k.S.box(kiosk, 2.5, 0.12, 1.0, C.red, 0, 2.4, -0.3);
   k.sign(kiosk, 'SNACKS', 1.8, 0.4, 0, 2.75, -0.3, { bg: '#dc2626', fg: '#ffffff' });
   kiosk.position.set(9.8, 0, -4.2); kiosk.rotation.y = -Math.PI / 2;
   // the Gift Shop's branch kiosk, once bought
   const gkiosk = branchKiosk(game, 'busstation', { x: -6.5, z: 0.5 }); world.add(gkiosk.g);
   const clock = new THREE.Group(); world.add(clock);
-  k.cyl(clock, 0.7, 0.7, 0.12, C.white, 0, 0, 0, 20).rotation.x = Math.PI / 2;
+  k.S.cyl(clock, 0.7, 0.7, 0.12, C.white, 0, 0, 0, 20).rotation.x = Math.PI / 2;
   clock.position.set(-1, 3.0, -9.0);
 
   // ---------- people ----------
@@ -155,13 +156,14 @@ export function createBusStation(game) {
   const SHIRTS = [0x0ea5e9, 0x84cc16, 0xf43f5e, 0xa855f7, 0xf59e0b, 0x64748b, 0x14b8a6];
   function person(shirt, opts = {}) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    if (opts.vest) k.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
-    k.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
-    if (opts.hat) k.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
-    if (opts.bag) k.box(body, 0.42, 0.55, 0.24, opts.bag, 0.56, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (opts.vest) k.S.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
+    k.S.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
+    if (opts.hat) k.S.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
+    if (opts.bag) k.S.box(body, 0.42, 0.55, 0.24, opts.bag, 0.56, 0, 0);
+    bakeStatic(body);
     g.userData.body = body;
     return g;
   }
@@ -223,10 +225,10 @@ export function createBusStation(game) {
   const COACH_COLS = [0x0ea5a4, 0x2563eb, 0xdc2626, 0x7c3aed];
   function coachMesh(col) {
     const g = new THREE.Group();
-    k.box(g, 2.6, 2.5, 7.4, col, 0, 0.45, 0);
-    k.box(g, 2.66, 0.8, 6.6, C.glass, 0, 1.6, -0.2, { edges: false });
-    k.box(g, 2.2, 0.9, 0.06, C.glass, 0, 1.5, -3.72, { edges: false });
-    k.box(g, 2.7, 0.18, 7.5, C.white, 0, 2.95, 0, { edges: false });
+    k.S.box(g, 2.6, 2.5, 7.4, col, 0, 0.45, 0);
+    k.S.box(g, 2.66, 0.8, 6.6, C.glass, 0, 1.6, -0.2, { edges: false });
+    k.S.box(g, 2.2, 0.9, 0.06, C.glass, 0, 1.5, -3.72, { edges: false });
+    k.S.box(g, 2.7, 0.18, 7.5, C.white, 0, 2.95, 0, { edges: false });
     for (const z of [-2.5, 2.4]) for (const x of [-1.3, 1.3]) { const w = k.cyl(g, 0.45, 0.45, 0.3, 0x111827, x, 0.45, z, 12); w.rotation.z = Math.PI / 2; w.position.y = 0.45; }
     return g;
   }
@@ -447,7 +449,7 @@ export function createBusStation(game) {
     stats.express = (stats.express || 0) + n; B.riders += n; stats.riders += n;
     if (l.venue === 'aquarium') stats.toAquarium += n;
     if (active) { // a little bus drives past along the street
-      const mesh = new THREE.Group(); k.box(mesh, 4.2, 1.8, 2.0, l.col, 0, 0.35, 0); k.box(mesh, 3.6, 0.6, 2.04, C.glass, 0.2, 1.2, 0, { edges: false });
+      const mesh = new THREE.Group(); k.S.box(mesh, 4.2, 1.8, 2.0, l.col, 0, 0.35, 0); k.S.box(mesh, 3.6, 0.6, 2.04, C.glass, 0.2, 1.2, 0, { edges: false });
       mesh.position.set(-30, 0, ROAD_Z + 3); scene.add(mesh); expressVans.push({ mesh, p: 0 });
     }
   }

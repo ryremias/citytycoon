@@ -3,6 +3,7 @@ import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
+import { bakeStatic } from './bake.js';
 import { FRESH_BONUS, FRESH_CAP, freshBonus } from './farm.js';
 
 // ---------- menu ----------
@@ -181,12 +182,12 @@ export const CANTINA = {
   wallArt(k, room, X0) {
     const LX = X0 + 0.03, BZ = -9.97; // the left wall's and the back wall's inner faces
     const tile = [0x1d4ed8, C.paper, 0xf59e0b, C.paper, 0x0f766e, C.paper];
-    for (let i = 0; i < 40; i++) k.box(room, 0.04, 0.42, 0.42, tile[i % 6], LX, 1.0, -9.75 + i * 0.5, { edges: false });
-    for (let i = 0; i < 48; i++) k.box(room, 0.42, 0.42, 0.04, tile[i % 6], -11.75 + i * 0.5, 1.75, BZ, { edges: false });
+    for (let i = 0; i < 40; i++) k.S.box(room, 0.04, 0.42, 0.42, tile[i % 6], LX, 1.0, -9.75 + i * 0.5, { edges: false });
+    for (let i = 0; i < 48; i++) k.S.box(room, 0.42, 0.42, 0.04, tile[i % 6], -11.75 + i * 0.5, 1.75, BZ, { edges: false });
     // painted bands under the ceiling
     for (const [y, h, c] of [[3.95, 0.28, 0xec4899], [4.23, 0.36, 0x14b8a6], [4.59, 0.12, C.gold]]) {
-      k.box(room, 0.04, h, 20.2, c, LX, y, 0, { edges: false });
-      k.box(room, 24.2, h, 0.04, c, 0, y, BZ, { edges: false });
+      k.S.box(room, 0.04, h, 20.2, c, LX, y, 0, { edges: false });
+      k.S.box(room, 24.2, h, 0.04, c, 0, y, BZ, { edges: false });
     }
   },
   // papel picado over the dining room
@@ -194,7 +195,7 @@ export const CANTINA = {
     // papel picado over the dining room
     const cols = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
     for (const z of [-3.2, 2.2, 7.4]) {
-      k.box(room, 23.6, 0.03, 0.03, C.ink, 0, 4.78, z, { edges: false });
+      k.S.box(room, 23.6, 0.03, 0.03, C.ink, 0, 4.78, z, { edges: false });
       for (let i = 0; i < 29; i++) {
         const f = k.flag(room, 0.55, 0.6, cols[(i + Math.round(z)) % cols.length], -11.5 + i * 0.82, 4.5, z);
         f.userData.phase = i * 0.6 + z;
@@ -205,59 +206,59 @@ export const CANTINA = {
   // the cook line: comal, burrito bar, fryer, oven
   stations(k, room, COUNTER_Z) {
     // comal
-    k.box(room, 2.6, 0.2, 1.2, 0x3a3a3a, -9.4, 1.42, COUNTER_Z);
-    k.box(room, 2.3, 0.04, 0.9, C.orange, -9.4, 1.62, COUNTER_Z, { edges: false, emissive: 0x7a2a00 });
-    for (const x of [-10.1, -8.8]) k.cyl(room, 0.32, 0.32, 0.04, C.tan, x, 1.66, COUNTER_Z, 10, { edges: false });
+    k.S.box(room, 2.6, 0.2, 1.2, 0x3a3a3a, -9.4, 1.42, COUNTER_Z);
+    k.S.box(room, 2.3, 0.04, 0.9, C.orange, -9.4, 1.62, COUNTER_Z, { edges: false, emissive: 0x7a2a00 });
+    for (const x of [-10.1, -8.8]) k.S.cyl(room, 0.32, 0.32, 0.04, C.tan, x, 1.66, COUNTER_Z, 10, { edges: false });
     // burrito bar
     [[C.red, -7.2], [C.green, -6.5], [0x6b3f1f, -5.8], [C.gold, -5.1]].forEach(([c, x]) => {
-      k.box(room, 0.6, 0.25, 0.8, C.steel, x, 1.42, COUNTER_Z - 0.1);
-      k.box(room, 0.5, 0.05, 0.7, c, x, 1.62, COUNTER_Z - 0.1, { edges: false });
+      k.S.box(room, 0.6, 0.25, 0.8, C.steel, x, 1.42, COUNTER_Z - 0.1);
+      k.S.box(room, 0.5, 0.05, 0.7, c, x, 1.62, COUNTER_Z - 0.1, { edges: false });
     });
     // fryer
-    k.box(room, 2.0, 0.9, 1.2, C.steel, -3.0, 1.42, COUNTER_Z);
-    k.box(room, 1.6, 0.06, 0.8, 0xd9a520, -3.0, 2.3, COUNTER_Z, { edges: false, emissive: 0x553300 });
-    k.box(room, 0.6, 0.3, 0.5, C.ink, -3.4, 2.36, COUNTER_Z);
-    k.box(room, 0.6, 0.3, 0.5, C.ink, -2.6, 2.36, COUNTER_Z);
+    k.S.box(room, 2.0, 0.9, 1.2, C.steel, -3.0, 1.42, COUNTER_Z);
+    k.S.box(room, 1.6, 0.06, 0.8, 0xd9a520, -3.0, 2.3, COUNTER_Z, { edges: false, emissive: 0x553300 });
+    k.S.box(room, 0.6, 0.3, 0.5, C.ink, -3.4, 2.36, COUNTER_Z);
+    k.S.box(room, 0.6, 0.3, 0.5, C.ink, -2.6, 2.36, COUNTER_Z);
     // oven
-    k.box(room, 2.2, 1.9, 1.3, 0x5b6470, 0.2, 1.42, COUNTER_Z);
-    k.box(room, 1.7, 0.9, 0.05, 0x1f2937, 0.2, 1.75, COUNTER_Z + 0.66, { edges: false, emissive: 0x401500 });
-    k.box(room, 1.4, 0.08, 0.1, C.steel, 0.2, 2.8, COUNTER_Z + 0.7);
+    k.S.box(room, 2.2, 1.9, 1.3, 0x5b6470, 0.2, 1.42, COUNTER_Z);
+    k.S.box(room, 1.7, 0.9, 0.05, 0x1f2937, 0.2, 1.75, COUNTER_Z + 0.66, { edges: false, emissive: 0x401500 });
+    k.S.box(room, 1.4, 0.08, 0.1, C.steel, 0.2, 2.8, COUNTER_Z + 0.7);
   },
   plants(k, room) {
-    k.cactus(room, -11.3, -5.2, 1.0);
-    k.cactus(room, -11.3, 9.2, 1.2);
-    k.cactus(room, 11.4, -5.3, 1.0);
+    k.S.cactus(room, -11.3, -5.2, 1.0);
+    k.S.cactus(room, -11.3, 9.2, 1.2);
+    k.S.cactus(room, 11.4, -5.3, 1.0);
   },
   dish(k, g, d, roll) {
     if (d === 'taco') {
       for (const z of [-0.1, 0.12]) {
         const s = new THREE.CylinderGeometry(0.16, 0.16, 0.42, 8, 1, false, 0, Math.PI);
         s.rotateZ(Math.PI / 2); s.rotateX(Math.PI);
-        k.mesh(g, s, C.gold, 0, 0.22, z, { edges: false, side: THREE.DoubleSide });
-        k.box(g, 0.36, 0.06, 0.1, C.green, 0, 0.2, z, { edges: false });
+        k.S.mesh(g, s, C.gold, 0, 0.22, z, { edges: false, side: THREE.DoubleSide });
+        k.S.box(g, 0.36, 0.06, 0.1, C.green, 0, 0.2, z, { edges: false });
       }
     } else if (d === 'quesadilla') {
-      k.cyl(g, 0.3, 0.3, 0.08, 0xf6c768, 0, 0.06, 0, 3, { edges: false });
+      k.S.cyl(g, 0.3, 0.3, 0.08, 0xf6c768, 0, 0.06, 0, 3, { edges: false });
     } else if (d === 'enchiladas') {
       roll(0xf6dca0, -0.12, 0.1); roll(0xf6dca0, 0.12, 0.1);
-      k.box(g, 0.5, 0.04, 0.42, C.red, 0, 0.26, 0, { edges: false });
+      k.S.box(g, 0.5, 0.04, 0.42, C.red, 0, 0.26, 0, { edges: false });
     } else if (d === 'tamales') {
-      for (const x of [-0.12, 0.12]) k.box(g, 0.18, 0.14, 0.5, 0xd9c27a, x, 0.05, 0, { edges: false });
+      for (const x of [-0.12, 0.12]) k.S.box(g, 0.18, 0.14, 0.5, 0xd9c27a, x, 0.05, 0, { edges: false });
     } else if (d === 'fajitas') {
-      k.cyl(g, 0.32, 0.3, 0.1, 0x3a3a3a, 0, 0.05, 0, 12, { edges: false });
+      k.S.cyl(g, 0.32, 0.3, 0.1, 0x3a3a3a, 0, 0.05, 0, 12, { edges: false });
       [[C.red, -0.1], [C.green, 0.05], [0x9a6236, 0.15]].forEach(([c, z]) => k.box(g, 0.4, 0.05, 0.07, c, 0, 0.16, z, { edges: false }));
     } else {
       roll(d === 'burrito' ? 0xecd3a0 : 0xe08a1e);
-      if (d === 'chimichanga') k.ball(g, 0.08, C.paper, 0.1, 0.33, 0, { edges: false });
+      if (d === 'chimichanga') k.S.ball(g, 0.08, C.paper, 0.1, 0.33, 0, { edges: false });
     }
   },
   salsa(k, person, def) {
     const g = new THREE.Group();
-    k.box(g, 0.9, 1.1, 2.6, C.terracotta, 0, 0, 0);
-    k.box(g, 1.0, 0.1, 2.7, C.woodLight, 0, 1.1, 0);
+    k.S.box(g, 0.9, 1.1, 2.6, C.terracotta, 0, 0, 0);
+    k.S.box(g, 1.0, 0.1, 2.7, C.woodLight, 0, 1.1, 0);
     [[C.red, -0.8], [C.green, -0.25], [0xf6c768, 0.3], [C.orange, 0.85]].forEach(([c, z]) => {
-      k.cyl(g, 0.22, 0.18, 0.18, C.paper, 0, 1.2, z, 10);
-      k.cyl(g, 0.18, 0.18, 0.04, c, 0, 1.36, z, 10, { edges: false });
+      k.S.cyl(g, 0.22, 0.18, 0.18, C.paper, 0, 1.2, z, 10);
+      k.S.cyl(g, 0.18, 0.18, 0.04, c, 0, 1.36, z, 10, { edges: false });
     });
     k.sign(g, 'SALSA BAR', 1.6, 0.4, 0, 1.9, 0, { bg: '#f2c94c', fg: '#2f3b4a' }).rotation.y = Math.PI / 2;
     const p = person(def.shirt, { apron: true }); p.position.set(-0.85, 0, 0); p.rotation.y = Math.PI / 2; g.add(p);
@@ -265,7 +266,7 @@ export const CANTINA = {
   },
   music(k, person, def) {
     const band = new THREE.Group();
-    k.box(band, 2.4, 0.3, 2.2, C.wood, 0, 0, 0);
+    k.S.box(band, 2.4, 0.3, 2.2, C.wood, 0, 0, 0);
     [[-0.55, C.ink], [0.55, C.redDark]].forEach(([dx, c]) => {
       const m = person(c, { hat: 'sombrero' }); m.position.set(dx, 0.3, 0); band.add(m);
       const gtr = k.box(m, 0.5, 0.7, 0.15, C.woodLight, 0.15, 0.7, 0.3); gtr.rotation.z = 0.6;
@@ -276,31 +277,31 @@ export const CANTINA = {
   decor(k, room, n) {
     const g = room, LX = -12 + 0.03, BZ = -9.97;
     if (n >= 1) {
-      for (const [x, z, s] of [[-11.3, 4.6, 1.1], [-4.3, 9.4, 0.9], [2.6, 9.4, 1.0], [7.4, 9.4, 0.8]]) k.cactus(g, x, z, s);
+      for (const [x, z, s] of [[-11.3, 4.6, 1.1], [-4.3, 9.4, 0.9], [2.6, 9.4, 1.0], [7.4, 9.4, 0.8]]) k.S.cactus(g, x, z, s);
       // papel picado strung along both walls
       const cols = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
-      for (let i = 0; i < 24; i++) k.flag(room, 0.55, 0.6, cols[i % 7], -11.4 + i * 0.99, 3.55, BZ + 0.08);
-      for (let i = 0; i < 20; i++) k.flag(room, 0.55, 0.6, cols[(i + 3) % 7], LX + 0.08, 3.55, -9.5 + i * 0.99).rotation.y = Math.PI / 2;
+      for (let i = 0; i < 24; i++) k.S.flag(room, 0.55, 0.6, cols[i % 7], -11.4 + i * 0.99, 3.55, BZ + 0.08);
+      for (let i = 0; i < 20; i++) k.S.flag(room, 0.55, 0.6, cols[(i + 3) % 7], LX + 0.08, 3.55, -9.5 + i * 0.99).rotation.y = Math.PI / 2;
     }
     if (n >= 2) {
       // talavera plates over the kitchen (the shelves sit at x 5-7)
       const plate = [[0x1d4ed8, C.gold], [C.orange, 0x0f766e], [0x0f766e, C.paper], [C.red, C.gold], [C.gold, 0x1d4ed8]];
       [-10.6, -8.8, -7.0, -5.2, -3.4, -1.6, 0.2, 2.0, 3.8, 8.6, 10.4].forEach((x, i) => {
         const [a, b] = plate[i % plate.length];
-        k.cyl(room, 0.36, 0.36, 0.05, a, x, 2.9, BZ, 14, { edges: false }).rotation.x = Math.PI / 2;
+        k.S.cyl(room, 0.36, 0.36, 0.05, a, x, 2.9, BZ, 14, { edges: false }).rotation.x = Math.PI / 2;
         const c = k.cyl(room, 0.2, 0.2, 0.05, b, x, 2.9, BZ + 0.03, 12, { edges: false }); c.rotation.x = Math.PI / 2;
       });
       // ristras of red chilies beside the windows
       for (const z of [-4.75, -1.65, 5.05, 8.15]) {
-        k.cyl(room, 0.02, 0.02, 1.6, C.tan, LX + 0.15, 2.2, z, 4, { edges: false });
+        k.S.cyl(room, 0.02, 0.02, 1.6, C.tan, LX + 0.15, 2.2, z, 4, { edges: false });
         for (let j = 0; j < 7; j++) { const c = k.cone(room, 0.1, 0.32, j % 3 ? C.red : 0xb91c1c, LX + 0.17, 0, z + (j % 2 ? 0.06 : -0.06), 6, { edges: false }); c.rotation.x = Math.PI; c.position.y = 2.35 + j * 0.2; }
       }
 
       // striped serape banners on the left wall
       const stripes = [C.red, C.orange, C.gold, C.green, C.blue, C.purple, C.pink];
       [-1.45, 4.85, 8.8].forEach((z, j) => {
-        for (let i = 0; i < 7; i++) k.box(g, 0.06, 0.3, 0.9, stripes[(i + j * 2) % 7], -11.94, 2.3 + i * 0.3, z, { edges: false });
-        k.box(g, 0.08, 0.06, 1.0, C.wood, -11.92, 4.4, z, { edges: false });
+        for (let i = 0; i < 7; i++) k.S.box(g, 0.06, 0.3, 0.9, stripes[(i + j * 2) % 7], -11.94, 2.3 + i * 0.3, z, { edges: false });
+        k.S.box(g, 0.08, 0.06, 1.0, C.wood, -11.92, 4.4, z, { edges: false });
       });
     }
     if (n >= 3) {
@@ -311,16 +312,16 @@ export const CANTINA = {
       // a guitar by the door
       const body = k.cyl(room, 0.48, 0.48, 0.12, 0xb45309, LX + 0.08, 1.9, 9.0, 14); body.rotation.z = Math.PI / 2;
       const hole = k.cyl(room, 0.15, 0.15, 0.02, C.ink, LX + 0.15, 1.9, 9.0, 10, { edges: false }); hole.rotation.z = Math.PI / 2;
-      k.box(room, 0.08, 1.3, 0.16, 0x5a3b22, LX + 0.1, 2.25, 9.0);
-      k.box(room, 0.08, 0.3, 0.24, 0x3b2a1a, LX + 0.1, 3.5, 9.0);
+      k.S.box(room, 0.08, 1.3, 0.16, 0x5a3b22, LX + 0.1, 2.25, 9.0);
+      k.S.box(room, 0.08, 0.3, 0.24, 0x3b2a1a, LX + 0.1, 3.5, 9.0);
       // string lights between the papel picado lines, and a star piñata
       const bulbs = [C.gold, C.red, C.green, C.blue];
       for (const z of [-0.5, 4.8]) {
-        k.box(g, 23.4, 0.02, 0.02, C.ink, 0, 4.25, z, { edges: false });
-        for (let i = 0; i < 24; i++) k.ball(g, 0.09, bulbs[i % 4], -11.3 + i * 0.98, 4.12 + (i % 2) * 0.06, z, { edges: false, emissive: 0x553300 });
+        k.S.box(g, 23.4, 0.02, 0.02, C.ink, 0, 4.25, z, { edges: false });
+        for (let i = 0; i < 24; i++) k.S.ball(g, 0.09, bulbs[i % 4], -11.3 + i * 0.98, 4.12 + (i % 2) * 0.06, z, { edges: false, emissive: 0x553300 });
       }
-      k.box(g, 0.02, 1.0, 0.02, C.ink, -4.8, 3.3, -0.1, { edges: false });
-      k.ball(g, 0.45, C.pink, -4.8, 3.0, -0.1);
+      k.S.box(g, 0.02, 1.0, 0.02, C.ink, -4.8, 3.3, -0.1, { edges: false });
+      k.S.ball(g, 0.45, C.pink, -4.8, 3.0, -0.1);
       for (const [dx, dy] of [[0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]]) {
         const c = k.cone(g, 0.16, 0.5, [C.gold, C.blue, C.green, C.orange][Math.abs(dx * 4 + dy * 2) % 4 | 0], -4.8 + dx, 3.0 + dy - 0.25, -0.1, 6);
         c.rotation.z = dx > 0 ? -Math.PI / 2 : dx < 0 ? Math.PI / 2 : dy < 0 ? Math.PI : 0;
@@ -429,36 +430,36 @@ export function createRestaurant(game, T = CANTINA) {
       const kitchen = z < KW;
       if (!kitchen && T.diningFloor) continue;
       const col = kitchen ? ((i + j) % 2 ? 0xd9dde3 : 0xeef0f3) : ((i + j) % 2 ? T.floor[0] : T.floor[1]);
-      k.box(room, 2, 0.3, 2, col, x, -0.3, z, { edges: false }).castShadow = false;
+      k.S.box(room, 2, 0.3, 2, col, x, -0.3, z, { edges: false }).castShadow = false;
     }
     T.diningFloor?.(k, room, X0, X1);
-    k.box(room, RW + 0.4, 0.5, 20.4 + DZ, C.ink, RCX, -0.8, DZ / 2);
+    k.S.box(room, RW + 0.4, 0.5, 20.4 + DZ, C.ink, RCX, -0.8, DZ / 2);
     // back and left walls, with windows on the left (or a door through to the next venue)
-    k.box(room, RW + 0.4, 5, 0.4, T.wall, RCX, 0, -10.2);
-    k.box(room, RW + 0.4, 0.5, 0.45, T.trim, RCX, 0, -10.2);
+    k.S.box(room, RW + 0.4, 5, 0.4, T.wall, RCX, 0, -10.2);
+    k.S.box(room, RW + 0.4, 0.5, 0.45, T.trim, RCX, 0, -10.2);
     const leftWall = (z0, z1, y = 0, h = 5) => {
-      k.box(room, 0.4, h, z1 - z0, T.wall, X0 - 0.2, y, (z0 + z1) / 2);
-      if (!y) k.box(room, 0.45, 0.5, z1 - z0, T.trim, X0 - 0.2, 0, (z0 + z1) / 2);
+      k.S.box(room, 0.4, h, z1 - z0, T.wall, X0 - 0.2, y, (z0 + z1) / 2);
+      if (!y) k.S.box(room, 0.45, 0.5, z1 - z0, T.trim, X0 - 0.2, 0, (z0 + z1) / 2);
     };
     if (T.sideDoor) {
       const [d0, d1] = T.sideDoor.z, dz = (d0 + d1) / 2;
       leftWall(-10.2, d0); leftWall(d1, FRONT + 0.2); leftWall(d0, d1, 3.4, 1.6);
-      k.box(room, 0.1, 3.4, d1 - d0, 0x3b2a1a, X0 - 0.38, 0, dz, { edges: false }); // the passage beyond
-      for (const z of [d0, d1]) k.box(room, 0.5, 3.6, 0.3, C.gold, X0 - 0.15, 0, z);
-      k.box(room, 0.5, 0.3, d1 - d0 + 0.3, C.gold, X0 - 0.15, 3.4, dz);
+      k.S.box(room, 0.1, 3.4, d1 - d0, 0x3b2a1a, X0 - 0.38, 0, dz, { edges: false }); // the passage beyond
+      for (const z of [d0, d1]) k.S.box(room, 0.5, 3.6, 0.3, C.gold, X0 - 0.15, 0, z);
+      k.S.box(room, 0.5, 0.3, d1 - d0 + 0.3, C.gold, X0 - 0.15, 3.4, dz);
       k.sign(room, T.sideDoor.label, 2.4, 0.5, X0 + 0.05, 3.9, dz, { bg: '#1e3a5f', fg: '#f2c94c' }).rotation.y = Math.PI / 2;
-      k.box(room, 2.0, 0.03, d1 - d0 - 0.4, 0x1e3a5f, X0 + 1.0, 0, dz, { edges: false }).castShadow = false; // a mat at the door
+      k.S.box(room, 2.0, 0.03, d1 - d0 - 0.4, 0x1e3a5f, X0 + 1.0, 0, dz, { edges: false }).castShadow = false; // a mat at the door
       addHit(room, 1.6, 3.4, d1 - d0, X0 + 0.5, 1.7, dz, { type: 'door' });
     } else {
       leftWall(-10.2, FRONT + 0.2);
-      for (const z of T.windows || [-3.2, 6.6]) k.box(room, 0.2, 1.6, 2.4, C.glass, X0 + 0.05, 2, z);
+      for (const z of T.windows || [-3.2, 6.6]) k.S.box(room, 0.2, 1.6, 2.4, C.glass, X0 + 0.05, 2, z);
     }
     // low front walls with the front door on the right
-    k.box(room, 0.3, 1.0, 15.6 + DZ, T.wall, 12.05, 0, -2.2 + DZ / 2);
-    k.box(room, 0.3, 1.0, 1.2, T.wall, 12.05, 0, 9.4 + DZ);
-    k.box(room, RW + 0.2, 1.0, 0.3, T.wall, RCX, 0, FRONT + 0.05);
-    for (const z of [5.6, 8.8]) k.box(room, 0.35, 3.4, 0.35, C.wood, 12.05, 0, z + DZ);
-    k.box(room, 0.4, 0.5, 3.6, C.wood, 12.05, 3.4, 7.2 + DZ);
+    k.S.box(room, 0.3, 1.0, 15.6 + DZ, T.wall, 12.05, 0, -2.2 + DZ / 2);
+    k.S.box(room, 0.3, 1.0, 1.2, T.wall, 12.05, 0, 9.4 + DZ);
+    k.S.box(room, RW + 0.2, 1.0, 0.3, T.wall, RCX, 0, FRONT + 0.05);
+    for (const z of [5.6, 8.8]) k.S.box(room, 0.35, 3.4, 0.35, C.wood, 12.05, 0, z + DZ);
+    k.S.box(room, 0.4, 0.5, 3.6, C.wood, 12.05, 3.4, 7.2 + DZ);
     k.sign(room, T.openSign, 2.4, 0.5, 12.2, 2.7, 7.2 + DZ, { bg: T.openBg, fg: '#fffdf7' }).rotation.y = Math.PI / 2;
 
 
@@ -467,57 +468,57 @@ export function createRestaurant(game, T = CANTINA) {
 
     // ----- the kitchen wall: pass, door, dish window -----
     const wall = (x0, x1) => {
-      k.box(room, x1 - x0, 1.6, 0.35, T.wall, (x0 + x1) / 2, 0, KZ);
-      k.box(room, x1 - x0 + 0.02, 0.18, 0.45, T.trim, (x0 + x1) / 2, 1.6, KZ);
+      k.S.box(room, x1 - x0, 1.6, 0.35, T.wall, (x0 + x1) / 2, 0, KZ);
+      k.S.box(room, x1 - x0 + 0.02, 0.18, 0.45, T.trim, (x0 + x1) / 2, 1.6, KZ);
     };
     if (CLOSED) {
       // a solid wall between the kitchen and the dining room, low enough to see over from above, with one door
       for (const [x0, x1] of [[X0, DOOR_X - 0.8], [DOOR_X + 0.8, 12]]) {
-        k.box(room, x1 - x0, 2.2, 0.35, T.wall, (x0 + x1) / 2, 0, KW);
-        k.box(room, x1 - x0 + 0.02, 0.14, 0.45, T.trim, (x0 + x1) / 2, 2.2, KW);
-        k.box(room, x1 - x0 + 0.02, 0.06, 0.4, T.kitchenTrim ?? T.trim, (x0 + x1) / 2, 1.1, KW, { edges: false });
+        k.S.box(room, x1 - x0, 2.2, 0.35, T.wall, (x0 + x1) / 2, 0, KW);
+        k.S.box(room, x1 - x0 + 0.02, 0.14, 0.45, T.trim, (x0 + x1) / 2, 2.2, KW);
+        k.S.box(room, x1 - x0 + 0.02, 0.06, 0.4, T.kitchenTrim ?? T.trim, (x0 + x1) / 2, 1.1, KW, { edges: false });
       }
-      for (const x of [DOOR_X - 0.8, DOOR_X + 0.8]) k.box(room, 0.22, 2.6, 0.4, T.kitchenTrim ?? C.wood, x, 0, KW);
-      k.box(room, 1.82, 0.22, 0.4, T.kitchenTrim ?? C.wood, DOOR_X, 2.6, KW);
-      for (const s of [-1, 1]) k.box(room, 0.72, 2.0, 0.08, T.wall, DOOR_X + s * 0.38, 0.2, KW).rotation.y = s * 0.35;
+      for (const x of [DOOR_X - 0.8, DOOR_X + 0.8]) k.S.box(room, 0.22, 2.6, 0.4, T.kitchenTrim ?? C.wood, x, 0, KW);
+      k.S.box(room, 1.82, 0.22, 0.4, T.kitchenTrim ?? C.wood, DOOR_X, 2.6, KW);
+      for (const s of [-1, 1]) k.S.box(room, 0.72, 2.0, 0.08, T.wall, DOOR_X + s * 0.38, 0.2, KW).rotation.y = s * 0.35;
       k.sign(room, 'KITCHEN', 1.5, 0.34, DOOR_X, 3.05, KW + 0.22, { bg: '#0d0d0d', fg: '#c9a227' });
     } else { wall(X0, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12); }
     // the pass (server line)
-    k.box(room, 9.55, 1.25, 0.9, C.wood, -2.825, 0, PASS_Z);
-    k.box(room, 9.65, 0.12, 1.1, C.woodLight, -2.825, 1.25, PASS_Z);
+    k.S.box(room, 9.55, 1.25, 0.9, C.wood, -2.825, 0, PASS_Z);
+    k.S.box(room, 9.65, 0.12, 1.1, C.woodLight, -2.825, 1.25, PASS_Z);
     k.sign(room, 'PASS', 1.6, 0.4, -2.8, 3.25, PASS_Z, { bg: '#e5484d', fg: '#fffdf7' });
     // kitchen door frame and swinging doors
     if (!CLOSED) {
-      for (const x of [3.2, 4.8]) k.box(room, 0.22, 2.6, 0.4, C.wood, x, 0, KZ);
-      k.box(room, 1.82, 0.22, 0.4, C.wood, DOOR_X, 2.6, KZ);
+      for (const x of [3.2, 4.8]) k.S.box(room, 0.22, 2.6, 0.4, C.wood, x, 0, KZ);
+      k.S.box(room, 1.82, 0.22, 0.4, C.wood, DOOR_X, 2.6, KZ);
       for (const s of [-1, 1]) {
         const d = k.box(room, 0.72, 1.0, 0.08, C.woodLight, DOOR_X + s * 0.38, 0.45, KZ);
         d.rotation.y = s * 0.5;
       }
     }
     // dish window
-    k.box(room, 1.7, 1.15, 0.9, C.steel, DISH_X, 0, KZ);
-    k.box(room, 1.8, 0.08, 1.0, 0xc9ced6, DISH_X, 1.15, KZ);
+    k.S.box(room, 1.7, 1.15, 0.9, C.steel, DISH_X, 0, KZ);
+    k.S.box(room, 1.8, 0.08, 1.0, 0xc9ced6, DISH_X, 1.15, KZ);
 
     // ----- kitchen -----
-    k.box(room, 23.6, 1.3, 1.6, C.paper, 0, 0, COUNTER_Z);
-    k.box(room, 23.7, 0.12, 1.7, C.steel, 0, 1.3, COUNTER_Z);
+    k.S.box(room, 23.6, 1.3, 1.6, C.paper, 0, 0, COUNTER_Z);
+    k.S.box(room, 23.7, 0.12, 1.7, C.steel, 0, 1.3, COUNTER_Z);
     T.stations(k, room, COUNTER_Z);
     T.backRoom?.(k, room, X0, COUNTER_Z);
     // prep table, sink, shelves
-    k.box(room, 1.8, 0.08, 1.0, 0xc89b6a, 6.0, 1.42, COUNTER_Z);
-    k.box(room, 0.8, 0.12, 0.4, C.red, 5.8, 1.5, COUNTER_Z);
-    k.box(room, 2.0, 0.5, 1.3, 0xc9ced6, SINK_X, 1.0, COUNTER_Z);
-    k.box(room, 1.6, 0.1, 0.9, C.glass, SINK_X, 1.42, COUNTER_Z, { edges: false });
-    k.cyl(room, 0.05, 0.05, 0.8, C.steel, SINK_X, 1.4, COUNTER_Z - 0.55, 6, { edges: false });
-    for (let y = 0; y < 3; y++) k.box(room, 1.4, 0.08, 0.7, C.steel, 6.0, 2.4 + y * 0.8, -9.7);
+    k.S.box(room, 1.8, 0.08, 1.0, 0xc89b6a, 6.0, 1.42, COUNTER_Z);
+    k.S.box(room, 0.8, 0.12, 0.4, C.red, 5.8, 1.5, COUNTER_Z);
+    k.S.box(room, 2.0, 0.5, 1.3, 0xc9ced6, SINK_X, 1.0, COUNTER_Z);
+    k.S.box(room, 1.6, 0.1, 0.9, C.glass, SINK_X, 1.42, COUNTER_Z, { edges: false });
+    k.S.cyl(room, 0.05, 0.05, 0.8, C.steel, SINK_X, 1.4, COUNTER_Z - 0.55, 6, { edges: false });
+    for (let y = 0; y < 3; y++) k.S.box(room, 1.4, 0.08, 0.7, C.steel, 6.0, 2.4 + y * 0.8, -9.7);
 
     // menu board on the left wall
     menuBoard = k.box(room, 0.15, 2.0, 5.2, C.ink, X0 + 0.1, 1.9, T.menuZ ?? 1.7);
 
     // host stand, plants
-    k.box(room, 1.0, 1.4, 0.8, C.wood, 9.2, 0, 8.6 + DZ);
-    k.box(room, 1.2, 0.1, 1.0, C.red, 9.2, 1.4, 8.6 + DZ);
+    k.S.box(room, 1.0, 1.4, 0.8, C.wood, 9.2, 0, 8.6 + DZ);
+    k.S.box(room, 1.2, 0.1, 1.0, C.red, 9.2, 1.4, 8.6 + DZ);
     T.plants(k, room);
   })();
   function paintMenu() {
@@ -528,28 +529,31 @@ export function createRestaurant(game, T = CANTINA) {
     menuBoard.material = [boardMaterial(lines, 5.2 / 2.0, T.menuTitle), base, base, base, base, base];
   }
   paintMenu();
+  bakeStatic(room, [passDecor, waitDecor, ceilGroup]); // the room never changes: draw it in a handful of calls
   function buildPassDecor() {
     passDecor.clear();
     PASS_X.forEach((x, i) => {
       if (i >= passSize()) return;
-      k.cyl(passDecor, 0.03, 0.03, 1.4, C.ink, x, 2.4, PASS_Z, 4, { edges: false });
-      k.cone(passDecor, 0.35, 0.3, C.red, x, 2.3, PASS_Z, 8);
-      k.box(passDecor, 0.9, 0.02, 0.8, 0xf3e3c3, x, 1.38, PASS_Z, { edges: false });
+      k.S.cyl(passDecor, 0.03, 0.03, 1.4, C.ink, x, 2.4, PASS_Z, 4, { edges: false });
+      k.S.cone(passDecor, 0.35, 0.3, C.red, x, 2.3, PASS_Z, 8);
+      k.S.box(passDecor, 0.9, 0.02, 0.8, 0xf3e3c3, x, 1.38, PASS_Z, { edges: false });
     });
+    bakeStatic(passDecor);
   }
   function buildWaitDecor() {
     waitDecor.clear();
     // rope line
     const n = Math.min(8, queueSize());
     const z0 = 5.3 + DZ, z1 = z0 - n * 1.3 + 0.4;
-    for (let z = z0; z >= z1; z -= 1.3) k.cyl(waitDecor, 0.08, 0.12, 1.0, C.gold, 10.0, 0, z, 6);
-    k.box(waitDecor, 0.05, 0.05, z0 - z1, C.redDark, 10.0, 0.85, (z0 + z1) / 2, { edges: false });
+    for (let z = z0; z >= z1; z -= 1.3) k.S.cyl(waitDecor, 0.08, 0.12, 1.0, C.gold, 10.0, 0, z, 6);
+    k.S.box(waitDecor, 0.05, 0.05, z0 - z1, C.redDark, 10.0, 0.85, (z0 + z1) / 2, { edges: false });
     if (R.up.wait) {
       for (const z of [-1.2 + DZ, -3.6 + DZ]) {
-        k.box(waitDecor, 0.6, 0.45, 2.0, C.wood, 11.75, 0, z);
-        k.box(waitDecor, 0.12, 0.6, 2.0, C.wood, 12.0, 0.45, z);
+        k.S.box(waitDecor, 0.6, 0.45, 2.0, C.wood, 11.75, 0, z);
+        k.S.box(waitDecor, 0.12, 0.6, 2.0, C.wood, 12.0, 0.45, z);
       }
     }
+    bakeStatic(waitDecor);
   }
   // decorations bought as upgrades
   const decorGroup = new THREE.Group();
@@ -557,6 +561,7 @@ export function createRestaurant(game, T = CANTINA) {
   function buildDecor() {
     decorGroup.clear();
     T.decor(k, decorGroup, R.up.decor, R.up);
+    bakeStatic(decorGroup);
     ceilGroup.visible = R.up.decor >= (T.ceilingAt || 0); // the Cantina's papel picado ceiling comes with its first decoration
   }
   buildPassDecor(); buildWaitDecor(); buildDecor();
@@ -566,20 +571,21 @@ export function createRestaurant(game, T = CANTINA) {
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, C.ink, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, C.ink, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    if (apron) k.box(body, 0.5, 0.7, 0.05, C.paper, 0, 0.62, 0.21, { edges: false });
-    if (towel) k.box(body, 0.26, 0.08, 0.5, C.paper, 0.26, 1.62, 0.02);
-    if (tie) { k.box(body, 0.22, 0.5, 0.04, C.paper, 0, 1.1, 0.2, { edges: false }); k.box(body, 0.1, 0.45, 0.05, C.red, 0, 1.08, 0.22, { edges: false }); }
-    k.ball(body, 0.31, skin ?? SKIN[Math.floor(Math.random() * SKIN.length)], 0, 1.92, 0);
-    if (hat === 'chef') k.cyl(body, 0.3, 0.25, 0.5, C.paper, 0, 2.08, 0, 8);
-    else if (hat === 'sombrero') { k.cyl(body, 0.7, 0.7, 0.06, C.gold, 0, 2.12, 0, 14); k.cone(body, 0.28, 0.42, C.gold, 0, 2.15, 0, 8); }
-    else if (hat === 'cap') { k.box(body, 0.56, 0.2, 0.56, C.orange, 0, 2.12, 0); k.box(body, 0.4, 0.06, 0.3, C.orange, 0, 2.14, -0.4); } // worn backwards
-    else if (hat === 'beret') { k.cyl(body, 0.36, 0.34, 0.14, C.ink, 0.05, 2.14, 0, 10); k.box(body, 0.08, 0.1, 0.08, C.ink, 0.05, 2.28, 0, { edges: false }); }
-    else if (hat === 'sun') { k.cyl(body, 0.6, 0.6, 0.05, 0xf6e7b0, 0, 2.14, 0, 14); k.cyl(body, 0.3, 0.32, 0.22, 0xf6e7b0, 0, 2.16, 0, 10); k.cyl(body, 0.31, 0.33, 0.06, C.red, 0, 2.18, 0, 10, { edges: false }); }
-    else k.box(body, 0.52, 0.18, 0.52, hair ?? HAIR[Math.floor(Math.random() * HAIR.length)], 0, 2.12, -0.04);
+    k.S.box(body, 0.22, 0.8, 0.26, C.ink, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, C.ink, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (apron) k.S.box(body, 0.5, 0.7, 0.05, C.paper, 0, 0.62, 0.21, { edges: false });
+    if (towel) k.S.box(body, 0.26, 0.08, 0.5, C.paper, 0.26, 1.62, 0.02);
+    if (tie) { k.S.box(body, 0.22, 0.5, 0.04, C.paper, 0, 1.1, 0.2, { edges: false }); k.S.box(body, 0.1, 0.45, 0.05, C.red, 0, 1.08, 0.22, { edges: false }); }
+    k.S.ball(body, 0.31, skin ?? SKIN[Math.floor(Math.random() * SKIN.length)], 0, 1.92, 0);
+    if (hat === 'chef') k.S.cyl(body, 0.3, 0.25, 0.5, C.paper, 0, 2.08, 0, 8);
+    else if (hat === 'sombrero') { k.S.cyl(body, 0.7, 0.7, 0.06, C.gold, 0, 2.12, 0, 14); k.S.cone(body, 0.28, 0.42, C.gold, 0, 2.15, 0, 8); }
+    else if (hat === 'cap') { k.S.box(body, 0.56, 0.2, 0.56, C.orange, 0, 2.12, 0); k.S.box(body, 0.4, 0.06, 0.3, C.orange, 0, 2.14, -0.4); } // worn backwards
+    else if (hat === 'beret') { k.S.cyl(body, 0.36, 0.34, 0.14, C.ink, 0.05, 2.14, 0, 10); k.S.box(body, 0.08, 0.1, 0.08, C.ink, 0.05, 2.28, 0, { edges: false }); }
+    else if (hat === 'sun') { k.S.cyl(body, 0.6, 0.6, 0.05, 0xf6e7b0, 0, 2.14, 0, 14); k.S.cyl(body, 0.3, 0.32, 0.22, 0xf6e7b0, 0, 2.16, 0, 10); k.S.cyl(body, 0.31, 0.33, 0.06, C.red, 0, 2.18, 0, 10, { edges: false }); }
+    else k.S.box(body, 0.52, 0.18, 0.52, hair ?? HAIR[Math.floor(Math.random() * HAIR.length)], 0, 2.12, -0.04);
     if (small) body.scale.setScalar(0.72);
+    bakeStatic(body); // one piece per colour instead of a dozen
     g.userData.body = body;
     return g;
   }
@@ -588,10 +594,10 @@ export function createRestaurant(game, T = CANTINA) {
     const shirt = SHIRTS[Math.floor(Math.random() * SHIRTS.length)];
     if (type === 'business') return person(0x1e293b, { tie: true, hair: C.ink });
     if (type === 'senior') return person(j ? 0xc4b5fd : 0x93c5fd, { hair: 0xd1d5db });
-    if (type === 'critic') { const m = person(C.ink, { hat: 'beret' }); k.box(m.userData.body, 0.24, 0.32, 0.05, C.paper, 0.32, 0.95, 0.25); return m; }
-    if (type === 'tourist') { const m = person(j ? 0xf472b6 : 0x22d3ee, { hat: 'sun' }); k.box(m, 0.4, 0.55, 0.25, C.purple, 0.55, 0, 0); return m; } // with a suitcase
+    if (type === 'critic') { const m = person(C.ink, { hat: 'beret' }); k.S.box(m.userData.body, 0.24, 0.32, 0.05, C.paper, 0.32, 0.95, 0.25); return m; }
+    if (type === 'tourist') { const m = person(j ? 0xf472b6 : 0x22d3ee, { hat: 'sun' }); k.S.box(m, 0.4, 0.55, 0.25, C.purple, 0.55, 0, 0); return m; } // with a suitcase
     if (type === 'family') return person(shirt, { small: j >= 2 });
-    if (type === 'vip') { const m = person(j ? 0x7f1d1d : 0x0d0d0d, { tie: !j, hair: j ? 0xc9a05a : C.ink }); k.box(m.userData.body, 0.46, 0.09, 0.06, 0x111111, 0, 1.98, 0.3, { edges: false }); k.box(m.userData.body, 0.66, 0.06, 0.4, 0xc9a227, 0, 1.6, 0, { edges: false }); return m; }
+    if (type === 'vip') { const m = person(j ? 0x7f1d1d : 0x0d0d0d, { tie: !j, hair: j ? 0xc9a05a : C.ink }); k.S.box(m.userData.body, 0.46, 0.09, 0.06, 0x111111, 0, 1.98, 0.3, { edges: false }); k.S.box(m.userData.body, 0.66, 0.06, 0.4, 0xc9a227, 0, 1.6, 0, { edges: false }); return m; }
     return person(shirt);
   }
   const bob = (m, moving, t) => { m.userData.body.position.y = moving ? Math.abs(Math.sin(t * 11)) * 0.07 : 0; };
@@ -734,14 +740,14 @@ export function createRestaurant(game, T = CANTINA) {
 
   // the Food Warehouse's meat dishes look the same in every kitchen
   function meatDish(g, m) {
-    if (m === 'wings') for (const [x, z] of [[-0.14, -0.08], [0.1, -0.12], [0.16, 0.1], [-0.08, 0.14], [0, 0]]) k.box(g, 0.16, 0.08, 0.1, 0xb45309, x, 0.05, z, { edges: false }).rotation.y = x * 6;
-    else if (m === 'turkey') { k.box(g, 0.36, 0.1, 0.22, 0xe7c08f, 0, 0.05, 0, { edges: false }); for (const x of [-0.08, 0.08]) k.box(g, 0.02, 0.03, 0.22, 0x9a6236, x, 0.15, 0, { edges: false }); }
-    else { k.box(g, 0.34, 0.09, 0.26, 0xc0855a, 0, 0.05, 0, { edges: false }); k.box(g, 0.05, 0.12, 0.05, 0xf5f0e1, 0.18, 0.06, -0.1, { edges: false }); }
-    k.ball(g, 0.05, C.leaf, 0.22, 0.08, 0.14, { edges: false });
+    if (m === 'wings') for (const [x, z] of [[-0.14, -0.08], [0.1, -0.12], [0.16, 0.1], [-0.08, 0.14], [0, 0]]) k.S.box(g, 0.16, 0.08, 0.1, 0xb45309, x, 0.05, z, { edges: false }).rotation.y = x * 6;
+    else if (m === 'turkey') { k.S.box(g, 0.36, 0.1, 0.22, 0xe7c08f, 0, 0.05, 0, { edges: false }); for (const x of [-0.08, 0.08]) k.S.box(g, 0.02, 0.03, 0.22, 0x9a6236, x, 0.15, 0, { edges: false }); }
+    else { k.S.box(g, 0.34, 0.09, 0.26, 0xc0855a, 0, 0.05, 0, { edges: false }); k.S.box(g, 0.05, 0.12, 0.05, 0xf5f0e1, 0.18, 0.06, -0.1, { edges: false }); }
+    k.S.ball(g, 0.05, C.leaf, 0.22, 0.08, 0.14, { edges: false });
   }
   function dishMesh(d) {
     const g = new THREE.Group();
-    k.cyl(g, 0.36, 0.3, 0.06, C.paper, 0, 0, 0, 12, { edges: false });
+    k.S.cyl(g, 0.36, 0.3, 0.06, C.paper, 0, 0, 0, 12, { edges: false });
     const roll = (color, z = 0, r = 0.13) => {
       const geo = new THREE.CylinderGeometry(r, r, 0.56, 8); geo.rotateZ(Math.PI / 2);
       return k.mesh(g, geo, color, 0, 0.19, z, { edges: false });
@@ -752,8 +758,8 @@ export function createRestaurant(game, T = CANTINA) {
   }
   function plateStack(n) {
     const g = new THREE.Group();
-    for (let i = 0; i < n; i++) k.cyl(g, 0.3, 0.26, 0.06, 0xe9e4d6, 0, i * 0.07, 0, 10, { edges: false });
-    k.ball(g, 0.07, 0xc68642, 0.1, n * 0.07 + 0.02, 0.05, { edges: false }); // crumbs
+    for (let i = 0; i < n; i++) k.S.cyl(g, 0.3, 0.26, 0.06, 0xe9e4d6, 0, i * 0.07, 0, 10, { edges: false });
+    k.S.ball(g, 0.07, 0xc68642, 0.1, n * 0.07 + 0.02, 0.05, { edges: false }); // crumbs
     return g;
   }
 
@@ -787,73 +793,73 @@ export function createRestaurant(game, T = CANTINA) {
       return;
     }
     const candle = (x, z) => {
-      k.cyl(t.root, 0.06, 0.06, 0.26, C.paper, x, FOOD_Y, z, 6, { edges: false });
-      k.ball(t.root, 0.06, 0xfde68a, x, FOOD_Y + 0.33, z, { edges: false, emissive: 0xb45309 });
+      k.S.cyl(t.root, 0.06, 0.06, 0.26, C.paper, x, FOOD_Y, z, 6, { edges: false });
+      k.S.ball(t.root, 0.06, 0xfde68a, x, FOOD_Y + 0.33, z, { edges: false, emissive: 0xb45309 });
     };
     if (t.kind === 'table') {
       const chairs = T.chairColors || CHAIR_COLORS, chair = chairs[t.i % chairs.length];
-      k.cyl(t.root, 0.12, 0.2, 1.0, C.wood, 0, 0, 0, 6);
-      k.cyl(t.root, 0.9, 0.9, 0.12, T.cloth ? 0x5a3b22 : C.woodLight, 0, 1.0, 0, 12);
-      if (T.cloth) { k.cyl(t.root, 0.98, 0.98, 0.05, C.paper, 0, 1.12, 0, 16, { edges: false }); candle(0, -0.35); }
-      else k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
+      k.S.cyl(t.root, 0.12, 0.2, 1.0, C.wood, 0, 0, 0, 6);
+      k.S.cyl(t.root, 0.9, 0.9, 0.12, T.cloth ? 0x5a3b22 : C.woodLight, 0, 1.0, 0, 12);
+      if (T.cloth) { k.S.cyl(t.root, 0.98, 0.98, 0.05, C.paper, 0, 1.12, 0, 16, { edges: false }); candle(0, -0.35); }
+      else k.S.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
       for (const s of [-1, 1]) {
-        k.box(t.root, 0.7, 0.6, 0.7, chair, s * 1.3, 0, 0);
-        k.box(t.root, 0.12, 0.9, 0.7, T.cloth ? 0x5a3b22 : chair, s * 1.62, 0.6, 0);
+        k.S.box(t.root, 0.7, 0.6, 0.7, chair, s * 1.3, 0, 0);
+        k.S.box(t.root, 0.12, 0.9, 0.7, T.cloth ? 0x5a3b22 : chair, s * 1.62, 0.6, 0);
       }
       t.hit = addHit(t.root, 3.8, 2.4, 2.2, 0, 1.2, 0.2, { type: 'table', t });
     } else if (t.kind === 'long' && LONG8) {
       // a banquet table for eight: black lacquer under a white cloth, a red runner, gold candlesticks
-      for (const x of [-2.3, 2.3]) k.box(t.root, 0.25, 1.0, 0.9, T.tableWood || 0x5a3b22, x, 0, 0);
-      k.box(t.root, 5.4, 0.12, 1.4, T.tableWood || 0x5a3b22, 0, 1.0, 0);
-      k.box(t.root, 5.5, 0.05, 1.5, C.paper, 0, 1.12, 0, { edges: false });
-      k.box(t.root, 5.52, 0.01, 0.36, 0x7f1d1d, 0, 1.17, 0, { edges: false });
+      for (const x of [-2.3, 2.3]) k.S.box(t.root, 0.25, 1.0, 0.9, T.tableWood || 0x5a3b22, x, 0, 0);
+      k.S.box(t.root, 5.4, 0.12, 1.4, T.tableWood || 0x5a3b22, 0, 1.0, 0);
+      k.S.box(t.root, 5.5, 0.05, 1.5, C.paper, 0, 1.12, 0, { edges: false });
+      k.S.box(t.root, 5.52, 0.01, 0.36, 0x7f1d1d, 0, 1.17, 0, { edges: false });
       candle(-1.2, 0); candle(0, 0); candle(1.2, 0);
       const chair = (T.chairColors || [0x7f1d1d])[0];
       for (let j = 0; j < 8; j++) {
         const x = (j % 4 - 1.5) * 1.25, s = j < 4 ? -1 : 1;
-        k.box(t.root, 0.7, 0.6, 0.7, chair, x, 0, s * 1.1);
-        k.box(t.root, 0.7, 1.05, 0.12, T.tableWood || 0x5a3b22, x, 0.6, s * 1.48);
-        if (T.trimGold) k.box(t.root, 0.72, 0.06, 0.14, C.gold, x, 1.65, s * 1.48, { edges: false });
+        k.S.box(t.root, 0.7, 0.6, 0.7, chair, x, 0, s * 1.1);
+        k.S.box(t.root, 0.7, 1.05, 0.12, T.tableWood || 0x5a3b22, x, 0.6, s * 1.48);
+        if (T.trimGold) k.S.box(t.root, 0.72, 0.06, 0.14, C.gold, x, 1.65, s * 1.48, { edges: false });
       }
       t.hit = addHit(t.root, 5.8, 2.4, 3.6, 0, 1.2, 0, { type: 'table', t });
     } else if (t.kind === 'booth' && T.halfBooth) {
       // a rounded half booth for five: a curved leather bench wraps a round table, open to the aisle (+x)
       const col = (T.boothColors || BOOTH_COLORS)[0];
-      k.cyl(t.root, 0.16, 0.3, 1.0, T.tableWood || C.wood, 0, 0, 0, 8);
-      k.cyl(t.root, 1.0, 1.0, 0.12, T.tableWood || C.wood, 0, 1.0, 0, 18);
-      k.cyl(t.root, 1.06, 1.06, 0.05, C.paper, 0, 1.12, 0, 20, { edges: false });
+      k.S.cyl(t.root, 0.16, 0.3, 1.0, T.tableWood || C.wood, 0, 0, 0, 8);
+      k.S.cyl(t.root, 1.0, 1.0, 0.12, T.tableWood || C.wood, 0, 1.0, 0, 18);
+      k.S.cyl(t.root, 1.06, 1.06, 0.05, C.paper, 0, 1.12, 0, 20, { edges: false });
       candle(0.25, 0);
       for (let q = 0; q < 9; q++) {
         const a = Math.PI / 2 + (q / 8) * Math.PI; // south, round the back (west), to north
         const seg = new THREE.Group(); seg.position.set(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55); seg.rotation.y = -a; t.root.add(seg);
-        k.box(seg, 0.62, 0.6, 0.62, col, 0, 0, 0);
-        k.box(seg, 0.2, 1.25, 0.62, col, 0.38, 0, 0);
-        k.box(seg, 0.24, 0.07, 0.64, C.gold, 0.38, 1.25, 0, { edges: false });
+        k.S.box(seg, 0.62, 0.6, 0.62, col, 0, 0, 0);
+        k.S.box(seg, 0.2, 1.25, 0.62, col, 0.38, 0, 0);
+        k.S.box(seg, 0.24, 0.07, 0.64, C.gold, 0.38, 1.25, 0, { edges: false });
       }
       t.hit = addHit(t.root, 3.6, 2.4, 3.6, 0, 1.2, 0, { type: 'table', t });
     } else if (t.kind === 'long') {
       // a banquet table for six: white cloth, a red runner, candles
-      for (const x of [-1.6, 1.6]) k.box(t.root, 0.25, 1.0, 0.9, 0x5a3b22, x, 0, 0);
-      k.box(t.root, 4.0, 0.12, 1.4, 0x5a3b22, 0, 1.0, 0);
-      k.box(t.root, 4.1, 0.05, 1.5, C.paper, 0, 1.12, 0, { edges: false });
-      k.box(t.root, 4.12, 0.01, 0.36, 0x7f1d1d, 0, 1.17, 0, { edges: false });
+      for (const x of [-1.6, 1.6]) k.S.box(t.root, 0.25, 1.0, 0.9, 0x5a3b22, x, 0, 0);
+      k.S.box(t.root, 4.0, 0.12, 1.4, 0x5a3b22, 0, 1.0, 0);
+      k.S.box(t.root, 4.1, 0.05, 1.5, C.paper, 0, 1.12, 0, { edges: false });
+      k.S.box(t.root, 4.12, 0.01, 0.36, 0x7f1d1d, 0, 1.17, 0, { edges: false });
       candle(-0.6, 0); candle(0.6, 0);
       for (let j = 0; j < 6; j++) {
         const x = (j % 3 - 1) * 1.2, s = j < 3 ? -1 : 1;
-        k.box(t.root, 0.7, 0.6, 0.7, 0x7f1d1d, x, 0, s * 1.1);
-        k.box(t.root, 0.7, 1.05, 0.12, 0x5a3b22, x, 0.6, s * 1.48);
+        k.S.box(t.root, 0.7, 0.6, 0.7, 0x7f1d1d, x, 0, s * 1.1);
+        k.S.box(t.root, 0.7, 1.05, 0.12, 0x5a3b22, x, 0.6, s * 1.48);
       }
       t.hit = addHit(t.root, 4.4, 2.4, 3.6, 0, 1.2, 0, { type: 'table', t });
     } else {
       const cols = T.boothColors || BOOTH_COLORS, col = cols[t.i % cols.length];
-      k.box(t.root, 0.3, 1.0, 0.3, C.wood, 0, 0, 0);
-      k.box(t.root, 2.5, 0.12, 1.3, T.cloth ? 0x5a3b22 : C.woodLight, 0, 1.0, 0);
-      if (T.cloth) { k.box(t.root, 2.6, 0.05, 1.4, C.paper, 0, 1.12, 0, { edges: false }); candle(0, 0); }
-      else k.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
+      k.S.box(t.root, 0.3, 1.0, 0.3, C.wood, 0, 0, 0);
+      k.S.box(t.root, 2.5, 0.12, 1.3, T.cloth ? 0x5a3b22 : C.woodLight, 0, 1.0, 0);
+      if (T.cloth) { k.S.box(t.root, 2.6, 0.05, 1.4, C.paper, 0, 1.12, 0, { edges: false }); candle(0, 0); }
+      else k.S.cyl(t.root, 0.1, 0.1, 0.14, C.red, 0, 1.12, 0, 8);
       for (const s of [-1, 1]) {
-        k.box(t.root, 2.6, 0.6, 0.7, col, 0, 0, s * 1.15);
-        k.box(t.root, 2.6, 0.55, 0.18, col, 0, 0.6, s * 1.55);
-        k.box(t.root, 2.62, 0.08, 0.2, C.gold, 0, 1.15, s * 1.55);
+        k.S.box(t.root, 2.6, 0.6, 0.7, col, 0, 0, s * 1.15);
+        k.S.box(t.root, 2.6, 0.55, 0.18, col, 0, 0.6, s * 1.55);
+        k.S.box(t.root, 2.62, 0.08, 0.2, C.gold, 0, 1.15, s * 1.55);
       }
       t.hit = addHit(t.root, 3.0, 2.4, 3.6, 0, 1.2, 0, { type: 'table', t });
     }
@@ -929,8 +935,8 @@ export function createRestaurant(game, T = CANTINA) {
   function buildMachine() {
     machine.group.clear();
     if (!hasMachine()) return;
-    k.box(machine.group, 1.7, 1.42, 1.3, 0xc9ced6, MACHINE_X, 0, COUNTER_Z);
-    k.box(machine.group, 1.4, 0.9, 0.06, 0x94a3b8, MACHINE_X, 0.3, COUNTER_Z + 0.66);
+    k.S.box(machine.group, 1.7, 1.42, 1.3, 0xc9ced6, MACHINE_X, 0, COUNTER_Z);
+    k.S.box(machine.group, 1.4, 0.9, 0.06, 0x94a3b8, MACHINE_X, 0.3, COUNTER_Z + 0.66);
     machine.light = k.box(machine.group, 0.25, 0.12, 0.06, C.green, MACHINE_X + 0.55, 1.2, COUNTER_Z + 0.66, { edges: false });
     machine.light.material = machine.light.material.clone();
     addHit(machine.group, 2.0, 2.2, 2.2, MACHINE_X, 1.1, COUNTER_Z + 0.4, { type: 'machine' });
@@ -941,7 +947,7 @@ export function createRestaurant(game, T = CANTINA) {
     rack.mesh = new THREE.Group();
     for (let i = 0; i < rack.count; i++) {
       const col = i % 2, h = Math.floor(i / 2);
-      k.cyl(rack.mesh, 0.28, 0.24, 0.06, 0xe9e4d6, DISH_X + (col ? 0.35 : -0.35), 1.23 + h * 0.08, KZ, 10, { edges: false });
+      k.S.cyl(rack.mesh, 0.28, 0.24, 0.06, 0xe9e4d6, DISH_X + (col ? 0.35 : -0.35), 1.23 + h * 0.08, KZ, 10, { edges: false });
     }
     room.add(rack.mesh);
   }
@@ -1312,9 +1318,9 @@ export function createRestaurant(game, T = CANTINA) {
   const WINE_PICK = RING ? V(RING.x + RING.r + 1.6, RING.z - 2.6) : V(-0.4, 8.1);
   function wineMesh(n) {
     const w = new THREE.Group();
-    k.cyl(w, 0.09, 0.1, 0.42, 0x14532d, 0, 0, 0, 8);
-    k.cyl(w, 0.035, 0.04, 0.16, 0x14532d, 0, 0.42, 0, 6, { edges: false });
-    for (let i = 0; i < Math.min(n, 3); i++) k.cyl(w, 0.07, 0.04, 0.14, 0x9f1239, 0.22, 0.04 + i * 0.16, 0, 8, { edges: false });
+    k.S.cyl(w, 0.09, 0.1, 0.42, 0x14532d, 0, 0, 0, 8);
+    k.S.cyl(w, 0.035, 0.04, 0.16, 0x14532d, 0, 0.42, 0, 6, { edges: false });
+    for (let i = 0; i < Math.min(n, 3); i++) k.S.cyl(w, 0.07, 0.04, 0.14, 0x9f1239, 0.22, 0.04 + i * 0.16, 0, 8, { edges: false });
     return w;
   }
   const actFetchWine = g => ({ claim: g.wineJob, at: WINE_PICK, dur: workers.bartender.length ? 0.4 : 1.5,
@@ -1495,28 +1501,28 @@ export function createRestaurant(game, T = CANTINA) {
         wineHit ||= addHit(room, 1.4, 2.4, 1.4, WINE_PICK.x, 1.2, WINE_PICK.z, { type: 'wine' });
         for (const s of stools) {
           if (s.i >= nStools()) continue;
-          k.cyl(g, 0.06, 0.06, 0.78, C.ink, s.x, 0, s.z, 6, { edges: false });
-          k.cyl(g, 0.3, 0.3, 0.1, T.stoolColor || 0xb91c1c, s.x, 0.78, s.z, 12);
-          k.cyl(g, 0.31, 0.31, 0.03, C.gold, s.x, 0.88, s.z, 12, { edges: false });
+          k.S.cyl(g, 0.06, 0.06, 0.78, C.ink, s.x, 0, s.z, 6, { edges: false });
+          k.S.cyl(g, 0.3, 0.3, 0.1, T.stoolColor || 0xb91c1c, s.x, 0.78, s.z, 12);
+          k.S.cyl(g, 0.31, 0.31, 0.03, C.gold, s.x, 0.88, s.z, 12, { edges: false });
           s.hit ||= addHit(room, 1.1, 2.2, 1.1, s.x, 1.1, s.z, { type: 'bar', s });
         }
         return;
       }
-      k.box(g, 9.8, 1.15, 0.8, 0x5a3b22, -5.8, 0, BAR_Z);
-      k.box(g, 10.0, 0.1, 1.0, 0x2a1d12, -5.8, 1.15, BAR_Z);
-      k.box(g, 9.8, 0.05, 0.05, C.gold, -5.8, 0.25, BAR_Z - 0.45, { edges: false }); // brass foot rail
-      k.box(g, 9.8, 0.9, 0.35, 0x3b2a1a, -5.8, 0, 9.78); // back bar, kept low so it doesn't hide the bartender
-      for (let i = 0; i < 18; i++) k.cyl(g, 0.07, 0.08, 0.36, BOTTLES[i % BOTTLES.length], -10.4 + i * 0.54, 0.9, 9.78, 6, { edges: false });
+      k.S.box(g, 9.8, 1.15, 0.8, 0x5a3b22, -5.8, 0, BAR_Z);
+      k.S.box(g, 10.0, 0.1, 1.0, 0x2a1d12, -5.8, 1.15, BAR_Z);
+      k.S.box(g, 9.8, 0.05, 0.05, C.gold, -5.8, 0.25, BAR_Z - 0.45, { edges: false }); // brass foot rail
+      k.S.box(g, 9.8, 0.9, 0.35, 0x3b2a1a, -5.8, 0, 9.78); // back bar, kept low so it doesn't hide the bartender
+      for (let i = 0; i < 18; i++) k.S.cyl(g, 0.07, 0.08, 0.36, BOTTLES[i % BOTTLES.length], -10.4 + i * 0.54, 0.9, 9.78, 6, { edges: false });
       k.sign(g, 'COCKTAIL BAR', 2.6, 0.45, -5.8, 2.5, 9.9, { bg: '#7c2d12', fg: '#fde68a' });
       // the wine station at the open end, where waiters pick up wine for the tables
-      k.box(g, 0.7, 0.5, 0.6, 0x3b2a1a, -1.3, 1.25, BAR_Z);
-      for (let i = 0; i < 6; i++) k.cyl(g, 0.06, 0.06, 0.3, 0x14532d, -1.55 + (i % 3) * 0.25, 1.3 + Math.floor(i / 3) * 0.25, BAR_Z + 0.32, 6, { edges: false }).rotation.x = Math.PI / 2;
+      k.S.box(g, 0.7, 0.5, 0.6, 0x3b2a1a, -1.3, 1.25, BAR_Z);
+      for (let i = 0; i < 6; i++) k.S.cyl(g, 0.06, 0.06, 0.3, 0x14532d, -1.55 + (i % 3) * 0.25, 1.3 + Math.floor(i / 3) * 0.25, BAR_Z + 0.32, 6, { edges: false }).rotation.x = Math.PI / 2;
       k.sign(g, 'VINO', 0.9, 0.32, -1.3, 1.9, BAR_Z, { bg: '#9f1239', fg: '#fffdf7' });
       wineHit ||= addHit(room, 1.3, 2.4, 1.6, -0.6, 1.2, 8.3, { type: 'wine' });
       for (const s of stools) {
         if (s.i >= nStools()) continue;
-        k.cyl(g, 0.06, 0.06, 0.78, C.ink, s.x, 0, s.z, 6, { edges: false });
-        k.cyl(g, 0.3, 0.3, 0.1, 0xb91c1c, s.x, 0.78, STOOL_Z, 12);
+        k.S.cyl(g, 0.06, 0.06, 0.78, C.ink, s.x, 0, s.z, 6, { edges: false });
+        k.S.cyl(g, 0.3, 0.3, 0.1, 0xb91c1c, s.x, 0.78, STOOL_Z, 12);
         s.hit ||= addHit(room, 1.0, 2.2, 2.3, s.x, 1.1, (STOOL_Z + BAR_Z) / 2, { type: 'bar', s });
       }
     }
@@ -1549,8 +1555,8 @@ export function createRestaurant(game, T = CANTINA) {
       popup(V(bg.s.x, bg.s.z), `+${money(p)}`, 'good');
       if (bg.glass) g.remove(bg.glass);
       bg.glass = new THREE.Group();
-      k.cyl(bg.glass, 0.03, 0.03, 0.22, C.glass, 0, 0, 0, 6, { edges: false });
-      k.cone(bg.glass, 0.17, 0.2, [0xf472b6, 0xf59e0b, 0x84cc16, 0xef4444][bg.rounds % 4], 0, 0.22, 0, 10).rotation.x = Math.PI;
+      k.S.cyl(bg.glass, 0.03, 0.03, 0.22, C.glass, 0, 0, 0, 6, { edges: false });
+      k.S.cone(bg.glass, 0.17, 0.2, [0xf472b6, 0xf59e0b, 0x84cc16, 0xef4444][bg.rounds % 4], 0, 0.22, 0, 10).rotation.x = Math.PI;
       bg.glass.position.set(bg.s.glassX ?? bg.s.x, 1.2, bg.s.glassZ);
       g.add(bg.glass);
       bg.state = 'sip'; bg.t = 9 + Math.random() * 5;
@@ -1716,7 +1722,7 @@ export function createRestaurant(game, T = CANTINA) {
   const POST = T.guardPost ? V(...T.guardPost) : EXIT.clone();
   function spawnPap(vip) {
     const m = person(0x4b5563, { hair: 0x3b2a1a });
-    k.box(m.userData.body, 0.3, 0.24, 0.22, C.ink, 0, 1.2, 0.3);
+    k.S.box(m.userData.body, 0.3, 0.24, 0.22, C.ink, 0, 1.2, 0.3);
     const fl = k.ball(m.userData.body, 0.09, 0xffffff, 0, 1.32, 0.45, { edges: false, emissive: 0xffffff }); fl.visible = false;
     m.userData.flash = fl;
     m.position.copy(EXIT); scene.add(m);
@@ -1730,7 +1736,7 @@ export function createRestaurant(game, T = CANTINA) {
   function vipUpdate(dt) {
     if (R.staff.security && !guard) {
       const m = person(0x0d0d0d, { tie: true, hair: C.ink });
-      k.box(m.userData.body, 0.46, 0.09, 0.06, 0x111111, 0, 1.98, 0.3, { edges: false });
+      k.S.box(m.userData.body, 0.46, 0.09, 0.06, 0x111111, 0, 1.98, 0.3, { edges: false });
       m.position.copy(POST); scene.add(m);
       guard = { size: 1, people: [m], anchor: POST.clone(), target: null };
       const tag = label('Security', 'ytag'); tag.position.set(0, 2.75, 0); m.add(tag);

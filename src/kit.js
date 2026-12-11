@@ -43,8 +43,10 @@ const edgeMats = {
 };
 
 export function makeKit(locked = false) {
+  let tagging = 0; // inside a k.S.* call: the part is never touched again, so it may be merged (see bake.js bakeTagged)
   const add = (g, geo, color, x, y, z, { edges = true, side, emissive } = {}) => {
     const m = new THREE.Mesh(geo, mat(color, locked, { side, emissive }));
+    if (tagging) m.userData.st = 1;
     m.position.set(x, y, z);
     m.castShadow = true;
     m.receiveShadow = true;
@@ -102,6 +104,9 @@ export function makeKit(locked = false) {
       return m;
     },
   };
+  // the same helpers, for parts whose result is thrown away: fixed scenery that can be merged into fewer draws
+  kit.S = {};
+  for (const [name, fn] of Object.entries(kit)) if (typeof fn === 'function' && name !== 'sign' && name !== 'add') kit.S[name] = (...a) => { tagging++; try { return fn(...a); } finally { tagging--; } };
   return kit;
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
@@ -101,59 +102,59 @@ export function createAnimalFarm(game) {
   const extras = new THREE.Group(); world.add(extras); // the silo and shade trees, once bought
   (function buildYard() {
     const W = 15 - X_W + 0.2, CX = (15 + X_W - 0.2) / 2;
-    k.box(world, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
-    k.box(world, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
+    k.S.box(world, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+    k.S.box(world, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     for (let x = 14.6; x >= X_W; x -= 1.95) { post(x, -10.8); post(x, 10.8); }
     for (let z = -8.85; z <= 8.85; z += 1.95) { if (Math.abs(z) > 1.6) post(14.8, z); } // the west fence is built by buildAnnex
-    for (const z of [-10.8, 10.8]) k.box(world, W - 0.6, 0.12, 0.1, C.paper, CX, 0.7, z, { edges: false });
-    for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, 14.8, 0.7, s * 6.3, { edges: false });
+    for (const z of [-10.8, 10.8]) k.S.box(world, W - 0.6, 0.12, 0.1, C.paper, CX, 0.7, z, { edges: false });
+    for (const s of [-1, 1]) k.S.box(world, 0.1, 0.12, 9, C.paper, 14.8, 0.7, s * 6.3, { edges: false });
     // the lane between the pens, out through the gate to the Farm
-    k.box(world, 14.5 - X_W, 0.04, 3.2, 0xc8a26b, (14.5 + X_W) / 2 + 0.5, 0, 0, { edges: false }).castShadow = false;
-    k.box(world, 3.2, 0.04, 16, 0xc8a26b, 6.6, 0, 0, { edges: false }).castShadow = false;
+    k.S.box(world, 14.5 - X_W, 0.04, 3.2, 0xc8a26b, (14.5 + X_W) / 2 + 0.5, 0, 0, { edges: false }).castShadow = false;
+    k.S.box(world, 3.2, 0.04, 16, 0xc8a26b, 6.6, 0, 0, { edges: false }).castShadow = false;
     // the gate back to the Farm
-    for (const z of [-1.7, 1.7]) k.box(world, 0.3, 3.0, 0.3, C.wood, 14.8, 0, z);
-    k.box(world, 0.3, 0.3, 3.7, C.wood, 14.8, 3.0, 0);
+    for (const z of [-1.7, 1.7]) k.S.box(world, 0.3, 3.0, 0.3, C.wood, 14.8, 0, z);
+    k.S.box(world, 0.3, 0.3, 3.7, C.wood, 14.8, 3.0, 0);
     k.sign(world, 'TO THE FARM', 2.8, 0.5, 15.0, 3.6, 0, { bg: '#fffdf7', fg: '#2a9459' }).rotation.y = Math.PI / 2;
     // feed shed
     const shed = new THREE.Group();
-    k.box(shed, 3.6, 2.4, 3.0, C.woodLight, 0, 0, 0);
-    k.prism(shed, 4.0, 1.2, 3.4, C.roofRed, 0, 2.4, 0);
-    k.box(shed, 0.1, 1.8, 1.4, C.wood, -1.82, 0, 0);
-    for (const [x, z] of [[-2.6, 0.9], [-2.6, -0.9]]) k.box(shed, 0.8, 0.6, 0.8, C.tan, x, 0, z);
+    k.S.box(shed, 3.6, 2.4, 3.0, C.woodLight, 0, 0, 0);
+    k.S.prism(shed, 4.0, 1.2, 3.4, C.roofRed, 0, 2.4, 0);
+    k.S.box(shed, 0.1, 1.8, 1.4, C.wood, -1.82, 0, 0);
+    for (const [x, z] of [[-2.6, 0.9], [-2.6, -0.9]]) k.S.box(shed, 0.8, 0.6, 0.8, C.tan, x, 0, z);
     shed.position.set(SHED.x + 1.6, 0, SHED.z);
     world.add(shed);
     k.sign(world, 'FEED', 1.6, 0.45, SHED.x + 1.6, 1.7, SHED.z + 1.56, { bg: '#f2c94c', fg: '#2f3b4a' });
     // the cooler, where buyers collect
     const cool = new THREE.Group();
-    k.box(cool, 3.0, 2.2, 2.4, C.paper, 0, 0, 0);
-    k.box(cool, 3.2, 0.2, 2.6, C.blue, 0, 2.2, 0);
-    k.box(cool, 0.1, 1.6, 1.0, C.glass, -1.52, 0.2, 0, { edges: false });
-    k.box(cool, 1.2, 0.8, 1.2, C.woodLight, -2.4, 0, 0.6);
+    k.S.box(cool, 3.0, 2.2, 2.4, C.paper, 0, 0, 0);
+    k.S.box(cool, 3.2, 0.2, 2.6, C.blue, 0, 2.2, 0);
+    k.S.box(cool, 0.1, 1.6, 1.0, C.glass, -1.52, 0.2, 0, { edges: false });
+    k.S.box(cool, 1.2, 0.8, 1.2, C.woodLight, -2.4, 0, 0.6);
     cool.position.set(COOLER.x + 1.6, 0, COOLER.z);
     world.add(cool);
     k.sign(world, 'COOLER', 1.9, 0.45, COOLER.x + 1.6, 1.5, COOLER.z + 1.26, { bg: '#2f80ed', fg: '#ffffff' });
-    for (const [x, z, s] of [[13.2, 9.2, 1.1], [13.4, -9.4, 1.0]]) k.tree(world, x, z, s);
+    for (const [x, z, s] of [[13.2, 9.2, 1.1], [13.4, -9.4, 1.0]]) k.S.tree(world, x, z, s);
     // the feed mill: fish and soybeans in, fish feed for the Aquarium out
     const mill = new THREE.Group();
-    k.box(mill, 3.4, 2.6, 3.0, 0xd6d3d1, 0, 0, 0);
-    k.prism(mill, 3.8, 1.0, 3.4, 0x78716c, 0, 2.6, 0);
-    k.cyl(mill, 0.5, 0.7, 2.2, C.steel, 1.2, 2.6, 0.6, 10);
-    k.box(mill, 1.2, 1.6, 0.1, C.wood, 0, 0, -1.52);
-    for (let i = 0; i < 3; i++) k.box(mill, 0.5, 0.4, 0.5, 0xd9c27a, -1.0 + i * 0.6, 0, -2.0);
+    k.S.box(mill, 3.4, 2.6, 3.0, 0xd6d3d1, 0, 0, 0);
+    k.S.prism(mill, 3.8, 1.0, 3.4, 0x78716c, 0, 2.6, 0);
+    k.S.cyl(mill, 0.5, 0.7, 2.2, C.steel, 1.2, 2.6, 0.6, 10);
+    k.S.box(mill, 1.2, 1.6, 0.1, C.wood, 0, 0, -1.52);
+    for (let i = 0; i < 3; i++) k.S.box(mill, 0.5, 0.4, 0.5, 0xd9c27a, -1.0 + i * 0.6, 0, -2.0);
     mill.position.copy(MILL);
     world.add(mill);
     k.sign(world, 'FEED MILL', 2.2, 0.45, MILL.x, 1.9, MILL.z + 1.56, { bg: '#78716c', fg: '#ffffff' });
     addHit(3.8, 3.6, 3.4, MILL.x, 1.8, MILL.z, { type: 'mill', x: MILL.x, z: MILL.z });
     // the butcher shop: white tiles, a striped awning, a cold room at the back
     const bs = new THREE.Group();
-    k.box(bs, 3.8, 2.6, 3.2, 0xf5f5f4, 0, 0, 0);
-    k.prism(bs, 4.2, 1.0, 3.6, 0x7f1d1d, 0, 2.6, 0);
-    for (let i = 0; i < 6; i++) k.box(bs, 0.64, 0.08, 0.9, i % 2 ? 0xffffff : 0xb91c1c, -1.6 + i * 0.64, 2.1, -2.0, { edges: false });
-    k.box(bs, 1.3, 1.8, 0.1, 0x9fd8f5, 0.9, 0.2, -1.62, { edges: false });
-    k.box(bs, 1.0, 1.9, 0.1, C.wood, -0.9, 0, -1.62);
-    k.box(bs, 1.6, 0.9, 0.7, C.steel, 0.9, 0, -2.2);
-    for (let i = 0; i < 3; i++) k.box(bs, 0.34, 0.12, 0.26, 0xb91c1c, 0.4 + i * 0.5, 0.92, -2.2, { edges: false });
+    k.S.box(bs, 3.8, 2.6, 3.2, 0xf5f5f4, 0, 0, 0);
+    k.S.prism(bs, 4.2, 1.0, 3.6, 0x7f1d1d, 0, 2.6, 0);
+    for (let i = 0; i < 6; i++) k.S.box(bs, 0.64, 0.08, 0.9, i % 2 ? 0xffffff : 0xb91c1c, -1.6 + i * 0.64, 2.1, -2.0, { edges: false });
+    k.S.box(bs, 1.3, 1.8, 0.1, 0x9fd8f5, 0.9, 0.2, -1.62, { edges: false });
+    k.S.box(bs, 1.0, 1.9, 0.1, C.wood, -0.9, 0, -1.62);
+    k.S.box(bs, 1.6, 0.9, 0.7, C.steel, 0.9, 0, -2.2);
+    for (let i = 0; i < 3; i++) k.S.box(bs, 0.34, 0.12, 0.26, 0xb91c1c, 0.4 + i * 0.5, 0.92, -2.2, { edges: false });
     bs.position.copy(BUTCHER);
     world.add(bs);
     k.sign(world, 'BUTCHER', 2.0, 0.45, BUTCHER.x, 1.95, BUTCHER.z + 1.66, { bg: '#7f1d1d', fg: '#ffffff' });
@@ -164,12 +165,12 @@ export function createAnimalFarm(game) {
   })();
   function buildExtras() {
     extras.clear();
-    if (A.up.silo) { k.cyl(extras, 1.1, 1.1, 5, C.steel, 13, 0, -7.4, 14); k.dome(extras, 1.1, 0xc9ced6, 13, 5, -7.4, 14); }
-    if (A.up.shade) for (const id of KEYS) { if (DIMS[id]) continue; const [x, z] = PEN_AT[id]; k.tree(extras, x - HW + 0.7, z + Math.sign(z) * (HD - 0.7), 0.9); }
+    if (A.up.silo) { k.S.cyl(extras, 1.1, 1.1, 5, C.steel, 13, 0, -7.4, 14); k.S.dome(extras, 1.1, 0xc9ced6, 13, 5, -7.4, 14); }
+    if (A.up.shade) for (const id of KEYS) { if (DIMS[id]) continue; const [x, z] = PEN_AT[id]; k.S.tree(extras, x - HW + 0.7, z + Math.sign(z) * (HD - 0.7), 0.9); }
     if (A.up.parlor) {
       const p = new THREE.Group();
-      k.box(p, 3.4, 2.0, 2.6, C.paper, 0, 0, 0);
-      k.prism(p, 3.8, 0.9, 3.0, C.redDark, 0, 2.0, 0);
+      k.S.box(p, 3.4, 2.0, 2.6, C.paper, 0, 0, 0);
+      k.S.prism(p, 3.8, 0.9, 3.0, C.redDark, 0, 2.0, 0);
       p.position.set(-3.5, 0, -9.6);
       extras.add(p);
     }
@@ -178,45 +179,45 @@ export function createAnimalFarm(game) {
   // ---------- pens and animals ----------
   function animalMesh(id) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const legs = (w, d, h, c) => { for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]]) k.box(body, 0.12, h, 0.12, c, x, 0, z, { edges: false }); };
+    const legs = (w, d, h, c) => { for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]]) k.S.box(body, 0.12, h, 0.12, c, x, 0, z, { edges: false }); };
     if (id === 'pond') {
       const f = k.box(body, 0.16, 0.12, 0.42, Math.random() < 0.5 ? C.orange : 0xcbd5e1, 0, 0.12, 0, { edges: false }); f.castShadow = false;
-      k.box(body, 0.04, 0.16, 0.14, C.orange, 0, 0.1, -0.26, { edges: false });
+      k.S.box(body, 0.04, 0.16, 0.14, C.orange, 0, 0.1, -0.26, { edges: false });
     } else if (id === 'chickens') {
-      k.box(body, 0.42, 0.38, 0.52, C.white, 0, 0.22, 0);
-      k.ball(body, 0.17, C.white, 0, 0.72, 0.24);
-      k.box(body, 0.06, 0.12, 0.14, C.red, 0, 0.86, 0.24, { edges: false });
-      k.box(body, 0.08, 0.06, 0.1, C.orange, 0, 0.7, 0.42, { edges: false });
-      for (const x of [-0.1, 0.1]) k.box(body, 0.05, 0.22, 0.05, C.orange, x, 0, 0, { edges: false });
+      k.S.box(body, 0.42, 0.38, 0.52, C.white, 0, 0.22, 0);
+      k.S.ball(body, 0.17, C.white, 0, 0.72, 0.24);
+      k.S.box(body, 0.06, 0.12, 0.14, C.red, 0, 0.86, 0.24, { edges: false });
+      k.S.box(body, 0.08, 0.06, 0.1, C.orange, 0, 0.7, 0.42, { edges: false });
+      for (const x of [-0.1, 0.1]) k.S.box(body, 0.05, 0.22, 0.05, C.orange, x, 0, 0, { edges: false });
     } else if (id === 'cows') {
       legs(0.38, 0.5, 0.6, C.white);
-      k.box(body, 0.95, 0.7, 1.4, C.white, 0, 0.6, 0);
-      for (const [x, y, z] of [[0.48, 0.8, 0.2], [-0.48, 0.95, -0.3], [0.2, 1.31, -0.35]]) k.box(body, x ? 0.04 : 0.4, 0.3, 0.4, C.ink, x, y, z, { edges: false });
-      k.box(body, 0.5, 0.5, 0.5, C.ink, 0, 0.95, 0.85);
-      k.box(body, 0.42, 0.22, 0.12, C.pink, 0, 0.92, 1.12, { edges: false });
+      k.S.box(body, 0.95, 0.7, 1.4, C.white, 0, 0.6, 0);
+      for (const [x, y, z] of [[0.48, 0.8, 0.2], [-0.48, 0.95, -0.3], [0.2, 1.31, -0.35]]) k.S.box(body, x ? 0.04 : 0.4, 0.3, 0.4, C.ink, x, y, z, { edges: false });
+      k.S.box(body, 0.5, 0.5, 0.5, C.ink, 0, 0.95, 0.85);
+      k.S.box(body, 0.42, 0.22, 0.12, C.pink, 0, 0.92, 1.12, { edges: false });
     } else if (id === 'cattle') {
       legs(0.4, 0.52, 0.62, 0x3b2312);
-      k.box(body, 1.0, 0.75, 1.45, 0x7c4a1e, 0, 0.62, 0);
-      k.box(body, 0.52, 0.5, 0.5, 0x5a3416, 0, 0.98, 0.88);
-      k.box(body, 0.44, 0.2, 0.12, 0xd6a77a, 0, 0.92, 1.15, { edges: false });
-      for (const x of [-0.34, 0.34]) k.box(body, 0.22, 0.07, 0.07, 0xf5f0e1, x, 1.3, 0.84, { edges: false });
+      k.S.box(body, 1.0, 0.75, 1.45, 0x7c4a1e, 0, 0.62, 0);
+      k.S.box(body, 0.52, 0.5, 0.5, 0x5a3416, 0, 0.98, 0.88);
+      k.S.box(body, 0.44, 0.2, 0.12, 0xd6a77a, 0, 0.92, 1.15, { edges: false });
+      for (const x of [-0.34, 0.34]) k.S.box(body, 0.22, 0.07, 0.07, 0xf5f0e1, x, 1.3, 0.84, { edges: false });
     } else if (id === 'turkeys') {
       // a brown body, a fanned tail and a red wattle
-      for (const x of [-0.12, 0.12]) k.box(body, 0.06, 0.32, 0.06, C.orange, x, 0, 0, { edges: false });
-      k.box(body, 0.56, 0.5, 0.66, 0x7c4a1e, 0, 0.3, 0);
+      for (const x of [-0.12, 0.12]) k.S.box(body, 0.06, 0.32, 0.06, C.orange, x, 0, 0, { edges: false });
+      k.S.box(body, 0.56, 0.5, 0.66, 0x7c4a1e, 0, 0.3, 0);
       const tail = k.box(body, 0.9, 0.7, 0.08, 0x5a3416, 0, 0.5, -0.38); tail.rotation.x = -0.25;
-      for (const [x, c] of [[-0.3, 0xb45309], [0, 0xd97706], [0.3, 0xb45309]]) k.box(body, 0.22, 0.14, 0.09, c, x, 1.05, -0.47, { edges: false });
-      k.ball(body, 0.15, 0x9ca3af, 0, 0.92, 0.32);
-      k.box(body, 0.07, 0.16, 0.07, C.red, 0, 0.72, 0.44, { edges: false });
+      for (const [x, c] of [[-0.3, 0xb45309], [0, 0xd97706], [0.3, 0xb45309]]) k.S.box(body, 0.22, 0.14, 0.09, c, x, 1.05, -0.47, { edges: false });
+      k.S.ball(body, 0.15, 0x9ca3af, 0, 0.92, 0.32);
+      k.S.box(body, 0.07, 0.16, 0.07, C.red, 0, 0.72, 0.44, { edges: false });
     } else if (id === 'sheep') {
       legs(0.25, 0.3, 0.45, C.ink);
       const w = k.ball(body, 0.5, 0xf4efe2, 0, 0.8, 0); w.scale.set(1, 0.9, 1.25);
-      k.box(body, 0.3, 0.34, 0.34, C.ink, 0, 0.9, 0.62);
+      k.S.box(body, 0.3, 0.34, 0.34, C.ink, 0, 0.9, 0.62);
     } else {
       legs(0.25, 0.35, 0.3, 0xe6a1b5);
-      k.box(body, 0.66, 0.55, 1.0, 0xf1a7bd, 0, 0.3, 0);
-      k.cyl(body, 0.13, 0.13, 0.12, 0xe28aa6, 0, 0.5, 0.56, 8).rotation.x = Math.PI / 2;
-      for (const x of [-0.18, 0.18]) k.box(body, 0.12, 0.14, 0.06, 0xe28aa6, x, 0.85, 0.42, { edges: false });
+      k.S.box(body, 0.66, 0.55, 1.0, 0xf1a7bd, 0, 0.3, 0);
+      k.S.cyl(body, 0.13, 0.13, 0.12, 0xe28aa6, 0, 0.5, 0.56, 8).rotation.x = Math.PI / 2;
+      for (const x of [-0.18, 0.18]) k.S.box(body, 0.12, 0.14, 0.06, 0xe28aa6, x, 0.85, 0.42, { edges: false });
     }
     g.userData.body = body;
     const cross = label('&#10010;', 'afsick'); cross.position.set(0, id === 'chickens' || id === 'pond' || id === 'turkeys' ? 1.3 : 2.0, 0); cross.visible = false; g.add(cross);
@@ -243,23 +244,23 @@ export function createAnimalFarm(game) {
     const own = p.s.own;
     if (p.id === 'pond') {
       // a stone-rimmed pond with a feeder on the lane side
-      for (const [w, d, x, z] of [[p.hw * 2 + 0.3, 0.3, 0, -p.hd], [p.hw * 2 + 0.3, 0.3, 0, p.hd], [0.3, p.hd * 2, -p.hw, 0], [0.3, p.hd * 2, p.hw, 0]]) k.box(p.root, w, 0.35, d, own ? 0x9ca3af : 0xc9ced6, x, 0, z);
-      k.box(p.root, p.hw * 2 - 0.2, 0.08, p.hd * 2 - 0.2, own ? 0x4fa3c7 : 0xa7c9d9, 0, 0.12, 0, { edges: false }).castShadow = false;
-      if (own) { k.box(p.root, 1.2, 0.5, 0.4, C.wood, 0, 0, -p.side * (p.hd - 0.4)); p.feedMesh = k.box(p.root, 1.0, 0.06, 0.3, C.tan, 0, 0.46, -p.side * (p.hd - 0.4), { edges: false }); }
+      for (const [w, d, x, z] of [[p.hw * 2 + 0.3, 0.3, 0, -p.hd], [p.hw * 2 + 0.3, 0.3, 0, p.hd], [0.3, p.hd * 2, -p.hw, 0], [0.3, p.hd * 2, p.hw, 0]]) k.S.box(p.root, w, 0.35, d, own ? 0x9ca3af : 0xc9ced6, x, 0, z);
+      k.S.box(p.root, p.hw * 2 - 0.2, 0.08, p.hd * 2 - 0.2, own ? 0x4fa3c7 : 0xa7c9d9, 0, 0.12, 0, { edges: false }).castShadow = false;
+      if (own) { k.S.box(p.root, 1.2, 0.5, 0.4, C.wood, 0, 0, -p.side * (p.hd - 0.4)); p.feedMesh = k.box(p.root, 1.0, 0.06, 0.3, C.tan, 0, 0.46, -p.side * (p.hd - 0.4), { edges: false }); }
       else { p.feedMesh = null; k.sign(p.root, `FISH POND · ${money(ANIMALS.pond.cost)}`, 3.2, 0.5, 0, 1.0, p.hd + 0.2, { bg: '#fffdf7', fg: '#6b7280' }); }
       return;
     }
     const ground = own ? (p.id === 'pigs' ? 0x8a6a4a : p.id === 'chickens' ? 0xd8c08a : 0x9ccc65) : 0xb8d99a;
-    k.box(p.root, HW * 2 - 0.2, 0.06, HD * 2 - 0.2, ground, 0, 0, 0, { edges: false }).castShadow = false;
+    k.S.box(p.root, HW * 2 - 0.2, 0.06, HD * 2 - 0.2, ground, 0, 0, 0, { edges: false }).castShadow = false;
     const fc = own ? C.wood : 0xbfae98;
-    const rail = (w, d, x, z) => { k.box(p.root, w, 0.1, d, fc, x, 0.5, z, { edges: false }); k.box(p.root, w, 0.1, d, fc, x, 0.9, z, { edges: false }); };
-    for (const [x, z] of [[-HW, -HD], [HW, -HD], [-HW, HD], [HW, HD], [0, -HD], [0, HD], [-HW, 0], [HW, 0]]) k.box(p.root, 0.16, 1.1, 0.16, fc, x, 0, z);
+    const rail = (w, d, x, z) => { k.S.box(p.root, w, 0.1, d, fc, x, 0.5, z, { edges: false }); k.S.box(p.root, w, 0.1, d, fc, x, 0.9, z, { edges: false }); };
+    for (const [x, z] of [[-HW, -HD], [HW, -HD], [-HW, HD], [HW, HD], [0, -HD], [0, HD], [-HW, 0], [HW, 0]]) k.S.box(p.root, 0.16, 1.1, 0.16, fc, x, 0, z);
     rail(HW * 2, 0.08, 0, -HD); rail(HW * 2, 0.08, 0, HD); rail(0.08, HD * 2, -HW, 0); rail(0.08, HD * 2, HW, 0);
     if (own) {
       // trough on the lane side, and a little house for the hens
-      k.box(p.root, 1.8, 0.4, 0.5, C.wood, 1.4, 0, -p.side * (HD - 0.5));
+      k.S.box(p.root, 1.8, 0.4, 0.5, C.wood, 1.4, 0, -p.side * (HD - 0.5));
       p.feedMesh = k.box(p.root, 1.6, 0.06, 0.38, C.tan, 1.4, 0.36, -p.side * (HD - 0.5), { edges: false });
-      if (p.id === 'chickens') { k.box(p.root, 1.6, 1.0, 1.2, C.roofRed, -1.8, 0, p.side * 2); k.prism(p.root, 1.8, 0.6, 1.4, C.redDark, -1.8, 1.0, p.side * 2); }
+      if (p.id === 'chickens') { k.S.box(p.root, 1.6, 1.0, 1.2, C.roofRed, -1.8, 0, p.side * 2); k.S.prism(p.root, 1.8, 0.6, 1.4, C.redDark, -1.8, 1.0, p.side * 2); }
       if (p.id === 'pigs') { const m = k.cyl(p.root, 1.0, 1.0, 0.04, 0x6b4a2b, -1.5, 0.02, p.side * 1.6, 14, { edges: false }); m.castShadow = false; }
     } else {
       p.feedMesh = null;
@@ -285,14 +286,15 @@ export function createAnimalFarm(game) {
   function person(shirt, hat) {
     const g = new THREE.Group(), body = new THREE.Group();
     g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, 0x3f5d3a, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, 0x3f5d3a, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    k.ball(body, 0.31, 0xe0ac69, 0, 1.92, 0);
-    k.cyl(body, 0.62, 0.62, 0.05, hat, 0, 2.12, 0, 14);
-    k.cyl(body, 0.26, 0.3, 0.3, hat, 0, 2.15, 0, 10);
+    k.S.box(body, 0.22, 0.8, 0.26, 0x3f5d3a, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, 0x3f5d3a, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.S.ball(body, 0.31, 0xe0ac69, 0, 1.92, 0);
+    k.S.cyl(body, 0.62, 0.62, 0.05, hat, 0, 2.12, 0, 14);
+    k.S.cyl(body, 0.26, 0.3, 0.3, hat, 0, 2.15, 0, 10);
     const load = new THREE.Group(); body.add(load); load.visible = false;
-    k.box(load, 0.5, 0.36, 0.4, C.woodLight, 0, 1.1, 0.36);
+    k.S.box(load, 0.5, 0.36, 0.4, C.woodLight, 0, 1.1, 0.36);
+    bakeStatic(body, [load]);
     g.userData.body = body; g.userData.load = load;
     return g;
   }
@@ -466,26 +468,26 @@ export function createAnimalFarm(game) {
     const post = (x, z) => k.box(annex, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     const on = annexOn(), xw = on ? X_W2 : X_W;
     for (let z = -8.85; z <= 8.85; z += 1.95) post(xw, z);
-    k.box(annex, 0.1, 0.12, 21.6, C.paper, xw, 0.7, 0, { edges: false });
+    k.S.box(annex, 0.1, 0.12, 21.6, C.paper, xw, 0.7, 0, { edges: false });
     if (on) {
       const W = X_W - X_W2, CX = (X_W + X_W2) / 2;
-      k.box(annex, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
-      k.box(annex, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
+      k.S.box(annex, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+      k.S.box(annex, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
       for (let x = X_W - 1.95; x >= X_W2; x -= 1.95) { post(x, -10.8); if (Math.abs(x - PET_GATE.x) > 1.4) post(x, 10.8); }
-      k.box(annex, W, 0.12, 0.1, C.paper, CX, 0.7, -10.8, { edges: false });
-      for (const [a, b] of [[X_W2, PET_GATE.x - 1.3], [PET_GATE.x + 1.3, X_W]]) k.box(annex, b - a, 0.12, 0.1, C.paper, (a + b) / 2, 0.7, 10.8, { edges: false });
-      k.box(annex, W + 0.4, 0.04, 3.2, 0xc8a26b, CX, 0, 0, { edges: false }).castShadow = false; // the lane runs on
-      k.box(annex, 2.4, 0.04, 6, 0xc8a26b, PET_GATE.x, 0, 12.6, { edges: false }).castShadow = false; // path in from the road
+      k.S.box(annex, W, 0.12, 0.1, C.paper, CX, 0.7, -10.8, { edges: false });
+      for (const [a, b] of [[X_W2, PET_GATE.x - 1.3], [PET_GATE.x + 1.3, X_W]]) k.S.box(annex, b - a, 0.12, 0.1, C.paper, (a + b) / 2, 0.7, 10.8, { edges: false });
+      k.S.box(annex, W + 0.4, 0.04, 3.2, 0xc8a26b, CX, 0, 0, { edges: false }).castShadow = false; // the lane runs on
+      k.S.box(annex, 2.4, 0.04, 6, 0xc8a26b, PET_GATE.x, 0, 12.6, { edges: false }).castShadow = false; // path in from the road
       if (A.petting) {
         // the petting zoo: a low white fence, a gate and a ticket stand, hay and a water trough
         const hw = 3.0, hd = 3.1;
         for (const [w, d, x, z] of [[hw * 2, 0.1, 0, -hd], [0.1, hd * 2, -hw, 0], [0.1, hd * 2, hw, 0], [hw - 0.9, 0.1, -(hw + 0.9) / 2, hd], [hw - 0.9, 0.1, (hw + 0.9) / 2, hd]])
-          k.box(annex, w, 0.7, d, 0xffffff, PET.x + x, 0, PET.z + z);
-        k.box(annex, hw * 2 - 0.2, 0.05, hd * 2 - 0.2, 0xb6e388, PET.x, 0, PET.z, { edges: false }).castShadow = false;
-        k.box(annex, 1.4, 1.0, 0.8, C.woodLight, PET.x + 2.2, 0, PET.z + hd + 0.9);
+          k.S.box(annex, w, 0.7, d, 0xffffff, PET.x + x, 0, PET.z + z);
+        k.S.box(annex, hw * 2 - 0.2, 0.05, hd * 2 - 0.2, 0xb6e388, PET.x, 0, PET.z, { edges: false }).castShadow = false;
+        k.S.box(annex, 1.4, 1.0, 0.8, C.woodLight, PET.x + 2.2, 0, PET.z + hd + 0.9);
         k.sign(annex, `PETTING ZOO ${money(PET_PRICE)}`, 3.2, 0.5, PET.x, 2.0, PET.z + hd + 0.2, { bg: '#f472b6', fg: '#ffffff' });
-        k.cyl(annex, 0.5, 0.5, 0.8, C.tan, PET.x - 2.1, 0, PET.z - 2.2, 10).rotation.z = Math.PI / 2;
-        k.box(annex, 1.4, 0.4, 0.5, C.wood, PET.x + 1.8, 0, PET.z - 2.4);
+        k.S.cyl(annex, 0.5, 0.5, 0.8, C.tan, PET.x - 2.1, 0, PET.z - 2.2, 10).rotation.z = Math.PI / 2;
+        k.S.box(annex, 1.4, 0.4, 0.5, C.wood, PET.x + 1.8, 0, PET.z - 2.4);
       }
     }
     pets.forEach(m => { m.mesh.visible = on && !!A.petting; });
@@ -503,9 +505,9 @@ export function createAnimalFarm(game) {
   const petz = { visitors: [], spawnT: 2, bag: 0, bagT: 10 };
   function visitor() {
     const g = new THREE.Group(), kid = Math.random() < 0.5;
-    k.box(g, 0.2, 0.7, 0.24, 0x334155, -0.13, 0, 0); k.box(g, 0.2, 0.7, 0.24, 0x334155, 0.13, 0, 0);
-    k.box(g, 0.58, 0.74, 0.34, PET_SHIRTS[Math.floor(Math.random() * PET_SHIRTS.length)], 0, 0.7, 0);
-    k.ball(g, 0.28, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.72, 0);
+    k.S.box(g, 0.2, 0.7, 0.24, 0x334155, -0.13, 0, 0); k.S.box(g, 0.2, 0.7, 0.24, 0x334155, 0.13, 0, 0);
+    k.S.box(g, 0.58, 0.74, 0.34, PET_SHIRTS[Math.floor(Math.random() * PET_SHIRTS.length)], 0, 0.7, 0);
+    k.S.ball(g, 0.28, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.72, 0);
     if (kid) g.scale.setScalar(0.65);
     g.position.set(PET_ROAD.x + (Math.random() - 0.5) * 2, 0, PET_ROAD.z);
     scene.add(g);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
@@ -118,43 +119,43 @@ export function createFarm(game) {
 
   // ---------- the farmyard ----------
   (function buildYard() {
-    k.box(world, 30, 0.6, 22, C.grass, 0, -0.6, 0, { edges: false }).castShadow = false;
-    k.box(world, 30.2, 0.4, 22.2, 0x6b4a2b, 0, -1.0, 0);
+    k.S.box(world, 30, 0.6, 22, C.grass, 0, -0.6, 0, { edges: false }).castShadow = false;
+    k.S.box(world, 30.2, 0.4, 22.2, 0x6b4a2b, 0, -1.0, 0);
     // fence
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     for (let x = -14.6; x <= 14.6; x += 1.95) post(x, -10.8); // the south side is built by buildAnnex
     for (let z = -8.85; z <= 8.85; z += 1.95) { if (Math.abs(z) > 1.6) post(-14.8, z); post(14.8, z); }
-    k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, -10.8, { edges: false });
-    k.box(world, 0.1, 0.12, 21.6, C.paper, 14.8, 0.7, 0, { edges: false });
-    for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, -14.8, 0.7, s * 6.3, { edges: false });
+    k.S.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, -10.8, { edges: false });
+    k.S.box(world, 0.1, 0.12, 21.6, C.paper, 14.8, 0.7, 0, { edges: false });
+    for (const s of [-1, 1]) k.S.box(world, 0.1, 0.12, 9, C.paper, -14.8, 0.7, s * 6.3, { edges: false });
     // the gate at the end of the lane: through it is the Animal Farm (bought here, click twice)
-    for (const z of [-1.7, 1.7]) k.box(world, 0.3, 3.0, 0.3, C.wood, -14.8, 0, z);
-    k.box(world, 0.3, 0.3, 3.7, C.wood, -14.8, 3.0, 0);
-    k.box(world, 6, 0.04, 2.8, 0xc8a26b, -12.4, 0, 0, { edges: false }).castShadow = false;
+    for (const z of [-1.7, 1.7]) k.S.box(world, 0.3, 3.0, 0.3, C.wood, -14.8, 0, z);
+    k.S.box(world, 0.3, 0.3, 3.7, C.wood, -14.8, 3.0, 0);
+    k.S.box(world, 6, 0.04, 2.8, 0xc8a26b, -12.4, 0, 0, { edges: false }).castShadow = false;
     // dirt lane
-    k.box(world, 3.4, 0.04, 21, 0xc8a26b, 6.0, 0, 0, { edges: false }).castShadow = false;
-    k.box(world, 9, 0.04, 2.8, 0xc8a26b, 10.5, 0, 1.4, { edges: false }).castShadow = false;
+    k.S.box(world, 3.4, 0.04, 21, 0xc8a26b, 6.0, 0, 0, { edges: false }).castShadow = false;
+    k.S.box(world, 9, 0.04, 2.8, 0xc8a26b, 10.5, 0, 1.4, { edges: false }).castShadow = false;
     // barn
     const barn = new THREE.Group();
-    k.box(barn, 4.4, 3.2, 3.6, C.roofRed, 0, 0, 0);
-    k.prism(barn, 4.8, 1.6, 4.0, 0x7f1d1d, 0, 3.2, 0);
-    k.box(barn, 1.8, 2.2, 0.1, C.paper, -2.25, 0, 0).rotation.y = Math.PI / 2;
-    k.box(barn, 0.1, 2.2, 1.6, 0x7f1d1d, -2.22, 0, 0);
+    k.S.box(barn, 4.4, 3.2, 3.6, C.roofRed, 0, 0, 0);
+    k.S.prism(barn, 4.8, 1.6, 4.0, 0x7f1d1d, 0, 3.2, 0);
+    k.S.box(barn, 1.8, 2.2, 0.1, C.paper, -2.25, 0, 0).rotation.y = Math.PI / 2;
+    k.S.box(barn, 0.1, 2.2, 1.6, 0x7f1d1d, -2.22, 0, 0);
     barn.position.set(10.4, 0, -2.2);
     world.add(barn);
     k.sign(world, 'BARN', 2.0, 0.5, 8.1, 3.6, -2.2, { bg: '#fffdf7', fg: '#b4232a' }).rotation.y = -Math.PI / 2;
     // silo and well
-    k.cyl(world, 1.0, 1.0, 4.6, C.steel, 12.6, 0, -6.6, 14);
-    k.dome(world, 1.0, 0xc9ced6, 12.6, 4.6, -6.6, 14);
-    k.cyl(world, 0.8, 0.9, 0.8, 0x9ca3af, 3.4, 0, -9.0, 10);
-    k.cyl(world, 0.6, 0.6, 0.05, C.water, 3.4, 0.8, -9.0, 10, { edges: false });
-    for (const x of [2.8, 4.0]) k.box(world, 0.12, 1.6, 0.12, C.wood, x, 0.8, -9.0);
-    k.prism(world, 1.6, 0.6, 1.4, C.roofRed, 3.4, 2.3, -9.0);
+    k.S.cyl(world, 1.0, 1.0, 4.6, C.steel, 12.6, 0, -6.6, 14);
+    k.S.dome(world, 1.0, 0xc9ced6, 12.6, 4.6, -6.6, 14);
+    k.S.cyl(world, 0.8, 0.9, 0.8, 0x9ca3af, 3.4, 0, -9.0, 10);
+    k.S.cyl(world, 0.6, 0.6, 0.05, C.water, 3.4, 0.8, -9.0, 10, { edges: false });
+    for (const x of [2.8, 4.0]) k.S.box(world, 0.12, 1.6, 0.12, C.wood, x, 0.8, -9.0);
+    k.S.prism(world, 1.6, 0.6, 1.4, C.roofRed, 3.4, 2.3, -9.0);
     // market stand
     const stand = new THREE.Group();
-    k.box(stand, 3.0, 1.0, 1.4, C.woodLight, 0, 0, 0);
-    for (const [c, x] of [[C.red, -1], [C.gold, -0.3], [C.orange, 0.4], [0x365314, 1.0]]) for (let i = 0; i < 3; i++) k.ball(stand, 0.16, c, x + (i - 1) * 0.15, 1.12, (i % 2) * 0.2 - 0.1);
-    for (const x of [-1.4, 1.4]) k.box(stand, 0.12, 2.4, 0.12, C.wood, x, 0, -0.6);
+    k.S.box(stand, 3.0, 1.0, 1.4, C.woodLight, 0, 0, 0);
+    for (const [c, x] of [[C.red, -1], [C.gold, -0.3], [C.orange, 0.4], [0x365314, 1.0]]) for (let i = 0; i < 3; i++) k.S.ball(stand, 0.16, c, x + (i - 1) * 0.15, 1.12, (i % 2) * 0.2 - 0.1);
+    for (const x of [-1.4, 1.4]) k.S.box(stand, 0.12, 2.4, 0.12, C.wood, x, 0, -0.6);
     const roof = k.box(stand, 3.4, 0.12, 1.8, C.red, 0, 2.4, -0.1);
     roof.rotation.x = -0.12;
     stand.position.set(10.4, 0, 5.6);
@@ -162,8 +163,8 @@ export function createFarm(game) {
     world.add(stand);
     k.sign(world, 'MARKET', 2.2, 0.45, 9.3, 2.9, 5.6, { bg: '#f2c94c', fg: '#2f3b4a' }).rotation.y = -Math.PI / 2;
     // trees and hay
-    for (const [x, z, s] of [[-13, 9, 1.2], [-13.2, -9.2, 1.0], [13.4, 9.4, 1.1]]) k.tree(world, x, z, s);
-    for (const [x, z] of [[8.2, -6.4], [9.0, -7.4]]) k.cyl(world, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
+    for (const [x, z, s] of [[-13, 9, 1.2], [-13.2, -9.2, 1.0], [13.4, 9.4, 1.1]]) k.S.tree(world, x, z, s);
+    for (const [x, z] of [[8.2, -6.4], [9.0, -7.4]]) k.S.cyl(world, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
     addHit(1.4, 3.6, 4.2, -14.4, 1.8, 0, { type: 'gate', p: { x: -13.4, z: 0 } });
   })();
   let gateSign = null;
@@ -190,9 +191,9 @@ export function createFarm(game) {
 
   // the farm truck
   const truck = new THREE.Group();
-  k.box(truck, 2.8, 1.3, 1.6, C.blue, -0.3, 0.4, 0);
-  k.box(truck, 1.1, 1.0, 1.5, C.blue, 1.6, 0.4, 0);
-  k.box(truck, 0.06, 0.6, 1.2, C.glass, 2.16, 0.8, 0, { edges: false });
+  k.S.box(truck, 2.8, 1.3, 1.6, C.blue, -0.3, 0.4, 0);
+  k.S.box(truck, 1.1, 1.0, 1.5, C.blue, 1.6, 0.4, 0);
+  k.S.box(truck, 0.06, 0.6, 1.2, C.glass, 2.16, 0.8, 0, { edges: false });
   for (const [x, z] of [[-1.1, 0.8], [-1.1, -0.8], [1.5, 0.8], [1.5, -0.8]]) { const w = k.cyl(truck, 0.36, 0.36, 0.25, C.ink, x, 0.36, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.36; }
   const crates = new THREE.Group(); truck.add(crates);
   truck.position.copy(TRUCK_HOME);
@@ -202,10 +203,10 @@ export function createFarm(game) {
   truck.add(truckTag);
   // the Trattoria's truck: green, with its own driver; it only carries wheat and grapes
   const truck2 = new THREE.Group();
-  k.box(truck2, 2.8, 1.3, 1.6, 0x4d6b2f, -0.3, 0.4, 0);
-  k.box(truck2, 1.1, 1.0, 1.5, 0x4d6b2f, 1.6, 0.4, 0);
-  k.box(truck2, 0.06, 0.6, 1.2, C.glass, 2.16, 0.8, 0, { edges: false });
-  k.box(truck2, 2.0, 0.08, 1.62, 0xb91c1c, -0.3, 1.2, 0, { edges: false });
+  k.S.box(truck2, 2.8, 1.3, 1.6, 0x4d6b2f, -0.3, 0.4, 0);
+  k.S.box(truck2, 1.1, 1.0, 1.5, 0x4d6b2f, 1.6, 0.4, 0);
+  k.S.box(truck2, 0.06, 0.6, 1.2, C.glass, 2.16, 0.8, 0, { edges: false });
+  k.S.box(truck2, 2.0, 0.08, 1.62, 0xb91c1c, -0.3, 1.2, 0, { edges: false });
   for (const [x, z] of [[-1.1, 0.8], [-1.1, -0.8], [1.5, 0.8], [1.5, -0.8]]) { const w = k.cyl(truck2, 0.36, 0.36, 0.25, C.ink, x, 0.36, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.36; }
   const crates2 = new THREE.Group(); truck2.add(crates2);
   truck2.position.copy(TRUCK2_HOME);
@@ -223,7 +224,7 @@ export function createFarm(game) {
   for (const f of F.fields) f.plan ??= f.crop || null;
   let sel = null; // the selected field
   const plots = PLOTS.map(([x, z], i) => {
-    const p = { i, x, z, f: F.fields[i], root: new THREE.Group(), plants: new THREE.Group(), hit: null, by: null, key: '' };
+    const p = { i, x, z, f: F.fields[i], root: new THREE.Group(), plants: Object.assign(new THREE.Group(), { userData: { keep: 1 } }), hit: null, by: null, key: '' };
     p.root.position.set(x, 0, z);
     p.root.add(p.plants);
     world.add(p.root);
@@ -242,9 +243,9 @@ export function createFarm(game) {
       g.castShadow = false;
       return;
     }
-    k.box(p.root, 3.6, 0.22, 3.6, 0x6d4c33, 0, 0, 0);
-    for (let r = -1; r <= 1; r += 2) k.box(p.root, 3.4, 0.1, 0.5, 0x5a3d28, 0, 0.22, r * 0.8, { edges: false });
-    if (F.sprinkler) { k.cyl(p.root, 0.05, 0.05, 0.9, C.steel, 1.7, 0, 1.7, 6); k.cyl(p.root, 0.14, 0.1, 0.12, C.blue, 1.7, 0.9, 1.7, 8); }
+    k.S.box(p.root, 3.6, 0.22, 3.6, 0x6d4c33, 0, 0, 0);
+    for (let r = -1; r <= 1; r += 2) k.S.box(p.root, 3.4, 0.1, 0.5, 0x5a3d28, 0, 0.22, r * 0.8, { edges: false });
+    if (F.sprinkler) { k.S.cyl(p.root, 0.05, 0.05, 0.9, C.steel, 1.7, 0, 1.7, 6); k.S.cyl(p.root, 0.14, 0.1, 0.12, C.blue, 1.7, 0.9, 1.7, 8); }
     p.hit = addHit(4, 2, 4, p.x, 1, p.z, { type: 'plot', p });
   }
   // plants: rebuilt when the crop or stage changes, scaled as they grow
@@ -260,29 +261,29 @@ export function createFarm(game) {
         for (const [x, z] of [[-0.85, -0.8], [0.85, -0.8], [-0.85, 0.8], [0.85, 0.8]]) {
           const g = new THREE.Group(); g.position.set(x, 0.22, z); p.plants.add(g);
           if (f.crop === 'corn') {
-            k.cyl(g, 0.07, 0.09, 1.8, c.color, 0, 0, 0, 5);
+            k.S.cyl(g, 0.07, 0.09, 1.8, c.color, 0, 0, 0, 5);
             for (const s of [-1, 1]) { const l = k.box(g, 0.5, 0.05, 0.14, c.color, s * 0.25, 1.0, 0, { edges: false }); l.rotation.z = s * 0.5; }
-            if (stage === 'ripe') k.cyl(g, 0.11, 0.11, 0.45, c.fruit, 0.14, 0.9, 0, 6);
+            if (stage === 'ripe') k.S.cyl(g, 0.11, 0.11, 0.45, c.fruit, 0.14, 0.9, 0, 6);
           } else if (f.crop === 'wheat') {
             for (const [sx, sz] of [[-0.25, -0.2], [0.2, -0.25], [0, 0.2], [-0.3, 0.3], [0.3, 0.25]]) {
-              k.cyl(g, 0.03, 0.04, 1.2, c.color, sx, 0, sz, 4, { edges: false });
-              if (stage === 'ripe') k.cyl(g, 0.07, 0.05, 0.32, c.fruit, sx, 1.15, sz, 5, { edges: false });
+              k.S.cyl(g, 0.03, 0.04, 1.2, c.color, sx, 0, sz, 4, { edges: false });
+              if (stage === 'ripe') k.S.cyl(g, 0.07, 0.05, 0.32, c.fruit, sx, 1.15, sz, 5, { edges: false });
             }
           } else if (f.crop === 'grapes') {
             // a short trellis row of vines
-            k.cyl(g, 0.05, 0.05, 1.3, C.trunk, 0, 0, 0, 5);
-            k.box(g, 0.9, 0.05, 0.05, C.trunk, 0, 1.2, 0, { edges: false });
-            k.ball(g, 0.38, c.color, 0, 1.05, 0);
-            if (stage === 'ripe') for (const ax of [-0.3, 0.3]) { k.ball(g, 0.12, c.fruit, ax, 0.82, 0.2, { edges: false }); k.ball(g, 0.09, c.fruit, ax, 0.68, 0.2, { edges: false }); }
+            k.S.cyl(g, 0.05, 0.05, 1.3, C.trunk, 0, 0, 0, 5);
+            k.S.box(g, 0.9, 0.05, 0.05, C.trunk, 0, 1.2, 0, { edges: false });
+            k.S.ball(g, 0.38, c.color, 0, 1.05, 0);
+            if (stage === 'ripe') for (const ax of [-0.3, 0.3]) { k.S.ball(g, 0.12, c.fruit, ax, 0.82, 0.2, { edges: false }); k.S.ball(g, 0.09, c.fruit, ax, 0.68, 0.2, { edges: false }); }
           } else if (f.crop === 'avocados') {
-            k.cyl(g, 0.08, 0.1, 0.9, C.trunk, 0, 0, 0, 5);
-            k.ball(g, 0.55, c.color, 0, 1.15, 0);
-            if (stage === 'ripe') for (const [ax, az] of [[0.35, 0.3], [-0.3, 0.35], [0.1, -0.4]]) k.ball(g, 0.13, c.fruit, ax, 0.95, az);
+            k.S.cyl(g, 0.08, 0.1, 0.9, C.trunk, 0, 0, 0, 5);
+            k.S.ball(g, 0.55, c.color, 0, 1.15, 0);
+            if (stage === 'ripe') for (const [ax, az] of [[0.35, 0.3], [-0.3, 0.35], [0.1, -0.4]]) k.S.ball(g, 0.13, c.fruit, ax, 0.95, az);
           } else {
-            k.ball(g, 0.42, c.color, 0, 0.35, 0);
+            k.S.ball(g, 0.42, c.color, 0, 0.35, 0);
             if (stage === 'ripe') for (const [ax, az] of [[0.3, 0.2], [-0.28, 0.25], [0.05, -0.32], [0.3, -0.2]]) {
               if (f.crop === 'peppers') { const m = k.cyl(g, 0.07, 0.05, 0.28, c.fruit, ax, 0.25, az, 6, { edges: false }); m.rotation.z = 0.3; }
-              else k.ball(g, f.crop === 'beans' ? 0.09 : 0.13, c.fruit, ax, 0.35, az, { edges: false });
+              else k.S.ball(g, f.crop === 'beans' ? 0.09 : 0.13, c.fruit, ax, 0.35, az, { edges: false });
             }
           }
         }
@@ -301,13 +302,14 @@ export function createFarm(game) {
   function person(shirt, hat) {
     const g = new THREE.Group(), body = new THREE.Group();
     g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, 0x1e3a8a, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, 0x1e3a8a, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    k.box(body, 0.5, 0.5, 0.05, 0x1e3a8a, 0, 0.82, 0.21, { edges: false }); // overall bib
-    k.ball(body, 0.31, 0xe0ac69, 0, 1.92, 0);
-    k.cyl(body, 0.62, 0.62, 0.05, hat, 0, 2.12, 0, 14);
-    k.cyl(body, 0.26, 0.3, 0.3, hat, 0, 2.15, 0, 10);
+    k.S.box(body, 0.22, 0.8, 0.26, 0x1e3a8a, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, 0x1e3a8a, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.S.box(body, 0.5, 0.5, 0.05, 0x1e3a8a, 0, 0.82, 0.21, { edges: false }); // overall bib
+    k.S.ball(body, 0.31, 0xe0ac69, 0, 1.92, 0);
+    k.S.cyl(body, 0.62, 0.62, 0.05, hat, 0, 2.12, 0, 14);
+    k.S.cyl(body, 0.26, 0.3, 0.3, hat, 0, 2.15, 0, 10);
+    bakeStatic(body);
     g.userData.body = body;
     return g;
   }
@@ -450,7 +452,7 @@ export function createFarm(game) {
     truck.userData.load = n;
     truck.userData.dest = d;
     crates.clear();
-    for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.box(crates, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
+    for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.S.box(crates, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
     trip = TRIP;
     renderPanel();
     return true;
@@ -472,28 +474,28 @@ export function createFarm(game) {
     const post = (x, z) => k.box(annex, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     if (!wh()) {
       for (let x = -14.6; x <= 14.6; x += 1.95) post(x, 10.8);
-      k.box(annex, 29.4, 0.12, 0.1, C.paper, 0, 0.7, 10.8, { edges: false });
+      k.S.box(annex, 29.4, 0.12, 0.1, C.paper, 0, 0.7, 10.8, { edges: false });
       hay.g.visible = false;
       return;
     }
-    k.box(annex, 30, 0.6, 14, C.grass, 0, -0.6, 17.8, { edges: false }).castShadow = false;
-    k.box(annex, 30.2, 0.4, 14.2, 0x6b4a2b, 0, -1.0, 17.8);
+    k.S.box(annex, 30, 0.6, 14, C.grass, 0, -0.6, 17.8, { edges: false }).castShadow = false;
+    k.S.box(annex, 30.2, 0.4, 14.2, 0x6b4a2b, 0, -1.0, 17.8);
     for (let x = -14.6; x <= 14.6; x += 1.95) post(x, 24.8);
     for (let z = 12.4; z <= 24; z += 1.95) { post(-14.8, z); post(14.8, z); }
-    k.box(annex, 29.4, 0.12, 0.1, C.paper, 0, 0.7, 24.8, { edges: false });
-    for (const x of [-14.8, 14.8]) k.box(annex, 0.1, 0.12, 14, C.paper, x, 0.7, 17.8, { edges: false });
-    k.box(annex, 3.4, 0.04, 13.6, 0xc8a26b, 6.0, 0, 17.6, { edges: false }).castShadow = false; // the lane runs on
-    for (const [x, z, sc] of [[12.6, 21.5, 1.1], [-13.6, 24, 0.9], [10.2, 23.4, 0.8]]) k.tree(annex, x, z, sc);
+    k.S.box(annex, 29.4, 0.12, 0.1, C.paper, 0, 0.7, 24.8, { edges: false });
+    for (const x of [-14.8, 14.8]) k.S.box(annex, 0.1, 0.12, 14, C.paper, x, 0.7, 17.8, { edges: false });
+    k.S.box(annex, 3.4, 0.04, 13.6, 0xc8a26b, 6.0, 0, 17.6, { edges: false }).castShadow = false; // the lane runs on
+    for (const [x, z, sc] of [[12.6, 21.5, 1.1], [-13.6, 24, 0.9], [10.2, 23.4, 0.8]]) k.S.tree(annex, x, z, sc);
     if (F.hayride) {
       // the loop track around the south fields, and the boarding platform by the lane
       for (let i = 0; i < LOOP.length - 1; i++) {
         const [x0, z0] = LOOP[i], [x1, z1] = LOOP[i + 1];
-        k.box(annex, Math.abs(x1 - x0) + 1.1, 0.05, Math.abs(z1 - z0) + 1.1, 0xb08a55, (x0 + x1) / 2, 0, (z0 + z1) / 2, { edges: false }).castShadow = false;
+        k.S.box(annex, Math.abs(x1 - x0) + 1.1, 0.05, Math.abs(z1 - z0) + 1.1, 0xb08a55, (x0 + x1) / 2, 0, (z0 + z1) / 2, { edges: false }).castShadow = false;
       }
-      k.box(annex, 1.2, 0.35, 4.0, C.woodLight, 4.0, 0, 13.4);
-      for (const z of [11.6, 15.2]) k.box(annex, 0.12, 2.2, 0.12, C.wood, 4.4, 0, z);
+      k.S.box(annex, 1.2, 0.35, 4.0, C.woodLight, 4.0, 0, 13.4);
+      for (const z of [11.6, 15.2]) k.S.box(annex, 0.12, 2.2, 0.12, C.wood, 4.4, 0, z);
       k.sign(annex, `HAYRIDE ${money(RIDE_PRICE)}`, 2.6, 0.5, 4.4, 2.4, 13.4, { bg: '#f2c94c', fg: '#7c2d12' }).rotation.y = Math.PI / 2;
-      for (const [x, z] of [[-6.9, 16.6], [-2.7, 16.6], [8.6, 18.6]]) k.cyl(annex, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
+      for (const [x, z] of [[-6.9, 16.6], [-2.7, 16.6], [8.6, 18.6]]) k.S.cyl(annex, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
     }
     hay.g.visible = !!F.hayride;
   }
@@ -502,9 +504,9 @@ export function createFarm(game) {
   const hay = { g: new THREE.Group(), tractor: new THREE.Group(), wagons: [], driver: null, s: 0, state: 'load', t: 0, riders: 0, q: [], walkers: [], spawnT: 2, bag: 0, bagT: 10 };
   (function buildHayride() {
     const T = hay.tractor;
-    k.box(T, 1.2, 0.8, 2.0, 0x15803d, 0, 0.4, 0.2);
-    k.box(T, 1.0, 0.9, 0.9, 0x15803d, 0, 0.9, -0.5);
-    k.cyl(T, 0.08, 0.08, 0.8, 0x1f2937, 0.3, 1.2, 0.8, 6);
+    k.S.box(T, 1.2, 0.8, 2.0, 0x15803d, 0, 0.4, 0.2);
+    k.S.box(T, 1.0, 0.9, 0.9, 0x15803d, 0, 0.9, -0.5);
+    k.S.cyl(T, 0.08, 0.08, 0.8, 0x1f2937, 0.3, 1.2, 0.8, 6);
     for (const x of [-0.75, 0.75]) {
       const w = k.cyl(T, 0.62, 0.62, 0.3, 0x1f2937, x, 0.62, -0.5, 12); w.rotation.z = Math.PI / 2; w.position.y = 0.62;
       const f = k.cyl(T, 0.36, 0.36, 0.24, 0x1f2937, x, 0.36, 0.9, 10); f.rotation.z = Math.PI / 2; f.position.y = 0.36;
@@ -514,14 +516,14 @@ export function createFarm(game) {
     hay.g.add(T);
     for (let i = 0; i < 2; i++) {
       const w = new THREE.Group(), seated = [];
-      k.box(w, 1.5, 0.2, 2.4, C.wood, 0, 0.55, 0);
-      for (const x of [-0.72, 0.72]) k.box(w, 0.08, 0.45, 2.4, C.woodLight, x, 0.75, 0, { edges: false });
-      for (const z of [-0.8, 0, 0.8]) k.box(w, 1.2, 0.35, 0.5, C.tan, 0, 0.75, z, { edges: false });
+      k.S.box(w, 1.5, 0.2, 2.4, C.wood, 0, 0.55, 0);
+      for (const x of [-0.72, 0.72]) k.S.box(w, 0.08, 0.45, 2.4, C.woodLight, x, 0.75, 0, { edges: false });
+      for (const z of [-0.8, 0, 0.8]) k.S.box(w, 1.2, 0.35, 0.5, C.tan, 0, 0.75, z, { edges: false });
       for (const z of [-0.9, 0.9]) { const wl = k.cyl(w, 0.32, 0.32, 1.6, 0x1f2937, 0, 0.32, z, 10); wl.rotation.z = Math.PI / 2; wl.position.y = 0.32; }
       for (let j = 0; j < WAGON_SEATS; j++) {
         const m = new THREE.Group();
-        k.box(m, 0.4, 0.5, 0.3, RIDER_SHIRTS[(i * 7 + j) % RIDER_SHIRTS.length], 0, 0, 0, { edges: false });
-        k.ball(m, 0.18, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][j % 4], 0, 0.66, 0);
+        k.S.box(m, 0.4, 0.5, 0.3, RIDER_SHIRTS[(i * 7 + j) % RIDER_SHIRTS.length], 0, 0, 0, { edges: false });
+        k.S.ball(m, 0.18, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][j % 4], 0, 0.66, 0);
         m.position.set(j % 2 ? 0.35 : -0.35, 1.1, -0.95 + Math.floor(j / 2) * 0.62);
         m.visible = false; w.add(m); seated.push(m);
       }
@@ -801,7 +803,7 @@ export function createFarm(game) {
       const n = takeFromBarn(Math.min(TRUCK_LOAD, roomAt('trattoria')), 'trattoria');
       if (n) {
         tt.load = n; tt.trip = TRIP;
-        for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.box(crates2, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
+        for (let i = 0; i < Math.min(6, Math.ceil(n / 2)); i++) k.S.box(crates2, 0.5, 0.4, 0.5, C.woodLight, -1.2 + (i % 3) * 0.6, 1.7, i < 3 ? -0.3 : 0.3);
         renderPanel();
       }
     }

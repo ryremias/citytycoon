@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
@@ -103,42 +104,42 @@ export function createHospital(game) {
   const extras = new THREE.Group(); world.add(extras);
   (function buildLobby() {
     const W = XE - XW, CX = (XE + XW) / 2, D = ZF - ZB, CZ = (ZF + ZB) / 2;
-    k.box(world, W + 22, 0.3, D + 8, 0x9ca3af, CX + 3, -0.62, CZ + 1, { edges: false }).castShadow = false; // the street and lot
-    k.box(world, W, 0.32, D, 0xf1f5f9, CX, -0.32, CZ, { edges: false }).castShadow = false;                // lobby floor
-    k.box(world, 6, 0.02, 9.2, 0xbfdbfe, -11, 0, -1.6, { edges: false }).castShadow = false;               // the triage area
-    k.box(world, 2.4, 0.02, D, 0xe2e8f0, 0, 0, CZ, { edges: false }).castShadow = false;                   // the center aisle
+    k.S.box(world, W + 22, 0.3, D + 8, 0x9ca3af, CX + 3, -0.62, CZ + 1, { edges: false }).castShadow = false; // the street and lot
+    k.S.box(world, W, 0.32, D, 0xf1f5f9, CX, -0.32, CZ, { edges: false }).castShadow = false;                // lobby floor
+    k.S.box(world, 6, 0.02, 9.2, 0xbfdbfe, -11, 0, -1.6, { edges: false }).castShadow = false;               // the triage area
+    k.S.box(world, 2.4, 0.02, D, 0xe2e8f0, 0, 0, CZ, { edges: false }).castShadow = false;                   // the center aisle
     // walls: back full height with the doors to the rooms, the right with the ambulance door, the front low
     const doors = [ER_DOOR.x, OR_DOOR.x, XRAY_DOOR.x];
     let x0 = XW;
-    for (const dx of doors) { k.box(world, dx - 1.2 - x0, 4.2, 0.3, 0xe5e7eb, (x0 + dx - 1.2) / 2, 0, ZB); k.box(world, 2.4, 1.2, 0.3, 0xe5e7eb, dx, 3.0, ZB); x0 = dx + 1.2; }
-    k.box(world, XE - x0, 4.2, 0.3, 0xe5e7eb, (x0 + XE) / 2, 0, ZB);
-    k.box(world, 0.3, 4.2, ZF - XW, 0xe5e7eb, XW, 0, CZ);
-    k.box(world, 0.3, 4.2, SIDE.z - 1.4 - ZB, 0xe5e7eb, XE, 0, (ZB + SIDE.z - 1.4) / 2);
-    k.box(world, 0.3, 4.2, ZF - (SIDE.z + 1.4), 0xe5e7eb, XE, 0, (ZF + SIDE.z + 1.4) / 2);
-    k.box(world, 0.3, 1.2, 2.8, 0xe5e7eb, XE, 3.0, SIDE.z);
-    for (const [a, b] of [[XW, -1.6], [1.6, XE]]) k.box(world, b - a, 0.6, 0.3, 0xe5484d, (a + b) / 2, 0, ZF);
+    for (const dx of doors) { k.S.box(world, dx - 1.2 - x0, 4.2, 0.3, 0xe5e7eb, (x0 + dx - 1.2) / 2, 0, ZB); k.S.box(world, 2.4, 1.2, 0.3, 0xe5e7eb, dx, 3.0, ZB); x0 = dx + 1.2; }
+    k.S.box(world, XE - x0, 4.2, 0.3, 0xe5e7eb, (x0 + XE) / 2, 0, ZB);
+    k.S.box(world, 0.3, 4.2, ZF - XW, 0xe5e7eb, XW, 0, CZ);
+    k.S.box(world, 0.3, 4.2, SIDE.z - 1.4 - ZB, 0xe5e7eb, XE, 0, (ZB + SIDE.z - 1.4) / 2);
+    k.S.box(world, 0.3, 4.2, ZF - (SIDE.z + 1.4), 0xe5e7eb, XE, 0, (ZF + SIDE.z + 1.4) / 2);
+    k.S.box(world, 0.3, 1.2, 2.8, 0xe5e7eb, XE, 3.0, SIDE.z);
+    for (const [a, b] of [[XW, -1.6], [1.6, XE]]) k.S.box(world, b - a, 0.6, 0.3, 0xe5484d, (a + b) / 2, 0, ZF);
     k.sign(world, 'HOSPITAL', 4.2, 0.9, 0, 1.3, ZF + 0.2, { bg: '#e5484d', fg: '#ffffff' });
     k.sign(world, 'ER', 1.4, 0.5, ER_DOOR.x, 3.6, ZB + 0.2, { bg: '#e5484d', fg: '#ffffff' });
     k.sign(world, 'TRIAGE', 2.0, 0.42, -11, 3.6, ZB + 0.2, { bg: '#2563eb', fg: '#ffffff' });
     k.sign(world, 'AMBULANCE', 2.4, 0.4, XE + 0.2, 3.9, SIDE.z, { bg: '#e5484d', fg: '#ffffff' }).rotation.y = Math.PI / 2;
     // the red cross on the roof line
-    k.box(world, 1.6, 0.5, 0.2, 0xe5484d, -9, 4.3, ZB); k.box(world, 0.5, 1.6, 0.2, 0xe5484d, -9, 3.85, ZB);
+    k.S.box(world, 1.6, 0.5, 0.2, 0xe5484d, -9, 4.3, ZB); k.S.box(world, 0.5, 1.6, 0.2, 0xe5484d, -9, 3.85, ZB);
     // reception: the desk, a computer, a sign
-    k.box(world, 3.6, 1.1, 1.0, 0xffffff, DESK.x, 0, DESK.z);
-    k.box(world, 3.7, 0.08, 1.1, 0x2563eb, DESK.x, 1.1, DESK.z, { edges: false });
-    k.box(world, 0.7, 0.5, 0.08, 0x1f2937, DESK.x + 0.8, 1.18, DESK.z - 0.3, { edges: false });
+    k.S.box(world, 3.6, 1.1, 1.0, 0xffffff, DESK.x, 0, DESK.z);
+    k.S.box(world, 3.7, 0.08, 1.1, 0x2563eb, DESK.x, 1.1, DESK.z, { edges: false });
+    k.S.box(world, 0.7, 0.5, 0.08, 0x1f2937, DESK.x + 0.8, 1.18, DESK.z - 0.3, { edges: false });
     k.sign(world, 'RECEPTION', 2.0, 0.38, DESK.x, 1.6, DESK.z + 0.56, { bg: '#2563eb', fg: '#ffffff' });
     // the triage bays: a stool for the patient, a cart for the nurse, a curtain between them
     for (const b of BAYS) {
-      k.cyl(world, 0.36, 0.36, 0.5, 0x60a5fa, b.chair.x, 0, b.chair.z, 12);
-      k.box(world, 0.7, 0.9, 0.5, C.steel, b.nurse.x + 0.2, 0, b.nurse.z - 0.9, { edges: false });
-      k.box(world, 2.6, 2.2, 0.06, 0xbfdbfe, -11.5, 0, b.chair.z - 1.6, { edges: false });
+      k.S.cyl(world, 0.36, 0.36, 0.5, 0x60a5fa, b.chair.x, 0, b.chair.z, 12);
+      k.S.box(world, 0.7, 0.9, 0.5, C.steel, b.nurse.x + 0.2, 0, b.nurse.z - 0.9, { edges: false });
+      k.S.box(world, 2.6, 2.2, 0.06, 0xbfdbfe, -11.5, 0, b.chair.z - 1.6, { edges: false });
     }
     // the staff bench in the triage area
-    k.box(world, 4.4, 0.45, 0.6, 0x64748b, -11.2, 0, -7.2);
+    k.S.box(world, 4.4, 0.45, 0.6, 0x64748b, -11.2, 0, -7.2);
     k.sign(world, 'STAFF', 1.4, 0.34, -11.2, 1.3, -7.6, { bg: '#475569', fg: '#ffffff' });
     // plants and the ambulance bay outside
-    for (const [x, z, s] of [[XW - 4, ZF - 1, 1.0], [XW - 3.5, ZB + 2, 1.1], [XE + 4, ZF + 2.5, 0.9]]) k.tree(world, x, z, s);
+    for (const [x, z, s] of [[XW - 4, ZF - 1, 1.0], [XW - 3.5, ZB + 2, 1.1], [XE + 4, ZF + 2.5, 0.9]]) k.S.tree(world, x, z, s);
     addHit(4, 2, 2, DESK.x, 1, DESK.z, { type: 'desk', x: DESK.x, z: DESK.z });
     addHit(6, 2, 9, -11, 1, -1.6, { type: 'triage', x: -11, z: -1.6 });
     addHit(10, 2, 7, 5.8, 1, 2.6, { type: 'chairs', x: 5.8, z: 2.6 });
@@ -150,54 +151,54 @@ export function createHospital(game) {
     chairG.clear();
     for (let i = 0; i < nChairs(); i++) {
       const p = SEATS[i];
-      k.box(chairG, 1.0, 0.5, 0.8, 0x2563eb, p.x, 0, p.z, { edges: false });
-      k.box(chairG, 1.0, 0.8, 0.14, 0x1d4ed8, p.x, 0.5, p.z - 0.36, { edges: false });
+      k.S.box(chairG, 1.0, 0.5, 0.8, 0x2563eb, p.x, 0, p.z, { edges: false });
+      k.S.box(chairG, 1.0, 0.8, 0.14, 0x1d4ed8, p.x, 0.5, p.z - 0.36, { edges: false });
     }
   }
   function buildExtras() {
     extras.clear();
     if (A.up.or) { k.sign(extras, 'SURGERY', 1.8, 0.42, OR_DOOR.x, 3.6, ZB + 0.2, { bg: '#16a34a', fg: '#ffffff' }); }
-    else k.box(extras, 2.4, 3.0, 0.2, 0xe5e7eb, OR_DOOR.x, 0, ZB);
+    else k.S.box(extras, 2.4, 3.0, 0.2, 0xe5e7eb, OR_DOOR.x, 0, ZB);
     if (A.up.xray) k.sign(extras, 'X-RAY', 1.4, 0.42, XRAY_DOOR.x, 3.6, ZB + 0.2, { bg: '#7c3aed', fg: '#ffffff' });
-    else k.box(extras, 2.4, 3.0, 0.2, 0xe5e7eb, XRAY_DOOR.x, 0, ZB);
+    else k.S.box(extras, 2.4, 3.0, 0.2, 0xe5e7eb, XRAY_DOOR.x, 0, ZB);
     if (A.up.pharm) {
-      k.box(extras, 1.0, 1.1, 2.6, 0xffffff, 12.0, 0, PHARM.z);
-      k.box(extras, 1.1, 0.08, 2.7, 0x8b5cf6, 12.0, 1.1, PHARM.z, { edges: false });
-      for (const dz of [-1, 0, 1]) k.box(extras, 0.5, 2.4, 0.8, 0xf5f3ff, XE - 0.5, 0, PHARM.z + dz * 0.9);
+      k.S.box(extras, 1.0, 1.1, 2.6, 0xffffff, 12.0, 0, PHARM.z);
+      k.S.box(extras, 1.1, 0.08, 2.7, 0x8b5cf6, 12.0, 1.1, PHARM.z, { edges: false });
+      for (const dz of [-1, 0, 1]) k.S.box(extras, 0.5, 2.4, 0.8, 0xf5f3ff, XE - 0.5, 0, PHARM.z + dz * 0.9);
       k.sign(extras, 'PHARMACY', 1.8, 0.38, 12.0, 1.6, PHARM.z + 1.4, { bg: '#8b5cf6', fg: '#ffffff' });
     }
     if (A.up.bay) {
-      k.box(extras, 8, 0.04, 4.6, 0xfde68a, BAY_AT.x - 0.6, -0.3, BAY_AT.z, { edges: false }).castShadow = false;
-      k.box(extras, 8.4, 0.2, 5.2, 0xe5484d, BAY_AT.x - 0.6, 3.8, BAY_AT.z);
-      for (const dx of [-4, 3]) for (const dz of [-2.3, 2.3]) k.box(extras, 0.2, 3.8, 0.2, 0x94a3b8, BAY_AT.x + dx, 0, BAY_AT.z + dz, { edges: false });
+      k.S.box(extras, 8, 0.04, 4.6, 0xfde68a, BAY_AT.x - 0.6, -0.3, BAY_AT.z, { edges: false }).castShadow = false;
+      k.S.box(extras, 8.4, 0.2, 5.2, 0xe5484d, BAY_AT.x - 0.6, 3.8, BAY_AT.z);
+      for (const dx of [-4, 3]) for (const dz of [-2.3, 2.3]) k.S.box(extras, 0.2, 3.8, 0.2, 0x94a3b8, BAY_AT.x + dx, 0, BAY_AT.z + dz, { edges: false });
     }
     if (A.up.heli) {
-      k.cyl(extras, 3.2, 3.2, 0.06, 0x334155, HELI_AT.x, -0.3, HELI_AT.z, 28).castShadow = false;
-      k.box(extras, 0.4, 0.02, 2.4, 0xffffff, HELI_AT.x - 0.8, -0.22, HELI_AT.z, { edges: false });
-      k.box(extras, 0.4, 0.02, 2.4, 0xffffff, HELI_AT.x + 0.8, -0.22, HELI_AT.z, { edges: false });
-      k.box(extras, 1.6, 0.02, 0.4, 0xffffff, HELI_AT.x, -0.22, HELI_AT.z, { edges: false });
+      k.S.cyl(extras, 3.2, 3.2, 0.06, 0x334155, HELI_AT.x, -0.3, HELI_AT.z, 28).castShadow = false;
+      k.S.box(extras, 0.4, 0.02, 2.4, 0xffffff, HELI_AT.x - 0.8, -0.22, HELI_AT.z, { edges: false });
+      k.S.box(extras, 0.4, 0.02, 2.4, 0xffffff, HELI_AT.x + 0.8, -0.22, HELI_AT.z, { edges: false });
+      k.S.box(extras, 1.6, 0.02, 0.4, 0xffffff, HELI_AT.x, -0.22, HELI_AT.z, { edges: false });
     }
     ambulance.visible = !!A.up.bay;
   }
 
   // ---------- vehicles ----------
   const ambulance = new THREE.Group();
-  k.box(ambulance, 3.4, 2.0, 2.0, 0xffffff, -0.5, 0.4, 0);
-  k.box(ambulance, 1.2, 1.4, 2.0, 0xffffff, 1.8, 0.4, 0);
-  k.box(ambulance, 3.42, 0.3, 2.02, 0xe5484d, -0.5, 1.2, 0, { edges: false });
-  k.box(ambulance, 0.06, 0.6, 1.7, C.glass, 2.42, 1.1, 0, { edges: false });
+  k.S.box(ambulance, 3.4, 2.0, 2.0, 0xffffff, -0.5, 0.4, 0);
+  k.S.box(ambulance, 1.2, 1.4, 2.0, 0xffffff, 1.8, 0.4, 0);
+  k.S.box(ambulance, 3.42, 0.3, 2.02, 0xe5484d, -0.5, 1.2, 0, { edges: false });
+  k.S.box(ambulance, 0.06, 0.6, 1.7, C.glass, 2.42, 1.1, 0, { edges: false });
   const siren = k.box(ambulance, 0.5, 0.2, 0.9, 0x3b82f6, 1.6, 1.8, 0, { edges: false });
   for (const [x, z] of [[-1.6, -1.0], [-1.6, 1.0], [1.6, -1.0], [1.6, 1.0]]) { const w = k.cyl(ambulance, 0.36, 0.36, 0.22, 0x1f2937, x, 0.36, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.36; }
   const AMB_FAR = V(BAY_AT.x, ZF + 20);
   ambulance.rotation.y = Math.PI / 2; ambulance.position.copy(BAY_AT); world.add(ambulance);
   let ambT = 0; // > 0 while the ambulance drives in
   const heli = new THREE.Group();
-  k.box(heli, 3.0, 1.4, 1.4, 0xe5484d, 0, 0.4, 0);
-  k.box(heli, 2.6, 0.3, 0.3, 0xe5484d, -2.6, 1.0, 0, { edges: false });
-  k.box(heli, 0.08, 0.8, 1.2, C.glass, 1.52, 0.9, 0, { edges: false });
-  for (const z of [-0.6, 0.6]) k.box(heli, 2.6, 0.1, 0.12, 0x1f2937, 0, 0, z, { edges: false });
+  k.S.box(heli, 3.0, 1.4, 1.4, 0xe5484d, 0, 0.4, 0);
+  k.S.box(heli, 2.6, 0.3, 0.3, 0xe5484d, -2.6, 1.0, 0, { edges: false });
+  k.S.box(heli, 0.08, 0.8, 1.2, C.glass, 1.52, 0.9, 0, { edges: false });
+  for (const z of [-0.6, 0.6]) k.S.box(heli, 2.6, 0.1, 0.12, 0x1f2937, 0, 0, z, { edges: false });
   const rotor = new THREE.Group(); rotor.position.set(0, 2.0, 0); heli.add(rotor);
-  k.box(rotor, 6.2, 0.06, 0.3, 0x1f2937, 0, 0, 0, { edges: false }); k.box(rotor, 0.3, 0.06, 6.2, 0x1f2937, 0, 0, 0, { edges: false });
+  k.S.box(rotor, 6.2, 0.06, 0.3, 0x1f2937, 0, 0, 0, { edges: false }); k.S.box(rotor, 0.3, 0.06, 6.2, 0x1f2937, 0, 0, 0, { edges: false });
   heli.position.set(HELI_AT.x, 0, HELI_AT.z); heli.visible = false; world.add(heli);
   let heliT = 0;
 
@@ -205,11 +206,12 @@ export function createHospital(game) {
   function person(shirt, hat, pants = 0x334155) {
     const g = new THREE.Group(), body = new THREE.Group();
     g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, pants, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, pants, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    k.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0);
-    if (hat != null) k.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    k.S.box(body, 0.22, 0.8, 0.26, pants, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, pants, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.S.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0);
+    if (hat != null) k.S.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    bakeStatic(body);
     g.userData.body = body;
     scene.add(g);
     return g;
@@ -217,10 +219,10 @@ export function createHospital(game) {
   // a gurney with a patient lying on it and a paramedic pushing
   function gurney() {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    k.box(body, 0.9, 0.12, 2.1, 0xffffff, 0, 0.8, 0);
-    for (const [x, z] of [[-0.35, -0.9], [0.35, -0.9], [-0.35, 0.9], [0.35, 0.9]]) k.box(body, 0.06, 0.8, 0.06, C.steel, x, 0, z, { edges: false });
-    k.box(body, 0.6, 0.3, 1.3, SHIRTS[Math.floor(Math.random() * SHIRTS.length)], 0, 0.92, 0.2, { edges: false });
-    k.ball(body, 0.26, 0xe0ac69, 0, 1.08, -0.7);
+    k.S.box(body, 0.9, 0.12, 2.1, 0xffffff, 0, 0.8, 0);
+    for (const [x, z] of [[-0.35, -0.9], [0.35, -0.9], [-0.35, 0.9], [0.35, 0.9]]) k.S.box(body, 0.06, 0.8, 0.06, C.steel, x, 0, z, { edges: false });
+    k.S.box(body, 0.6, 0.3, 1.3, SHIRTS[Math.floor(Math.random() * SHIRTS.length)], 0, 0.92, 0.2, { edges: false });
+    k.S.ball(body, 0.26, 0xe0ac69, 0, 1.08, -0.7);
     const pusher = person(0xf97316, null); scene.remove(pusher); pusher.position.set(0, 0, 1.6); body.add(pusher);
     g.userData.body = body;
     scene.add(g);
@@ -231,7 +233,7 @@ export function createHospital(game) {
   function spawnStaff(id) {
     const [shirt, hat] = STAFF_LOOK[id];
     const a = { id, mesh: person(shirt, hat, id === 'surgeon' || id === 'nurse' ? shirt : 0x334155), path: [], task: null, speed: 3.6 };
-    if (id === 'doctor') k.box(a.mesh.userData.body, 0.66, 0.5, 0.4, 0xf8fafc, 0, 0.5, 0, { edges: false }); // the long white coat
+    if (id === 'doctor') k.S.box(a.mesh.userData.body, 0.66, 0.5, 0.4, 0xf8fafc, 0, 0.5, 0, { edges: false }); // the long white coat
     a.home = id === 'receptionist' ? RECEP.clone() : id === 'pharmacist' ? PHARMACIST.clone() : id === 'paramedic' ? V(BAY_AT.x - 2.2, BAY_AT.z + 3) : id === 'manager' ? V(-4, 1.6) : null;
     if (!a.home) { const used = new Set(staff.map(s => s.spot)); a.spot = STAFF_SPOTS.findIndex((_, i) => !used.has(i)); a.home = STAFF_SPOTS[Math.max(0, a.spot)].clone(); }
     if (id === 'manager') { const tag = label('Manager', 'ytag mgr'); tag.position.set(0, 2.8, 0); a.mesh.add(tag); }

@@ -178,52 +178,52 @@ export function createZoo(game) {
   const fx = new THREE.Group(); plazaG.add(fx); // the parts you buy, rebuilt on purchase
   (function buildFixed() {
     const [fx0, fz0] = P.fountain;
-    k.cyl(plazaG, 1.8, 1.9, 0.45, 0xd6d3d1, fx0, 0, fz0, 20);
-    k.cyl(plazaG, 1.55, 1.55, 0.06, 0x60a5fa, fx0, 0.42, fz0, 20, { edges: false });
-    k.cyl(plazaG, 0.25, 0.35, 1.3, 0xd6d3d1, fx0, 0.4, fz0, 10);
-    k.ball(plazaG, 0.45, 0x93c5fd, fx0, 1.9, fz0, { edges: false });
+    k.S.cyl(plazaG, 1.8, 1.9, 0.45, 0xd6d3d1, fx0, 0, fz0, 20);
+    k.S.cyl(plazaG, 1.55, 1.55, 0.06, 0x60a5fa, fx0, 0.42, fz0, 20, { edges: false });
+    k.S.cyl(plazaG, 0.25, 0.35, 1.3, 0xd6d3d1, fx0, 0.4, fz0, 10);
+    k.S.ball(plazaG, 0.45, 0x93c5fd, fx0, 1.9, fz0, { edges: false });
     for (const [bx, bz] of P.booths) {
-      k.box(plazaG, 1.6, 1.5, 1.3, 0xfef3c7, bx, 0, bz);
-      k.box(plazaG, 1.9, 0.18, 1.6, 0xb45309, bx, 1.5, bz);
-      k.box(plazaG, 1.2, 0.5, 0.06, 0x1f2937, bx, 0.8, bz + 0.66, { edges: false });
+      k.S.box(plazaG, 1.6, 1.5, 1.3, 0xfef3c7, bx, 0, bz);
+      k.S.box(plazaG, 1.9, 0.18, 1.6, 0xb45309, bx, 1.5, bz);
+      k.S.box(plazaG, 1.2, 0.5, 0.06, 0x1f2937, bx, 0.8, bz + 0.66, { edges: false });
     }
     k.sign(plazaG, 'TICKETS $30', 3.6, 0.6, 0, 2.2, 21.0, { bg: '#78350f', fg: '#ffffff' });
-    for (const [x, z] of [[-9, 2], [9, 2], [-4.5, -6], [4.5, -6], [-9.5, 17], [9.5, 18]]) k.tree(plazaG, x, z, 0.8);
-    for (const [x, z] of [[-3.2, 1.5], [3.2, 1.5], [-2.6, -5.4], [2.6, -5.4]]) k.box(plazaG, 1.6, 0.4, 0.5, 0x8b5a2b, x, 0, z); // benches
+    for (const [x, z] of [[-9, 2], [9, 2], [-4.5, -6], [4.5, -6], [-9.5, 17], [9.5, 18]]) k.S.tree(plazaG, x, z, 0.8);
+    for (const [x, z] of [[-3.2, 1.5], [3.2, 1.5], [-2.6, -5.4], [2.6, -5.4]]) k.S.box(plazaG, 1.6, 0.4, 0.5, 0x8b5a2b, x, 0, z); // benches
   })();
   const gk = branchKiosk(game, 'zoo', { x: P.kiosk[0], z: P.kiosk[1], scale: 0.9 }); plazaG.add(gk.g);
   const carousel = new THREE.Group(); carousel.position.set(P.carousel[0], 0, P.carousel[1]);
   const spin = new THREE.Group(); carousel.add(spin);
-  k.cyl(carousel, 2.2, 2.3, 0.3, 0xfde68a, 0, 0, 0, 20);
-  k.cyl(carousel, 0.2, 0.2, 2.6, 0xfacc15, 0, 0.3, 0, 8);
-  k.cone(carousel, 2.5, 1.2, 0xef4444, 0, 2.8, 0, 12);
+  k.S.cyl(carousel, 2.2, 2.3, 0.3, 0xfde68a, 0, 0, 0, 20);
+  k.S.cyl(carousel, 0.2, 0.2, 2.6, 0xfacc15, 0, 0.3, 0, 8);
+  k.S.cone(carousel, 2.5, 1.2, 0xef4444, 0, 2.8, 0, 12);
   for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2, x = Math.cos(a) * 1.6, z = Math.sin(a) * 1.6;
-    k.cyl(spin, 0.04, 0.04, 2.5, 0xe5e7eb, x, 0.3, z, 4, { edges: false });
-    k.box(spin, 0.3, 0.45, 0.8, [0xffffff, 0x8b5a2b, 0xf472b6][n % 3], x, 0.9, z, { edges: false }).rotation.y = -a; }
+    k.S.cyl(spin, 0.04, 0.04, 2.5, 0xe5e7eb, x, 0.3, z, 4, { edges: false });
+    k.S.box(spin, 0.3, 0.45, 0.8, [0xffffff, 0x8b5a2b, 0xf472b6][n % 3], x, 0.9, z, { edges: false }).rotation.y = -a; }
   plazaG.add(carousel);
   const train = new THREE.Group(); plazaG.add(train);
-  const cars = [0xdc2626, 0xfacc15, 0x22c55e].map((c, n) => { const g = new THREE.Group(); k.box(g, 0.9, 0.7, 1.5, c, 0, 0.1, 0); if (!n) k.box(g, 0.5, 0.5, 0.4, 0x1f2937, 0, 0.8, 0.3, { edges: false }); train.add(g); return g; });
+  const cars = [0xdc2626, 0xfacc15, 0x22c55e].map((c, n) => { const g = new THREE.Group(); k.S.box(g, 0.9, 0.7, 1.5, c, 0, 0.1, 0); if (!n) k.S.box(g, 0.5, 0.5, 0.4, 0x1f2937, 0, 0.8, 0.3, { edges: false }); train.add(g); return g; });
   function buildPlaza() {
     fx.clear();
     const [cx, cz] = P.food;
     if (A.plaza.food) {
-      k.box(fx, 3.4, 1.1, 1.1, 0xffffff, cx, 0, cz - 1.8); k.box(fx, 3.5, 0.1, 1.2, 0xef4444, cx, 1.1, cz - 1.8, { edges: false });
+      k.S.box(fx, 3.4, 1.1, 1.1, 0xffffff, cx, 0, cz - 1.8); k.S.box(fx, 3.5, 0.1, 1.2, 0xef4444, cx, 1.1, cz - 1.8, { edges: false });
       k.sign(fx, 'FOOD COURT', 3.0, 0.6, cx, 2.1, cz - 1.8, { bg: '#ef4444', fg: '#ffffff' });
       for (const [dx, dz] of [[-1.6, 0.6], [1.6, 0.6], [-1.6, 2.6], [1.6, 2.6]]) {
-        k.cyl(fx, 0.6, 0.6, 0.7, 0xf8fafc, cx + dx, 0, cz + dz, 10);
-        k.cyl(fx, 0.04, 0.04, 1.6, 0x6b7280, cx + dx, 0.7, cz + dz, 4, { edges: false });
-        k.cone(fx, 0.9, 0.45, [0xef4444, 0x3b82f6, 0xf59e0b, 0x22c55e][(dx > 0) + 2 * (dz > 1)], cx + dx, 2.2, cz + dz, 8);
+        k.S.cyl(fx, 0.6, 0.6, 0.7, 0xf8fafc, cx + dx, 0, cz + dz, 10);
+        k.S.cyl(fx, 0.04, 0.04, 1.6, 0x6b7280, cx + dx, 0.7, cz + dz, 4, { edges: false });
+        k.S.cone(fx, 0.9, 0.45, [0xef4444, 0x3b82f6, 0xf59e0b, 0x22c55e][(dx > 0) + 2 * (dz > 1)], cx + dx, 2.2, cz + dz, 8);
       }
     }
     if (A.plaza.carts) {
       const [bx, bz] = P.balloons;
-      k.box(fx, 1.6, 0.9, 0.9, 0xfde7c7, bx, 0, bz);
-      for (let n = 0; n < 5; n++) { k.cyl(fx, 0.02, 0.02, 1.4, 0x6b7280, bx - 0.5 + n * 0.25, 0.9, bz, 3, { edges: false }); k.ball(fx, 0.28, [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899][n], bx - 0.5 + n * 0.25, 2.4, bz, { edges: false }); }
+      k.S.box(fx, 1.6, 0.9, 0.9, 0xfde7c7, bx, 0, bz);
+      for (let n = 0; n < 5; n++) { k.S.cyl(fx, 0.02, 0.02, 1.4, 0x6b7280, bx - 0.5 + n * 0.25, 0.9, bz, 3, { edges: false }); k.S.ball(fx, 0.28, [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899][n], bx - 0.5 + n * 0.25, 2.4, bz, { edges: false }); }
       const [sx, sz] = P.snacks;
-      k.box(fx, 1.6, 0.9, 0.9, 0xfde7c7, sx, 0, sz);
-      for (let n = 0; n < 4; n++) k.box(fx, 0.42, 0.1, 1.1, n % 2 ? 0xffffff : 0x3b82f6, sx - 0.63 + n * 0.42, 2.0, sz, { edges: false });
-      k.cyl(fx, 0.04, 0.04, 1.1, 0x6b7280, sx, 0.9, sz, 4, { edges: false });
-      if (A.plaza.strollers) for (let n = 0; n < 3; n++) { k.box(fx, 0.5, 0.45, 0.8, 0x0ea5e9, sx + 1.6 + n * 0.65, 0.15, sz + 0.4); k.box(fx, 0.5, 0.35, 0.3, 0x0369a1, sx + 1.6 + n * 0.65, 0.6, sz + 0.1, { edges: false }); }
+      k.S.box(fx, 1.6, 0.9, 0.9, 0xfde7c7, sx, 0, sz);
+      for (let n = 0; n < 4; n++) k.S.box(fx, 0.42, 0.1, 1.1, n % 2 ? 0xffffff : 0x3b82f6, sx - 0.63 + n * 0.42, 2.0, sz, { edges: false });
+      k.S.cyl(fx, 0.04, 0.04, 1.1, 0x6b7280, sx, 0.9, sz, 4, { edges: false });
+      if (A.plaza.strollers) for (let n = 0; n < 3; n++) { k.S.box(fx, 0.5, 0.45, 0.8, 0x0ea5e9, sx + 1.6 + n * 0.65, 0.15, sz + 0.4); k.S.box(fx, 0.5, 0.35, 0.3, 0x0369a1, sx + 1.6 + n * 0.65, 0.6, sz + 0.1, { edges: false }); }
     }
     carousel.visible = !!A.plaza.carousel;
     train.visible = !!A.plaza.train;
@@ -255,7 +255,7 @@ export function createZoo(game) {
   (function buildRoom() {
     const g = roomStatic;
     const [gx0, gz0] = R(BOXP.x0, BOXP.z0), [gx1, gz1] = R(BOXP.x1, 26.5);
-    k.box(g, gx1 - gx0 + 120, 0.3, gz1 - gz0 + 90, 0x8fbf6a, (gx0 + gx1) / 2, -0.62, (gz0 + gz1) / 2, { edges: false }).castShadow = false; // grass round it
+    k.S.box(g, gx1 - gx0 + 120, 0.3, gz1 - gz0 + 90, 0x8fbf6a, (gx0 + gx1) / 2, -0.62, (gz0 + gz1) / 2, { edges: false }).castShadow = false; // grass round it
     // the ground: every cell the plaza area touches, in its own colors; the plaza's own cells are paving
     EX.forEach((e, i) => {
       const poly = clipRect(cells[i].map(p => W(p[0], p[1])), BOXP);
@@ -274,8 +274,8 @@ export function createZoo(game) {
     }
     // low hedges round the edge, open where a path leaves
     const open = (x, z) => exits.some(({ p }) => Math.hypot(p[0] - x, p[1] - z) < 1.6);
-    for (let x = BOXP.x0; x < BOXP.x1; x += 1) for (const z of [BOXP.z0]) if (!open(x + 0.5, z)) { const [rx, rz] = R(x + 0.5, z); k.box(g, K, 0.9, 0.7, 0x3f7a35, rx, -0.3, rz, { edges: false }); }
-    for (let z = BOXP.z0; z < 22; z += 1) for (const x of [BOXP.x0, BOXP.x1]) if (!open(x, z + 0.5)) { const [rx, rz] = R(x, z + 0.5); k.box(g, 0.7, 0.9, K, 0x3f7a35, rx, -0.3, rz, { edges: false }); }
+    for (let x = BOXP.x0; x < BOXP.x1; x += 1) for (const z of [BOXP.z0]) if (!open(x + 0.5, z)) { const [rx, rz] = R(x + 0.5, z); k.S.box(g, K, 0.9, 0.7, 0x3f7a35, rx, -0.3, rz, { edges: false }); }
+    for (let z = BOXP.z0; z < 22; z += 1) for (const x of [BOXP.x0, BOXP.x1]) if (!open(x, z + 0.5)) { const [rx, rz] = R(x, z + 0.5); k.S.box(g, 0.7, 0.9, K, 0x3f7a35, rx, -0.3, rz, { edges: false }); }
     const signs = [];
     for (const { p, far } of exits) {
       if (p[1] > 22) continue;
@@ -283,32 +283,32 @@ export function createZoo(game) {
       const [rx, rz] = R(p[0], p[1]), s = SEC[best.sec];
       if (signs.some(q => q.sec === best.sec && Math.hypot(q.x - rx, q.z - rz) < 14)) continue; // one sign per habitat and side
       signs.push({ sec: best.sec, x: rx, z: rz });
-      k.cyl(g, 0.08, 0.08, 2.4, 0x6b4423, rx + 1.6, -0.3, rz, 6);
+      k.S.cyl(g, 0.08, 0.08, 2.4, 0x6b4423, rx + 1.6, -0.3, rz, 6);
       k.sign(g, `${s.short} →`, 3.4, 0.7, rx + 1.6, 1.8, rz, { bg: s.ban, fg: '#ffffff' });
     }
     // the street and the gate arch
     const [, sz] = R(0, 25.2);
-    k.box(g, gx1 - gx0 + 120, 0.04, 4.6, 0x8f949b, (gx0 + gx1) / 2, -0.3, sz, { edges: false }).castShadow = false;
-    for (let x = gx0 - 60; x < gx1 + 60; x += 4) k.box(g, 2, 0.02, 0.25, 0xffffff, x, -0.25, sz, { edges: false });
+    k.S.box(g, gx1 - gx0 + 120, 0.04, 4.6, 0x8f949b, (gx0 + gx1) / 2, -0.3, sz, { edges: false }).castShadow = false;
+    for (let x = gx0 - 60; x < gx1 + 60; x += 4) k.S.box(g, 2, 0.02, 0.25, 0xffffff, x, -0.25, sz, { edges: false });
     const [, gz] = R(0, 22.9);
-    for (const x of [-4.6, 4.6]) { k.box(g, 1.4, 5, 1.4, 0xa0522d, x, -0.3, gz); k.box(g, 1.7, 0.4, 1.7, 0x78350f, x, 4.7, gz); }
-    k.box(g, 10.6, 0.6, 1.0, 0x2f7d32, 0, 4.4, gz);
+    for (const x of [-4.6, 4.6]) { k.S.box(g, 1.4, 5, 1.4, 0xa0522d, x, -0.3, gz); k.S.box(g, 1.7, 0.4, 1.7, 0x78350f, x, 4.7, gz); }
+    k.S.box(g, 10.6, 0.6, 1.0, 0x2f7d32, 0, 4.4, gz);
     k.sign(g, 'CITY ZOO', 6.4, 1.4, 0, 4.9, gz + 0.1, { bg: '#b07a3a', fg: '#ffffff' });
-    for (const x of [-9, -7.6, 7.6, 9]) k.box(g, 1.4, 1.6, 0.4, 0x6b4423, x, -0.3, gz); // fence by the gate
+    for (const x of [-9, -7.6, 7.6, 9]) k.S.box(g, 1.4, 1.6, 0.4, 0x6b4423, x, -0.3, gz); // fence by the gate
     // ticket booths
     for (const [bx, bz] of P.booths) { const [x, z] = R(bx, bz);
-      k.box(g, 2.4, 2.4, 1.8, 0xfef3c7, x, -0.3, z); k.box(g, 2.8, 0.3, 2.2, 0xb45309, x, 2.1, z);
-      k.box(g, 1.8, 0.8, 0.06, 0x1f2937, x, 0.9, z + 0.92, { edges: false });
+      k.S.box(g, 2.4, 2.4, 1.8, 0xfef3c7, x, -0.3, z); k.S.box(g, 2.8, 0.3, 2.2, 0xb45309, x, 2.1, z);
+      k.S.box(g, 1.8, 0.8, 0.06, 0x1f2937, x, 0.9, z + 0.92, { edges: false });
       k.sign(g, 'TICKETS $30', 2.4, 0.5, x, 2.45, z + 1.0, { bg: '#78350f', fg: '#ffffff' }); }
     // the fountain
     { const [x, z] = R(...P.fountain);
-      k.cyl(g, 3.2, 3.4, 0.8, 0xd6d3d1, x, -0.3, z, 24); k.cyl(g, 2.8, 2.8, 0.06, 0x60a5fa, x, 0.48, z, 24, { edges: false });
-      k.cyl(g, 0.4, 0.6, 2.2, 0xd6d3d1, x, 0.4, z, 12); k.cyl(g, 1.2, 1.2, 0.3, 0xd6d3d1, x, 2.4, z, 16); k.ball(g, 0.6, 0x93c5fd, x, 3.1, z, { edges: false }); }
+      k.S.cyl(g, 3.2, 3.4, 0.8, 0xd6d3d1, x, -0.3, z, 24); k.S.cyl(g, 2.8, 2.8, 0.06, 0x60a5fa, x, 0.48, z, 24, { edges: false });
+      k.S.cyl(g, 0.4, 0.6, 2.2, 0xd6d3d1, x, 0.4, z, 12); k.S.cyl(g, 1.2, 1.2, 0.3, 0xd6d3d1, x, 2.4, z, 16); k.S.ball(g, 0.6, 0x93c5fd, x, 3.1, z, { edges: false }); }
     // trees, benches and flowerbeds
-    for (const [mx, mz] of [[-10, -4], [10, -4], [-10.5, 9], [10.5, 9], [-4, -5.5], [4, -5.5], [-10.5, 19], [10.5, 19], [-3.5, 15], [3.5, 15]]) { const [x, z] = R(mx, mz); k.tree(g, x, z, 1.3); }
-    for (const [mx, mz, r] of [[-3.2, -1], [3.2, -1], [-4.2, 12.4], [4.2, 12.4], [-2.2, 18], [2.2, 18]]) { const [x, z] = R(mx, mz); const b = k.box(g, 2.2, 0.5, 0.7, 0x8b5a2b, x, -0.3, z); b.rotation.y = r || 0; k.box(g, 2.2, 0.6, 0.15, 0x8b5a2b, x, 0.2, z - 0.3); }
+    for (const [mx, mz] of [[-10, -4], [10, -4], [-10.5, 9], [10.5, 9], [-4, -5.5], [4, -5.5], [-10.5, 19], [10.5, 19], [-3.5, 15], [3.5, 15]]) { const [x, z] = R(mx, mz); k.S.tree(g, x, z, 1.3); }
+    for (const [mx, mz, r] of [[-3.2, -1], [3.2, -1], [-4.2, 12.4], [4.2, 12.4], [-2.2, 18], [2.2, 18]]) { const [x, z] = R(mx, mz); const b = k.box(g, 2.2, 0.5, 0.7, 0x8b5a2b, x, -0.3, z); b.rotation.y = r || 0; k.S.box(g, 2.2, 0.6, 0.15, 0x8b5a2b, x, 0.2, z - 0.3); }
     for (const [mx, mz] of [[-6.5, 8.5], [6.5, 8.5], [0, 2.5], [-9.5, 14], [9.5, 14]]) { const [x, z] = R(mx, mz);
-      k.cyl(g, 1.3, 1.3, 0.35, 0x86b85a, x, -0.3, z, 14); for (let n = 0; n < 6; n++) k.ball(g, 0.2, [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c, 0xec4899, 0xffffff][n], x + Math.cos(n) * 0.8, 0.15, z + Math.sin(n) * 0.8, { edges: false }); }
+      k.S.cyl(g, 1.3, 1.3, 0.35, 0x86b85a, x, -0.3, z, 14); for (let n = 0; n < 6; n++) k.S.ball(g, 0.2, [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c, 0xec4899, 0xffffff][n], x + Math.cos(n) * 0.8, 0.15, z + Math.sin(n) * 0.8, { edges: false }); }
     // the train track
     { const { c, rx, rz } = P.train;
       for (let n = 0; n < 90; n++) { const a = n / 90 * Math.PI * 2, [x, z] = R(c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * rz);
@@ -326,42 +326,42 @@ export function createZoo(game) {
   const rgk = branchKiosk(game, 'zoo', { x: R(...P.kiosk)[0], z: R(...P.kiosk)[1], scale: 1.4 }); roomG.add(rgk.g);
   const rCarousel = new THREE.Group(), rSpin = new THREE.Group(); rCarousel.add(rSpin);
   { const [x, z] = R(...P.carousel); rCarousel.position.set(x, -0.3, z);
-    k.cyl(rCarousel, 3.6, 3.7, 0.4, 0xfde68a, 0, 0, 0, 24); k.cyl(rCarousel, 0.35, 0.35, 4.2, 0xfacc15, 0, 0.4, 0, 10);
-    k.cone(rCarousel, 4.1, 1.8, 0xef4444, 0, 4.5, 0, 16); k.cyl(rCarousel, 4.1, 4.1, 0.4, 0xfffdf7, 0, 4.2, 0, 16, { edges: false });
+    k.S.cyl(rCarousel, 3.6, 3.7, 0.4, 0xfde68a, 0, 0, 0, 24); k.S.cyl(rCarousel, 0.35, 0.35, 4.2, 0xfacc15, 0, 0.4, 0, 10);
+    k.S.cone(rCarousel, 4.1, 1.8, 0xef4444, 0, 4.5, 0, 16); k.S.cyl(rCarousel, 4.1, 4.1, 0.4, 0xfffdf7, 0, 4.2, 0, 16, { edges: false });
     for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2, px = Math.cos(a) * 2.7, pz = Math.sin(a) * 2.7;
-      k.cyl(rSpin, 0.06, 0.06, 3.8, 0xe5e7eb, px, 0.4, pz, 5, { edges: false });
+      k.S.cyl(rSpin, 0.06, 0.06, 3.8, 0xe5e7eb, px, 0.4, pz, 5, { edges: false });
       const h = new THREE.Group(); h.position.set(px, 1.3, pz); h.rotation.y = -a; rSpin.add(h);
       const c = [0xffffff, 0x8b5a2b, 0xf472b6, 0x60a5fa][n % 4];
-      k.box(h, 0.5, 0.6, 1.3, c, 0, 0, 0); k.box(h, 0.4, 0.7, 0.35, c, 0, 0.4, 0.55); }
+      k.S.box(h, 0.5, 0.6, 1.3, c, 0, 0, 0); k.S.box(h, 0.4, 0.7, 0.35, c, 0, 0.4, 0.55); }
     roomG.add(rCarousel); }
   const rTrain = new THREE.Group(); roomG.add(rTrain);
   const rCars = [0xdc2626, 0xfacc15, 0x22c55e, 0x3b82f6].map((c, n) => { const g = new THREE.Group();
-    k.box(g, 1.7, 1.0, 2.6, c, 0, 0, 0); if (!n) { k.box(g, 1.5, 1.2, 0.9, 0x1f2937, 0, 1.0, -0.6); k.cyl(g, 0.25, 0.3, 0.9, 0x1f2937, 0, 1.0, 0.8, 8); }
-    else { k.box(g, 1.7, 0.08, 2.6, 0xfffdf7, 0, 2.2, 0, { edges: false }); for (const [x, z] of [[-0.8, -1.2], [0.8, -1.2], [-0.8, 1.2], [0.8, 1.2]]) k.cyl(g, 0.05, 0.05, 1.2, 0xe5e7eb, x, 1.0, z, 4, { edges: false }); }
+    k.S.box(g, 1.7, 1.0, 2.6, c, 0, 0, 0); if (!n) { k.S.box(g, 1.5, 1.2, 0.9, 0x1f2937, 0, 1.0, -0.6); k.S.cyl(g, 0.25, 0.3, 0.9, 0x1f2937, 0, 1.0, 0.8, 8); }
+    else { k.S.box(g, 1.7, 0.08, 2.6, 0xfffdf7, 0, 2.2, 0, { edges: false }); for (const [x, z] of [[-0.8, -1.2], [0.8, -1.2], [-0.8, 1.2], [0.8, 1.2]]) k.S.cyl(g, 0.05, 0.05, 1.2, 0xe5e7eb, x, 1.0, z, 4, { edges: false }); }
     for (const x of [-0.85, 0.85]) for (const z of [-0.8, 0.8]) { const w = k.cyl(g, 0.35, 0.35, 0.2, 0x1f2937, x, 0, z, 10, { edges: false }); w.rotation.z = Math.PI / 2; w.position.y = 0.05; }
     g.position.y = -0.3; rTrain.add(g); return g; });
   function buildRoomFx() {
     roomFx.clear();
     if (A.plaza.food) { const [cx, cz] = R(...P.food);
-      k.box(roomFx, 5.2, 1.2, 1.4, 0xffffff, cx, -0.3, cz - 3.4); k.box(roomFx, 5.3, 0.12, 1.5, 0xef4444, cx, 0.9, cz - 3.4, { edges: false });
-      k.box(roomFx, 5.2, 2.6, 0.3, 0xfef2f2, cx, -0.3, cz - 4.4); k.sign(roomFx, 'FOOD COURT', 4.4, 0.8, cx, 2.5, cz - 4.2, { bg: '#ef4444', fg: '#ffffff' });
+      k.S.box(roomFx, 5.2, 1.2, 1.4, 0xffffff, cx, -0.3, cz - 3.4); k.S.box(roomFx, 5.3, 0.12, 1.5, 0xef4444, cx, 0.9, cz - 3.4, { edges: false });
+      k.S.box(roomFx, 5.2, 2.6, 0.3, 0xfef2f2, cx, -0.3, cz - 4.4); k.sign(roomFx, 'FOOD COURT', 4.4, 0.8, cx, 2.5, cz - 4.2, { bg: '#ef4444', fg: '#ffffff' });
       for (const [dx, dz] of [[-2.2, 0], [2.2, 0], [-2.2, 3.2], [2.2, 3.2]]) {
-        k.cyl(roomFx, 0.9, 0.9, 0.1, 0xf8fafc, cx + dx, 0.55, cz + dz, 14); k.cyl(roomFx, 0.1, 0.1, 0.85, 0x6b7280, cx + dx, -0.3, cz + dz, 6, { edges: false });
-        k.cyl(roomFx, 0.05, 0.05, 2.4, 0x6b7280, cx + dx, 0.6, cz + dz, 4, { edges: false });
-        k.cone(roomFx, 1.4, 0.6, [0xef4444, 0x3b82f6, 0xf59e0b, 0x22c55e][(dx > 0) + 2 * (dz > 1)], cx + dx, 2.7, cz + dz, 10);
-        for (const s of [-1, 1]) k.box(roomFx, 0.5, 0.5, 0.5, 0xfbbf24, cx + dx + s * 1.3, -0.3, cz + dz); } }
+        k.S.cyl(roomFx, 0.9, 0.9, 0.1, 0xf8fafc, cx + dx, 0.55, cz + dz, 14); k.S.cyl(roomFx, 0.1, 0.1, 0.85, 0x6b7280, cx + dx, -0.3, cz + dz, 6, { edges: false });
+        k.S.cyl(roomFx, 0.05, 0.05, 2.4, 0x6b7280, cx + dx, 0.6, cz + dz, 4, { edges: false });
+        k.S.cone(roomFx, 1.4, 0.6, [0xef4444, 0x3b82f6, 0xf59e0b, 0x22c55e][(dx > 0) + 2 * (dz > 1)], cx + dx, 2.7, cz + dz, 10);
+        for (const s of [-1, 1]) k.S.box(roomFx, 0.5, 0.5, 0.5, 0xfbbf24, cx + dx + s * 1.3, -0.3, cz + dz); } }
     if (A.plaza.carts) {
       const [bx, bz] = R(...P.balloons);
-      k.box(roomFx, 2.2, 1.1, 1.2, 0xfde7c7, bx, -0.3, bz);
+      k.S.box(roomFx, 2.2, 1.1, 1.2, 0xfde7c7, bx, -0.3, bz);
       for (const w of [-0.8, 0.8]) { const wh = k.cyl(roomFx, 0.3, 0.3, 0.15, 0x1f2937, bx + w, -0.3, bz + 0.65, 10, { edges: false }); wh.rotation.x = Math.PI / 2; wh.position.y = 0; }
-      for (let n = 0; n < 7; n++) { const x = bx - 0.9 + n * 0.3; k.cyl(roomFx, 0.015, 0.015, 2.2, 0x6b7280, x, 0.8, bz, 3, { edges: false }); k.ball(roomFx, 0.38, [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899, 0xa855f7, 0xf97316][n], x, 3.1 + (n % 2) * 0.3, bz, { edges: false }); }
+      for (let n = 0; n < 7; n++) { const x = bx - 0.9 + n * 0.3; k.S.cyl(roomFx, 0.015, 0.015, 2.2, 0x6b7280, x, 0.8, bz, 3, { edges: false }); k.S.ball(roomFx, 0.38, [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899, 0xa855f7, 0xf97316][n], x, 3.1 + (n % 2) * 0.3, bz, { edges: false }); }
       k.sign(roomFx, 'FACE PAINT $6', 2.2, 0.45, bx, 0.5, bz + 0.62, { bg: '#ec4899', fg: '#ffffff' });
       const [sx, sz] = R(...P.snacks);
-      k.box(roomFx, 2.2, 1.1, 1.2, 0xfde7c7, sx, -0.3, sz);
-      for (let n = 0; n < 5; n++) k.box(roomFx, 0.5, 0.12, 1.6, n % 2 ? 0xffffff : 0x3b82f6, sx - 1 + n * 0.5, 2.3, sz, { edges: false });
-      k.cyl(roomFx, 0.05, 0.05, 1.6, 0x6b7280, sx, 0.8, sz, 4, { edges: false });
+      k.S.box(roomFx, 2.2, 1.1, 1.2, 0xfde7c7, sx, -0.3, sz);
+      for (let n = 0; n < 5; n++) k.S.box(roomFx, 0.5, 0.12, 1.6, n % 2 ? 0xffffff : 0x3b82f6, sx - 1 + n * 0.5, 2.3, sz, { edges: false });
+      k.S.cyl(roomFx, 0.05, 0.05, 1.6, 0x6b7280, sx, 0.8, sz, 4, { edges: false });
       k.sign(roomFx, 'SNACKS', 2.0, 0.45, sx, 0.5, sz + 0.62, { bg: '#3b82f6', fg: '#ffffff' });
-      if (A.plaza.strollers) for (let n = 0; n < 3; n++) { const x = sx + 2.4 + n * 0.9; k.box(roomFx, 0.7, 0.55, 1.1, 0x0ea5e9, x, -0.05, sz + 0.5); k.box(roomFx, 0.7, 0.5, 0.4, 0x0369a1, x, 0.5, sz + 0.1, { edges: false }); for (const w of [-0.35, 0.35]) k.cyl(roomFx, 0.18, 0.18, 0.08, 0x1f2937, x + w, -0.3, sz + 0.5, 8, { edges: false }); }
+      if (A.plaza.strollers) for (let n = 0; n < 3; n++) { const x = sx + 2.4 + n * 0.9; k.S.box(roomFx, 0.7, 0.55, 1.1, 0x0ea5e9, x, -0.05, sz + 0.5); k.S.box(roomFx, 0.7, 0.5, 0.4, 0x0369a1, x, 0.5, sz + 0.1, { edges: false }); for (const w of [-0.35, 0.35]) k.S.cyl(roomFx, 0.18, 0.18, 0.08, 0x1f2937, x + w, -0.3, sz + 0.5, 8, { edges: false }); }
     }
     rCarousel.visible = !!A.plaza.carousel;
     rTrain.visible = roomTrack.visible = !!A.plaza.train;
@@ -371,10 +371,11 @@ export function createZoo(game) {
   // ---------- people ----------
   function person(shirt, hat) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, 0x334155, -0.14, 0, 0, { edges: false }); k.box(body, 0.22, 0.8, 0.26, 0x334155, 0.14, 0, 0, { edges: false });
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0, { edges: false });
-    k.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0, { edges: false });
-    if (hat != null) k.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    k.S.box(body, 0.22, 0.8, 0.26, 0x334155, -0.14, 0, 0, { edges: false }); k.S.box(body, 0.22, 0.8, 0.26, 0x334155, 0.14, 0, 0, { edges: false });
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0, { edges: false });
+    k.S.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0, { edges: false });
+    if (hat != null) k.S.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    bakeStatic(body);
     g.visible = false; g.userData.body = body;
     roomG.add(g);
     return g;
@@ -394,9 +395,9 @@ export function createZoo(game) {
   function spawnStaff(id, sec) {
     const g = new THREE.Group();
     const col = TOKEN[id];
-    k.cyl(g, 0.62, 0.62, 0.22, 0xffffff, 0, 0, 0, 14, { edges: false });
-    k.cyl(g, 0.46, 0.5, 0.9, col, 0, 0.2, 0, 12, { edges: false });
-    k.ball(g, 0.34, id === 'vet' ? 0xdc2626 : id === 'manager' ? 0xfacc15 : 0xffffff, 0, 1.25, 0, { edges: false });
+    k.S.cyl(g, 0.62, 0.62, 0.22, 0xffffff, 0, 0, 0, 14, { edges: false });
+    k.S.cyl(g, 0.46, 0.5, 0.9, col, 0, 0.2, 0, 12, { edges: false });
+    k.S.ball(g, 0.34, id === 'vet' ? 0xdc2626 : id === 'manager' ? 0xfacc15 : 0xffffff, 0, 1.25, 0, { edges: false });
     mapG.add(g);
     const n = staff.filter(a => a.id === id).length;
     const post = POST[id]?.(n);

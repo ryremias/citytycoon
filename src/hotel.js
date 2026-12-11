@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
@@ -153,31 +154,31 @@ export function createHotel(game) {
   (function buildLobby() {
     // marble floor with a rug down the middle
     for (let i = 0; i < 13; i++) for (let j = 0; j < 10; j++) {
-      k.box(world, 2, 0.3, 2, (i + j) % 2 ? 0xf1ece2 : 0xe2d9c8, -12 + i * 2, -0.3, -9 + j * 2, { edges: false }).castShadow = false;
+      k.S.box(world, 2, 0.3, 2, (i + j) % 2 ? 0xf1ece2 : 0xe2d9c8, -12 + i * 2, -0.3, -9 + j * 2, { edges: false }).castShadow = false;
     }
-    k.box(world, 26.4, 0.5, 20.4, C.ink, 0, -0.8, 0);
-    k.box(world, 3, 0.03, 15, 0x9f1239, 3.8, 0, 1.5, { edges: false }).castShadow = false;
-    k.box(world, 2.4, 0.04, 14.4, 0xbe123c, 3.8, 0, 1.5, { edges: false }).castShadow = false;
+    k.S.box(world, 26.4, 0.5, 20.4, C.ink, 0, -0.8, 0);
+    k.S.box(world, 3, 0.03, 15, 0x9f1239, 3.8, 0, 1.5, { edges: false }).castShadow = false;
+    k.S.box(world, 2.4, 0.04, 14.4, 0xbe123c, 3.8, 0, 1.5, { edges: false }).castShadow = false;
     // cutaway walls, back and left
-    k.box(world, 26.4, 6.2, 0.4, 0xf6efe0, 0, 0, -10.2);
-    k.box(world, 0.4, 6.2, 20.4, 0xf6efe0, -13.2, 0, 0);
-    k.box(world, 26.4, 0.6, 0.45, 0x1e3a5f, 0, 0, -10.2);
-    k.box(world, 0.45, 0.6, 20.4, 0x1e3a5f, -13.2, 0, 0);
-    k.box(world, 26.4, 0.25, 0.5, C.gold, 0, 6.0, -10.2, { edges: false });
-    k.box(world, 0.5, 0.25, 20.4, C.gold, -13.2, 6.0, 0, { edges: false });
-    for (const z of [1.5, 6.5]) k.box(world, 0.2, 2.6, 3, C.glass, -12.95, 1.8, z);
+    k.S.box(world, 26.4, 6.2, 0.4, 0xf6efe0, 0, 0, -10.2);
+    k.S.box(world, 0.4, 6.2, 20.4, 0xf6efe0, -13.2, 0, 0);
+    k.S.box(world, 26.4, 0.6, 0.45, 0x1e3a5f, 0, 0, -10.2);
+    k.S.box(world, 0.45, 0.6, 20.4, 0x1e3a5f, -13.2, 0, 0);
+    k.S.box(world, 26.4, 0.25, 0.5, C.gold, 0, 6.0, -10.2, { edges: false });
+    k.S.box(world, 0.5, 0.25, 20.4, C.gold, -13.2, 6.0, 0, { edges: false });
+    for (const z of [1.5, 6.5]) k.S.box(world, 0.2, 2.6, 3, C.glass, -12.95, 1.8, z);
     k.sign(world, 'GRAND HOTEL', 5, 0.8, 9.0, 4.4, -9.95, { bg: '#1e3a5f', fg: '#f2c94c' });
 
     // reception desk
-    k.box(world, 7.4, 1.25, 1.1, 0x7c4a2a, -5, 0, -4.4);
-    k.box(world, 7.6, 0.12, 1.3, 0xf2e8d5, -5, 1.25, -4.4);
-    for (const x of SPOT_X) { k.box(world, 0.5, 0.35, 0.4, C.ink, x, 1.37, -4.6); k.cyl(world, 0.08, 0.08, 0.12, C.gold, x + 0.5, 1.37, -4.2, 8); }
+    k.S.box(world, 7.4, 1.25, 1.1, 0x7c4a2a, -5, 0, -4.4);
+    k.S.box(world, 7.6, 0.12, 1.3, 0xf2e8d5, -5, 1.25, -4.4);
+    for (const x of SPOT_X) { k.S.box(world, 0.5, 0.35, 0.4, C.ink, x, 1.37, -4.6); k.S.cyl(world, 0.08, 0.08, 0.12, C.gold, x + 0.5, 1.37, -4.2, 8); }
     k.sign(world, 'RECEPTION', 2.6, 0.5, -5, 0.5, -3.83, { bg: '#1e3a5f', fg: '#f2c94c' });
     addHit(7.6, 2, 2.4, -5, 1, -4.4, { type: 'desk' });
 
     // room board behind the desk: one tile per room, top floor at the top
-    k.box(world, PER_FLOOR * BOARD.dx + 0.5, PH_FLOOR * BOARD.dy + 0.5, 0.12, 0x1f2937, BOARD.x0 + BOARD.dx, BOARD.y0 - 0.3, -9.95);
-    for (const [f, col] of [[FLOORS, C.gold], [TOP, 0xc084fc], [TOP2, 0xf43f5e]]) k.box(world, PER_FLOOR * BOARD.dx + 0.3, 0.03, 0.05, col, BOARD.x0 + BOARD.dx, BOARD.y0 + (f - 0.5) * BOARD.dy - 0.015, -9.86, { edges: false });
+    k.S.box(world, PER_FLOOR * BOARD.dx + 0.5, PH_FLOOR * BOARD.dy + 0.5, 0.12, 0x1f2937, BOARD.x0 + BOARD.dx, BOARD.y0 - 0.3, -9.95);
+    for (const [f, col] of [[FLOORS, C.gold], [TOP, 0xc084fc], [TOP2, 0xf43f5e]]) k.S.box(world, PER_FLOOR * BOARD.dx + 0.3, 0.03, 0.05, col, BOARD.x0 + BOARD.dx, BOARD.y0 + (f - 0.5) * BOARD.dy - 0.015, -9.86, { edges: false });
     for (let r = 0; r < N_ROOMS; r++) {
       const f = floorOf(r) - 1, c = colOf(r), w = BOARD.dx * (isPH(r) ? 3 : isSuite(r) ? 1.5 : 1); // suites take half a row, the Penthouse all of it
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.18, BOARD.dy - 0.07), new THREE.MeshBasicMaterial({ color: STATE_COL.clean }));
@@ -190,53 +191,53 @@ export function createHotel(game) {
     // guest elevators: the second one is an upgrade
     for (const at of [ELEV, ELEV2]) {
       const g = new THREE.Group();
-      k.box(g, 2.8, 3.6, 0.3, C.gold, at.x, 0, -9.95);
-      k.box(g, 2.2, 3.1, 0.3, 0x374151, at.x, 0, -9.85);
+      k.S.box(g, 2.8, 3.6, 0.3, C.gold, at.x, 0, -9.95);
+      k.S.box(g, 2.2, 3.1, 0.3, 0x374151, at.x, 0, -9.85);
       const doorL = k.box(g, 1.05, 3.0, 0.12, 0xcbd5e1, at.x - 0.55, 0, -9.68);
       const doorR = k.box(g, 1.05, 3.0, 0.12, 0xcbd5e1, at.x + 0.55, 0, -9.68);
       const tag = label('', 'sb');
       tag.position.set(at.x, 4.4, -9.6);
       g.add(tag);
-      k.cyl(g, 0.12, 0.12, 0.08, C.paper, at.x + 1.6, 1.4, -9.95, 10).rotation.x = Math.PI / 2;
+      k.S.cyl(g, 0.12, 0.12, 0.08, C.paper, at.x + 1.6, 1.4, -9.95, 10).rotation.x = Math.PI / 2;
       world.add(g);
       lifts.push({ g, doorL, doorR, tag, x: at.x });
     }
 
     // cargo elevator (staff only), shown once bought
     cargoGroup = new THREE.Group();
-    k.box(cargoGroup, 2.6, 3.4, 0.3, C.steel, 0, 0, 0);
-    k.box(cargoGroup, 2.2, 3.0, 0.12, 0x64748b, 0, 0, 0.18);
-    for (let i = 0; i < 4; i++) k.box(cargoGroup, 2.2, 0.08, 0.05, C.gold, 0, 0.4 + i * 0.7, 0.26, { edges: false });
+    k.S.box(cargoGroup, 2.6, 3.4, 0.3, C.steel, 0, 0, 0);
+    k.S.box(cargoGroup, 2.2, 3.0, 0.12, 0x64748b, 0, 0, 0.18);
+    for (let i = 0; i < 4; i++) k.S.box(cargoGroup, 2.2, 0.08, 0.05, C.gold, 0, 0.4 + i * 0.7, 0.26, { edges: false });
     k.sign(cargoGroup, 'STAFF', 1.4, 0.4, 0, 3.5, 0.1, { bg: '#f2c94c', fg: '#1f2937' });
     cargoGroup.position.set(CARGO.x, 0, -9.95);
     world.add(cargoGroup);
 
     // bell stand and luggage cart
-    k.box(world, 0.9, 1.1, 0.7, 0x7c4a2a, BELL.x - 1, 0, BELL.z - 0.4);
-    k.ball(world, 0.14, C.gold, BELL.x - 1, 1.2, BELL.z - 0.4);
-    k.box(world, 1.4, 0.12, 0.8, C.gold, BELL.x + 0.6, 0.35, BELL.z - 1.2);
-    for (const x of [-0.6, 0.6]) k.cyl(world, 0.04, 0.04, 1.6, C.gold, BELL.x + 0.6 + x, 0.35, BELL.z - 1.2, 6);
-    k.box(world, 1.4, 0.06, 0.06, C.gold, BELL.x + 0.6, 1.95, BELL.z - 1.2);
+    k.S.box(world, 0.9, 1.1, 0.7, 0x7c4a2a, BELL.x - 1, 0, BELL.z - 0.4);
+    k.S.ball(world, 0.14, C.gold, BELL.x - 1, 1.2, BELL.z - 0.4);
+    k.S.box(world, 1.4, 0.12, 0.8, C.gold, BELL.x + 0.6, 0.35, BELL.z - 1.2);
+    for (const x of [-0.6, 0.6]) k.S.cyl(world, 0.04, 0.04, 1.6, C.gold, BELL.x + 0.6 + x, 0.35, BELL.z - 1.2, 6);
+    k.S.box(world, 1.4, 0.06, 0.06, C.gold, BELL.x + 0.6, 1.95, BELL.z - 1.2);
 
     // laundry corner: washer, dirty-linen bin, linen cart, the housekeeping closet
     decor.washer = new THREE.Group();
     world.add(decor.washer);
-    k.box(world, 1.6, 0.9, 1.1, 0x94a3b8, BIN.x, 0, BIN.z - 0.6);
+    k.S.box(world, 1.6, 0.9, 1.1, 0x94a3b8, BIN.x, 0, BIN.z - 0.6);
     decor.binPile = k.box(world, 1.4, 0.3, 0.9, C.paper, BIN.x, 0.6, BIN.z - 0.6);
-    k.box(world, 1.3, 0.1, 0.8, C.steel, CLOSET.x - 0.2, 0.3, CLOSET.z - 0.8);
+    k.S.box(world, 1.3, 0.1, 0.8, C.steel, CLOSET.x - 0.2, 0.3, CLOSET.z - 0.8);
     decor.linen = new THREE.Group();
     world.add(decor.linen);
-    k.box(world, 3.2, 4.0, 0.3, 0x7c4a2a, -11.4, 0, -9.95);
+    k.S.box(world, 3.2, 4.0, 0.3, 0x7c4a2a, -11.4, 0, -9.95);
     k.sign(world, 'LAUNDRY', 2.0, 0.45, -11.4, 4.4, -9.95, { bg: '#fffdf7', fg: '#1e3a5f' });
     addHit(2.4, 2.4, 2.4, WASHER.x, 1, WASHER.z - 0.6, { type: 'washer' });
     addHit(2, 2, 1.8, BIN.x, 1, BIN.z - 0.6, { type: 'washer' });
 
     // the concierge desk (shown once hired) and the Skyview sign over the elevators (once built)
     decor.conc = new THREE.Group();
-    k.box(decor.conc, 1.0, 1.15, 2.4, 0x7c4a2a, CONC.x, 0, CONC.z);
-    k.box(decor.conc, 1.2, 0.1, 2.6, 0xf2e8d5, CONC.x, 1.15, CONC.z);
-    k.ball(decor.conc, 0.13, C.gold, CONC.x, 1.3, CONC.z + 0.8);
-    k.box(decor.conc, 0.08, 0.8, 0.6, 0x0f766e, CONC.x + 0.1, 1.25, CONC.z - 0.6); // a rack of city brochures
+    k.S.box(decor.conc, 1.0, 1.15, 2.4, 0x7c4a2a, CONC.x, 0, CONC.z);
+    k.S.box(decor.conc, 1.2, 0.1, 2.6, 0xf2e8d5, CONC.x, 1.15, CONC.z);
+    k.S.ball(decor.conc, 0.13, C.gold, CONC.x, 1.3, CONC.z + 0.8);
+    k.S.box(decor.conc, 0.08, 0.8, 0.6, 0x0f766e, CONC.x + 0.1, 1.25, CONC.z - 0.6); // a rack of city brochures
     const cs = k.sign(decor.conc, 'CONCIERGE', 2.4, 0.5, -12.95, 3.4, CONC.z, { bg: '#1e3a5f', fg: '#f2c94c' });
     cs.rotation.y = Math.PI / 2;
     world.add(decor.conc);
@@ -248,47 +249,47 @@ export function createHotel(game) {
     decor.waiting = new THREE.Group();
     for (const [x, z, r] of [[-11.6, 1.8, Math.PI / 2], [-9.2, 6.6, Math.PI]]) {
       const s = new THREE.Group();
-      k.box(s, 3.6, 0.6, 1.1, 0x1e3a5f, 0, 0, 0);
-      k.box(s, 3.6, 0.9, 0.3, 0x1e3a5f, 0, 0.6, -0.4);
-      k.box(s, 0.3, 0.9, 1.1, 0x172b46, -1.8, 0, 0); k.box(s, 0.3, 0.9, 1.1, 0x172b46, 1.8, 0, 0);
+      k.S.box(s, 3.6, 0.6, 1.1, 0x1e3a5f, 0, 0, 0);
+      k.S.box(s, 3.6, 0.9, 0.3, 0x1e3a5f, 0, 0.6, -0.4);
+      k.S.box(s, 0.3, 0.9, 1.1, 0x172b46, -1.8, 0, 0); k.S.box(s, 0.3, 0.9, 1.1, 0x172b46, 1.8, 0, 0);
       s.position.set(x, 0, z); s.rotation.y = r;
       decor.waiting.add(s);
     }
-    k.cyl(decor.waiting, 0.6, 0.6, 0.5, 0x7c4a2a, -10, 0, 3.6, 12);
+    k.S.cyl(decor.waiting, 0.6, 0.6, 0.5, 0x7c4a2a, -10, 0, 3.6, 12);
     world.add(decor.waiting);
     decor.lounge = new THREE.Group();
     for (const [x, z] of [[8.4, 3.4], [10.8, 3.4], [8.4, 6.4], [10.8, 6.4]]) {
-      k.box(decor.lounge, 1.2, 0.6, 1.2, 0x0f766e, x, 0, z);
-      k.box(decor.lounge, 1.2, 0.8, 0.25, 0x0f766e, x, 0.6, z + (z < 5 ? -0.5 : 0.5));
+      k.S.box(decor.lounge, 1.2, 0.6, 1.2, 0x0f766e, x, 0, z);
+      k.S.box(decor.lounge, 1.2, 0.8, 0.25, 0x0f766e, x, 0.6, z + (z < 5 ? -0.5 : 0.5));
     }
-    k.cyl(decor.lounge, 0.7, 0.7, 0.55, C.woodLight, 9.6, 0, 4.9, 14);
-    k.box(decor.lounge, 2.4, 1.1, 0.8, 0x7c4a2a, 12, 0, 1.2);
-    k.cyl(decor.lounge, 0.2, 0.2, 0.5, C.paper, 12, 1.1, 1.2, 8);
+    k.S.cyl(decor.lounge, 0.7, 0.7, 0.55, C.woodLight, 9.6, 0, 4.9, 14);
+    k.S.box(decor.lounge, 2.4, 1.1, 0.8, 0x7c4a2a, 12, 0, 1.2);
+    k.S.cyl(decor.lounge, 0.2, 0.2, 0.5, C.paper, 12, 1.1, 1.2, 8);
     world.add(decor.lounge);
 
     // plants, columns and the front doors
     decor.plant2 = new THREE.Group(); // stands where the 2nd elevator goes
-    k.cyl(decor.plant2, 0.45, 0.35, 0.7, C.terracotta, 6.4, 0, -9.2, 8);
-    k.ball(decor.plant2, 0.7, C.leaf, 6.4, 1.2, -9.2);
+    k.S.cyl(decor.plant2, 0.45, 0.35, 0.7, C.terracotta, 6.4, 0, -9.2, 8);
+    k.S.ball(decor.plant2, 0.7, C.leaf, 6.4, 1.2, -9.2);
     world.add(decor.plant2);
     for (const [x, z] of [[-1.2, -9.2], [12, -9], [-12.2, 9]]) {
-      k.cyl(world, 0.45, 0.35, 0.7, C.terracotta, x, 0, z, 8);
-      k.ball(world, 0.7, C.leaf, x, 1.2, z);
+      k.S.cyl(world, 0.45, 0.35, 0.7, C.terracotta, x, 0, z, 8);
+      k.S.ball(world, 0.7, C.leaf, x, 1.2, z);
     }
-    for (const [x, z] of [[1.0, 7.8], [8.8, -2.6]]) { k.cyl(world, 0.5, 0.5, 6, 0xf6efe0, x, 0, z, 12); k.cyl(world, 0.62, 0.62, 0.3, C.gold, x, 0, z, 12); }
-    k.box(world, 3.6, 0.03, 1.6, 0x1e3a5f, DOOR.x, 0, 9.6, { edges: false }).castShadow = false;
-    for (const x of [-2.1, 2.1]) k.box(world, 0.3, 3.4, 0.3, C.gold, DOOR.x + x, 0, 10.1);
-    k.box(world, 4.5, 0.3, 0.3, C.gold, DOOR.x, 3.4, 10.1);
+    for (const [x, z] of [[1.0, 7.8], [8.8, -2.6]]) { k.S.cyl(world, 0.5, 0.5, 6, 0xf6efe0, x, 0, z, 12); k.S.cyl(world, 0.62, 0.62, 0.3, C.gold, x, 0, z, 12); }
+    k.S.box(world, 3.6, 0.03, 1.6, 0x1e3a5f, DOOR.x, 0, 9.6, { edges: false }).castShadow = false;
+    for (const x of [-2.1, 2.1]) k.S.box(world, 0.3, 3.4, 0.3, C.gold, DOOR.x + x, 0, 10.1);
+    k.S.box(world, 4.5, 0.3, 0.3, C.gold, DOOR.x, 3.4, 10.1);
 
     // on the right, an archway through to the Trattoria
     for (const z of [TRATT_DOOR.z - 1.6, TRATT_DOOR.z + 1.6]) {
-      k.box(world, 0.5, 3.8, 0.4, C.gold, TRATT_DOOR.x, 0, z);
-      k.cyl(world, 0.35, 0.3, 0.5, C.terracotta, TRATT_DOOR.x - 0.9, 0, z + (z < TRATT_DOOR.z ? -0.4 : 0.4), 8);
-      k.ball(world, 0.45, C.leafDark, TRATT_DOOR.x - 0.9, 0.9, z + (z < TRATT_DOOR.z ? -0.4 : 0.4));
+      k.S.box(world, 0.5, 3.8, 0.4, C.gold, TRATT_DOOR.x, 0, z);
+      k.S.cyl(world, 0.35, 0.3, 0.5, C.terracotta, TRATT_DOOR.x - 0.9, 0, z + (z < TRATT_DOOR.z ? -0.4 : 0.4), 8);
+      k.S.ball(world, 0.45, C.leafDark, TRATT_DOOR.x - 0.9, 0.9, z + (z < TRATT_DOOR.z ? -0.4 : 0.4));
     }
-    k.box(world, 0.5, 0.4, 3.6, C.gold, TRATT_DOOR.x, 3.8, TRATT_DOOR.z);
+    k.S.box(world, 0.5, 0.4, 3.6, C.gold, TRATT_DOOR.x, 3.8, TRATT_DOOR.z);
     k.sign(world, 'TRATTORIA', 2.6, 0.5, TRATT_DOOR.x + 0.1, 4.3, TRATT_DOOR.z, { bg: '#4d6b2f', fg: '#fffdf7' }).rotation.y = Math.PI / 2;
-    k.box(world, 3.4, 0.03, 2.4, 0x4d6b2f, TRATT_DOOR.x - 1.6, 0, TRATT_DOOR.z, { edges: false }).castShadow = false;
+    k.S.box(world, 3.4, 0.03, 2.4, 0x4d6b2f, TRATT_DOOR.x - 1.6, 0, TRATT_DOOR.z, { edges: false }).castShadow = false;
     addHit(2.4, 3.6, 3.4, TRATT_DOOR.x - 0.6, 1.8, TRATT_DOOR.z, { type: 'tratt' });
   })();
   function drawUpgrades() {
@@ -302,7 +303,7 @@ export function createHotel(game) {
     const n = H.up.washer ? 2 : 1;
     for (let i = 0; i < n; i++) {
       const x = n === 1 ? WASHER.x : WASHER.x - 0.7 + i * 1.4;
-      k.box(decor.washer, 1.4, 1.4, 1.2, C.paper, x, 0, WASHER.z - 0.7);
+      k.S.box(decor.washer, 1.4, 1.4, 1.2, C.paper, x, 0, WASHER.z - 0.7);
       const w = k.cyl(decor.washer, 0.42, 0.42, 0.08, 0x60a5fa, x, 0.7, WASHER.z, 16, { edges: false });
       w.rotation.x = Math.PI / 2; w.position.y = 0.7;
     }
@@ -311,7 +312,7 @@ export function createHotel(game) {
   function drawLinen() {
     decor.linen.clear();
     const n = Math.min(8, Math.ceil(H.linen / 2));
-    for (let i = 0; i < n; i++) k.box(decor.linen, 0.9, 0.16, 0.6, C.paper, CLOSET.x - 0.2, 0.42 + i * 0.17, CLOSET.z - 0.8, { edges: i === n - 1 });
+    for (let i = 0; i < n; i++) k.S.box(decor.linen, 0.9, 0.16, 0.6, C.paper, CLOSET.x - 0.2, 0.42 + i * 0.17, CLOSET.z - 0.8, { edges: i === n - 1 });
     decor.binPile.scale.y = 0.2 + Math.min(1, H.dirtyLinen / 8) * 1.6;
     decor.binPile.visible = H.dirtyLinen > 0;
   }
@@ -330,15 +331,16 @@ export function createHotel(game) {
     g.add(body);
     const small = opts.kid ? 0.72 : 1;
     body.scale.setScalar(small);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    if (opts.tie) k.box(body, 0.1, 0.5, 0.04, C.red, 0, 1.05, 0.2, { edges: false });
-    if (opts.vest) k.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
-    k.ball(body, 0.31, opts.skin ?? 0xe0ac69, 0, 1.92, 0);
-    if (opts.hat === 'sun') k.cyl(body, 0.5, 0.5, 0.05, C.tan, 0, 2.12, 0, 12);
-    if (opts.hat === 'pill') k.cyl(body, 0.24, 0.24, 0.3, opts.hatCol ?? C.red, 0, 2.1, 0, 10);
-    if (opts.hat === 'cap') k.cyl(body, 0.3, 0.3, 0.14, opts.hatCol ?? C.paper, 0, 2.12, 0, 10);
+    k.S.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (opts.tie) k.S.box(body, 0.1, 0.5, 0.04, C.red, 0, 1.05, 0.2, { edges: false });
+    if (opts.vest) k.S.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, { edges: false });
+    k.S.ball(body, 0.31, opts.skin ?? 0xe0ac69, 0, 1.92, 0);
+    if (opts.hat === 'sun') k.S.cyl(body, 0.5, 0.5, 0.05, C.tan, 0, 2.12, 0, 12);
+    if (opts.hat === 'pill') k.S.cyl(body, 0.24, 0.24, 0.3, opts.hatCol ?? C.red, 0, 2.1, 0, 10);
+    if (opts.hat === 'cap') k.S.cyl(body, 0.3, 0.3, 0.14, opts.hatCol ?? C.paper, 0, 2.12, 0, 10);
+    bakeStatic(body);
     g.userData.body = body;
     return g;
   }
@@ -797,7 +799,7 @@ export function createHotel(game) {
       yield* work(w, 4);
       w.label = '';
       const tray = k.box(w.mesh, 0.7, 0.08, 0.5, C.steel, 0, 1.35, 0.45);
-      k.cyl(tray, 0.22, 0.22, 0.25, C.paper, 0, 0.05, 0, 10);
+      k.S.cyl(tray, 0.22, 0.22, 0.25, C.paper, 0, 0.05, 0, 10);
       const floor = floorOf(o.i);
       yield* goUp(w, floor);
       yield* work(w, 1.2);

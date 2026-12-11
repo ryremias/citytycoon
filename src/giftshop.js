@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
@@ -110,39 +111,39 @@ export function createGiftShop(game) {
   (function buildRoom() {
     const W = XE - XW, CX = (XE + XW) / 2, D = ZF - ZB, CZ = (ZF + ZB) / 2;
     // outside: pavement and the loading yard
-    k.box(world, W + 12, 0.3, D + 6, 0xd6d3d1, CX - 3, -0.62, CZ + 1, { edges: false }).castShadow = false;
+    k.S.box(world, W + 12, 0.3, D + 6, 0xd6d3d1, CX - 3, -0.62, CZ + 1, { edges: false }).castShadow = false;
     // the sales floor: pale pink tiles; the stockroom: grey concrete
-    k.box(world, W, 0.32, ZF - ZP, 0xfce7f3, CX, -0.32, (ZF + ZP) / 2, { edges: false }).castShadow = false;
-    for (let x = XW + 2; x < XE; x += 2) k.box(world, 0.04, 0.02, ZF - ZP, 0xf9d5e5, x, 0, (ZF + ZP) / 2, { edges: false }).castShadow = false;
-    k.box(world, W, 0.32, ZP - ZB, 0xd4d4d8, CX, -0.32, (ZP + ZB) / 2, { edges: false }).castShadow = false;
+    k.S.box(world, W, 0.32, ZF - ZP, 0xfce7f3, CX, -0.32, (ZF + ZP) / 2, { edges: false }).castShadow = false;
+    for (let x = XW + 2; x < XE; x += 2) k.S.box(world, 0.04, 0.02, ZF - ZP, 0xf9d5e5, x, 0, (ZF + ZP) / 2, { edges: false }).castShadow = false;
+    k.S.box(world, W, 0.32, ZP - ZB, 0xd4d4d8, CX, -0.32, (ZP + ZB) / 2, { edges: false }).castShadow = false;
     // walls: the back and left full height, the right and front low so you can see in
-    k.box(world, W + 0.3, 3.2, 0.3, 0xfbcfe8, CX, 0, ZB);
-    k.box(world, 0.3, 3.2, (DOCK_DOOR.z - 0.9) - ZB, 0xfbcfe8, XW, 0, (ZB + DOCK_DOOR.z - 0.9) / 2);
-    k.box(world, 0.3, 3.2, ZF - (DOCK_DOOR.z + 0.9), 0xfbcfe8, XW, 0, (ZF + DOCK_DOOR.z + 0.9) / 2);
-    k.box(world, 0.3, 1.0, 1.8, 0xfbcfe8, XW, 2.2, DOCK_DOOR.z);
-    k.box(world, 0.3, 0.6, D, 0xf9a8d4, XE, 0, CZ);
-    for (const [a, b] of [[XW, -1.9], [-0.1, XE]]) k.box(world, b - a, 0.6, 0.3, 0xf9a8d4, (a + b) / 2, 0, ZF);
+    k.S.box(world, W + 0.3, 3.2, 0.3, 0xfbcfe8, CX, 0, ZB);
+    k.S.box(world, 0.3, 3.2, (DOCK_DOOR.z - 0.9) - ZB, 0xfbcfe8, XW, 0, (ZB + DOCK_DOOR.z - 0.9) / 2);
+    k.S.box(world, 0.3, 3.2, ZF - (DOCK_DOOR.z + 0.9), 0xfbcfe8, XW, 0, (ZF + DOCK_DOOR.z + 0.9) / 2);
+    k.S.box(world, 0.3, 1.0, 1.8, 0xfbcfe8, XW, 2.2, DOCK_DOOR.z);
+    k.S.box(world, 0.3, 0.6, D, 0xf9a8d4, XE, 0, CZ);
+    for (const [a, b] of [[XW, -1.9], [-0.1, XE]]) k.S.box(world, b - a, 0.6, 0.3, 0xf9a8d4, (a + b) / 2, 0, ZF);
     // the stockroom partition, with a door to the sales floor
-    for (const [a, b] of [[XW, DOOR_X - 0.8], [DOOR_X + 0.8, XE]]) k.box(world, b - a, 1.5, 0.22, 0xf5d0e0, (a + b) / 2, 0, ZP);
+    for (const [a, b] of [[XW, DOOR_X - 0.8], [DOOR_X + 0.8, XE]]) k.S.box(world, b - a, 1.5, 0.22, 0xf5d0e0, (a + b) / 2, 0, ZP);
     k.sign(world, 'STAFF ONLY', 1.6, 0.36, DOOR_X, 1.9, ZP + 0.14, { bg: '#831843', fg: '#ffffff' });
     // pallet racks along the back wall
     for (let i = 0; i < 4; i++) {
       const x = -10 + i * 4.6;
-      for (const y of [0, 1.2]) k.box(world, 3.6, 0.1, 1.2, 0xf97316, x, y + 0.2, ZB + 1.0);
-      for (const dx of [-1.75, 1.75]) k.box(world, 0.1, 2.5, 1.2, 0x334155, x + dx, 0, ZB + 1.0);
+      for (const y of [0, 1.2]) k.S.box(world, 3.6, 0.1, 1.2, 0xf97316, x, y + 0.2, ZB + 1.0);
+      for (const dx of [-1.75, 1.75]) k.S.box(world, 0.1, 2.5, 1.2, 0x334155, x + dx, 0, ZB + 1.0);
     }
     // the shop sign over the front, the door mat
     k.sign(world, 'GIFT SHOP', 4.4, 0.9, -1, 1.2, ZF + 0.2, { bg: '#ec4899', fg: '#ffffff' });
-    k.box(world, 1.8, 0.03, 1.2, 0x9d174d, -1, 0, ZF - 0.5, { edges: false }).castShadow = false;
+    k.S.box(world, 1.8, 0.03, 1.2, 0x9d174d, -1, 0, ZF - 0.5, { edges: false }).castShadow = false;
     // the loading dock and its door
-    k.box(world, 2.4, 0.3, 3.0, 0x9ca3af, XW - 1.3, 0, DOCK_DOOR.z);
+    k.S.box(world, 2.4, 0.3, 3.0, 0x9ca3af, XW - 1.3, 0, DOCK_DOOR.z);
     k.sign(world, 'DELIVERIES', 1.8, 0.36, XW - 0.2, 2.6, DOCK_DOOR.z - 1.3, { bg: '#334155', fg: '#ffffff' }).rotation.y = -Math.PI / 2;
     // checkout counters
     for (let i = 0; i < 4; i++) addHit(1.6, 2, 2.4, LANE_X[i] + 0.6, 1, PAY_Z + 0.4, { type: 'lane', i, x: LANE_X[i] + 0.6, z: PAY_Z + 0.4 });
     addHit(W - 1, 2, 4.4, CX, 1, (ZP + ZB) / 2 + 0.4, { type: 'stock', x: -4, z: -7.4 });
     addHit(6, 2.6, 3, XW - 3.4, 1.3, VAN_AT.z, { type: 'van', x: VAN_AT.x, z: VAN_AT.z });
     addHit(8.4, 2.4, 1.4, -8, 1.2, ZF - 0.9, { type: 'window', x: -8, z: ZF - 0.9 });
-    for (const [x, z, s] of [[XE + 2.6, ZF - 1, 1.0], [XE + 2.2, -4, 0.9], [XW - 2.4, ZF - 0.4, 0.9]]) k.tree(world, x, z, s);
+    for (const [x, z, s] of [[XE + 2.6, ZF - 1, 1.0], [XE + 2.2, -4, 0.9], [XW - 2.4, ZF - 0.4, 0.9]]) k.S.tree(world, x, z, s);
   })();
   // counters for the lanes the shop has; the display window once bought
   const laneGroup = new THREE.Group(); world.add(laneGroup);
@@ -150,12 +151,12 @@ export function createGiftShop(game) {
     laneGroup.clear();
     for (let i = 0; i < 4; i++) {
       const x = LANE_X[i] + 0.55, own = i < A.lanes;
-      k.box(laneGroup, 0.7, 1.0, 1.8, own ? 0xffffff : 0xe7e5e4, x, 0, PAY_Z + 0.4);
-      k.box(laneGroup, 0.74, 0.06, 1.84, own ? 0xec4899 : 0xd6d3d1, x, 1.0, PAY_Z + 0.4, { edges: false });
+      k.S.box(laneGroup, 0.7, 1.0, 1.8, own ? 0xffffff : 0xe7e5e4, x, 0, PAY_Z + 0.4);
+      k.S.box(laneGroup, 0.74, 0.06, 1.84, own ? 0xec4899 : 0xd6d3d1, x, 1.0, PAY_Z + 0.4, { edges: false });
       if (own) {
-        k.box(laneGroup, 0.36, 0.3, 0.3, 0x1f2937, x, 1.06, PAY_Z + 0.9);
-        k.cyl(laneGroup, 0.04, 0.04, 1.0, 0x9ca3af, x - 0.3, 1.0, PAY_Z - 0.4, 6);
-        k.box(laneGroup, 0.34, 0.34, 0.06, 0xfde047, x - 0.3, 2.0, PAY_Z - 0.4, { edges: false });
+        k.S.box(laneGroup, 0.36, 0.3, 0.3, 0x1f2937, x, 1.06, PAY_Z + 0.9);
+        k.S.cyl(laneGroup, 0.04, 0.04, 1.0, 0x9ca3af, x - 0.3, 1.0, PAY_Z - 0.4, 6);
+        k.S.box(laneGroup, 0.34, 0.34, 0.06, 0xfde047, x - 0.3, 2.0, PAY_Z - 0.4, { edges: false });
       }
     }
   }
@@ -163,20 +164,20 @@ export function createGiftShop(game) {
     extras.clear();
     // the display window: a podium, mannequins in robes, a pyramid of mugs
     const wx = -8, wz = ZF - 0.9;
-    k.box(extras, 8.4, 0.3, 1.2, A.up.window ? 0xffffff : 0xe7e5e4, wx, 0, wz);
+    k.S.box(extras, 8.4, 0.3, 1.2, A.up.window ? 0xffffff : 0xe7e5e4, wx, 0, wz);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(8.4, 2.2, 0.08), new THREE.MeshLambertMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35 }));
     glass.position.set(wx, 1.4, ZF + 0.05); extras.add(glass);
     if (A.up.window) {
       for (const dx of [-2.6, 2.4]) {
-        k.cyl(extras, 0.08, 0.08, 0.9, 0xd6d3d1, wx + dx, 0.3, wz, 6);
-        k.box(extras, 0.6, 0.9, 0.36, dx < 0 ? 0xe0f2fe : 0xfbcfe8, wx + dx, 1.1, wz);
-        k.ball(extras, 0.22, 0xf5f5f4, wx + dx, 2.25, wz);
+        k.S.cyl(extras, 0.08, 0.08, 0.9, 0xd6d3d1, wx + dx, 0.3, wz, 6);
+        k.S.box(extras, 0.6, 0.9, 0.36, dx < 0 ? 0xe0f2fe : 0xfbcfe8, wx + dx, 1.1, wz);
+        k.S.ball(extras, 0.22, 0xf5f5f4, wx + dx, 2.25, wz);
       }
-      for (let r = 0; r < 3; r++) for (let i = 0; i <= 2 - r; i++) k.cyl(extras, 0.14, 0.14, 0.26, 0xffffff, wx - 0.5 + i * 0.34 + r * 0.17, 0.3 + r * 0.27, wz, 8);
-      k.ball(extras, 0.3, 0x64748b, wx + 0.9, 0.62, wz);
+      for (let r = 0; r < 3; r++) for (let i = 0; i <= 2 - r; i++) k.S.cyl(extras, 0.14, 0.14, 0.26, 0xffffff, wx - 0.5 + i * 0.34 + r * 0.17, 0.3 + r * 0.27, wz, 8);
+      k.S.ball(extras, 0.3, 0x64748b, wx + 0.9, 0.62, wz);
       k.sign(extras, 'NEW IN', 1.2, 0.3, wx, 2.2, wz + 0.1, { bg: '#fde047', fg: '#831843' });
     }
-    if (A.up.wrap) { k.box(extras, 1.4, 0.9, 0.7, 0xfdf2f8, LANE_X[0] - 1.1, 0, 7.6); for (let i = 0; i < 3; i++) k.box(extras, 0.3, 0.2, 0.3, [0xec4899, 0x22c55e, 0x3b82f6][i], LANE_X[0] - 1.5 + i * 0.4, 0.9, 7.6); }
+    if (A.up.wrap) { k.S.box(extras, 1.4, 0.9, 0.7, 0xfdf2f8, LANE_X[0] - 1.1, 0, 7.6); for (let i = 0; i < 3; i++) k.S.box(extras, 0.3, 0.2, 0.3, [0xec4899, 0x22c55e, 0x3b82f6][i], LANE_X[0] - 1.5 + i * 0.4, 0.9, 7.6); }
     if (A.up.loyalty) k.sign(extras, 'LOYALTY CARDS', 2.0, 0.36, LANE_X[1] + 0.6, 2.7, PAY_Z + 1.4, { bg: '#831843', fg: '#ffffff' });
   }
 
@@ -189,7 +190,7 @@ export function createGiftShop(game) {
   function itemMesh(g, p, x, y, z) {
     const c = PRODUCTS[p].color, sh = PRODUCTS[p].shape;
     if (sh === 'cyl') return k.cyl(g, 0.12, 0.12, 0.24, c, x, y, z, 8, { edges: false });
-    if (sh === 'bottle') { k.cyl(g, 0.09, 0.09, 0.26, c, x, y, z, 8, { edges: false }); return k.cyl(g, 0.04, 0.04, 0.1, 0x1f2937, x, y + 0.26, z, 6, { edges: false }); }
+    if (sh === 'bottle') { k.S.cyl(g, 0.09, 0.09, 0.26, c, x, y, z, 8, { edges: false }); return k.cyl(g, 0.04, 0.04, 0.1, 0x1f2937, x, y + 0.26, z, 6, { edges: false }); }
     if (sh === 'ball') return k.ball(g, 0.15, c, x, y + 0.15, z, { edges: false });
     if (sh === 'flat') return k.box(g, 0.3, 0.34, 0.06, c, x, y, z, { edges: false });
     if (sh === 'tube') { const m = k.cyl(g, 0.06, 0.06, 0.4, c, x, y + 0.08, z, 8, { edges: false }); m.rotation.z = Math.PI / 2; return m; }
@@ -201,10 +202,10 @@ export function createGiftShop(game) {
     sh.stand = V(spot.x, spot.z + 1.0);
     sh.root.position.set(spot.x, 0, spot.z);
     // a two-shelf wooden unit, product side facing the front of the shop
-    k.box(sh.root, 2.6, 0.12, 0.8, C.woodLight, 0, 0.1, 0);
-    k.box(sh.root, 2.6, 0.08, 0.8, C.woodLight, 0, 0.75, 0);
-    k.box(sh.root, 2.6, 1.6, 0.1, 0xf9a8d4, 0, 0, -0.36);
-    for (const x of [-1.27, 1.27]) k.box(sh.root, 0.06, 1.6, 0.8, C.wood, x, 0, 0);
+    k.S.box(sh.root, 2.6, 0.12, 0.8, C.woodLight, 0, 0.1, 0);
+    k.S.box(sh.root, 2.6, 0.08, 0.8, C.woodLight, 0, 0.75, 0);
+    k.S.box(sh.root, 2.6, 1.6, 0.1, 0xf9a8d4, 0, 0, -0.36);
+    for (const x of [-1.27, 1.27]) k.S.box(sh.root, 0.06, 1.6, 0.8, C.wood, x, 0, 0);
     sh.root.add(sh.items);
     sh.tag = label('', 'sb'); sh.tag.position.set(0, 2.0, 0); sh.root.add(sh.tag);
     world.add(sh.root);
@@ -246,10 +247,10 @@ export function createGiftShop(game) {
   const van = { mesh: new THREE.Group(), state: 'dock', t: 0, load: null, orders: [] };
   (function buildVan() {
     const g = van.mesh;
-    k.box(g, 4.4, 1.9, 2.0, 0xffffff, 0, 0.4, 0);
-    k.box(g, 1.3, 1.3, 2.0, 0xec4899, -2.8, 0.4, 0);
-    k.box(g, 0.1, 0.7, 1.7, C.glass, -3.46, 1.0, 0, { edges: false });
-    k.box(g, 4.42, 0.4, 2.02, 0xec4899, 0, 1.2, 0, { edges: false });
+    k.S.box(g, 4.4, 1.9, 2.0, 0xffffff, 0, 0.4, 0);
+    k.S.box(g, 1.3, 1.3, 2.0, 0xec4899, -2.8, 0.4, 0);
+    k.S.box(g, 0.1, 0.7, 1.7, C.glass, -3.46, 1.0, 0, { edges: false });
+    k.S.box(g, 4.42, 0.4, 2.02, 0xec4899, 0, 1.2, 0, { edges: false });
     for (const [x, z] of [[-2.6, -1.0], [-2.6, 1.0], [1.4, -1.0], [1.4, 1.0]]) { const w = k.cyl(g, 0.38, 0.38, 0.24, 0x1f2937, x, 0.38, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.38; }
     g.position.copy(VAN_AT); g.rotation.y = Math.PI / 2; // cab to the front, doors at the dock
     world.add(g);
@@ -302,15 +303,16 @@ export function createGiftShop(game) {
   function person(shirt, hat, pants = 0x334155) {
     const g = new THREE.Group(), body = new THREE.Group();
     g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, pants, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, pants, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    k.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0);
-    if (hat != null) k.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    k.S.box(body, 0.22, 0.8, 0.26, pants, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, pants, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.S.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0);
+    if (hat != null) k.S.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
     const load = new THREE.Group(); body.add(load); load.visible = false;
-    k.box(load, 0.5, 0.36, 0.4, C.tan, 0, 1.1, 0.36);
+    k.S.box(load, 0.5, 0.36, 0.4, C.tan, 0, 1.1, 0.36);
     const bag = new THREE.Group(); body.add(bag); bag.visible = false;
-    k.box(bag, 0.34, 0.4, 0.14, 0xec4899, 0.42, 0.55, 0, { edges: false });
+    k.S.box(bag, 0.34, 0.4, 0.14, 0xec4899, 0.42, 0.55, 0, { edges: false });
+    bakeStatic(body, [load, bag]);
     g.userData.body = body; g.userData.load = load; g.userData.bag = bag;
     return g;
   }

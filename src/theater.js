@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
@@ -187,31 +188,31 @@ export function createTheater(game) {
   const dropHit = h => { hits = hits.filter(x => x !== h); h.parent?.remove(h); };
 
   // floors: patterned lobby carpet, dark screen rooms, the street
-  k.box(world, 45, 0.2, 12.4, 0x7f1d1d, 0, -0.2, 3, { edges: false });
-  for (let x = -21; x <= 21; x += 3) for (let z = -2; z <= 8; z += 3) k.box(world, 0.6, 0.02, 0.6, 0xfbbf24, x, 0, z, { edges: false });
+  k.S.box(world, 45, 0.2, 12.4, 0x7f1d1d, 0, -0.2, 3, { edges: false });
+  for (let x = -21; x <= 21; x += 3) for (let z = -2; z <= 8; z += 3) k.S.box(world, 0.6, 0.02, 0.6, 0xfbbf24, x, 0, z, { edges: false });
   // the back wall of the lobby: every screen opens off it through its own door, like the Hotel's rooms off its lobby
-  k.box(world, 45.2, 4.2, 0.5, 0x3b2f52, 0, 0, DOOR_Z - 0.45);
-  k.box(world, 45.2, 0.3, 0.6, 0xfbbf24, 0, 4.2, DOOR_Z - 0.45, { edges: false });
+  k.S.box(world, 45.2, 4.2, 0.5, 0x3b2f52, 0, 0, DOOR_Z - 0.45);
+  k.S.box(world, 45.2, 0.3, 0.6, 0xfbbf24, 0, 4.2, DOOR_Z - 0.45, { edges: false });
   // film posters between the doors
   const POSTER = [0xe5484d, 0x22c55e, 0xf59e0b, 0xec4899, 0x7c3aed, 0x0ea5e9];
-  [-8, -3, 2, 7, 12, 17].forEach((x, i) => { k.box(world, 1.1, 1.6, 0.08, 0xfbbf24, x, 1.0, DOOR_Z - 0.16, { edges: false }); k.box(world, 0.95, 1.45, 0.1, POSTER[i], x, 1.07, DOOR_Z - 0.14, { edges: false }); });
+  [-8, -3, 2, 7, 12, 17].forEach((x, i) => { k.S.box(world, 1.1, 1.6, 0.08, 0xfbbf24, x, 1.0, DOOR_Z - 0.16, { edges: false }); k.S.box(world, 0.95, 1.45, 0.1, POSTER[i], x, 1.07, DOOR_Z - 0.14, { edges: false }); });
   // lobby seating: two rows of benches by the screen doors, where guests wait for doors to open
-  for (const x of [-7.6, -2.6, 2.4, 7.4]) { k.box(world, 2.6, 0.45, 0.7, 0x7f1d1d, x, 0, 1.0); k.box(world, 2.6, 0.6, 0.18, 0x7f1d1d, x, 0.45, 0.72); }
-  for (const x of [-8, 12]) { k.cyl(world, 0.45, 0.5, 0.6, 0x4c3d66, x, 0, 7.4, 10); k.cone(world, 0.7, 1.4, 0x3cb371, x, 0.6, 7.4, 7); }
-  k.box(world, 60, 0.05, 6, 0x4a5563, 0, -0.3, 13.6, { edges: false });
-  for (let x = -28; x < 29; x += 3) k.box(world, 1.4, 0.02, 0.14, C.white, x, -0.26, 14.2, { edges: false });
-  k.box(world, 60, 0.22, 1.6, 0xd9dde3, 0, -0.3, 10.4, { edges: false });
+  for (const x of [-7.6, -2.6, 2.4, 7.4]) { k.S.box(world, 2.6, 0.45, 0.7, 0x7f1d1d, x, 0, 1.0); k.S.box(world, 2.6, 0.6, 0.18, 0x7f1d1d, x, 0.45, 0.72); }
+  for (const x of [-8, 12]) { k.S.cyl(world, 0.45, 0.5, 0.6, 0x4c3d66, x, 0, 7.4, 10); k.S.cone(world, 0.7, 1.4, 0x3cb371, x, 0.6, 7.4, 7); }
+  k.S.box(world, 60, 0.05, 6, 0x4a5563, 0, -0.3, 13.6, { edges: false });
+  for (let x = -28; x < 29; x += 3) k.S.box(world, 1.4, 0.02, 0.14, C.white, x, -0.26, 14.2, { edges: false });
+  k.S.box(world, 60, 0.22, 1.6, 0xd9dde3, 0, -0.3, 10.4, { edges: false });
   // outer walls (low at the front so you can see in), with the main door and the premiere door
-  k.box(world, 45, 3.6, 0.4, 0x3b2f52, 0, 0, -16.2);
-  k.box(world, 0.4, 3.6, 25.8, 0x3b2f52, -22.4, 0, -3.3);
-  k.box(world, 0.4, 3.6, 14, 0x3b2f52, 22.4, 0, -9.2);
-  k.box(world, 0.4, 3.6, 9.8, 0x3b2f52, 22.4, 0, 4.7);
+  k.S.box(world, 45, 3.6, 0.4, 0x3b2f52, 0, 0, -16.2);
+  k.S.box(world, 0.4, 3.6, 25.8, 0x3b2f52, -22.4, 0, -3.3);
+  k.S.box(world, 0.4, 3.6, 14, 0x3b2f52, 22.4, 0, -9.2);
+  k.S.box(world, 0.4, 3.6, 9.8, 0x3b2f52, 22.4, 0, 4.7);
   k.sign(world, 'EXIT', 0.9, 0.35, 22.7, 2.2, -1.2, { bg: '#16a34a', fg: '#ffffff' });
-  for (const [x0, x1] of [[-22.4, -17], [-14, 0.4], [3.6, 19], [21.8, 22.4]]) k.box(world, x1 - x0, 1.0, 0.4, 0x3b2f52, (x0 + x1) / 2, 0, 9.2);
-  k.box(world, 4, 0.5, 1.6, 0xfbbf24, 2, 3.2, 10.0, { emissive: 0x7a5c00 });
+  for (const [x0, x1] of [[-22.4, -17], [-14, 0.4], [3.6, 19], [21.8, 22.4]]) k.S.box(world, x1 - x0, 1.0, 0.4, 0x3b2f52, (x0 + x1) / 2, 0, 9.2);
+  k.S.box(world, 4, 0.5, 1.6, 0xfbbf24, 2, 3.2, 10.0, { emissive: 0x7a5c00 });
   k.sign(world, 'GRAND CINEMA', 5.6, 0.9, 2, 4.1, 10.4, { bg: '#1b1530', fg: '#fbbf24' });
   // marquee lights along the front
-  for (let x = -21; x <= 21; x += 1.5) k.ball(world, 0.12, 0xfde68a, x, 1.15, 9.42, { emissive: 0xb58b00 });
+  for (let x = -21; x <= 21; x += 1.5) k.S.ball(world, 0.12, 0xfde68a, x, 1.15, 9.42, { emissive: 0xb58b00 });
 
   // ---------- rooms ----------
   const R = {}; // live state per room
@@ -221,76 +222,76 @@ export function createTheater(game) {
     // the auditorium itself is not drawn: the Screens board lists what is on. Only its door shows in the lobby
     const inner = new THREE.Group();
     const dw = big ? 2.6 : 1.6;
-    k.box(g, dw + 0.3, 2.5, 0.12, 0xfbbf24, r.x, 0, DOOR_Z - 0.2, { edges: false });
-    k.box(g, dw, 2.3, 0.14, 0x111827, r.x, 0, DOOR_Z - 0.18, { edges: false });
+    k.S.box(g, dw + 0.3, 2.5, 0.12, 0xfbbf24, r.x, 0, DOOR_Z - 0.2, { edges: false });
+    k.S.box(g, dw, 2.3, 0.14, 0x111827, r.x, 0, DOOR_Z - 0.18, { edges: false });
     const scr = k.box(inner, w - 1, 2.4, 0.15, 0xe5e7eb, r.x, 0.9, -15.8, { emissive: 0x111111 });
     scr.material = scr.material.clone();
     const rows = big ? 9 : 6, cols = big ? 5 : 2;
     const seatCol = r.id === 'vip' ? 0x1e3a5f : r.id === 'kids' ? 0x22c55e : 0x9f1239;
-    for (let i = 0; i < rows; i++) k.box(inner, w - 1.2, 0.45, 0.6, seatCol, r.x, 0, -12.6 + i * (big ? 1.0 : 1.3), { edges: false });
+    for (let i = 0; i < rows; i++) k.S.box(inner, w - 1.2, 0.45, 0.6, seatCol, r.x, 0, -12.6 + i * (big ? 1.0 : 1.3), { edges: false });
     const slots = [];
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) slots.push(V(r.x + (cols === 1 ? 0 : (j - (cols - 1) / 2) * ((w - 2) / (cols - 1 || 1))), -12.2 + i * (big ? 1.0 : 1.3)));
     const lock = new THREE.Group(); g.add(lock);
-    k.box(lock, dw, 2.3, 0.15, 0x6b7280, r.x, 0, DOOR_Z - 0.1, { edges: false });
+    k.S.box(lock, dw, 2.3, 0.15, 0x6b7280, r.x, 0, DOOR_Z - 0.1, { edges: false });
     k.sign(lock, r.cost ? money(r.cost) : '', 1.4, 0.45, r.x, 1.2, DOOR_Z + 0.05, { bg: '#111827', fg: '#fbbf24' });
     k.sign(g, r.name.toUpperCase(), Math.min(w - 0.6, 3.6), 0.5, r.x, 2.9, DOOR_Z - 0.15, { bg: big ? '#7f1d1d' : '#1b1530', fg: '#fde68a' });
     const mess = new THREE.Group(); inner.add(mess);
-    for (let i = 0; i < (big ? 10 : 5); i++) { const s = pick(slots); k.box(mess, 0.25, 0.2, 0.25, pick([0xfacc15, 0xe5484d, 0xf4f4f5]), s.x + (Math.random() - 0.5), 0.45, s.z + 0.5); }
+    for (let i = 0; i < (big ? 10 : 5); i++) { const s = pick(slots); k.S.box(mess, 0.25, 0.2, 0.25, pick([0xfacc15, 0xe5484d, 0xf4f4f5]), s.x + (Math.random() - 0.5), 0.45, s.z + 0.5); }
     const tag = label('', 'sb'); tag.position.set(r.x, 3.4, DOOR_Z); world.add(tag);
     const hit = addHit(dw + 1, 3, 1.4, r.x, 1.5, DOOR_Z + 0.2, { type: 'room', id: r.id });
     R[r.id] = { r, g, scr, slots, lock, mess, tag, hit, state: 'dirty', t: 0, next: 0, inShow: 0, groups: [], late: 0, cleanBy: null, filmNow: null };
   }
   // the projection booth stairs, the usher podium, the box office, the schedule board
-  k.box(world, 2.6, 2.4, 2.2, 0x312e81, BOOTH.x, 0, BOOTH.z - 0.8);
+  k.S.box(world, 2.6, 2.4, 2.2, 0x312e81, BOOTH.x, 0, BOOTH.z - 0.8);
   k.sign(world, 'PROJECTION', 2.2, 0.45, BOOTH.x, 2.6, BOOTH.z + 0.4, { bg: '#312e81', fg: '#ffffff' });
   addHit(3, 2.6, 2.6, BOOTH.x, 1.3, BOOTH.z - 0.8, { type: 'booth' });
-  k.box(world, 0.9, 1.1, 0.6, 0x7f1d1d, POD.x, 0, POD.z - 0.5);
-  k.box(world, 1.0, 0.1, 0.7, 0xfbbf24, POD.x, 1.1, POD.z - 0.5);
+  k.S.box(world, 0.9, 1.1, 0.6, 0x7f1d1d, POD.x, 0, POD.z - 0.5);
+  k.S.box(world, 1.0, 0.1, 0.7, 0xfbbf24, POD.x, 1.1, POD.z - 0.5);
   addHit(1.8, 2, 1.6, POD.x, 1, POD.z - 0.2, { type: 'podium' });
-  k.box(world, 2.4, 2.4, 2.4, 0xb91c1c, BOX.x - 0.6, 0, BOX.z);
-  k.box(world, 2.6, 0.25, 2.6, 0xfbbf24, BOX.x - 0.6, 2.4, BOX.z);
-  k.box(world, 0.05, 0.9, 1.6, C.glass, BOX.x + 0.62, 1.1, BOX.z, { edges: false });
+  k.S.box(world, 2.4, 2.4, 2.4, 0xb91c1c, BOX.x - 0.6, 0, BOX.z);
+  k.S.box(world, 2.6, 0.25, 2.6, 0xfbbf24, BOX.x - 0.6, 2.4, BOX.z);
+  k.S.box(world, 0.05, 0.9, 1.6, C.glass, BOX.x + 0.62, 1.1, BOX.z, { edges: false });
   k.sign(world, 'TICKETS', 1.8, 0.45, BOX.x - 0.6, 2.9, BOX.z + 1.3, { bg: '#b91c1c', fg: '#ffffff' });
   addHit(3, 2.8, 3, BOX.x - 0.4, 1.4, BOX.z, { type: 'box' });
   const boxTag = label('', 'sb'); boxTag.position.set(BOX.x - 0.4, 3.8, BOX.z); world.add(boxTag);
   const podTag = label('', 'sb'); podTag.position.set(POD.x, 2.8, POD.z); world.add(podTag);
   // concessions: counter, machines, pick-up shelf, stockroom and loading door
-  k.box(world, 6.4, 1.1, 0.9, 0xfbbf24, 14, 0, 5.0);
-  k.box(world, 6.6, 0.12, 1.1, 0x7f1d1d, 14, 1.1, 5.0);
-  k.box(world, 0.7, 0.35, 0.5, 0x334155, TILL.x, 1.2, 5.0);
+  k.S.box(world, 6.4, 1.1, 0.9, 0xfbbf24, 14, 0, 5.0);
+  k.S.box(world, 6.6, 0.12, 1.1, 0x7f1d1d, 14, 1.1, 5.0);
+  k.S.box(world, 0.7, 0.35, 0.5, 0x334155, TILL.x, 1.2, 5.0);
   addHit(1.6, 2, 2.6, TILL.x, 1, 5.4, { type: 'till' });
   const machCol = { popcorn: 0xfde047, soda: 0x0ea5e9, warmer: 0xf97316, grill: 0x9ca3af };
   const machines = {};
   for (const [id, p] of Object.entries(MACH)) {
     const mg = new THREE.Group(); world.add(mg);
-    k.box(mg, 1.1, 1.5, 0.8, machCol[id], p.x, 0, p.z + 0.6);
-    if (id === 'popcorn') k.box(mg, 0.9, 0.7, 0.6, 0xfef9c3, p.x, 1.5, p.z + 0.6, { edges: false });
+    k.S.box(mg, 1.1, 1.5, 0.8, machCol[id], p.x, 0, p.z + 0.6);
+    if (id === 'popcorn') k.S.box(mg, 0.9, 0.7, 0.6, 0xfef9c3, p.x, 1.5, p.z + 0.6, { edges: false });
     machines[id] = { g: mg, hit: addHit(1.4, 2.2, 1.4, p.x, 1, p.z + 0.4, { type: 'machine', id }), by: null };
   }
   const shelf = k.box(world, 1.2, 0.2, 0.7, 0xe5e7eb, SHELF.x, 1.25, 5.0);
-  const plates = new THREE.Group(); world.add(plates);
-  for (let i = 0; i < 4; i++) { const p = new THREE.Group(); k.box(p, 0.28, 0.35, 0.28, 0xef4444, 0, 0, 0); k.box(p, 0.3, 0.12, 0.3, 0xfef9c3, 0, 0.35, 0, { edges: false }); p.position.set(SHELF.x - 0.45 + i * 0.3, 1.45, 5.0); p.visible = false; plates.add(p); }
-  k.box(world, 0.25, 2.2, 4, 0x4c3d66, 18.5, 0, 5.0, { edges: false });
-  k.box(world, 3.6, 2.2, 0.25, 0x4c3d66, 20.6, 0, 3.0, { edges: false });
-  for (let i = 0; i < 3; i++) k.box(world, 2.6, 0.12, 0.7, 0x8b5e34, 20.6, 0.5 + i * 0.6, 4.0);
-  const stockBoxes = new THREE.Group(); world.add(stockBoxes);
+  const plates = new THREE.Group(); plates.userData.keep = 1; world.add(plates);
+  for (let i = 0; i < 4; i++) { const p = new THREE.Group(); k.S.box(p, 0.28, 0.35, 0.28, 0xef4444, 0, 0, 0); k.S.box(p, 0.3, 0.12, 0.3, 0xfef9c3, 0, 0.35, 0, { edges: false }); p.position.set(SHELF.x - 0.45 + i * 0.3, 1.45, 5.0); p.visible = false; plates.add(p); }
+  k.S.box(world, 0.25, 2.2, 4, 0x4c3d66, 18.5, 0, 5.0, { edges: false });
+  k.S.box(world, 3.6, 2.2, 0.25, 0x4c3d66, 20.6, 0, 3.0, { edges: false });
+  for (let i = 0; i < 3; i++) k.S.box(world, 2.6, 0.12, 0.7, 0x8b5e34, 20.6, 0.5 + i * 0.6, 4.0);
+  const stockBoxes = new THREE.Group(); stockBoxes.userData.keep = 1; world.add(stockBoxes);
   for (let i = 0; i < 12; i++) { const b = k.box(stockBoxes, 0.5, 0.4, 0.45, 0xc08a4b, 19.6 + (i % 4) * 0.55, 0.62 + Math.floor(i / 4) * 0.6, 4.0); b.visible = false; }
   k.sign(world, 'STOCK', 1.4, 0.4, 20.4, 2.4, 3.2, { bg: '#4c3d66', fg: '#ffffff' });
   const snackTag = label('', 'sb'); snackTag.position.set(13, 3.2, 4.6); world.add(snackTag);
   const shelfTag = label('', 'sb'); shelfTag.position.set(SHELF.x + 0.6, 2.6, 4.6); world.add(shelfTag);
   // the red carpet, rope line and press pen (shown once bought)
   const carpet = new THREE.Group(); world.add(carpet);
-  k.box(carpet, 2, 0.04, 16, 0xb91c1c, -15.5, 0.02, 5, { edges: false });
-  for (let z = 9.8; z <= 13; z += 1.1) for (const x of [-16.9, -14.1]) { k.cyl(carpet, 0.07, 0.07, 1.0, 0xfbbf24, x, 0, z, 6); }
+  k.S.box(carpet, 2, 0.04, 16, 0xb91c1c, -15.5, 0.02, 5, { edges: false });
+  for (let z = 9.8; z <= 13; z += 1.1) for (const x of [-16.9, -14.1]) { k.S.cyl(carpet, 0.07, 0.07, 1.0, 0xfbbf24, x, 0, z, 6); }
   for (const x of [-16.9, -14.1]) { const rope = k.box(carpet, 0.06, 0.06, 3.3, 0x7f1d1d, x, 0.85, 11.45, { edges: false }); rope.castShadow = false; }
   const lights = new THREE.Group(); world.add(lights);
-  for (const x of [-18.2, -12.8]) { k.cyl(lights, 0.2, 0.3, 1.4, 0x111827, x, 0, 12.6, 8); k.ball(lights, 0.25, 0xfffbeb, x, 1.5, 12.6, { emissive: 0xfff3c4 }); }
-  k.box(lights, 0.2, 2.2, 3.2, 0x111827, -18.6, 0, 6.8);
+  for (const x of [-18.2, -12.8]) { k.S.cyl(lights, 0.2, 0.3, 1.4, 0x111827, x, 0, 12.6, 8); k.S.ball(lights, 0.25, 0xfffbeb, x, 1.5, 12.6, { emissive: 0xfff3c4 }); }
+  k.S.box(lights, 0.2, 2.2, 3.2, 0x111827, -18.6, 0, 6.8);
   const press = new THREE.Group(); world.add(press);
-  k.box(press, 2.4, 0.1, 2, 0x374151, -20.2, 0.02, 11.6, { edges: false });
-  for (let i = 0; i < 3; i++) { const p = new THREE.Group(); k.box(p, 0.5, 0.8, 0.3, 0x111827, 0, 0, 0); k.ball(p, 0.25, 0xe0ac69, 0, 1.05, 0); k.box(p, 0.3, 0.22, 0.3, 0x111827, 0.25, 1.0, 0.2); p.position.set(-21 + i * 0.8, 0, 11.6); p.rotation.y = Math.PI / 2; press.add(p); }
+  k.S.box(press, 2.4, 0.1, 2, 0x374151, -20.2, 0.02, 11.6, { edges: false });
+  for (let i = 0; i < 3; i++) { const p = new THREE.Group(); k.S.box(p, 0.5, 0.8, 0.3, 0x111827, 0, 0, 0); k.S.ball(p, 0.25, 0xe0ac69, 0, 1.05, 0); k.S.box(p, 0.3, 0.22, 0.3, 0x111827, 0.25, 1.0, 0.2); p.position.set(-21 + i * 0.8, 0, 11.6); p.rotation.y = Math.PI / 2; press.add(p); }
   const partyBar = new THREE.Group(); world.add(partyBar);
-  k.box(partyBar, 3.4, 1.1, 0.8, 0x111827, -9.5, 0, 6.5); k.sign(partyBar, 'AFTERPARTY', 2.4, 0.4, -9.5, 1.7, 6.9, { bg: '#7f1d1d', fg: '#fde68a' });
+  k.S.box(partyBar, 3.4, 1.1, 0.8, 0x111827, -9.5, 0, 6.5); k.sign(partyBar, 'AFTERPARTY', 2.4, 0.4, -9.5, 1.7, 6.9, { bg: '#7f1d1d', fg: '#fde68a' });
   const crates = new THREE.Group(); world.add(crates);
   const crateList = [];
 
@@ -300,12 +301,13 @@ export function createTheater(game) {
   function person(shirt, opts = {}) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const s = opts.s ?? 1;
-    k.box(body, 0.22 * s, 0.8 * s, 0.26 * s, opts.pants ?? 0x1f2937, -0.14 * s, 0, 0);
-    k.box(body, 0.22 * s, 0.8 * s, 0.26 * s, opts.pants ?? 0x1f2937, 0.14 * s, 0, 0);
-    k.box(body, 0.64 * s, 0.82 * s, 0.38 * s, shirt, 0, 0.8 * s, 0);
-    if (opts.vest) k.box(body, 0.66 * s, 0.5 * s, 0.4 * s, opts.vest, 0, 1.08 * s, 0, { edges: false });
-    k.ball(body, 0.31 * s, opts.skin ?? pick(SKINS), 0, 1.92 * s, 0);
-    if (opts.hat) k.cyl(body, 0.3 * s, 0.3 * s, 0.14 * s, opts.hat, 0, 2.12 * s, 0, 10);
+    k.S.box(body, 0.22 * s, 0.8 * s, 0.26 * s, opts.pants ?? 0x1f2937, -0.14 * s, 0, 0);
+    k.S.box(body, 0.22 * s, 0.8 * s, 0.26 * s, opts.pants ?? 0x1f2937, 0.14 * s, 0, 0);
+    k.S.box(body, 0.64 * s, 0.82 * s, 0.38 * s, shirt, 0, 0.8 * s, 0);
+    if (opts.vest) k.S.box(body, 0.66 * s, 0.5 * s, 0.4 * s, opts.vest, 0, 1.08 * s, 0, { edges: false });
+    k.S.ball(body, 0.31 * s, opts.skin ?? pick(SKINS), 0, 1.92 * s, 0);
+    if (opts.hat) k.S.cyl(body, 0.3 * s, 0.3 * s, 0.14 * s, opts.hat, 0, 2.12 * s, 0, 10);
+    bakeStatic(body);
     g.userData.body = body;
     return g;
   }
@@ -577,7 +579,7 @@ export function createTheater(game) {
   function dropCrates() {
     if (!crew.stock.length) { H.stock = Math.min(STOCK_MAX, H.stock + CRATES * CRATE); return; } // no stock clerk: the driver brings it straight in
     for (let i = 0; i < CRATES; i++) {
-      const c = new THREE.Group(); k.box(c, 0.7, 0.55, 0.6, 0xc08a4b, 0, 0, 0); k.box(c, 0.72, 0.06, 0.62, 0x8b5e34, 0, 0.3, 0, { edges: false });
+      const c = new THREE.Group(); k.S.box(c, 0.7, 0.55, 0.6, 0xc08a4b, 0, 0, 0); k.S.box(c, 0.72, 0.06, 0.62, 0x8b5e34, 0, 0.3, 0, { edges: false });
       c.position.set(LOAD.x - 0.9 + i * 0.6, 0, LOAD.z); crates.add(c);
       const o = { g: c, by: null }; o.hit = addHit(0.9, 1, 0.9, 0, 0.4, 0, { type: 'crate', o }, c); crateList.push(o);
     }
@@ -723,7 +725,7 @@ export function createTheater(game) {
   }
   function spawnStar() {
     const limo = new THREE.Group();
-    k.box(limo, 5, 0.7, 1.5, 0x111827, 0, 0.25, 0); k.box(limo, 3.4, 0.55, 1.35, 0x1f2937, -0.3, 0.95, 0);
+    k.S.box(limo, 5, 0.7, 1.5, 0x111827, 0, 0.25, 0); k.S.box(limo, 3.4, 0.55, 1.35, 0x1f2937, -0.3, 0.95, 0);
     limo.position.set(-34, 0, 13.4); scene.add(limo);
     const e = makeEnt(person(pick([0xf4f4f5, 0x111827, 0xb91c1c]), { vest: 0xfbbf24 }), V(-34, 12.4), 2.4, { star: true, waitT: 0, escort: null, limo });
     e.mesh.visible = false;

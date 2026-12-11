@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, mat, whoRows } from './kit.js';
@@ -267,7 +268,7 @@ export function createAquarium(game) {
   function walkway(curve, w = 4.2, y = 0.02) {
     ribbon(curve, w, 0x2c5f8d, y);
     ribbon(curve, 0.22, 0x7dd3fc, y + 0.02);
-    for (let i = 1; i < 12; i++) { const p = curve.getPointAt(i / 12); k.cyl(world, 0.12, 0.12, 0.05, 0xbae6fd, p.x, y, p.z, 6, { edges: false, emissive: 0x7dd3fc }); }
+    for (let i = 1; i < 12; i++) { const p = curve.getPointAt(i / 12); k.S.cyl(world, 0.12, 0.12, 0.05, 0xbae6fd, p.x, y, p.z, 6, { edges: false, emissive: 0x7dd3fc }); }
   }
   const rrect = (x0, z0, x1, z1, r, n = 6) => {
     const p = [];
@@ -277,30 +278,30 @@ export function createAquarium(game) {
   };
   const roofMats = {};
   function glassLink(g, len, roof = 0x0ea5e9, solid = false) {
-    k.box(g, len, 0.3, 3.6, solid ? 0x94a3b8 : C.cream, 0, 0, 0);
+    k.S.box(g, len, 0.3, 3.6, solid ? 0x94a3b8 : C.cream, 0, 0, 0);
     for (const s of [-1, 1]) {
-      if (solid) k.box(g, len, 2.4, 0.16, 0x64748b, 0, 0.3, s * 1.7);
+      if (solid) k.S.box(g, len, 2.4, 0.16, 0x64748b, 0, 0.3, s * 1.7);
       else { const p = new THREE.Mesh(new THREE.BoxGeometry(len, 2.4, 0.08), glassMat); p.position.set(0, 1.5, s * 1.7); g.add(p); }
-      k.box(g, len, 0.18, 0.24, 0x0f172a, 0, 0.3, s * 1.7, flat);
-      k.box(g, len, 0.2, 0.3, solid ? 0x475569 : C.cream, 0, 2.7, s * 1.75, flat);
+      k.S.box(g, len, 0.18, 0.24, 0x0f172a, 0, 0.3, s * 1.7, flat);
+      k.S.box(g, len, 0.2, 0.3, solid ? 0x475569 : C.cream, 0, 2.7, s * 1.75, flat);
       const n = Math.max(1, Math.round(len / 3));
-      for (let i = 0; i <= n; i++) k.box(g, 0.2, 2.4, 0.2, solid ? 0x475569 : C.cream, -len / 2 + i * len / n, 0.3, s * 1.7, flat);
+      for (let i = 0; i <= n; i++) k.S.box(g, 0.2, 2.4, 0.2, solid ? 0x475569 : C.cream, -len / 2 + i * len / n, 0.3, s * 1.7, flat);
     }
-    if (solid) { k.box(g, len, 0.2, 3.8, 0x475569, 0, 2.8, 0); return; }
+    if (solid) { k.S.box(g, len, 0.2, 3.8, 0x475569, 0, 2.8, 0); return; }
     const rm = (roofMats[roof] ||= new THREE.MeshLambertMaterial({ color: roof, transparent: true, opacity: 0.5, depthWrite: false }));
     const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 3.6), rm); r.position.y = 2.85; g.add(r);
   }
   function wallTank(x, z, w, h, color, y = 1.2) {
-    k.box(world, w + 0.8, h + 0.8, 0.3, 0x0f172a, x, y - 0.4, z - 0.15);
-    k.box(world, w + 0.8, 0.4, 1.3, 0x0f172a, x, y - 0.4, z + 0.5);
-    k.box(world, w + 0.8, 0.3, 1.3, 0x0f172a, x, y + h, z + 0.5);
+    k.S.box(world, w + 0.8, h + 0.8, 0.3, 0x0f172a, x, y - 0.4, z - 0.15);
+    k.S.box(world, w + 0.8, 0.4, 1.3, 0x0f172a, x, y - 0.4, z + 0.5);
+    k.S.box(world, w + 0.8, 0.3, 1.3, 0x0f172a, x, y + h, z + 0.5);
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.1), waterMat(color, 0.6)); m.position.set(x, y + h / 2, z + 0.55); m.renderOrder = 2; world.add(m);
-    for (let i = 0; i < Math.round(w / 1.5); i++) k.cone(world, 0.2, 0.6 + Math.random() * 0.8, [0xf472b6, 0xfb923c, 0x34d399][i % 3], x - w / 2 + 0.6 + i * 1.5, y, z + 0.4, 5, flat);
-    for (let i = 0; i < 3; i++) k.cyl(world, 0.12, 0.12, 0.05, 0xfef9c3, x - w / 3 + i * w / 3, y + h + 0.3, z + 1.1, 6, { edges: false, emissive: 0xfde68a });
+    for (let i = 0; i < Math.round(w / 1.5); i++) k.S.cone(world, 0.2, 0.6 + Math.random() * 0.8, [0xf472b6, 0xfb923c, 0x34d399][i % 3], x - w / 2 + 0.6 + i * 1.5, y, z + 0.4, 5, flat);
+    for (let i = 0; i < 3; i++) k.S.cyl(world, 0.12, 0.12, 0.05, 0xfef9c3, x - w / 3 + i * w / 3, y + h + 0.3, z + 1.1, 6, { edges: false, emissive: 0xfde68a });
   }
-  const lamp = (x, z, h = 3.4, c = 0xbae6fd) => { k.cyl(world, 0.08, 0.1, h, 0x0f172a, x, 0, z, 6); k.ball(world, 0.34, c, x, h + 0.1, z, { edges: false, emissive: c }); };
-  const planter = (x, z, s = 1, leaf = C.leaf) => { k.cyl(world, 0.9 * s, 0.75 * s, 0.85 * s, 0xc7643a, x, 0, z, 10); k.ball(world, 0.85 * s, leaf, x, 1.25 * s, z); };
-  const kelp = (x, z, h, c = 0x16a34a) => { const g = new THREE.Group(); g.position.set(x, 0.5, z); world.add(g); for (let i = 0; i < 4; i++) k.cyl(g, 0.06, 0.1, h / 4, c, Math.sin(i) * 0.1, i * h / 4, 0, 4, flat); const ph = Math.random() * 6; animate(t => { g.rotation.z = Math.sin(t * 0.9 + ph) * 0.12; g.rotation.x = Math.cos(t * 0.7 + ph) * 0.08; }); };
+  const lamp = (x, z, h = 3.4, c = 0xbae6fd) => { k.S.cyl(world, 0.08, 0.1, h, 0x0f172a, x, 0, z, 6); k.S.ball(world, 0.34, c, x, h + 0.1, z, { edges: false, emissive: c }); };
+  const planter = (x, z, s = 1, leaf = C.leaf) => { k.S.cyl(world, 0.9 * s, 0.75 * s, 0.85 * s, 0xc7643a, x, 0, z, 10); k.S.ball(world, 0.85 * s, leaf, x, 1.25 * s, z); };
+  const kelp = (x, z, h, c = 0x16a34a) => { const g = new THREE.Group(); g.position.set(x, 0.5, z); world.add(g); for (let i = 0; i < 4; i++) k.S.cyl(g, 0.06, 0.1, h / 4, c, Math.sin(i) * 0.1, i * h / 4, 0, 4, flat); const ph = Math.random() * 6; animate(t => { g.rotation.z = Math.sin(t * 0.9 + ph) * 0.12; g.rotation.x = Math.cos(t * 0.7 + ph) * 0.08; }); };
 
   // ---------- life ----------
   function fishMesh(color, size = 1, kind = 'fish') {
@@ -309,39 +310,39 @@ export function createAquarium(game) {
       const col = { shark: 0x7b8aa0, hammer: 0x64748b, zebra: 0xd6b98c, white: 0x94a3b8, saw: 0x8a7f6e }[kind];
       const b = k.cone(g, 0.5 * size, 3.4 * size, col, 0, 0, 0, 7, flat); b.rotation.z = -Math.PI / 2; b.position.set(0.6 * size, 0, 0);
       const back = k.cone(g, 0.5 * size, 1.4 * size, col, 0, 0, 0, 7, flat); back.rotation.z = Math.PI / 2; back.position.set(-1.6 * size, 0, 0);
-      k.cone(g, 0.32 * size, 0.8 * size, col, -0.2 * size, 0.35 * size, 0, 3, flat);
+      k.S.cone(g, 0.32 * size, 0.8 * size, col, -0.2 * size, 0.35 * size, 0, 3, flat);
       const tail = k.cone(g, 0.42 * size, 0.9 * size, col, -2.4 * size, -0.1, 0, 3, flat); tail.rotation.z = Math.PI / 2;
-      k.box(g, 1.6 * size, 0.08, 0.5 * size, 0xe2e8f0, 0.1, -0.42 * size, 0, flat);
-      if (kind === 'hammer') k.box(g, 0.3 * size, 0.12 * size, 1.4 * size, col, 2.3 * size, 0, 0, flat);
-      if (kind === 'saw') k.box(g, 1.4 * size, 0.06, 0.24 * size, 0xd6d3d1, 2.8 * size, 0, 0, flat);
-      if (kind === 'zebra') for (let i = 0; i < 6; i++) k.ball(g, 0.1 * size, 0x44403c, -1 + i * 0.5 * size, 0.42 * size, (i % 2 - 0.5) * 0.3 * size, flat);
+      k.S.box(g, 1.6 * size, 0.08, 0.5 * size, 0xe2e8f0, 0.1, -0.42 * size, 0, flat);
+      if (kind === 'hammer') k.S.box(g, 0.3 * size, 0.12 * size, 1.4 * size, col, 2.3 * size, 0, 0, flat);
+      if (kind === 'saw') k.S.box(g, 1.4 * size, 0.06, 0.24 * size, 0xd6d3d1, 2.8 * size, 0, 0, flat);
+      if (kind === 'zebra') for (let i = 0; i < 6; i++) k.S.ball(g, 0.1 * size, 0x44403c, -1 + i * 0.5 * size, 0.42 * size, (i % 2 - 0.5) * 0.3 * size, flat);
       return g;
     }
     if (kind === 'manta') {
       const b = k.cone(g, 2.2 * size, 0.35 * size, 0x334155, 0, 0, 0, 4, flat); b.scale.set(1, 1, 0.55); b.rotation.y = Math.PI / 4;
-      k.box(g, 0.1, 0.1, 1.6 * size, 0x334155, -2.1 * size, 0, 0, flat).rotation.y = Math.PI / 2;
-      k.box(g, 1.2 * size, 0.08, 1.0 * size, 0xe2e8f0, 0, -0.06, 0, flat);
+      k.S.box(g, 0.1, 0.1, 1.6 * size, 0x334155, -2.1 * size, 0, 0, flat).rotation.y = Math.PI / 2;
+      k.S.box(g, 1.2 * size, 0.08, 1.0 * size, 0xe2e8f0, 0, -0.06, 0, flat);
       g.userData.flap = true;
       return g;
     }
     if (kind === 'whaleshark') {
       const b = k.ball(g, 1.4 * size, 0x1e3a8a, 0, 0, 0, flat); b.scale.set(3.2, 0.85, 1.05);
-      for (let i = 0; i < 14; i++) k.ball(g, 0.12 * size, 0xe2e8f0, (Math.random() - 0.5) * 6 * size, 0.6 * size + Math.random() * 0.4, (Math.random() - 0.5) * 1.6 * size, flat);
+      for (let i = 0; i < 14; i++) k.S.ball(g, 0.12 * size, 0xe2e8f0, (Math.random() - 0.5) * 6 * size, 0.6 * size + Math.random() * 0.4, (Math.random() - 0.5) * 1.6 * size, flat);
       const tail = k.cone(g, 1.1 * size, 1.8 * size, 0x1e3a8a, -5 * size, 0, 0, 3, flat); tail.rotation.z = Math.PI / 2;
-      k.cone(g, 0.5 * size, 1.1 * size, 0x1e3a8a, -0.6 * size, 0.9 * size, 0, 3, flat);
+      k.S.cone(g, 0.5 * size, 1.1 * size, 0x1e3a8a, -0.6 * size, 0.9 * size, 0, 3, flat);
       return g;
     }
-    if (kind === 'mola') { const b = k.ball(g, 1.3 * size, 0x94a3b8, 0, 0, 0, flat); b.scale.set(1, 1.2, 0.35); k.cone(g, 0.4 * size, 1.4 * size, 0x94a3b8, -0.2, 1.1 * size, 0, 3, flat); const f = k.cone(g, 0.4 * size, 1.4 * size, 0x94a3b8, -0.2, -2.5 * size, 0, 3, flat); f.rotation.z = Math.PI; return g; }
-    if (kind === 'turtle') { const b = k.ball(g, 0.8 * size, 0x65a30d, 0, 0, 0, flat); b.scale.set(1.3, 0.45, 1); k.ball(g, 0.3 * size, 0xa3e635, 1.1 * size, 0, 0, flat); for (const s of [-1, 1]) { const f = k.box(g, 0.5 * size, 0.08, 0.9 * size, 0xa3e635, 0.4 * size, 0, s * 0.9 * size, flat); f.rotation.y = s * 0.5; } g.userData.flap = true; return g; }
-    if (kind === 'eel') { for (let i = 0; i < 7; i++) k.ball(g, (0.28 - i * 0.02) * size, color, -i * 0.42 * size, Math.sin(i) * 0.1, 0, flat); return g; }
+    if (kind === 'mola') { const b = k.ball(g, 1.3 * size, 0x94a3b8, 0, 0, 0, flat); b.scale.set(1, 1.2, 0.35); k.S.cone(g, 0.4 * size, 1.4 * size, 0x94a3b8, -0.2, 1.1 * size, 0, 3, flat); const f = k.cone(g, 0.4 * size, 1.4 * size, 0x94a3b8, -0.2, -2.5 * size, 0, 3, flat); f.rotation.z = Math.PI; return g; }
+    if (kind === 'turtle') { const b = k.ball(g, 0.8 * size, 0x65a30d, 0, 0, 0, flat); b.scale.set(1.3, 0.45, 1); k.S.ball(g, 0.3 * size, 0xa3e635, 1.1 * size, 0, 0, flat); for (const s of [-1, 1]) { const f = k.box(g, 0.5 * size, 0.08, 0.9 * size, 0xa3e635, 0.4 * size, 0, s * 0.9 * size, flat); f.rotation.y = s * 0.5; } g.userData.flap = true; return g; }
+    if (kind === 'eel') { for (let i = 0; i < 7; i++) k.S.ball(g, (0.28 - i * 0.02) * size, color, -i * 0.42 * size, Math.sin(i) * 0.1, 0, flat); return g; }
     if (kind === 'barra') { const b = k.ball(g, 0.3 * size, color, 0, 0, 0, flat); b.scale.set(4, 1, 0.8); const t = k.cone(g, 0.3 * size, 0.5 * size, color, -1.4 * size, -0.25 * size, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
     if (kind === 'orca') { const b = k.ball(g, 0.9, 0x111827, 0, 0, 0, flat); b.scale.set(2.4, 0.75, 0.8); const w = k.ball(g, 0.6, 0xf8fafc, 0.5, -0.25, 0, flat); w.scale.set(2.2, 0.5, 0.95);
-      for (const z of [-0.55, 0.55]) k.ball(g, 0.18, 0xf8fafc, 1.3, 0.25, z, flat);
-      k.cone(g, 0.35, 1.6, 0x111827, -0.2, 1.2, 0, 3, flat); const t = k.cone(g, 0.6, 0.7, 0x111827, -2.3, 0, 0, 3, flat); t.rotation.z = Math.PI / 2; t.scale.z = 0.3; return g; }
-    if (kind === 'dolphin') { const b = k.ball(g, 0.6, 0x64748b, 0, 0, 0, flat); b.scale.set(2.2, 0.7, 0.7); k.cone(g, 0.3, 0.6, 0x64748b, 0, 0.35, 0, 3, flat); const t = k.cone(g, 0.4, 0.5, 0x64748b, -1.5, -0.25, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
+      for (const z of [-0.55, 0.55]) k.S.ball(g, 0.18, 0xf8fafc, 1.3, 0.25, z, flat);
+      k.S.cone(g, 0.35, 1.6, 0x111827, -0.2, 1.2, 0, 3, flat); const t = k.cone(g, 0.6, 0.7, 0x111827, -2.3, 0, 0, 3, flat); t.rotation.z = Math.PI / 2; t.scale.z = 0.3; return g; }
+    if (kind === 'dolphin') { const b = k.ball(g, 0.6, 0x64748b, 0, 0, 0, flat); b.scale.set(2.2, 0.7, 0.7); k.S.cone(g, 0.3, 0.6, 0x64748b, 0, 0.35, 0, 3, flat); const t = k.cone(g, 0.4, 0.5, 0x64748b, -1.5, -0.25, 0, 3, flat); t.rotation.z = Math.PI / 2; return g; }
     const b = k.ball(g, 0.36 * size, color, 0, 0, 0, flat); b.scale.set(1.6, 1, 0.55);
     const tail = k.cone(g, 0.28 * size, 0.42 * size, color, -0.7 * size, -0.2 * size, 0, 3, flat); tail.rotation.z = Math.PI / 2;
-    if (kind === 'stripe') k.box(g, 0.1, 0.62 * size, 0.42 * size, 0xffffff, 0.12 * size, -0.31 * size, 0, flat);
+    if (kind === 'stripe') k.S.box(g, 0.1, 0.62 * size, 0.42 * size, 0xffffff, 0.12 * size, -0.31 * size, 0, flat);
     if (kind === 'lion') for (let i = 0; i < 5; i++) { const s = k.cone(g, 0.05, 0.6 * size, 0xfef2f2, -0.3 + i * 0.15, 0.25 * size, 0, 3, flat); s.rotation.z = -0.4; }
     return g;
   }
@@ -363,7 +364,7 @@ export function createAquarium(game) {
     const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
     if (upside) g.rotation.x = Math.PI;
     const bell = k.dome(g, 0.5 * s, color, 0, 0, 0, 10, { edges: false, emissive: color });
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.cyl(g, 0.03, 0.03, 1.1 * s, color, Math.cos(a) * 0.3 * s, -1.1 * s, Math.sin(a) * 0.3 * s, 4, flat); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.S.cyl(g, 0.03, 0.03, 1.1 * s, color, Math.cos(a) * 0.3 * s, -1.1 * s, Math.sin(a) * 0.3 * s, 4, flat); }
     const ph = Math.random() * 6;
     animate(t => { const p = Math.sin(t * 2.2 + ph); bell.scale.set(1 + p * 0.12, 1 - p * 0.15, 1 + p * 0.12); if (!upside) g.position.y = y + Math.sin(t * 0.6 + ph) * 0.6; });
   }
@@ -371,8 +372,8 @@ export function createAquarium(game) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     const b = k.ball(g, 0.42, 0x1f2937, 0, 0.55, 0, flat); b.scale.set(0.9, 1.35, 0.85);
     const belly = k.ball(g, 0.34, 0xf8fafc, 0, 0.5, 0.12, flat); belly.scale.set(0.8, 1.3, 0.7);
-    k.ball(g, 0.27, 0x1f2937, 0, 1.18, 0, flat);
-    k.cone(g, 0.08, 0.26, 0xf59e0b, 0, 1.1, 0.25, 4, flat).rotation.x = Math.PI / 2;
+    k.S.ball(g, 0.27, 0x1f2937, 0, 1.18, 0, flat);
+    k.S.cone(g, 0.08, 0.26, 0xf59e0b, 0, 1.1, 0.25, 4, flat).rotation.x = Math.PI / 2;
     const ph = Math.random() * 6;
     animate(t => { g.rotation.z = Math.sin(t * 4 + ph) * 0.08; });
     return g;
@@ -380,11 +381,12 @@ export function createAquarium(game) {
   function person(shirt, opts = {}) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     body.scale.setScalar(opts.kid ? 0.7 : 1);
-    k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, -0.14, 0, 0); k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    if (opts.vest) k.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, flat);
-    k.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
-    if (opts.hat) k.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
+    const legs = [-0.14, 0.14].map(x => k.box(body, 0.22, 0.8, 0.26, opts.pants ?? 0x1f2937, x, 0, 0)); // children 0 and 1: they bend to sit
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    if (opts.vest) k.S.box(body, 0.66, 0.5, 0.4, opts.vest, 0, 1.08, 0, flat);
+    k.S.ball(body, 0.31, opts.skin ?? SKINS[(Math.random() * 4) | 0], 0, 1.92, 0);
+    if (opts.hat) k.S.cyl(body, 0.3, 0.3, 0.14, opts.hat, 0, 2.12, 0, 10);
+    bakeStatic(body, legs);
     g.userData.body = body;
     return g;
   }
@@ -406,7 +408,7 @@ export function createAquarium(game) {
   }
   function whaleTail(parent, x, y, z, s = 1, color = 0x1e3a8a) {
     const tail = new THREE.Group(); tail.position.set(x, y, z); tail.scale.setScalar(s); parent.add(tail);
-    k.cyl(tail, 0.35, 0.55, 2.4, color, 0, 0, 0, 8);
+    k.S.cyl(tail, 0.35, 0.55, 2.4, color, 0, 0, 0, 8);
     for (const sd of [-1, 1]) { const f = k.cone(tail, 0.9, 2.2, color, sd * 0.9, 2.6, 0, 3, flat); f.rotation.z = -sd * 1.1; f.scale.z = 0.3; }
     return tail;
   }
@@ -455,16 +457,16 @@ export function createAquarium(game) {
     slab(blob(0, 0, PARK_R, PARK_R, 48), 0.1, 0xe7e2d6, 0, flat).receiveShadow = true;
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; sector(0, 0, 12.2, 12.6, a, a + Math.PI / 24, 0.12, 0xc9bfa8, 0.02, flat); }
     // the Reef cafe: a round glass pavilion in the middle of the park, where visitors order food
-    k.cyl(MAP, 6.8, 7.0, 0.4, 0xd6cfc0, 0, 0, 0, 36);
+    k.S.cyl(MAP, 6.8, 7.0, 0.4, 0xd6cfc0, 0, 0, 0, 36);
     sector(0, 0, 6.0, 6.5, Math.PI * 0.08, Math.PI * 1.92, 1.2, 0xfef3c7);
     glassArc(0, 0, 6.25, Math.PI * 0.08, Math.PI * 1.92, 3.4, 1.2);
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.cyl(MAP, 0.18, 0.18, 4.6, 0x0f766e, 6.25 * Math.cos(a), 0, 6.25 * Math.sin(a), 6); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.S.cyl(MAP, 0.18, 0.18, 4.6, 0x0f766e, 6.25 * Math.cos(a), 0, 6.25 * Math.sin(a), 6); }
     { const roof = k.dome(MAP, 7.2, 0x14b8a6, 0, 4.6, 0, 28); roof.scale.y = 0.38; }
     for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; const c = k.cone(MAP, 0.7, 1.2, i % 2 ? 0xfacc15 : 0xf472b6, Math.cos(a) * 7.0, 4.3, Math.sin(a) * 7.0, 5, flat); c.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
-    k.cyl(MAP, 0.5, 0.6, 1.2, 0xf8fafc, 0, 7.1, 0, 12); k.ball(MAP, 0.7, 0xfb923c, 0, 8.6, 0, flat);
+    k.S.cyl(MAP, 0.5, 0.6, 1.2, 0xf8fafc, 0, 7.1, 0, 12); k.S.ball(MAP, 0.7, 0xfb923c, 0, 8.6, 0, flat);
     { const sg = k.sign(MAP, 'REEF CAFÉ', 4.6, 0.9, 6.9, 3.4, 0, { bg: '#0f766e', fg: '#fde68a' }); sg.rotation.y = Math.PI / 2; }
     { const sg = k.sign(MAP, 'REEF CAFÉ', 4.6, 0.9, -6.9, 3.4, 0, { bg: '#0f766e', fg: '#fde68a' }); sg.rotation.y = -Math.PI / 2; }
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4, x = 3.2 * Math.cos(a), z = 3.2 * Math.sin(a); k.cyl(MAP, 0.8, 0.8, 0.1, C.paper, x, 1.6, z, 12); k.cyl(MAP, 0.1, 0.1, 1.2, 0x334155, x, 0.4, z, 6); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4, x = 3.2 * Math.cos(a), z = 3.2 * Math.sin(a); k.S.cyl(MAP, 0.8, 0.8, 0.1, C.paper, x, 1.6, z, 12); k.S.cyl(MAP, 0.1, 0.1, 1.2, 0x334155, x, 0.4, z, 6); }
     // benches round the fountain, more with the park seating upgrade; flower beds and trees between
     world = MAP; curRoom = 'park';
     for (let lv = 0; lv < 3; lv++) { const g = new THREE.Group(); MAP.add(g); parkSeatGroups.push(g); }
@@ -473,24 +475,24 @@ export function createAquarium(game) {
       world = parkSeatGroups[lv]; sector(0, 0, 8.6, 9.6, a0, a1, 0.55, C.woodLight); world = MAP;
       for (let j = 0; j < 3; j++) { const A2 = a0 + (a1 - a0) * (j + 0.5) / 3; parkSeats.push({ level: lv, x: 9.1 * Math.cos(A2), z: 9.1 * Math.sin(A2), y: 0.18, rot: Math.atan2(-Math.cos(A2), -Math.sin(A2)), by: null }); }
     }
-    for (let i = 0; i < 12; i++) { const a = (i + 0.72) / 12 * Math.PI * 2; slab(blob(15.6 * Math.cos(a), 15.6 * Math.sin(a), 1.7, 1.7, 14), 0.5, 0x8b5e34, 0.1, flat); for (let j = 0; j < 5; j++) k.ball(MAP, 0.32, [0xf472b6, 0xfacc15, 0xf43f5e, 0xa78bfa, 0xffffff][j], 15.6 * Math.cos(a) + Math.cos(j * 1.3) * 0.9, 0.85, 15.6 * Math.sin(a) + Math.sin(j * 1.3) * 0.9, flat);
-      if (i % 2) k.tree(MAP, 15.6 * Math.cos(a), 15.6 * Math.sin(a), 1.1, 0.6); }
+    for (let i = 0; i < 12; i++) { const a = (i + 0.72) / 12 * Math.PI * 2; slab(blob(15.6 * Math.cos(a), 15.6 * Math.sin(a), 1.7, 1.7, 14), 0.5, 0x8b5e34, 0.1, flat); for (let j = 0; j < 5; j++) k.S.ball(MAP, 0.32, [0xf472b6, 0xfacc15, 0xf43f5e, 0xa78bfa, 0xffffff][j], 15.6 * Math.cos(a) + Math.cos(j * 1.3) * 0.9, 0.85, 15.6 * Math.sin(a) + Math.sin(j * 1.3) * 0.9, flat);
+      if (i % 2) k.S.tree(MAP, 15.6 * Math.cos(a), 15.6 * Math.sin(a), 1.1, 0.6); }
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4; lamp(12.4 * Math.cos(a), 12.4 * Math.sin(a), 3.6, 0xfef9c3); }
     // an outdoor terrace for eating in the sun
     { const cx = 10, cz = -11;
       const UMB = [0xf472b6, 0xfacc15, 0x38bdf8];
       [[cx - 2.4, cz + 1.6], [cx + 0.4, cz + 3.6], [cx - 3.2, cz - 1.8]].forEach(([x, z], i) => {
-        k.cyl(MAP, 0.8, 0.8, 0.12, C.paper, x, 1.0, z, 14); k.cyl(MAP, 0.1, 0.1, 0.9, 0x334155, x, 0.1, z, 6);
-        k.cyl(MAP, 0.05, 0.05, 2.4, 0xe2e8f0, x, 1.0, z, 4, flat); k.cone(MAP, 1.5, 0.6, UMB[i], x, 3.2, z, 8); });
+        k.S.cyl(MAP, 0.8, 0.8, 0.12, C.paper, x, 1.0, z, 14); k.S.cyl(MAP, 0.1, 0.1, 0.9, 0x334155, x, 0.1, z, 6);
+        k.S.cyl(MAP, 0.05, 0.05, 2.4, 0xe2e8f0, x, 1.0, z, 4, flat); k.S.cone(MAP, 1.5, 0.6, UMB[i], x, 3.2, z, 8); });
     }
     curRoom = null;
     // trees out on the lawn, kept off the plaza, the back room and its road
-    for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + 0.11, r = 41 + (i % 3) * 2.5; const x = 3 + r * Math.cos(a), z = 3 + r * Math.sin(a); if (Math.hypot(x - 28, z - 28) < 14 || Math.hypot(x - 38, z - 16) < 6 || Math.hypot(x - BACK.x, z - BACK.z) < 13) continue; k.tree(MAP, x, z, 1.4 + (i % 2) * 0.4); }
+    for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2 + 0.11, r = 41 + (i % 3) * 2.5; const x = 3 + r * Math.cos(a), z = 3 + r * Math.sin(a); if (Math.hypot(x - 28, z - 28) < 14 || Math.hypot(x - 38, z - 16) < 6 || Math.hypot(x - BACK.x, z - BACK.z) < 13) continue; k.S.tree(MAP, x, z, 1.4 + (i % 2) * 0.4); }
   }
   // --- each exhibit's building: local +x points away from the park, -x is the park side ---
   const EXT = {
     lobby(g) {
-      k.cyl(g, 6.5, 6.5, 0.3, 0xe7e2d6, 0, 0, 0, 32, flat);
+      k.S.cyl(g, 6.5, 6.5, 0.3, 0xe7e2d6, 0, 0, 0, 32, flat);
       sector(0, 0, 6, 6.6, Math.PI * 0.3, Math.PI * 1.7, 4.4, C.cream);
       glassArc(0, 0, 6.3, -Math.PI * 0.3, Math.PI * 0.3, 4.4);
       const w = whaleModel(g, 0.42); w.position.set(1, 3.4, 0);
@@ -500,33 +502,33 @@ export function createAquarium(game) {
     },
     reef(g) {
       // a clear glass dome over the column tank, so you can see the reef from outside
-      k.cyl(g, 5.5, 5.5, 2.2, 0xfda4af, 0, 0, 0, 32);
-      k.cyl(g, 5.65, 5.65, 0.5, 0xf472b6, 0, 2, 0, 32);
+      k.S.cyl(g, 5.5, 5.5, 2.2, 0xfda4af, 0, 0, 0, 32);
+      k.S.cyl(g, 5.65, 5.65, 0.5, 0xf472b6, 0, 2, 0, 32);
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, p = new THREE.Group(); p.rotation.y = -a; g.add(p);
         const w = k.cyl(p, 0.55, 0.55, 0.2, 0x0f172a, 5.5, 0, 0, 14); w.rotation.z = Math.PI / 2; w.position.y = 1.1;
         const gl = k.cyl(p, 0.42, 0.42, 0.22, 0x38bdf8, 5.52, 0, 0, 14, { edges: false, emissive: 0x0ea5e9 }); gl.rotation.z = Math.PI / 2; gl.position.y = 1.1; }
       const dome = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); dome.position.y = 2.5; g.add(dome);
       for (let i = 0; i < 8; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.06, 4, 24, Math.PI), mat(0xf472b6)); r.position.y = 2.5; r.rotation.y = i * Math.PI / 8; g.add(r); }
-      k.cyl(g, 2.6, 2.6, 4.6, 0x0f172a, 0, 2.5, 0, 24);
+      k.S.cyl(g, 2.6, 2.6, 4.6, 0x0f172a, 0, 2.5, 0, 24);
       const w = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 4.4, 24, 1, true), new THREE.MeshLambertMaterial({ color: 0x22d3ee, emissive: 0x0e7490, transparent: true, opacity: 0.7 })); w.position.y = 4.9; g.add(w);
-      k.cyl(g, 2.2, 2.2, 0.2, C.sand, 0, 2.7, 0, 20, flat);
+      k.S.cyl(g, 2.2, 2.2, 0.2, C.sand, 0, 2.7, 0, 20, flat);
       const COR = [0xfb923c, 0xa78bfa, 0xfacc15, 0xf43f5e, 0x34d399];
-      for (let i = 0; i < 6; i++) { const a = i * 1.05, x = 1.3 * Math.cos(a), z = 1.3 * Math.sin(a); k.cone(g, 0.4, 1.2 + (i % 3) * 0.5, COR[i % 5], x, 2.9, z, 6, flat); }
+      for (let i = 0; i < 6; i++) { const a = i * 1.05, x = 1.3 * Math.cos(a), z = 1.3 * Math.sin(a); k.S.cone(g, 0.4, 1.2 + (i % 3) * 0.5, COR[i % 5], x, 2.9, z, 6, flat); }
       const fish = []; for (let i = 0; i < 6; i++) fish.push(k.ball(g, 0.22, [0xfb923c, 0x2563eb, 0xfacc15][i % 3], 0, 4, 0, flat));
       animate(t => fish.forEach((f, i) => { const a = t * 0.8 + i; f.position.set(Math.cos(a) * 1.7, 3.6 + (i % 3) * 1.1, Math.sin(a) * 1.7); }));
     },
     touch(g) {
-      k.cyl(g, 5, 5.2, 1.1, 0xfde68a, 0, 0, 0, 24);
+      k.S.cyl(g, 5, 5.2, 1.1, 0xfde68a, 0, 0, 0, 24);
       glassArc(0, 0, 4.9, 0, Math.PI * 2, 2.4, 1.1);
-      k.cyl(g, 3.6, 3.6, 0.4, 0x5eead4, 0, 0.9, 0, 24, flat);
+      k.S.cyl(g, 3.6, 3.6, 0.4, 0x5eead4, 0, 0.9, 0, 24, flat);
       const shell = k.dome(g, 5.6, 0xfdba74, 0, 3.5, 0, 18); shell.scale.y = 0.5;
       for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, rib = new THREE.Group(); rib.rotation.y = -a; rib.position.y = 3.5; g.add(rib);
         const b = k.box(rib, 5.4, 0.3, 0.35, 0xf97316, 2.6, 1.2, 0, flat); b.rotation.z = -0.42; }
-      k.ball(g, 0.7, 0xfff7ed, 0, 6.1, 0, flat);
-      for (let i = 0; i < 5; i++) { const a = i * 1.25; k.cone(g, 0.5, 0.2, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], 2.2 * Math.cos(a), 1.3, 2.2 * Math.sin(a), 5, flat); }
+      k.S.ball(g, 0.7, 0xfff7ed, 0, 6.1, 0, flat);
+      for (let i = 0; i < 5; i++) { const a = i * 1.25; k.S.cone(g, 0.5, 0.2, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], 2.2 * Math.cos(a), 1.3, 2.2 * Math.sin(a), 5, flat); }
     },
     jelly(g) {
-      k.cyl(g, 4.2, 4.6, 9, 0x4c1d95, 0, 0, 0, 24);
+      k.S.cyl(g, 4.2, 4.6, 9, 0x4c1d95, 0, 0, 0, 24);
       const bands = [[2.2, 0xf472b6], [4.6, 0x22d3ee], [7, 0xa78bfa]].map(([y, c]) => k.cyl(g, 4.45, 4.5, 0.4, c, 0, y, 0, 24, { edges: false, emissive: c }));
       bands.forEach(b => { b.material = b.material.clone(); });
       const d = k.dome(g, 4.6, 0xf9a8d4, 0, 9, 0, 20, { edges: false, emissive: 0xdb2777 }); d.material = d.material.clone(); d.material.transparent = true; d.material.opacity = 0.85;
@@ -535,27 +537,27 @@ export function createAquarium(game) {
       animate(t => { const p = Math.sin(t * 1.6); d.scale.set(1 + p * 0.04, 1 - p * 0.08, 1 + p * 0.04); bands.forEach((b, i) => b.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2 + i)); tent.forEach((x, i) => x.rotation.z = Math.sin(t * 2 + i) * 0.12); });
     },
     cold(g) {
-      k.cone(g, 5.6, 7, 0xe0f2fe, 0, 0, 0, 5);
-      k.cone(g, 3.6, 9.5, 0xf8fafc, -1.4, 0, 1.6, 4);
-      k.cone(g, 3.2, 6.2, 0xbae6fd, 1.6, 0, -2.2, 5);
-      k.cone(g, 2.4, 4.4, 0xf1f5f9, 2.6, 0, 2.6, 4);
-      k.box(g, 0.3, 2.6, 2.6, 0x0c4a6e, 4.4, 0, 0);
+      k.S.cone(g, 5.6, 7, 0xe0f2fe, 0, 0, 0, 5);
+      k.S.cone(g, 3.6, 9.5, 0xf8fafc, -1.4, 0, 1.6, 4);
+      k.S.cone(g, 3.2, 6.2, 0xbae6fd, 1.6, 0, -2.2, 5);
+      k.S.cone(g, 2.4, 4.4, 0xf1f5f9, 2.6, 0, 2.6, 4);
+      k.S.box(g, 0.3, 2.6, 2.6, 0x0c4a6e, 4.4, 0, 0);
       const p = penguin(7.4, 0, Math.PI / 2, g); p.scale.setScalar(2.2);
-      k.cyl(g, 1.1, 1.2, 0.4, 0x94a3b8, 7.4, 0, 0, 12); p.position.y = 0.4;
-      for (let i = 0; i < 5; i++) k.ball(g, 0.25, 0xffffff, 6 - i * 1.4, 0.15, 3.4 + (i % 2), flat);
+      k.S.cyl(g, 1.1, 1.2, 0.4, 0x94a3b8, 7.4, 0, 0, 12); p.position.y = 0.4;
+      for (let i = 0; i < 5; i++) k.S.ball(g, 0.25, 0xffffff, 6 - i * 1.4, 0.15, 3.4 + (i % 2), flat);
     },
     shark(g) {
       slab(blob(0, 0, 5, 7.6, 32), 4.2, 0x1e3a8a);
       slab(blob(0, 0, 5.1, 7.7, 32), 0.5, 0xe0f2fe, 2.6, flat);
       const r = k.dome(g, 5, 0x1d4ed8, 0, 4.2, 0, 22); r.scale.set(1, 0.45, 1.52);
       const fin = k.cone(g, 2.4, 4.4, 0x64748b, 0, 5.6, 0.6, 3, flat); fin.scale.x = 0.3; fin.rotation.x = -0.35;
-      for (let i = 0; i < 5; i++) { const z = -5 + i * 2.5; k.box(g, 0.2, 1.4, 1.4, 0x38bdf8, 4.95, 1, z, { edges: false, emissive: 0x0ea5e9 }); }
+      for (let i = 0; i < 5; i++) { const z = -5 + i * 2.5; k.S.box(g, 0.2, 1.4, 1.4, 0x38bdf8, 4.95, 1, z, { edges: false, emissive: 0x0ea5e9 }); }
     },
     deep(g) {
-      k.cyl(g, 7, 7.4, 5, 0x1e40af, 0, 0, 0, 36);
+      k.S.cyl(g, 7, 7.4, 5, 0x1e40af, 0, 0, 0, 36);
       sector(0, 0, 7.05, 7.45, -Math.PI * 0.32, Math.PI * 0.32, 2.6, 0x38bdf8, 1, { edges: false, emissive: 0x0369a1 });
       for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; const c = k.cone(g, 1.0, 1.2, 0xe0f2fe, 7.1 * Math.cos(a), 4.1, 7.1 * Math.sin(a), 4, flat); c.rotation.y = -a; c.scale.z = 0.3; }
-      k.cyl(g, 7.2, 7.2, 0.4, 0x0f2a44, 0, 5, 0, 36);
+      k.S.cyl(g, 7.2, 7.2, 0.4, 0x0f2a44, 0, 5, 0, 36);
       whaleTail(g, 0, 5.4, 0, 1.6, 0x0f172a);
     },
     ship(g) {
@@ -564,35 +566,35 @@ export function createAquarium(game) {
       hs.moveTo(-6.5, 5.4); hs.lineTo(-7, 1.6); hs.quadraticCurveTo(-5, -0.1, 0, -0.1); hs.quadraticCurveTo(5, -0.1, 7.2, 2.2); hs.lineTo(8.6, 5.8); hs.lineTo(5.2, 4.8); hs.lineTo(-4, 4.8); hs.lineTo(-4.4, 5.4); hs.closePath();
       const hg = new THREE.ExtrudeGeometry(hs, { depth: 6, bevelEnabled: false }); hg.translate(0, 0, -3);
       const hull = k.mesh(g, hg, 0x7c4a2d, 0, 0.2, 0); hull.rotation.y = Math.PI / 2;
-      k.box(g, 6.2, 0.3, 11, 0xc89b6a, 0, 4.8, 0.5, flat);
-      k.box(g, 6.2, 1.8, 2.6, 0x92400e, 0, 5, 5.2);
-      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.cyl(g, 0.32, 0.32, 0.2, 0xfacc15, s * 3.05, 2.6, -3.6 + i * 2.4, 10, { edges: false, emissive: 0xb45309 }).rotation.z = Math.PI / 2;
-      for (const [z, h] of [[-2.4, 7.5], [2, 8.5]]) { k.cyl(g, 0.18, 0.24, h, 0x5b3a22, 0, 4.8, z, 6); k.flag(g, 4.6, 2.6, 0xf5f5f4, 0, 4.8 + h * 0.55, z); k.flag(g, 3.4, 1.8, 0xf5f5f4, 0, 4.8 + h * 0.85, z); }
-      k.flag(g, 1.2, 0.7, 0x111827, 0, 13.6, 2).position.x = 0.6;
+      k.S.box(g, 6.2, 0.3, 11, 0xc89b6a, 0, 4.8, 0.5, flat);
+      k.S.box(g, 6.2, 1.8, 2.6, 0x92400e, 0, 5, 5.2);
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.S.cyl(g, 0.32, 0.32, 0.2, 0xfacc15, s * 3.05, 2.6, -3.6 + i * 2.4, 10, { edges: false, emissive: 0xb45309 }).rotation.z = Math.PI / 2;
+      for (const [z, h] of [[-2.4, 7.5], [2, 8.5]]) { k.S.cyl(g, 0.18, 0.24, h, 0x5b3a22, 0, 4.8, z, 6); k.S.flag(g, 4.6, 2.6, 0xf5f5f4, 0, 4.8 + h * 0.55, z); k.S.flag(g, 3.4, 1.8, 0xf5f5f4, 0, 4.8 + h * 0.85, z); }
+      k.S.flag(g, 1.2, 0.7, 0x111827, 0, 13.6, 2).position.x = 0.6;
     },
     show(g) {
       // the bowl has a gap on the park side for its courtyard entrance
       [[5.4, 6.2, 2.8, 0xf97316], [4.6, 5.4, 2, 0xfb923c], [3.8, 4.6, 1.2, 0xfdba74]].forEach(([a, b, h, c]) => sector(0, 0, a, b, -Math.PI * 0.85, Math.PI * 0.85, h, c));
-      k.cyl(g, 3.8, 3.8, 0.3, 0x94a3b8, 0, 0, 0, 24, flat);
+      k.S.cyl(g, 3.8, 3.8, 0.3, 0x94a3b8, 0, 0, 0, 24, flat);
       waterVolume(blob(0, 0, 3.4, 3.4, 24), 0.25, 0x22d3ee, 0.3);
       const flags = [];
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4, x = 6 * Math.cos(a), z = 6 * Math.sin(a); k.cyl(g, 0.07, 0.07, 3, 0xe2e8f0, x, 2.8, z, 4, flat); flags.push(k.flag(g, 1.2, 0.7, [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399][i % 4], x + 0.6, 5.4, z)); }
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4, x = 6 * Math.cos(a), z = 6 * Math.sin(a); k.S.cyl(g, 0.07, 0.07, 3, 0xe2e8f0, x, 2.8, z, 4, flat); flags.push(k.flag(g, 1.2, 0.7, [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399][i % 4], x + 0.6, 5.4, z)); }
       const ball = k.ball(g, 0.45, 0xef4444, 0, 1.5, 0);
       animate(t => { ball.position.y = 1 + Math.abs(Math.sin(t * 2.4)) * 2.4; flags.forEach((f, i) => f.rotation.y = Math.sin(t * 2 + i) * 0.3); });
     },
     gift(g) {
-      k.cyl(g, 4, 4.2, 3.2, 0xfef3c7, 0, 0, 0, 24); k.dome(g, 4.3, 0xf472b6, 0, 3.2, 0, 16);
+      k.S.cyl(g, 4, 4.2, 3.2, 0xfef3c7, 0, 0, 0, 24); k.S.dome(g, 4.3, 0xf472b6, 0, 3.2, 0, 16);
       const s = k.sign(g, 'GIFT SHOP', 3.6, 0.7, 4.3, 2.3, 0, { bg: '#f472b6', fg: '#ffffff' }); s.rotation.y = Math.PI / 2;
-      for (let i = 0; i < 3; i++) k.ball(g, 0.5, [0x38bdf8, 0xfacc15, 0xa78bfa][i], 4.5, 0.6, -1.6 + i * 1.6, flat);
+      for (let i = 0; i < 3; i++) k.S.ball(g, 0.5, [0x38bdf8, 0xfacc15, 0xa78bfa][i], 4.5, 0.6, -1.6 + i * 1.6, flat);
     },
     back(g) {
       // the back room: staff only. Freezer plant on the roof, a loading dock for the fish truck
-      k.box(g, 10, 4.2, 8, 0x94a3b8, 0, 0, 0);
-      k.box(g, 10.4, 0.4, 8.4, 0x475569, 0, 4.2, 0);
-      for (const z of [-2, 1.5]) { k.box(g, 2.2, 1.2, 2.2, 0xcbd5e1, -2, 4.6, z); const f = k.cyl(g, 0.8, 0.8, 0.15, 0x334155, -2, 5.8, z, 12); }
-      k.cyl(g, 0.3, 0.3, 2.8, 0x64748b, 2.8, 4.6, -2.6, 8);
-      k.box(g, 0.2, 3, 3.6, 0xe2e8f0, 5.05, 0, 0); for (let i = 0; i < 6; i++) k.box(g, 0.22, 0.08, 3.6, 0x94a3b8, 5.06, 0.4 + i * 0.45, 0, flat);
-      k.box(g, 2.4, 1.2, 4.6, 0x64748b, 6.2, 0, 0);
+      k.S.box(g, 10, 4.2, 8, 0x94a3b8, 0, 0, 0);
+      k.S.box(g, 10.4, 0.4, 8.4, 0x475569, 0, 4.2, 0);
+      for (const z of [-2, 1.5]) { k.S.box(g, 2.2, 1.2, 2.2, 0xcbd5e1, -2, 4.6, z); const f = k.cyl(g, 0.8, 0.8, 0.15, 0x334155, -2, 5.8, z, 12); }
+      k.S.cyl(g, 0.3, 0.3, 2.8, 0x64748b, 2.8, 4.6, -2.6, 8);
+      k.S.box(g, 0.2, 3, 3.6, 0xe2e8f0, 5.05, 0, 0); for (let i = 0; i < 6; i++) k.S.box(g, 0.22, 0.08, 3.6, 0x94a3b8, 5.06, 0.4 + i * 0.45, 0, flat);
+      k.S.box(g, 2.4, 1.2, 4.6, 0x64748b, 6.2, 0, 0);
       const s = k.sign(g, 'STAFF ONLY', 3, 0.6, 5.2, 3.3, 0, { bg: '#0f172a', fg: '#fde68a' }); s.rotation.y = Math.PI / 2;
       for (const z of [-3, 3]) lamp(5.8, z, 3, 0xfef9c3);
     },
@@ -606,12 +608,12 @@ export function createAquarium(game) {
     world = g; EXT[b.id](g);
     if (b.park) { // a door onto the fountain park
       const dx = -b.door;
-      k.box(g, 0.4, 2.8, 2.6, 0xe2e8f0, dx, 0, 0); k.box(g, 0.44, 2.3, 1.8, 0x0b1630, dx - 0.02, 0, 0, flat);
+      k.S.box(g, 0.4, 2.8, 2.6, 0xe2e8f0, dx, 0, 0); k.S.box(g, 0.44, 2.3, 1.8, 0x0b1630, dx - 0.02, 0, 0, flat);
       const aw = k.box(g, 1.6, 0.18, 3.2, b.roof, dx - 0.8, 2.8, 0); aw.rotation.z = 0.25;
     }
     if (b.price) { // a "for sale" board until you buy the exhibit
       const fs = new THREE.Group(); g.add(fs); forSale[b.id] = fs;
-      for (const z of [-1.2, 1.2]) k.box(fs, 0.15, 1.8, 0.15, 0x78350f, b.rb + 1.6, 0, z);
+      for (const z of [-1.2, 1.2]) k.S.box(fs, 0.15, 1.8, 0.15, 0x78350f, b.rb + 1.6, 0, z);
       const s = k.sign(fs, 'COMING SOON', 2.8, 0.8, b.rb + 1.75, 1.2, 0, { bg: '#fde68a', fg: '#78350f' }); s.rotation.y = Math.PI / 2;
     }
     world = MAP;
@@ -661,8 +663,8 @@ export function createAquarium(game) {
     const archRing = new THREE.Mesh(new THREE.TorusGeometry(5, 0.8, 10, 40, Math.PI), mat(0x0ea5e9)); archRing.castShadow = true; arch.add(archRing);
     for (let i = 0; i < 7; i++) { const a = Math.PI * (0.1 + i * 0.13); const c = k.cone(arch, 0.8, 1.4, i % 2 ? 0x7dd3fc : 0xe0f2fe, Math.cos(a) * 5, Math.sin(a) * 5 + 0.4, 0, 5, flat); c.rotation.z = a - Math.PI / 2 - 0.6; }
     k.sign(arch, 'CITY AQUARIUM', 6.4, 1.1, 0, 6, 0.6, { bg: '#0f2a44', fg: '#7dd3fc' });
-    for (const z of [-6, 6]) { k.cyl(plaza, 1.2, 1.3, 2.1, 0xf8fafc, 3.4, 0, z, 16); k.cone(plaza, 1.7, 1, 0x0ea5e9, 3.4, 2.1, z, 16); }
-    k.cyl(plaza, 2.6, 2.8, 0.6, 0x94a3b8, 0, 0, 0, 24);
+    for (const z of [-6, 6]) { k.S.cyl(plaza, 1.2, 1.3, 2.1, 0xf8fafc, 3.4, 0, z, 16); k.S.cone(plaza, 1.7, 1, 0x0ea5e9, 3.4, 2.1, z, 16); }
+    k.S.cyl(plaza, 2.6, 2.8, 0.6, 0x94a3b8, 0, 0, 0, 24);
     { const w = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.1, 24), waterMat(0x38bdf8, 0.85)); w.position.y = 0.6; plaza.add(w); }
     whaleTail(plaza, 0, 0.6, 0, 0.8);
     for (const [a0, a1] of [[0.6, 0.9], [1.1, 1.4]]) sector(0, 0, 4.5, 5.5, Math.PI * a0, Math.PI * a1, 0.55, C.woodLight);
@@ -676,12 +678,12 @@ export function createAquarium(game) {
   {
     const c = path(ROAD, false, 0.3);
     ribbon(c, 4, 0x4a5563, 0.04); ribbon(c, 0.18, 0xf2c94c, 0.07);
-    for (let i = 0; i < 6; i++) { const p = c.getPointAt(0.45 + i * 0.1); k.box(MAP, 0.3, 0.9, 0.3, 0x94a3b8, p.x, -0.7, p.z); }
+    for (let i = 0; i < 6; i++) { const p = c.getPointAt(0.45 + i * 0.1); k.S.box(MAP, 0.3, 0.9, 0.3, 0x94a3b8, p.x, -0.7, p.z); }
   }
   function truckMesh() {
     const g = new THREE.Group();
-    k.box(g, 1.6, 1.0, 1.4, 0xe5484d, 0, 0.35, 1.7); k.box(g, 1.5, 0.4, 0.06, 0xdbeafe, 0, 0.95, 2.41, flat);
-    k.box(g, 1.8, 2.0, 3.4, 0xf8fafc, 0, 0.35, -0.6);
+    k.S.box(g, 1.6, 1.0, 1.4, 0xe5484d, 0, 0.35, 1.7); k.S.box(g, 1.5, 0.4, 0.06, 0xdbeafe, 0, 0.95, 2.41, flat);
+    k.S.box(g, 1.8, 2.0, 3.4, 0xf8fafc, 0, 0.35, -0.6);
     const s = k.sign(g, 'FRESH FISH', 2.6, 0.6, 0.92, 1.4, -0.6, { bg: '#0ea5e9', fg: '#ffffff' }); s.rotation.y = Math.PI / 2;
     for (const z of [1.6, -1.4]) for (const x of [-0.85, 0.85]) { const w = k.cyl(g, 0.34, 0.34, 0.24, 0x111827, x, 0, z, 10, flat); w.rotation.z = Math.PI / 2; w.position.y = 0.34; }
     return g;
@@ -713,18 +715,18 @@ export function createAquarium(game) {
     const r = 5;
     slab(rrect(X0 - 0.8, Z0 - 0.8, X1 + 0.4, Z1 + 0.4, 3.6), 1, 0x0f172a, -1.3, flat);
     slab(rrect(X0, Z0, X1, Z1, 3), 0.3, floor, -0.3, flat).receiveShadow = true;
-    k.box(world, W - r, h, 0.8, wall, (X0 + r + X1) / 2, 0, Z0 - 0.4);
-    k.box(world, 0.8, h, D - r, wall, X0 - 0.4, 0, (Z0 + r + Z1) / 2);
+    k.S.box(world, W - r, h, 0.8, wall, (X0 + r + X1) / 2, 0, Z0 - 0.4);
+    k.S.box(world, 0.8, h, D - r, wall, X0 - 0.4, 0, (Z0 + r + Z1) / 2);
     sector(X0 + r, Z0 + r, r, r + 0.8, Math.PI, Math.PI * 1.5, h, wall);
-    k.box(world, W - r, 0.45, 1.1, band, (X0 + r + X1) / 2, h, Z0 - 0.4, flat);
-    k.box(world, 1.1, 0.45, D - r, band, X0 - 0.4, h, (Z0 + r + Z1) / 2, flat);
+    k.S.box(world, W - r, 0.45, 1.1, band, (X0 + r + X1) / 2, h, Z0 - 0.4, flat);
+    k.S.box(world, 1.1, 0.45, D - r, band, X0 - 0.4, h, (Z0 + r + Z1) / 2, flat);
     sector(X0 + r, Z0 + r, r - 0.15, r + 0.95, Math.PI, Math.PI * 1.5, 0.45, band, h, flat);
     for (let x = X0 + r + 1; x < X1 - 1; x += 4) { const w = k.cone(world, 1.4, 1.2, mural, x, h - 1.6, Z0 + 0.05, 3, flat); w.rotation.x = Math.PI / 2; w.scale.z = 0.2; }
-    for (let x = X0 + r + 3; x < X1 - 1; x += 8) k.cyl(world, 0.14, 0.14, 0.06, 0xfef9c3, x, h - 0.4, Z0 + 0.2, 6, { edges: false, emissive: 0xfde68a });
+    for (let x = X0 + r + 3; x < X1 - 1; x += 8) k.S.cyl(world, 0.14, 0.14, 0.06, 0xfef9c3, x, h - 0.4, Z0 + 0.2, 6, { edges: false, emissive: 0xfde68a });
     const doors = {};
     const doorway = (x, z, wallSide, text, onClick, key) => {
-      if (wallSide === 'left') { k.box(world, 0.3, 4.6, 4.6, 0xe2e8f0, X0 + 0.1, 0, z); k.box(world, 0.34, 3.9, 3.6, 0x0b1630, X0 + 0.14, 0, z, flat); pin(`<b>${text}</b>`, X0 + 0.6, 5.6, z, onClick, 'door'); doors[key] = [X0 + 0.8, z]; }
-      else { k.box(world, 4.6, 4.6, 0.3, 0xe2e8f0, x, 0, Z0 + 0.1); k.box(world, 3.6, 3.9, 0.34, 0x0b1630, x, 0, Z0 + 0.14, flat); pin(`<b>${text}</b>`, x, 5.6, Z0 + 0.6, onClick, 'door'); doors[key] = [x, Z0 + 1.2]; }
+      if (wallSide === 'left') { k.S.box(world, 0.3, 4.6, 4.6, 0xe2e8f0, X0 + 0.1, 0, z); k.S.box(world, 0.34, 3.9, 3.6, 0x0b1630, X0 + 0.14, 0, z, flat); pin(`<b>${text}</b>`, X0 + 0.6, 5.6, z, onClick, 'door'); doors[key] = [X0 + 0.8, z]; }
+      else { k.S.box(world, 4.6, 4.6, 0.3, 0xe2e8f0, x, 0, Z0 + 0.1); k.S.box(world, 3.6, 3.9, 0.34, 0x0b1630, x, 0, Z0 + 0.14, flat); pin(`<b>${text}</b>`, x, 5.6, Z0 + 0.6, onClick, 'door'); doors[key] = [x, Z0 + 1.2]; }
     };
     doorway(0, door, 'left', prev ? `&#9664; ${prev.name}` : solo ? '&#9664; Fountain park' : '&#9664; Out to the plaza', () => go(prev ? prev.id : 'map'), 'L');
     if (o.park) doorway(o.park[0], o.park[1], o.park[2], '&#9650; Fountain park', () => go('map'), 'P');
@@ -739,9 +741,9 @@ export function createAquarium(game) {
     if (TANKS.includes(id) || id === 'back') { // staff hatch down to the service tunnel behind every tank
       const [hx, hz] = doors.T = id === 'back' ? [-3, -2] : [rec.spot[0] + 1.3, rec.spot[1] + 0.6];
       const hy = (o.walkY ?? 0.05) + 0.03;
-      k.cyl(world, 0.95, 0.95, 0.05, 0xfacc15, hx, hy, hz, 20, flat);
-      k.cyl(world, 0.75, 0.75, 0.07, 0x334155, hx, hy, hz, 20, flat);
-      for (const d of [-0.3, 0, 0.3]) k.box(world, 1.2, 0.04, 0.08, 0x64748b, hx, hy + 0.07, hz + d, flat);
+      k.S.cyl(world, 0.95, 0.95, 0.05, 0xfacc15, hx, hy, hz, 20, flat);
+      k.S.cyl(world, 0.75, 0.75, 0.07, 0x334155, hx, hy, hz, 20, flat);
+      for (const d of [-0.3, 0, 0.3]) k.S.box(world, 1.2, 0.04, 0.08, 0x64748b, hx, hy + 0.07, hz + d, flat);
       if (id === 'back') pin('<b>&#9660; Service tunnel</b>', hx, 3.4, hz, () => {}, 'door');
     }
     const c = path([[X0 - 0.2, door], ...o.route, id === 'back' || solo ? [X1 - 2, exit] : [X1 + 5.5, exit]], false, 0.45);
@@ -756,7 +758,7 @@ export function createAquarium(game) {
     world = root;
     return rec;
   }
-  const stool = (level, x, z, rot, color = 0xfacc15, h = 0.4) => { const g = seatLevel(level); k.cyl(g, 0.5, 0.5, h, color, x, 0, z, 10); SEATS[curRoom].spots.push({ level, x, z, y: h + 0.02, rot, by: null }); };
+  const stool = (level, x, z, rot, color = 0xfacc15, h = 0.4) => { const g = seatLevel(level); k.S.cyl(g, 0.5, 0.5, h, color, x, 0, z, 10); SEATS[curRoom].spots.push({ level, x, z, y: h + 0.02, rot, by: null }); };
 
   // ---------- entrance hall ----------
   const HALL_G = {};
@@ -766,12 +768,12 @@ export function createAquarium(game) {
   room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, park: [-10, 0, 'back'], route: [[-12, 6.5], [-5, 5.2], [0, 4.2], [5, 5], [11, 4]], spot: [0, 0.9] }, () => {
     sector(0, 0, 2.2, 3, 0, Math.PI * 2, 1.15, 0xf8fafc); sector(0, 0, 2.1, 3.2, 0, Math.PI * 2, 0.14, 0x0ea5e9, 1.15);
     const whale = whaleModel(world, 0.75); whale.position.set(0, 7.6, -1.5);
-    for (const x of [-2.6, 2.6]) k.cyl(world, 0.03, 0.03, 4, 0xcbd5e1, x, 8.4, -1.5, 4, flat);
+    for (const x of [-2.6, 2.6]) k.S.cyl(world, 0.03, 0.03, 4, 0xcbd5e1, x, 8.4, -1.5, 4, flat);
     animate(t => { whale.rotation.y = Math.sin(t * 0.2) * 0.2; whale.userData.fluke.rotation.z = Math.sin(t * 0.8) * 0.25; whale.position.y = 7.6 + Math.sin(t * 0.5) * 0.25; });
-    for (let i = 0; i < 4; i++) { const z = 3.6 + i * 1.6; k.box(world, 1.4, 1, 0.3, 0x94a3b8, -14, 0, z); k.box(world, 0.15, 0.1, 1.1, 0xfacc15, -14.2, 0.9, z + 0.7, flat); }
+    for (let i = 0; i < 4; i++) { const z = 3.6 + i * 1.6; k.S.box(world, 1.4, 1, 0.3, 0x94a3b8, -14, 0, z); k.S.box(world, 0.15, 0.1, 1.1, 0xfacc15, -14.2, 0.9, z + 0.7, flat); }
     wallTank(2, Z0 + 0.8, 7, 4, 0x22d3ee); school(2, Z0 + 1.35, 3, 0.25, 1.8, 4.7, 7, [0xfb923c, 0x2563eb, 0xfacc15], { speed: 0.5, size: 0.7 });
     wallTank(12, Z0 + 0.8, 7, 4, 0x38bdf8); school(12, Z0 + 1.35, 3, 0.25, 1.8, 4.7, 6, [0xf8fafc, 0x94a3b8], { speed: 0.5, size: 0.7 });
-    k.box(world, 0.2, 3, 5, 0x0f2a44, X0 + 0.15, 1.2, -6); label('<b>Map</b><i>exhibits round the park</i>', X0 + 0.5, 5, -6);
+    k.S.box(world, 0.2, 3, 5, 0x0f2a44, X0 + 0.15, 1.2, -6); label('<b>Map</b><i>exhibits round the park</i>', X0 + 0.5, 5, -6);
     bench(0, 0, 0, 8.5, Math.PI * 1.1, Math.PI * 1.36, 0x0ea5e9, 3);
     bench(1, 0, 0, 8.5, Math.PI * 1.62, Math.PI * 1.9, 0x0ea5e9, 3);
     straightBench(2, 8, 10.5, 14, 10.5, 0x0ea5e9, 3, Math.PI);
@@ -782,18 +784,18 @@ export function createAquarium(game) {
     const deco = id => { const g = new THREE.Group(), w = world; world.add(g); world = g; HALL_G[id] = g; return () => { world = w; }; };
     let done = deco('banners');
     for (const [x, c] of [[-9, 0xf472b6], [-4.5, 0xfacc15], [4.5, 0x38bdf8], [9, 0x34d399]]) {
-      k.box(world, 1.4, 2.2, 0.06, c, x, 4.4, Z0 + 0.5, flat);
-      k.cyl(world, 0.02, 0.02, 2.6, 0xe2e8f0, x + 2, 0, Z0 + 2.4, 4, flat); k.ball(world, 0.45, c, x + 2, 2.9, Z0 + 2.4, { edges: false });
+      k.S.box(world, 1.4, 2.2, 0.06, c, x, 4.4, Z0 + 0.5, flat);
+      k.S.cyl(world, 0.02, 0.02, 2.6, 0xe2e8f0, x + 2, 0, Z0 + 2.4, 4, flat); k.S.ball(world, 0.45, c, x + 2, 2.9, Z0 + 2.4, { edges: false });
     }
     done(); done = deco('statue');
-    k.cyl(world, 1.3, 1.5, 0.8, 0x94a3b8, -9, 0, -5, 16); k.ball(world, 1.1, 0xc2410c, -9, 2.2, -5);
+    k.S.cyl(world, 1.3, 1.5, 0.8, 0x94a3b8, -9, 0, -5, 16); k.S.ball(world, 1.1, 0xc2410c, -9, 2.2, -5);
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const t = k.cyl(world, 0.12, 0.22, 1.6, 0xc2410c, -9 + Math.cos(a) * 0.9, 0.8, -5 + Math.sin(a) * 0.9, 6); t.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); }
     done(); done = deco('photo');
-    k.box(world, 2.2, 2.6, 1.8, 0x0ea5e9, 9.5, 0, -6); k.box(world, 1.8, 1.0, 0.06, 0x082f49, 9.5, 1.3, -5.08, flat);
+    k.S.box(world, 2.2, 2.6, 1.8, 0x0ea5e9, 9.5, 0, -6); k.S.box(world, 1.8, 1.0, 0.06, 0x082f49, 9.5, 1.3, -5.08, flat);
     const ph = k.sign(world, 'PHOTOS $6', 2.0, 0.5, 9.5, 2.9, -5.05, { bg: '#facc15', fg: '#0f2a44' }); ph.scale.z = 0.5;
     done(); done = deco('arch');
-    for (const x of [-3.2, 3.2]) { k.cyl(world, 0.45, 0.55, 4.6, 0xfb7185, x, 0, 9.6, 8); for (let y = 0.8; y < 4.4; y += 0.9) k.ball(world, 0.18, 0xe0f2fe, x + 0.6, y, 9.6, { edges: false, emissive: 0x0ea5e9 }); }
-    k.box(world, 7.4, 0.6, 0.9, 0xfb7185, 0, 4.4, 9.6);
+    for (const x of [-3.2, 3.2]) { k.S.cyl(world, 0.45, 0.55, 4.6, 0xfb7185, x, 0, 9.6, 8); for (let y = 0.8; y < 4.4; y += 0.9) k.S.ball(world, 0.18, 0xe0f2fe, x + 0.6, y, 9.6, { edges: false, emissive: 0x0ea5e9 }); }
+    k.S.box(world, 7.4, 0.6, 0.9, 0xfb7185, 0, 4.4, 9.6);
     done();
   });
   showHall();
@@ -802,25 +804,25 @@ export function createAquarium(game) {
   // ---------- reef gallery ----------
   room('reef', { floor: 0x173a5e, wall: 0x9d174d, band: 0xf472b6, mural: 0xf9a8d4, door: 5, exit: 6, route: [[-12, 7], [-3, 8.2], [5, 6], [8.5, 0], [12, 4]], spot: [4.6, 0.2], meterAt: [-3, 10.2, -3], tankHit: [13, 8, 13, -3, 4, -3] }, () => {
     const cx = -3, cz = -3, r = 6;
-    k.cyl(world, r + 0.4, r + 0.4, 0.6, 0x0f172a, cx, 0, cz, 40);
+    k.S.cyl(world, r + 0.4, r + 0.4, 0.6, 0x0f172a, cx, 0, cz, 40);
     const water = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 7, 40, 1, true), waterMat(0x22d3ee, 0.42)); water.position.set(cx, 3.6, cz); world.add(water);
     // a clear glass lid: no dark rim on top
     const lid = new THREE.Mesh(new THREE.CircleGeometry(r, 40), glassMat); lid.rotation.x = -Math.PI / 2; lid.position.set(cx, 7.12, cz); world.add(lid);
     const top = new THREE.Mesh(new THREE.CircleGeometry(r - 0.05, 40), waterMat(0x67e8f9, 0.35)); top.rotation.x = -Math.PI / 2; top.position.set(cx, 7.05, cz); world.add(top);
     sector(cx, cz, r - 0.05, r + 0.1, 0, Math.PI * 2, 0.08, 0xbae6fd, 7.1, flat);
-    k.cyl(world, r - 0.2, r - 0.2, 0.3, C.sand, cx, 0.6, cz, 30, flat);
+    k.S.cyl(world, r - 0.2, r - 0.2, 0.3, C.sand, cx, 0.6, cz, 30, flat);
     const COR = [0xf472b6, 0xfb923c, 0xa78bfa, 0xfacc15, 0xf43f5e, 0x34d399];
     for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, rr = 1 + Math.random() * 3.8, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, c = COR[i % COR.length];
-      if (i % 3 === 0) { k.cyl(world, 0.12, 0.2, 1.6, c, x, 0.9, z, 5, flat); k.ball(world, 0.35, c, x, 2.6, z, flat); }
-      else if (i % 3 === 1) k.cone(world, 0.5, 1.4 + Math.random(), c, x, 0.9, z, 6, flat);
-      else k.ball(world, 0.55, c, x, 1.0, z, flat); }
-    k.ball(world, 1.6, 0x64748b, cx + 0.5, 1.0, cz - 0.5, flat).scale.set(1.3, 0.8, 1);
+      if (i % 3 === 0) { k.S.cyl(world, 0.12, 0.2, 1.6, c, x, 0.9, z, 5, flat); k.S.ball(world, 0.35, c, x, 2.6, z, flat); }
+      else if (i % 3 === 1) k.S.cone(world, 0.5, 1.4 + Math.random(), c, x, 0.9, z, 6, flat);
+      else k.S.ball(world, 0.55, c, x, 1.0, z, flat); }
+    k.S.ball(world, 1.6, 0x64748b, cx + 0.5, 1.0, cz - 0.5, flat).scale.set(1.3, 0.8, 1);
     for (let i = 0; i < 5; i++) kelp(cx - 3 + i * 1.4, cz - 4 + (i % 2), 3 + i % 3);
     sp('clown', () => school(cx, cz, r - 0.8, r - 0.8, 1.5, 6.4, 14, [0xfb923c], { kind: 'stripe', speed: 0.45 }));
     sp('tang', () => school(cx, cz, r - 1, r - 1, 2, 6, 10, [0x2563eb], { speed: 0.5 }));
     sp('seahorse', () => {
       wallTank(10.5, Z0 + 0.8, 10, 4, 0x2dd4bf);
-      for (let i = 0; i < 6; i++) { const g = new THREE.Group(); g.position.set(6.5 + i * 1.6, 2.4 + (i % 2) * 1.2, Z0 + 1.35); world.add(g); const b = k.ball(g, 0.22, [0xfacc15, 0xfb923c][i % 2], 0, 0, 0, flat); b.scale.set(0.8, 1.5, 0.8); k.cone(g, 0.12, 0.6, [0xfacc15, 0xfb923c][i % 2], 0, -0.9, 0, 4, flat).rotation.z = Math.PI; const ph = i; animate(t => { g.position.y = 2.4 + (ph % 2) * 1.2 + Math.sin(t + ph) * 0.3; }); }
+      for (let i = 0; i < 6; i++) { const g = new THREE.Group(); g.position.set(6.5 + i * 1.6, 2.4 + (i % 2) * 1.2, Z0 + 1.35); world.add(g); const b = k.ball(g, 0.22, [0xfacc15, 0xfb923c][i % 2], 0, 0, 0, flat); b.scale.set(0.8, 1.5, 0.8); k.S.cone(g, 0.12, 0.6, [0xfacc15, 0xfb923c][i % 2], 0, -0.9, 0, 4, flat).rotation.z = Math.PI; const ph = i; animate(t => { g.position.y = 2.4 + (ph % 2) * 1.2 + Math.sin(t + ph) * 0.3; }); }
       label('<b>Seahorse wall</b>', 10.5, 7.2, Z0 + 1);
     });
     sp('clam', () => { for (const [x, z] of [[cx - 2, cz + 2.5], [cx + 2.6, cz + 1.4]]) { const a = k.dome(world, 0.8, 0x7c3aed, x, 0.9, z, 10); a.scale.y = 0.5; const b = k.dome(world, 0.8, 0x22d3ee, x, 0.95, z, 10, { edges: false, emissive: 0x0e7490 }); b.scale.y = 0.2; b.rotation.x = 0.4; } });
@@ -838,21 +840,21 @@ export function createAquarium(game) {
     const inner = blob(cx, cz, 8.7, 4.5, 36, 0.16);
     slab(inner, 0.2, 0x0891b2, 0.75, flat);
     waterVolume(inner, 0.12, 0x5eead4, 0.95);
-    for (let i = 0; i < 8; i++) { const a = i * 0.8; k.ball(world, 0.6 + Math.random() * 0.5, 0x78716c, cx + Math.cos(a) * 5.4, 0.6, cz + Math.sin(a) * 2.6, flat); }
+    for (let i = 0; i < 8; i++) { const a = i * 0.8; k.S.ball(world, 0.6 + Math.random() * 0.5, 0x78716c, cx + Math.cos(a) * 5.4, 0.6, cz + Math.sin(a) * 2.6, flat); }
     for (let i = 0; i < 6; i++) kelp(cx - 6 + i * 2.4, cz - 3.2, 1.2, 0x15803d);
-    sp('star', () => { for (let i = 0; i < 9; i++) k.cone(world, 0.38, 0.12, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], cx - 5 + i * 1.25, 0.95, cz + Math.sin(i * 1.7) * 2, 5, flat); });
-    sp('hermit', () => { for (let i = 0; i < 5; i++) { const g = new THREE.Group(); world.add(g); const s = k.cone(g, 0.25, 0.4, 0xfde68a, 0, 0, 0, 6, flat); s.rotation.z = 1.2; k.box(g, 0.3, 0.12, 0.3, 0xdc2626, 0.2, 0, 0, flat); const ph = i * 1.3; animate(t => { const a = t * 0.15 + ph; g.position.set(cx + Math.cos(a) * 4, 0.95, cz + Math.sin(a) * 1.8); g.rotation.y = -a; }); } });
-    sp('horseshoe', () => { for (let i = 0; i < 3; i++) { const g = new THREE.Group(); world.add(g); const d = k.dome(g, 0.6, 0x78350f, 0, 0, 0, 10); d.scale.y = 0.4; k.cyl(g, 0.04, 0.04, 0.8, 0x78350f, -0.8, 0.05, 0, 4, flat).rotation.z = Math.PI / 2; const ph = i * 2; animate(t => { const a = -t * 0.1 + ph; g.position.set(cx + Math.cos(a) * 6, 0.95, cz + Math.sin(a) * 2.8); g.rotation.y = -a + Math.PI; }); } });
+    sp('star', () => { for (let i = 0; i < 9; i++) k.S.cone(world, 0.38, 0.12, [0xf97316, 0xf43f5e, 0xfacc15][i % 3], cx - 5 + i * 1.25, 0.95, cz + Math.sin(i * 1.7) * 2, 5, flat); });
+    sp('hermit', () => { for (let i = 0; i < 5; i++) { const g = new THREE.Group(); world.add(g); const s = k.cone(g, 0.25, 0.4, 0xfde68a, 0, 0, 0, 6, flat); s.rotation.z = 1.2; k.S.box(g, 0.3, 0.12, 0.3, 0xdc2626, 0.2, 0, 0, flat); const ph = i * 1.3; animate(t => { const a = t * 0.15 + ph; g.position.set(cx + Math.cos(a) * 4, 0.95, cz + Math.sin(a) * 1.8); g.rotation.y = -a; }); } });
+    sp('horseshoe', () => { for (let i = 0; i < 3; i++) { const g = new THREE.Group(); world.add(g); const d = k.dome(g, 0.6, 0x78350f, 0, 0, 0, 10); d.scale.y = 0.4; k.S.cyl(g, 0.04, 0.04, 0.8, 0x78350f, -0.8, 0.05, 0, 4, flat).rotation.z = Math.PI / 2; const ph = i * 2; animate(t => { const a = -t * 0.1 + ph; g.position.set(cx + Math.cos(a) * 6, 0.95, cz + Math.sin(a) * 2.8); g.rotation.y = -a + Math.PI; }); } });
     sp('lobster', () => { const g = new THREE.Group(); world.add(g); const b = k.ball(g, 0.3, 0x2563eb, 0, 0, 0, flat); b.scale.set(2.2, 0.8, 1); const t = k.cone(g, 0.3, 0.6, 0x1d4ed8, -0.85, 0, 0, 4, flat); t.rotation.z = Math.PI / 2;
-      for (const z of [-0.35, 0.35]) { k.cyl(g, 0.05, 0.05, 0.6, 0x2563eb, 0.75, 0, z, 4, flat).rotation.z = Math.PI / 2; const c = k.ball(g, 0.2, 0x3b82f6, 1.15, 0, z * 1.4, flat); c.scale.set(1.6, 0.6, 0.9); k.cyl(g, 0.015, 0.015, 1.2, 0x93c5fd, 0.9, 0.35, z * 0.4, 3, flat).rotation.z = -0.9; }
+      for (const z of [-0.35, 0.35]) { k.S.cyl(g, 0.05, 0.05, 0.6, 0x2563eb, 0.75, 0, z, 4, flat).rotation.z = Math.PI / 2; const c = k.ball(g, 0.2, 0x3b82f6, 1.15, 0, z * 1.4, flat); c.scale.set(1.6, 0.6, 0.9); k.S.cyl(g, 0.015, 0.015, 1.2, 0x93c5fd, 0.9, 0.35, z * 0.4, 3, flat).rotation.z = -0.9; }
       animate(tt => { const a = tt * 0.15; g.position.set(cx + Math.cos(a) * 3.6, 0.98, cz + Math.sin(a) * 1.6); g.rotation.y = -a - Math.PI / 2; }); });
-    sp('ray', () => { const ray = new THREE.Group(); world.add(ray); const b = k.cone(ray, 1, 0.2, 0x57534e, 0, 0, 0, 4, flat); b.rotation.y = Math.PI / 4; b.scale.z = 0.7; k.box(ray, 1.2, 0.05, 0.08, 0x57534e, -1.1, 0, 0, flat);
+    sp('ray', () => { const ray = new THREE.Group(); world.add(ray); const b = k.cone(ray, 1, 0.2, 0x57534e, 0, 0, 0, 4, flat); b.rotation.y = Math.PI / 4; b.scale.z = 0.7; k.S.box(ray, 1.2, 0.05, 0.08, 0x57534e, -1.1, 0, 0, flat);
       animate(t => { const a = t * 0.4; ray.position.set(cx + Math.cos(a) * 6, 0.85, cz + Math.sin(a) * 3.2); ray.rotation.y = -a; ray.rotation.z = Math.sin(t * 3) * 0.15; }); });
     for (let i = 0; i < 10; i++) { const a = Math.PI * (0.08 + i * 0.093); stool(i < 5 ? 0 : 1, cx + Math.cos(a) * 10.6, cz + Math.sin(a) * 6.2, Math.atan2(-Math.cos(a), -Math.sin(a) * 1.7), [0xfacc15, 0x38bdf8, 0xf472b6][i % 3]); }
     straightBench(2, -14, -11, -8, -11, 0xfb923c, 3, 0);
     wallTank(-6, Z0 + 0.8, 7, 3.6, 0x5eead4); school(-6, Z0 + 1.35, 3, 0.25, 1.8, 4.3, 6, [0xfacc15, 0xf43f5e], { speed: 0.5, size: 0.7 });
     wallTank(8, Z0 + 0.8, 7, 3.6, 0x5eead4); school(8, Z0 + 1.35, 3, 0.25, 1.8, 4.3, 6, [0x38bdf8], { speed: 0.5, size: 0.7 });
-    k.box(world, 2.6, 1.1, 1.2, 0xe2e8f0, 15.5, 0, -3); k.box(world, 0.7, 0.4, 0.15, 0x94a3b8, 15.5, 1.1, -3.3, flat);
+    k.S.box(world, 2.6, 1.1, 1.2, 0xe2e8f0, 15.5, 0, -3); k.S.box(world, 0.7, 0.4, 0.15, 0x94a3b8, 15.5, 1.1, -3.3, flat);
     label('<b>Hand-wash</b>', 15.5, 3.4, -3);
     planter(16, 11); planter(-16, -11, 0.8); lamp(-13, 11, 3.4, 0xfed7aa);
   });
@@ -863,20 +865,20 @@ export function createAquarium(game) {
     const tubes = [];
     for (let i = 0; i < 7; i++) {
       const a = Math.PI * (1.08 + i / 6 * 0.84), x = 13 * Math.cos(a), z = 3 + 13 * Math.sin(a) * 0.85;
-      k.cyl(world, 1.6, 1.6, 0.6, 0x0f172a, x, 0, z, 24);
+      k.S.cyl(world, 1.6, 1.6, 0.6, 0x0f172a, x, 0, z, 24);
       const c = [0xfb923c, 0xf472b6, 0x38bdf8, 0x22d3ee, 0xf472b6, 0xfb923c, 0x38bdf8][i];
       const w = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 5.8, 24, 1, true), waterMat(c, 0.32)); w.position.set(x, 3.5, z); world.add(w);
-      k.cyl(world, 1.6, 1.6, 0.4, 0x0f172a, x, 6.4, z, 24);
-      k.cyl(world, 1.4, 1.4, 0.08, c, x, 0.62, z, 24, { edges: false, emissive: c });
+      k.S.cyl(world, 1.6, 1.6, 0.4, 0x0f172a, x, 6.4, z, 24);
+      k.S.cyl(world, 1.4, 1.4, 0.08, c, x, 0.62, z, 24, { edges: false, emissive: c });
       tubes.push([x, z]);
     }
-    k.cyl(world, 2.9, 2.9, 0.6, 0x0f172a, 0, 0, -1, 32);
+    k.S.cyl(world, 2.9, 2.9, 0.6, 0x0f172a, 0, 0, -1, 32);
     const w = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 6.2, 32, 1, true), waterMat(0xe0e7ff, 0.3)); w.position.set(0, 3.7, -1); world.add(w);
-    k.cyl(world, 2.9, 2.9, 0.4, 0x0f172a, 0, 6.8, -1, 32);
+    k.S.cyl(world, 2.9, 2.9, 0.4, 0x0f172a, 0, 6.8, -1, 32);
     sp('moon', () => { for (let j = 0; j < 9; j++) jelly((Math.random() - 0.5) * 3, 2.2 + (j % 4) * 1.1, -1 + (Math.random() - 0.5) * 3, 0xe0e7ff, 0.9); });
     sp('nettle', () => { for (const t of [tubes[0], tubes[5]]) for (let j = 0; j < 4; j++) jelly(t[0] + (Math.random() - 0.5) * 1.2, 2.4 + j, t[1] + (Math.random() - 0.5) * 1.2, 0xfb923c, 0.75); });
     sp('upside', () => { // a low round table tank of upside-down jellies, out in front
-      k.cyl(world, 1.8, 1.9, 0.9, 0x0f172a, -9, 0, 1.5, 20); const t = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.6, 20), waterMat(0x5eead4, 0.5)); t.position.set(-9, 1.2, 1.5); world.add(t);
+      k.S.cyl(world, 1.8, 1.9, 0.9, 0x0f172a, -9, 0, 1.5, 20); const t = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.6, 20), waterMat(0x5eead4, 0.5)); t.position.set(-9, 1.2, 1.5); world.add(t);
       for (let j = 0; j < 4; j++) jelly(-9 + Math.cos(j * 1.6) * 0.8, 1.05, 1.5 + Math.sin(j * 1.6) * 0.8, 0x99f6e4, 0.5, true);
       label('<b>Upside-down jellies</b>', -9, 3, 1.5); });
     sp('mane', () => { for (const t of [tubes[1], tubes[4]]) for (let j = 0; j < 2; j++) jelly(t[0], 3 + j * 1.6, t[1], 0xdc2626, 1.25); });
@@ -895,20 +897,20 @@ export function createAquarium(game) {
     slab([...arc, [cx - r - 0.6, Z0 + 0.2], [cx + r + 0.6, Z0 + 0.2]].reverse(), 0.6, 0x0f172a, 0, flat);
     waterVolume([...arc, [cx - r, Z0 + 0.2], [cx + r, Z0 + 0.2]].reverse(), 2.6, 0x7dd3fc, 0.5);
     slab([[cx - 11, Z0 + 0.2], [cx + 11, Z0 + 0.2], [cx + 9, Z0 + 2.8], [cx + 3, Z0 + 3.6], [cx - 3, Z0 + 2.4], [cx - 9, Z0 + 3.2]], 2.9, 0xf1f5f9, 0, flat);
-    for (const [x, h] of [[cx - 7, 4.4], [cx + 6, 5.2], [cx + 1, 3.6]]) { k.cone(world, 2.4, h, 0x94a3b8, x, 2.9, Z0 + 1.4, 6, flat); k.cone(world, 1.1, h * 0.35, 0xffffff, x, 2.9 + h * 0.65, Z0 + 1.4, 6, flat); }
+    for (const [x, h] of [[cx - 7, 4.4], [cx + 6, 5.2], [cx + 1, 3.6]]) { k.S.cone(world, 2.4, h, 0x94a3b8, x, 2.9, Z0 + 1.4, 6, flat); k.S.cone(world, 1.1, h * 0.35, 0xffffff, x, 2.9 + h * 0.65, Z0 + 1.4, 6, flat); }
     glassArc(cx, cz, r, Math.PI * 0.1, Math.PI * 0.9, 3.4);
     // snow falling over the shelf
     const flakes = []; for (let i = 0; i < 30; i++) flakes.push(k.ball(world, 0.08, 0xffffff, cx - 10 + Math.random() * 20, 3 + Math.random() * 4, Z0 + 0.5 + Math.random() * 4, flat));
     animate((t, dt) => flakes.forEach(f => { f.position.y -= dt * 0.8; if (f.position.y < 3) f.position.y = 7.5; }));
     sp('penguin', () => { for (let i = 0; i < 9; i++) penguin(cx - 7.5 + i * 1.8, Z0 + 2.4 + (i % 2) * 0.5, Math.random() - 0.5).position.y = 2.9; school(cx, cz + 4.5, 7, 2.2, 0.9, 2.6, 4, [0x1f2937], { speed: 0.6 }); });
     sp('puffin', () => {
-      for (const [x, z, s] of [[-15.5, -6, 1.6], [-14, -3, 1.1], [-16.5, -2, 0.9]]) k.ball(world, s, 0x78716c, x, s * 0.6, z, flat);
-      for (const [x, z, y] of [[-15.4, -6, 2.4], [-14.2, -3, 1.6], [-16.4, -2.2, 1.3]]) { const p = penguin(x, z, 0.6); p.scale.setScalar(0.6); p.position.y = y; k.cone(p, 0.2, 0.34, 0xf97316, 0, 1.0, 0.3, 4, flat).rotation.x = Math.PI / 2; }
+      for (const [x, z, s] of [[-15.5, -6, 1.6], [-14, -3, 1.1], [-16.5, -2, 0.9]]) k.S.ball(world, s, 0x78716c, x, s * 0.6, z, flat);
+      for (const [x, z, y] of [[-15.4, -6, 2.4], [-14.2, -3, 1.6], [-16.4, -2.2, 1.3]]) { const p = penguin(x, z, 0.6); p.scale.setScalar(0.6); p.position.y = y; k.S.cone(p, 0.2, 0.34, 0xf97316, 0, 1.0, 0.3, 4, flat).rotation.x = Math.PI / 2; }
       label('<b>Puffins</b>', -15, 5, -4); });
-    sp('seal', () => { const s = new THREE.Group(); s.position.set(cx + 6, 2.9, Z0 + 2.6); world.add(s); const b = k.ball(s, 0.6, 0x9ca3af, 0, 0.4, 0, flat); b.scale.set(2, 0.8, 0.9); k.ball(s, 0.4, 0x9ca3af, 1.2, 0.7, 0, flat); animate(t => { s.rotation.z = Math.sin(t * 0.8) * 0.05; }); });
+    sp('seal', () => { const s = new THREE.Group(); s.position.set(cx + 6, 2.9, Z0 + 2.6); world.add(s); const b = k.ball(s, 0.6, 0x9ca3af, 0, 0.4, 0, flat); b.scale.set(2, 0.8, 0.9); k.S.ball(s, 0.4, 0x9ca3af, 1.2, 0.7, 0, flat); animate(t => { s.rotation.z = Math.sin(t * 0.8) * 0.05; }); });
     sp('otter', () => {
       slab(blob(14, -6, 3.6, 3, 24), 0.7, 0x94a3b8, 0, flat); waterVolume(blob(14, -6, 3.1, 2.5, 24), 0.2, 0x38bdf8, 0.55);
-      for (let i = 0; i < 2; i++) { const ot = new THREE.Group(); world.add(ot); const b = k.ball(ot, 0.45, 0x78350f, 0, 0, 0, flat); b.scale.set(2, 0.6, 0.8); k.ball(ot, 0.3, 0xd6b98c, 0.9, 0.15, 0, flat);
+      for (let i = 0; i < 2; i++) { const ot = new THREE.Group(); world.add(ot); const b = k.ball(ot, 0.45, 0x78350f, 0, 0, 0, flat); b.scale.set(2, 0.6, 0.8); k.S.ball(ot, 0.3, 0xd6b98c, 0.9, 0.15, 0, flat);
         animate(t => { const a = t * 0.5 + i * Math.PI; ot.position.set(14 + Math.cos(a) * 1.6, 0.85, -6 + Math.sin(a) * 1.2); ot.rotation.y = -a - Math.PI / 2; }); }
       label('<b>Sea otters</b>', 14, 4, -6); });
     sp('leopard', () => school(cx, cz + 4, 6, 2, 1.2, 1.8, 1, [0x6b7280], { kind: 'barra', size: 1.6, speed: 0.3, one: true }));
@@ -925,9 +927,9 @@ export function createAquarium(game) {
     slab(tank, 0.5, 0x0f172a, 0, flat);
     waterVolume(tank, 6, 0x0891b2, 0.5);
     ribbon(new THREE.CatmullRomCurve3(tank.map(([x, z]) => new THREE.Vector3(x, 0, z)), true), 0.5, 0x0f172a, 6.52, 200);
-    for (let i = 0; i < 14; i++) k.ball(world, 0.8 + Math.random() * 0.9, 0x57534e, -14 + Math.random() * 28, 0.6, -12 + Math.random() * 4, flat);
+    for (let i = 0; i < 14; i++) k.S.ball(world, 0.8 + Math.random() * 0.9, 0x57534e, -14 + Math.random() * 28, 0.6, -12 + Math.random() * 4, flat);
     for (let i = 0; i < 10; i++) kelp(-15 + i * 3.2, -12.2 + Math.random() * 2, 2 + Math.random() * 3);
-    for (let i = 0; i < 6; i++) k.ball(world, 0.7 + Math.random() * 0.6, 0x57534e, -14 + i * 5, 0.6, 8 - Math.random() * 1.5, flat);
+    for (let i = 0; i < 6; i++) k.S.ball(world, 0.7 + Math.random() * 0.6, 0x57534e, -14 + i * 5, 0.6, 8 - Math.random() * 1.5, flat);
     school(-2, -4, 12, 6, 1, 5, 14, [0xcbd5e1, 0xfacc15], { size: 0.7, speed: 0.5 });
     sp('nurse', () => school(0, -6, 12, 4, 1.1, 1.6, 2, [0], { kind: 'zebra', size: 0.8, speed: 0.12, one: true }));
     sp('turtle', () => school(0, -3, 10, 5, 2, 3.4, 2, [0], { kind: 'turtle', size: 1.2, speed: 0.14, one: true }));
@@ -962,17 +964,17 @@ export function createAquarium(game) {
     waterVolume(ocean, 9, 0x1d4ed8, 0.5);
     glassArc(cx, cz, r, Math.PI * 1.12, Math.PI * 1.88, 9.4);
     school(0, -7, 13, 4, 1.5, 8.5, 24, [0xcbd5e1, 0x94a3b8], { speed: 0.5, size: 0.8 });
-    for (let i = 0; i < 8; i++) k.ball(world, 1 + Math.random(), 0x334155, -14 + i * 4, 0.6, -12.5 + Math.random() * 2, flat);
+    for (let i = 0; i < 8; i++) k.S.ball(world, 1 + Math.random(), 0x334155, -14 + i * 4, 0.6, -12.5 + Math.random() * 2, flat);
     for (let i = 0; i < 8; i++) kelp(-13 + i * 3.6, -11 + Math.random() * 2, 4 + Math.random() * 3, 0x166534);
     sp('manta', () => school(0, -7, 11, 3.5, 3, 7.5, 2, [0], { kind: 'manta', size: 0.95, speed: 0.18, one: true }));
     sp('mola', () => school(0, -6, 9, 3, 4, 6, 1, [0], { kind: 'mola', size: 0.9, speed: 0.08, one: true }));
     sp('grouper', () => school(0, -8, 10, 3, 1.6, 2.6, 2, [0x78350f], { size: 3, speed: 0.1, one: true }));
     sp('whale', () => school(0, -7.5, 9, 3, 5, 5.5, 1, [0], { kind: 'whaleshark', size: 0.85, speed: 0.1, one: true }));
     sp('angler', () => { for (const [x, z, ph] of [[-8, -9.5, 0], [6, -10.5, 2]]) { const g = new THREE.Group(); world.add(g); const b = k.ball(g, 0.6, 0x1c1917, 0, 0, 0, flat); b.scale.set(1.2, 1, 0.9);
-      const jaw = k.cone(g, 0.45, 0.4, 0xe7e5e4, 0.65, -0.15, 0, 6, flat); jaw.rotation.z = -Math.PI / 2; k.cyl(g, 0.03, 0.03, 0.9, 0x44403c, 0.3, 0.8, 0, 4, flat).rotation.z = -0.6;
-      k.ball(g, 0.16, 0xfef08a, 0.75, 1.2, 0, { edges: false, emissive: 0xfde047 }); const t = k.cone(g, 0.4, 0.5, 0x1c1917, -0.85, 0, 0, 3, flat); t.rotation.z = Math.PI / 2;
+      const jaw = k.cone(g, 0.45, 0.4, 0xe7e5e4, 0.65, -0.15, 0, 6, flat); jaw.rotation.z = -Math.PI / 2; k.S.cyl(g, 0.03, 0.03, 0.9, 0x44403c, 0.3, 0.8, 0, 4, flat).rotation.z = -0.6;
+      k.S.ball(g, 0.16, 0xfef08a, 0.75, 1.2, 0, { edges: false, emissive: 0xfde047 }); const t = k.cone(g, 0.4, 0.5, 0x1c1917, -0.85, 0, 0, 3, flat); t.rotation.z = Math.PI / 2;
       animate(tt => { g.position.set(x + Math.sin(tt * 0.12 + ph) * 3, 1.4 + Math.sin(tt * 0.5 + ph) * 0.2, z); g.rotation.y = Math.cos(tt * 0.12 + ph) > 0 ? 0 : Math.PI; }); } });
-    sp('squid', () => { const g = new THREE.Group(); world.add(g); const b = k.cone(g, 0.8, 4.2, 0xb91c1c, 0, 0, 0, 8, flat); b.rotation.z = Math.PI / 2; b.position.x = 1.6; k.ball(g, 0.35, 0xfef3c7, -0.2, 0.3, 0.55, flat);
+    sp('squid', () => { const g = new THREE.Group(); world.add(g); const b = k.cone(g, 0.8, 4.2, 0xb91c1c, 0, 0, 0, 8, flat); b.rotation.z = Math.PI / 2; b.position.x = 1.6; k.S.ball(g, 0.35, 0xfef3c7, -0.2, 0.3, 0.55, flat);
       const arms = []; for (let i = 0; i < 8; i++) { const a = k.cyl(g, 0.07, 0.03, 3.4 + (i < 2 ? 2 : 0), 0x991b1b, -2, 0, 0, 5, flat); a.rotation.z = Math.PI / 2; a.position.set(-1.8 - (i < 2 ? 1 : 0), Math.sin(i) * 0.35, Math.cos(i) * 0.35); arms.push(a); }
       animate(tt => { const a = tt * 0.05; g.position.set(Math.cos(a) * 9, 3.2 + Math.sin(tt * 0.3) * 0.6, -8 + Math.sin(a) * 2.5); g.rotation.y = -a - Math.PI / 2; arms.forEach((m, i) => { m.rotation.y = Math.sin(tt * 1.2 + i) * 0.15; }); }); });
     // stepped seating facing the window: one row per seating level
@@ -996,7 +998,7 @@ export function createAquarium(game) {
     const hull = k.mesh(world, hg, 0x7c4a2d, cx + 1, 0.4, cz - 1); hull.rotation.set(0.1, -0.3, 0.35);
     const mast = k.cyl(world, 0.2, 0.25, 9, 0x5b3a22, cx + 0.6, 2, cz - 0.8, 6); mast.rotation.z = 0.5;
     const sail = k.flag(world, 3.6, 2.6, 0xf5f5f4, cx - 1.8, 6.4, cz - 0.8); sail.rotation.set(0, -0.3, 0.5);
-    k.box(world, 1.4, 0.9, 1, 0xb45309, cx - 6, 0.5, cz + 3); k.box(world, 1.4, 0.15, 1.02, 0xfacc15, cx - 6, 1.4, cz + 3);
+    k.S.box(world, 1.4, 0.9, 1, 0xb45309, cx - 6, 0.5, cz + 3); k.S.box(world, 1.4, 0.15, 1.02, 0xfacc15, cx - 6, 1.4, cz + 3);
     for (let i = 0; i < 6; i++) kelp(cx - 9 + i * 3.6, cz + 4.5, 2.4, 0x0f766e);
     sp('lion', () => school(cx, cz, 10, 6, 0.8, 1.9, 8, [0xdc2626], { kind: 'lion', speed: 0.35 }));
     sp('barra', () => school(cx, cz, 9, 5, 1.2, 1.8, 3, [0x94a3b8], { kind: 'barra', size: 1.4, speed: 0.3, one: true }));
@@ -1004,13 +1006,13 @@ export function createAquarium(game) {
     sp('octo', () => { const oct = new THREE.Group(); oct.position.set(cx + 7, 0.8, cz + 2); world.add(oct); const hd = k.ball(oct, 0.8, 0xc2410c, 0, 0.6, 0, flat); hd.scale.y = 1.3;
       const arms = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, arm = k.cyl(oct, 0.12, 0.06, 1.6, 0xc2410c, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, 4, flat); arm.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); arms.push(arm); }
       animate(t => arms.forEach((a, i) => a.rotation.y = Math.sin(t * 1.5 + i) * 0.3)); });
-    sp('oar', () => { const g = new THREE.Group(); world.add(g); for (let i = 0; i < 12; i++) { k.box(g, 0.5, 0.3, 0.08, 0xe2e8f0, -i * 0.48, 0, 0, flat); k.box(g, 0.5, 0.12, 0.06, 0xdc2626, -i * 0.48, 0.2, 0, flat); }
+    sp('oar', () => { const g = new THREE.Group(); g.userData.keep = 1; world.add(g); for (let i = 0; i < 12; i++) { k.S.box(g, 0.5, 0.3, 0.08, 0xe2e8f0, -i * 0.48, 0, 0, flat); k.S.box(g, 0.5, 0.12, 0.06, 0xdc2626, -i * 0.48, 0.2, 0, flat); }
       animate(t => { const a = t * 0.15; g.position.set(cx + Math.cos(a) * 7, 1.4, cz + Math.sin(a) * 4); g.rotation.y = -a - Math.PI / 2; g.children.forEach((m, i) => m.position.y = (i % 2 ? 0.2 : 0) + Math.sin(t * 3 - i * 0.3) * 0.15); }); });
     sector(cx, cz, 13.4, 17.2, Math.PI * -0.04, Math.PI * 1.04, 0.35, C.woodLight);
-    for (let i = 0; i <= 18; i++) { const a = Math.PI * (-0.04 + i * 0.0578); k.cyl(world, 0.12, 0.12, 1.2, 0x5b3a22, cx + 13.5 * Math.cos(a), 0.35, cz + 13.5 * Math.sin(a), 6); }
+    for (let i = 0; i <= 18; i++) { const a = Math.PI * (-0.04 + i * 0.0578); k.S.cyl(world, 0.12, 0.12, 1.2, 0x5b3a22, cx + 13.5 * Math.cos(a), 0.35, cz + 13.5 * Math.sin(a), 6); }
     sector(cx, cz, 13.46, 13.56, Math.PI * -0.04, Math.PI * 1.04, 0.1, 0xd6b98c, 1.4, flat);
     for (const [lv, a0, a1] of [[0, 0.2, 0.36], [1, 0.64, 0.8], [2, 0.44, 0.56]]) bench(lv, cx, cz, 16.6, Math.PI * a0, Math.PI * a1, 0x9a6236, 3, 0.35, 'in');
-    for (const a of [0.1, 0.5, 0.9]) { const A2 = Math.PI * a; k.cyl(world, 0.1, 0.1, 3.2, 0x5b3a22, cx + 17 * Math.cos(A2), 0.35, cz + 17 * Math.sin(A2), 6); k.ball(world, 0.3, 0xfde68a, cx + 17 * Math.cos(A2), 3.7, cz + 17 * Math.sin(A2), { edges: false, emissive: 0xfbbf24 }); }
+    for (const a of [0.1, 0.5, 0.9]) { const A2 = Math.PI * a; k.S.cyl(world, 0.1, 0.1, 3.2, 0x5b3a22, cx + 17 * Math.cos(A2), 0.35, cz + 17 * Math.sin(A2), 6); k.S.ball(world, 0.3, 0xfde68a, cx + 17 * Math.cos(A2), 3.7, cz + 17 * Math.sin(A2), { edges: false, emissive: 0xfbbf24 }); }
   });
 
   // ---------- show arena ----------
@@ -1022,7 +1024,7 @@ export function createAquarium(game) {
     const sg = k.sign(world, 'SEA LION SPLASH', 9, 1.6, cx, 4.2, Z0 + 0.1, { bg: '#f97316', fg: '#ffffff' });
     rec.perf = [];
     sp('sealion', () => { for (const dx of [-2.5, 0, 2.5]) { const s = new THREE.Group(); s.position.set(cx + dx, 1.4, Z0 + 2.4); world.add(s);
-      const b = k.ball(s, 0.55, 0x78350f, 0, 0.65, 0, flat); b.scale.set(0.8, 1.6, 0.8); k.ball(s, 0.38, 0x78350f, 0, 1.7, 0.18, flat); rec.perf.push([s, dx]); }
+      const b = k.ball(s, 0.55, 0x78350f, 0, 0.65, 0, flat); b.scale.set(0.8, 1.6, 0.8); k.S.ball(s, 0.38, 0x78350f, 0, 1.7, 0.18, flat); rec.perf.push([s, dx]); }
       const ball = k.ball(world, 0.4, 0xef4444, cx, 4, Z0 + 2.4); rec.ball = ball; });
     sp('dolphin', () => { rec.dol = []; for (let i = 0; i < 2; i++) { const d = fishMesh(0, 1, 'dolphin'); world.add(d); rec.dol.push(d); } });
     sp('orca', () => { rec.orca = fishMesh(0, 1, 'orca'); world.add(rec.orca); });
@@ -1040,21 +1042,21 @@ export function createAquarium(game) {
       const n = 7 + s * 2;
       for (let i = 0; i < n; i++) { const a = Math.PI * (0.13 + (i / (n - 1)) * 0.74), rr = 8.65 + s * 1.5; SEATS.show.spots.push({ level: lv, x: cx + rr * Math.cos(a), z: cz + rr * Math.sin(a), y: 0.5 + s * 0.55, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), by: null }); }
     }
-    k.box(world, 1.2, 1, 0.8, 0x334155, 0, 0, -1.6); // the host's podium
-    for (const x of [-16, 16]) { k.cyl(world, 0.1, 0.1, 5, 0x0f172a, x, 0, Z0 + 2, 6); k.box(world, 1, 0.6, 0.6, 0x111827, x, 5, Z0 + 2.3); k.ball(world, 0.25, 0xfef9c3, x, 5.3, Z0 + 2.7, { edges: false, emissive: 0xfde68a }); }
-    rec.screen = new THREE.Group(); world.add(rec.screen); k.box(rec.screen, 6, 3.4, 0.3, 0x0f172a, -11, 1.8, Z0 + 0.35); k.box(rec.screen, 5.4, 2.8, 0.1, 0x38bdf8, -11, 2.1, Z0 + 0.55, { edges: false, emissive: 0x0369a1 });
-    rec.splash = new THREE.Group(); world.add(rec.splash); for (let i = 0; i < 6; i++) k.box(rec.splash, 2, 0.06, 0.06, 0x0ea5e9, -5 + i * 2, 1.2, 0.8, flat);
+    k.S.box(world, 1.2, 1, 0.8, 0x334155, 0, 0, -1.6); // the host's podium
+    for (const x of [-16, 16]) { k.S.cyl(world, 0.1, 0.1, 5, 0x0f172a, x, 0, Z0 + 2, 6); k.S.box(world, 1, 0.6, 0.6, 0x111827, x, 5, Z0 + 2.3); k.S.ball(world, 0.25, 0xfef9c3, x, 5.3, Z0 + 2.7, { edges: false, emissive: 0xfde68a }); }
+    rec.screen = new THREE.Group(); world.add(rec.screen); k.S.box(rec.screen, 6, 3.4, 0.3, 0x0f172a, -11, 1.8, Z0 + 0.35); k.S.box(rec.screen, 5.4, 2.8, 0.1, 0x38bdf8, -11, 2.1, Z0 + 0.55, { edges: false, emissive: 0x0369a1 });
+    rec.splash = new THREE.Group(); world.add(rec.splash); for (let i = 0; i < 6; i++) k.S.box(rec.splash, 2, 0.06, 0.06, 0x0ea5e9, -5 + i * 2, 1.2, 0.8, flat);
   });
 
   // ---------- gift shop ----------
   room('gift', { floor: 0xfef3c7, wall: 0xdb2777, band: 0xf9a8d4, mural: 0xfbcfe8, door: 6, exit: 6, route: [[-12, 6.5], [-4, 8.5], [4, 4.5], [12, 6]], spot: [13, -0.4] }, rec => {
     const PL = [0x38bdf8, 0xfacc15, 0xa78bfa, 0xf472b6, 0x34d399, 0xfb923c];
-    for (let x = -12; x <= 12; x += 6) { k.box(world, 5, 3.6, 1.2, C.woodLight, x, 0, Z0 + 0.7); for (let row = 0; row < 3; row++) { k.box(world, 5, 0.12, 1.3, C.wood, x, 0.6 + row * 1.1, Z0 + 0.8, flat); for (let j = 0; j < 4; j++) k.ball(world, 0.32, PL[(j + row + x / 6 + 6) % 6], x - 1.8 + j * 1.2, 1.05 + row * 1.1, Z0 + 1.1, flat); } }
-    for (const [x, z] of [[-8, -3], [0, -4], [7, -2.5]]) { k.cyl(world, 2, 2.2, 1, 0xf8fafc, x, 0, z, 20); for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2; k.ball(world, 0.4, PL[j], x + Math.cos(a) * 1.1, 1.35, z + Math.sin(a) * 1.1, flat); } }
+    for (let x = -12; x <= 12; x += 6) { k.S.box(world, 5, 3.6, 1.2, C.woodLight, x, 0, Z0 + 0.7); for (let row = 0; row < 3; row++) { k.S.box(world, 5, 0.12, 1.3, C.wood, x, 0.6 + row * 1.1, Z0 + 0.8, flat); for (let j = 0; j < 4; j++) k.S.ball(world, 0.32, PL[(j + row + x / 6 + 6) % 6], x - 1.8 + j * 1.2, 1.05 + row * 1.1, Z0 + 1.1, flat); } }
+    for (const [x, z] of [[-8, -3], [0, -4], [7, -2.5]]) { k.S.cyl(world, 2, 2.2, 1, 0xf8fafc, x, 0, z, 20); for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2; k.S.ball(world, 0.4, PL[j], x + Math.cos(a) * 1.1, 1.35, z + Math.sin(a) * 1.1, flat); } }
     const w = whaleModel(world, 0.4, 0x60a5fa); w.position.set(0, 2.4, -4);
     gkiosk = branchKiosk(game, 'aquarium', { x: -3, z: 2.6 }); world.add(gkiosk.g); // the Gift Shop's branch kiosk, once bought
     const pg = penguin(7, -2.5, 0.4); pg.scale.setScalar(1.4); pg.position.y = 1;
-    k.box(world, 4.5, 1.2, 1.4, 0xf472b6, 13, 0, 1); k.box(world, 0.8, 0.5, 0.6, 0x1f2937, 12.2, 1.2, 1, flat);
+    k.S.box(world, 4.5, 1.2, 1.4, 0xf472b6, 13, 0, 1); k.S.box(world, 0.8, 0.5, 0.6, 0x1f2937, 12.2, 1.2, 1, flat);
     rec.closed = label('', 0, 4, 2);
   });
 
@@ -1085,24 +1087,24 @@ export function createAquarium(game) {
     glassArc(0, 0, CAFE_R + 0.2, WALL_END, Math.PI * 2 + DOOR_A - 0.16, 1.2, 0.9);
     // the door out to the park
     const door = new THREE.Group(); door.position.set(CAFE_R * dx, 0, CAFE_R * dz); door.rotation.y = -DOOR_A; world.add(door);
-    k.box(door, 0.4, 4.6, 4.4, 0xe2e8f0, 0, 0, 0); k.box(door, 0.44, 3.9, 3.4, 0x0b1630, 0, 0, 0, flat);
+    k.S.box(door, 0.4, 4.6, 4.4, 0xe2e8f0, 0, 0, 0); k.S.box(door, 0.44, 3.9, 3.4, 0x0b1630, 0, 0, 0, flat);
     pin('<b>&#9664; Fountain park</b>', (CAFE_R - 0.6) * dx, 5.6, (CAFE_R - 0.6) * dz, () => go('map'), 'door');
     const inDoor = [(CAFE_R - 1.4) * dx, (CAFE_R - 1.4) * dz];
     const pathPts = [inDoor, [-4, 4], [4, 4], [10, 0]];
     const c = path(pathPts, false, 0.4);
     ROOMS.cafe = { id: 'cafe', doors: { L: inDoor }, walkY: 0.05, spot: CAFE.till, visitors: 0, curve: c, len: c.getLength(), samples: c.getSpacedPoints(40) };
     // the counter, with the till on the left and the pick-up pass on the right
-    k.box(world, 16, 1.3, 1.4, 0x0f766e, -1, 0, -3); k.box(world, 16.4, 0.15, 1.7, 0xfde68a, -1, 1.3, -3, flat);
-    k.box(world, 1.2, 0.7, 0.8, 0x1f2937, CAFE.till[0], 1.45, -3, flat);
+    k.S.box(world, 16, 1.3, 1.4, 0x0f766e, -1, 0, -3); k.S.box(world, 16.4, 0.15, 1.7, 0xfde68a, -1, 1.3, -3, flat);
+    k.S.box(world, 1.2, 0.7, 0.8, 0x1f2937, CAFE.till[0], 1.45, -3, flat);
     label('<b>Order here</b>', CAFE.till[0] - 2.4, 3.0, -2.2);
     label('<b>Pick-up</b>', CAFE.pass[0] + 2.2, 3.0, -2.2);
     // the kitchen: grills in a row, a fridge and a sink
-    for (const [x, z] of CAFE.grills) { k.box(world, 3, 1.2, 1.6, 0x475569, x, 0, z - 1.6); k.box(world, 2.6, 0.08, 1.2, 0xf97316, x, 1.22, z - 1.6, { edges: false, emissive: 0x7a2a00 }); }
-    k.box(world, 2.4, 4, 1.6, 0xe2e8f0, -9.6, 0, -8.6); k.box(world, 0.12, 1.2, 0.12, 0x94a3b8, -8.9, 2.2, -7.75, flat);
-    k.box(world, 2.4, 1.1, 1.4, 0xcbd5e1, 9.4, 0, -8.4); k.box(world, 1.4, 0.2, 0.9, 0x38bdf8, 9.4, 1.1, -8.4, flat);
+    for (const [x, z] of CAFE.grills) { k.S.box(world, 3, 1.2, 1.6, 0x475569, x, 0, z - 1.6); k.S.box(world, 2.6, 0.08, 1.2, 0xf97316, x, 1.22, z - 1.6, { edges: false, emissive: 0x7a2a00 }); }
+    k.S.box(world, 2.4, 4, 1.6, 0xe2e8f0, -9.6, 0, -8.6); k.S.box(world, 0.12, 1.2, 0.12, 0x94a3b8, -8.9, 2.2, -7.75, flat);
+    k.S.box(world, 2.4, 1.1, 1.4, 0xcbd5e1, 9.4, 0, -8.4); k.S.box(world, 1.4, 0.2, 0.9, 0x38bdf8, 9.4, 1.1, -8.4, flat);
     label('<b>Kitchen</b>', 0, 4.4, -11);
     // the menu board on the back wall: everything they can order, with prices
-    k.box(world, 9, 3.4, 0.25, 0x1f2937, 0, 3.6, -CAFE_R + 0.5); k.box(world, 9.4, 0.25, 0.3, 0xfacc15, 0, 7.0, -CAFE_R + 0.5, flat);
+    k.S.box(world, 9, 3.4, 0.25, 0x1f2937, 0, 3.6, -CAFE_R + 0.5); k.S.box(world, 9.4, 0.25, 0.3, 0xfacc15, 0, 7.0, -CAFE_R + 0.5, flat);
     { // painted onto the board itself, so it stays put and reads like a real cafe menu
       const cv = document.createElement('canvas'); cv.width = 768; cv.height = 290;
       const g2 = cv.getContext('2d');
@@ -1121,10 +1123,10 @@ export function createAquarium(game) {
     // tables: two stools each; plates left behind need clearing
     const TCOL = [0xf472b6, 0x38bdf8, 0xfacc15];
     [[-1, 5], [4.5, 2.6], [10.5, 1], [1.5, 10], [7.5, 8], [-5, 10.6]].forEach(([x, z], i) => {
-      k.cyl(world, 1.1, 1.1, 0.12, C.paper, x, 1.0, z, 16); k.cyl(world, 0.12, 0.12, 1.0, 0x334155, x, 0, z, 6);
-      const seats = [-1, 1].map(d => { k.cyl(world, 0.5, 0.5, 0.5, TCOL[i % 3], x + d * 1.7, 0, z, 10); return { level: 0, x: x + d * 1.7, z, y: 0.52, rot: d < 0 ? Math.PI / 2 : -Math.PI / 2, by: null }; });
+      k.S.cyl(world, 1.1, 1.1, 0.12, C.paper, x, 1.0, z, 16); k.S.cyl(world, 0.12, 0.12, 1.0, 0x334155, x, 0, z, 6);
+      const seats = [-1, 1].map(d => { k.S.cyl(world, 0.5, 0.5, 0.5, TCOL[i % 3], x + d * 1.7, 0, z, 10); return { level: 0, x: x + d * 1.7, z, y: 0.52, rot: d < 0 ? Math.PI / 2 : -Math.PI / 2, by: null }; });
       const plate = new THREE.Group(); world.add(plate); plate.visible = false;
-      k.cyl(plate, 0.35, 0.35, 0.05, 0xf8fafc, x - 0.4, 1.12, z, 10, flat); k.cyl(plate, 0.35, 0.35, 0.05, 0xf8fafc, x + 0.4, 1.12, z, 10, flat); k.ball(plate, 0.12, 0x92400e, x + 0.4, 1.2, z, flat);
+      k.S.cyl(plate, 0.35, 0.35, 0.05, 0xf8fafc, x - 0.4, 1.12, z, 10, flat); k.S.cyl(plate, 0.35, 0.35, 0.05, 0xf8fafc, x + 0.4, 1.12, z, 10, flat); k.S.ball(plate, 0.12, 0x92400e, x + 0.4, 1.2, z, flat);
       const t = { i, x, z, seats, dirty: false, by: null, plate };
       t.hit = addHit(2.6, 1.6, 2.6, x, 0.8, z, { type: 'ctable', t }, root);
       CAFE.tables.push(t);
@@ -1139,12 +1141,12 @@ export function createAquarium(game) {
     for (let i = 0; i < 4; i++) { const a = Math.PI * (1.08 + i * 0.16), x = (CAFE_R - 0.1) * Math.cos(a), z = (CAFE_R - 0.1) * Math.sin(a); const f = fishMesh([0xfb923c, 0x38bdf8, 0xfacc15][i % 3], 1.4); f.position.set(x, 3.6 + (i % 2), z); f.rotation.y = -a; world.add(f); }
     for (let i = 0; i < 4; i++) kelp(-12 + i * 0.7, -4.5 + i * 0.4, 2.4, 0x15803d);
     dg(); // 2: coral lights over the tables and bubble columns
-    for (const t of CAFE.tables) { k.cyl(world, 0.03, 0.03, 2.4, 0xcbd5e1, t.x, 4.6, t.z, 4, flat); k.ball(world, 0.45, [0xf472b6, 0xfb923c, 0xa78bfa][t.i % 3], t.x, 4.5, t.z, { edges: false, emissive: [0xdb2777, 0xea580c, 0x7c3aed][t.i % 3] }); }
-    for (const [x, z] of [[12.4, 4.6], [-12.6, 1.2]]) { k.cyl(world, 0.7, 0.7, 0.4, 0x0f172a, x, 0, z, 14); const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 5, 14, 1, true), waterMat(0x67e8f9, 0.4)); col.position.set(x, 2.9, z); world.add(col);
+    for (const t of CAFE.tables) { k.S.cyl(world, 0.03, 0.03, 2.4, 0xcbd5e1, t.x, 4.6, t.z, 4, flat); k.S.ball(world, 0.45, [0xf472b6, 0xfb923c, 0xa78bfa][t.i % 3], t.x, 4.5, t.z, { edges: false, emissive: [0xdb2777, 0xea580c, 0x7c3aed][t.i % 3] }); }
+    for (const [x, z] of [[12.4, 4.6], [-12.6, 1.2]]) { k.S.cyl(world, 0.7, 0.7, 0.4, 0x0f172a, x, 0, z, 14); const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 5, 14, 1, true), waterMat(0x67e8f9, 0.4)); col.position.set(x, 2.9, z); world.add(col);
       const bub = []; for (let j = 0; j < 8; j++) bub.push(k.ball(world, 0.1, 0xe0f2fe, x, 0.6 + j * 0.6, z, flat)); animate((tt, dt) => bub.forEach(b => { b.position.y += dt * 1.4; if (b.position.y > 5.2) b.position.y = 0.6; })); }
     dg(); // 3: a round live reef tank by the counter, and gold trim
-    { const x = 11.2, z = -6.6; k.cyl(world, 1.7, 1.7, 0.6, 0x0f172a, x, 0, z, 20); const w = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 3.6, 20, 1, true), waterMat(0x22d3ee, 0.45)); w.position.set(x, 2.4, z); world.add(w);
-      k.cyl(world, 1.7, 1.7, 0.3, 0x0f172a, x, 4.2, z, 20); for (let j = 0; j < 4; j++) k.cone(world, 0.3, 0.9, [0xf472b6, 0xfb923c, 0xfacc15, 0xa78bfa][j], x + Math.cos(j * 1.6) * 0.8, 0.6, z + Math.sin(j * 1.6) * 0.8, 6, flat);
+    { const x = 11.2, z = -6.6; k.S.cyl(world, 1.7, 1.7, 0.6, 0x0f172a, x, 0, z, 20); const w = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 3.6, 20, 1, true), waterMat(0x22d3ee, 0.45)); w.position.set(x, 2.4, z); world.add(w);
+      k.S.cyl(world, 1.7, 1.7, 0.3, 0x0f172a, x, 4.2, z, 20); for (let j = 0; j < 4; j++) k.S.cone(world, 0.3, 0.9, [0xf472b6, 0xfb923c, 0xfacc15, 0xa78bfa][j], x + Math.cos(j * 1.6) * 0.8, 0.6, z + Math.sin(j * 1.6) * 0.8, 6, flat);
       const fs2 = []; for (let j = 0; j < 4; j++) fs2.push(k.ball(world, 0.18, [0xfb923c, 0x2563eb][j % 2], x, 2, z, flat)); animate(tt => fs2.forEach((f, j) => { const a = tt * 0.9 + j * 1.5; f.position.set(x + Math.cos(a) * 0.9, 1.6 + j * 0.6, z + Math.sin(a) * 0.9); }));
       label('<b>Reef tank bar</b>', x, 5.2, z); }
     sector(0, 0, CAFE_R - 0.1, CAFE_R + 0.9, DOOR_A + 0.16, Math.PI * 1.72, 0.2, 0xd4a017, 6.2, flat);
@@ -1160,25 +1162,25 @@ export function createAquarium(game) {
   const PREP = [-8, -8.4], MED = [0, -11.2], VET = [7, -3.6], DOCK = [14, 1.5];
   room('back', { floor: 0x334155, wall: 0x475569, band: 0xfacc15, mural: 0x64748b, door: 5, exit: 1.5, route: [[-12, 4.5], [-6, 3], [2, 2], [10, 1.5]], spot: PREP }, rec => {
     // freezer and prep counter
-    k.box(world, 6, 5, 3, 0xe2e8f0, -14, 0, Z0 + 1.6); k.box(world, 2.4, 4.2, 0.1, 0x94a3b8, -14, 0.3, Z0 + 3.12, flat); k.box(world, 0.15, 1, 0.15, 0x334155, -13, 2, Z0 + 3.2, flat);
+    k.S.box(world, 6, 5, 3, 0xe2e8f0, -14, 0, Z0 + 1.6); k.S.box(world, 2.4, 4.2, 0.1, 0x94a3b8, -14, 0.3, Z0 + 3.12, flat); k.S.box(world, 0.15, 1, 0.15, 0x334155, -13, 2, Z0 + 3.2, flat);
     label('<b>Fish freezer</b>', -14, 6.4, Z0 + 2);
-    k.box(world, 5, 1.1, 1.6, 0xcbd5e1, -8, 0, Z0 + 3); for (let i = 0; i < 3; i++) k.cyl(world, 0.4, 0.32, 0.6, 0x3b82f6, -9.6 + i * 1.6, 1.1, Z0 + 3, 10);
+    k.S.box(world, 5, 1.1, 1.6, 0xcbd5e1, -8, 0, Z0 + 3); for (let i = 0; i < 3; i++) k.S.cyl(world, 0.4, 0.32, 0.6, 0x3b82f6, -9.6 + i * 1.6, 1.1, Z0 + 3, 10);
     rec.prepTag = label('<b>Prep counter</b>', -8, 3.6, Z0 + 3);
     // medicine cabinet
-    k.box(world, 3, 3.4, 0.8, 0xf8fafc, 0, 0.6, Z0 + 0.6); k.box(world, 0.9, 0.25, 0.85, 0xdc2626, 0, 3.2, Z0 + 0.62, flat); k.box(world, 0.25, 0.9, 0.85, 0xdc2626, 0, 2.87, Z0 + 0.62, flat);
+    k.S.box(world, 3, 3.4, 0.8, 0xf8fafc, 0, 0.6, Z0 + 0.6); k.S.box(world, 0.9, 0.25, 0.85, 0xdc2626, 0, 3.2, Z0 + 0.62, flat); k.S.box(world, 0.25, 0.9, 0.85, 0xdc2626, 0, 2.87, Z0 + 0.62, flat);
     label('<b>Medicine</b>', 0, 5.6, Z0 + 1);
     // vet station and quarantine tank
-    k.box(world, 3.2, 1, 1.6, 0xe2e8f0, 7, 0, -6); k.box(world, 3.4, 0.12, 1.8, 0x14b8a6, 7, 1, -6, flat);
-    k.box(world, 5, 0.6, 3, 0x0f172a, 13, 0, -10.5); const q = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 2.6), new THREE.MeshLambertMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.45, depthWrite: false })); q.position.set(13, 1.8, -10.5); world.add(q);
+    k.S.box(world, 3.2, 1, 1.6, 0xe2e8f0, 7, 0, -6); k.S.box(world, 3.4, 0.12, 1.8, 0x14b8a6, 7, 1, -6, flat);
+    k.S.box(world, 5, 0.6, 3, 0x0f172a, 13, 0, -10.5); const q = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 2.6), new THREE.MeshLambertMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.45, depthWrite: false })); q.position.set(13, 1.8, -10.5); world.add(q);
     label('<b>Vet station</b><i>quarantine tank</i>', 10, 5, -8);
     rec.vetTag = label('', 7, 3.2, -6);
     // filters, pipes, lockers
-    for (let i = 0; i < 3; i++) { k.cyl(world, 0.9, 0.9, 3, 0x64748b, -2 + i * 2.4 + 12, 0, Z0 + 1.2, 12); }
-    for (const y of [5.2, 5.8]) k.box(world, W - 6, 0.25, 0.25, 0x94a3b8, 2, y, Z0 + 0.3, flat);
-    for (let i = 0; i < 5; i++) k.box(world, 1, 3, 0.8, [0x2563eb, 0x1d4ed8][i % 2], X0 + 0.6, 0, -10 + i * 1.05);
+    for (let i = 0; i < 3; i++) { k.S.cyl(world, 0.9, 0.9, 3, 0x64748b, -2 + i * 2.4 + 12, 0, Z0 + 1.2, 12); }
+    for (const y of [5.2, 5.8]) k.S.box(world, W - 6, 0.25, 0.25, 0x94a3b8, 2, y, Z0 + 0.3, flat);
+    for (let i = 0; i < 5; i++) k.S.box(world, 1, 3, 0.8, [0x2563eb, 0x1d4ed8][i % 2], X0 + 0.6, 0, -10 + i * 1.05);
     // loading dock: a roll-up door on the right, the truck backs up outside it
-    k.box(world, 0.4, 5, 1, 0xfacc15, X1 - 0.2, 0, DOCK[1] - 3); k.box(world, 0.4, 5, 1, 0xfacc15, X1 - 0.2, 0, DOCK[1] + 3); k.box(world, 0.4, 0.8, 7, 0xfacc15, X1 - 0.2, 4.2, DOCK[1]);
-    k.box(world, 6, 0.6, 8, 0x475569, X1 + 3, -0.3, DOCK[1]);
+    k.S.box(world, 0.4, 5, 1, 0xfacc15, X1 - 0.2, 0, DOCK[1] - 3); k.S.box(world, 0.4, 5, 1, 0xfacc15, X1 - 0.2, 0, DOCK[1] + 3); k.S.box(world, 0.4, 0.8, 7, 0xfacc15, X1 - 0.2, 4.2, DOCK[1]);
+    k.S.box(world, 6, 0.6, 8, 0x475569, X1 + 3, -0.3, DOCK[1]);
     rec.truck = truckMesh(); rec.truck.position.set(X1 + 3.6, 0.3, DOCK[1]); rec.truck.rotation.y = -Math.PI / 2; rec.truck.visible = false; world.add(rec.truck);
     rec.crates = new THREE.Group(); world.add(rec.crates);
     rec.dockTag = label('<b>Loading dock</b>', DOCK[0], 5, DOCK[1] - 3);

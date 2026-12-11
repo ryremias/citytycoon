@@ -4,7 +4,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { C, makeKit, rng, roundedRectShape } from './kit.js';
 import { VENUES, ROADS, coastV, harborWeight } from './venues.js';
 import { BUILDERS, buildHouse } from './buildings.js';
-import { bakeStatic } from './bake.js';
+import { bakeStatic, bakeTagged } from './bake.js';
 import { INTERIORS } from './interiors.js';
 import { createRestaurant } from './restaurant.js';
 import { TRATTORIA } from './trattoria.js';
@@ -139,6 +139,7 @@ city.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(40, 90, 20);
 
 let activeScene = city;
+let bakeT = 0, bakedScene = null;
 let activeGame = null;
 let here = null; // the venue you're in
 let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, luxury = null, animalfarm = null, bus = null, garage = null, aquarium = null, theater = null, giftshop = null;
@@ -1240,6 +1241,9 @@ function animate() {
   tut?.tick(dt);
   ledger.outside(here); ledger.tick(dt);
   alertT -= dt; if (alertT <= 0) { alertT = 0.5; checkAlerts(); }
+  // inside a venue, fixed scenery (including anything just bought) is merged into a few draws every so often
+  bakeT -= raw; if (activeScene !== bakedScene) { bakedScene = activeScene; bakeT = 0; }
+  if (bakeT <= 0) { bakeT = 1.5; if (activeScene !== city) bakeTagged(activeScene); }
   hudT -= dt; if (hudT <= 0) { hudT = 0.25; refreshHUD(); panelTabs.forEach(f => f()); }
   // 1x is the old 3x; after last call the player can click Skip to close to run the rest of the day fast
   const mul = state.speed * SPEED_BASE;

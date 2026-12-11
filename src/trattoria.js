@@ -129,11 +129,11 @@ function marbleFloor(width) {
 }
 
 function potTree(k, g, x, z, s, fruit) {
-  k.cyl(g, 0.38 * s, 0.3 * s, 0.5 * s, C.terracotta, x, 0, z, 8);
-  k.cyl(g, 0.07 * s, 0.09 * s, 0.9 * s, C.trunk, x, 0.5 * s, z, 6);
-  k.ball(g, 0.62 * s, fruit ? C.leafDark : OLIVE, x, 1.65 * s, z);
+  k.S.cyl(g, 0.38 * s, 0.3 * s, 0.5 * s, C.terracotta, x, 0, z, 8);
+  k.S.cyl(g, 0.07 * s, 0.09 * s, 0.9 * s, C.trunk, x, 0.5 * s, z, 6);
+  k.S.ball(g, 0.62 * s, fruit ? C.leafDark : OLIVE, x, 1.65 * s, z);
   if (fruit) for (const [dx, dy, dz] of [[0.4, 0.1, 0.3], [-0.35, -0.1, 0.35], [0.1, 0.35, -0.4], [-0.3, 0.25, -0.2]])
-    k.ball(g, 0.1 * s, fruit, x + dx * s, (1.65 + dy) * s, z + dz * s, { edges: false });
+    k.S.ball(g, 0.1 * s, fruit, x + dx * s, (1.65 + dy) * s, z + dz * s, { edges: false });
 }
 
 export const TRATTORIA = {
@@ -164,35 +164,35 @@ export const TRATTORIA = {
   },
   // the storeroom behind the kitchen wall, in the new left wing: flour sacks, grape crates, wine barrels
   backRoom(k, room, x0, Z) {
-    k.box(room, 7.6, 1.3, 1.6, C.paper, x0 + 4, 0, Z);
-    k.box(room, 7.7, 0.12, 1.7, C.steel, x0 + 4, 1.3, Z);
-    for (let i = 0; i < 5; i++) k.cyl(room, 0.3, 0.34, 0.6, 0xe7d7b1, x0 + 1.2 + i * 0.7, 1.42, Z, 8);
+    k.S.box(room, 7.6, 1.3, 1.6, C.paper, x0 + 4, 0, Z);
+    k.S.box(room, 7.7, 0.12, 1.7, C.steel, x0 + 4, 1.3, Z);
+    for (let i = 0; i < 5; i++) k.S.cyl(room, 0.3, 0.34, 0.6, 0xe7d7b1, x0 + 1.2 + i * 0.7, 1.42, Z, 8);
     for (let i = 0; i < 3; i++) {
-      k.box(room, 0.7, 0.4, 0.6, C.woodLight, x0 + 5.0 + i * 0.8, 1.42, Z);
-      for (const dx of [-0.15, 0.15]) k.ball(room, 0.14, 0x6b21a8, x0 + 5.0 + i * 0.8 + dx, 1.9, Z, { edges: false });
+      k.S.box(room, 0.7, 0.4, 0.6, C.woodLight, x0 + 5.0 + i * 0.8, 1.42, Z);
+      for (const dx of [-0.15, 0.15]) k.S.ball(room, 0.14, 0x6b21a8, x0 + 5.0 + i * 0.8 + dx, 1.9, Z, { edges: false });
     }
     for (let i = 0; i < 3; i++) { const b = k.cyl(room, 0.5, 0.5, 1.1, 0x7c3a1d, x0 + 1.4 + i * 1.3, 0.5, -7.0, 12); b.rotation.z = Math.PI / 2; }
     k.sign(room, 'DISPENSA', 2.2, 0.45, x0 + 4, 3.4, -9.95, { bg: '#4d6b2f', fg: '#fffdf7' });
   },
   stations(k, room, Z) {
     // wood-fired pizza oven
-    k.box(room, 2.6, 0.3, 1.3, 0xa16207, -9.4, 1.42, Z);
-    k.dome(room, 1.0, C.terracotta, -9.4, 1.72, Z, 12);
-    k.box(room, 0.75, 0.48, 0.05, 0x1f1206, -9.4, 1.74, Z + 0.98, { edges: false, emissive: 0x7a2a00 });
-    k.cyl(room, 0.16, 0.18, 1.0, 0x7c3a1d, -9.4, 2.6, Z - 0.2, 8);
+    k.S.box(room, 2.6, 0.3, 1.3, 0xa16207, -9.4, 1.42, Z);
+    k.S.dome(room, 1.0, C.terracotta, -9.4, 1.72, Z, 12);
+    k.S.box(room, 0.75, 0.48, 0.05, 0x1f1206, -9.4, 1.74, Z + 0.98, { edges: false, emissive: 0x7a2a00 });
+    k.S.cyl(room, 0.16, 0.18, 1.0, 0x7c3a1d, -9.4, 2.6, Z - 0.2, 8);
     // pasta range: two big pots
     for (const x of [-6.8, -5.6]) {
-      k.cyl(room, 0.45, 0.42, 0.55, C.steel, x, 1.42, Z, 12);
-      k.cyl(room, 0.4, 0.4, 0.03, 0xdbeafe, x, 1.96, Z, 12, { edges: false });
+      k.S.cyl(room, 0.45, 0.42, 0.55, C.steel, x, 1.42, Z, 12);
+      k.S.cyl(room, 0.4, 0.4, 0.03, 0xdbeafe, x, 1.96, Z, 12, { edges: false });
     }
     // grill
-    k.box(room, 2.0, 0.3, 1.2, 0x3a3a3a, -3.0, 1.42, Z);
-    for (let i = 0; i < 6; i++) k.box(room, 0.05, 0.03, 1.0, 0x7f1d1d, -3.75 + i * 0.3, 1.73, Z, { edges: false, emissive: 0x551100 });
+    k.S.box(room, 2.0, 0.3, 1.2, 0x3a3a3a, -3.0, 1.42, Z);
+    for (let i = 0; i < 6; i++) k.S.box(room, 0.05, 0.03, 1.0, 0x7f1d1d, -3.75 + i * 0.3, 1.73, Z, { edges: false, emissive: 0x551100 });
     // antipasti counter: marble, tomatoes, basil and bread
-    k.box(room, 2.2, 0.08, 1.2, MARBLE, 0.2, 1.42, Z);
-    for (const x of [-0.5, -0.2, 0.1]) k.ball(room, 0.13, C.red, x, 1.62, Z - 0.2, { edges: false });
-    k.ball(room, 0.16, C.leaf, 0.5, 1.6, Z - 0.2, { edges: false });
-    k.box(room, 0.8, 0.22, 0.3, 0xe0a85a, 0.5, 1.5, Z + 0.25);
+    k.S.box(room, 2.2, 0.08, 1.2, MARBLE, 0.2, 1.42, Z);
+    for (const x of [-0.5, -0.2, 0.1]) k.S.ball(room, 0.13, C.red, x, 1.62, Z - 0.2, { edges: false });
+    k.S.ball(room, 0.16, C.leaf, 0.5, 1.6, Z - 0.2, { edges: false });
+    k.S.box(room, 0.8, 0.22, 0.3, 0xe0a85a, 0.5, 1.5, Z + 0.25);
   },
   plants(k, room) {
     potTree(k, room, ROOM[0] + 0.8, -5.2, 0.9);
@@ -201,40 +201,40 @@ export const TRATTORIA = {
   },
   dish(k, g, d, roll) {
     if (d === 'arancini') {
-      for (const [x, z] of [[-0.12, -0.08], [0.12, -0.08], [0, 0.12]]) k.ball(g, 0.12, 0xe08a1e, x, 0.13, z, { edges: false });
+      for (const [x, z] of [[-0.12, -0.08], [0.12, -0.08], [0, 0.12]]) k.S.ball(g, 0.12, 0xe08a1e, x, 0.13, z, { edges: false });
     } else if (d === 'calamari') {
       for (const [x, z] of [[-0.12, 0], [0.1, -0.1], [0.08, 0.14]]) { const r = k.cyl(g, 0.1, 0.1, 0.05, 0xe9c27a, x, 0.04, z, 8, { edges: false }); r.rotation.x = 0.3; }
-      k.ball(g, 0.06, 0xfde047, 0.22, 0.08, 0.05, { edges: false });
+      k.S.ball(g, 0.06, 0xfde047, 0.22, 0.08, 0.05, { edges: false });
     } else if (d === 'margherita') {
-      k.cyl(g, 0.34, 0.34, 0.06, 0xf6c768, 0, 0.04, 0, 14, { edges: false });
-      k.cyl(g, 0.28, 0.28, 0.02, C.red, 0, 0.1, 0, 14, { edges: false });
-      for (const [x, z] of [[-0.1, -0.08], [0.12, 0.06], [-0.02, 0.15]]) k.ball(g, 0.06, C.paper, x, 0.13, z, { edges: false });
+      k.S.cyl(g, 0.34, 0.34, 0.06, 0xf6c768, 0, 0.04, 0, 14, { edges: false });
+      k.S.cyl(g, 0.28, 0.28, 0.02, C.red, 0, 0.1, 0, 14, { edges: false });
+      for (const [x, z] of [[-0.1, -0.08], [0.12, 0.06], [-0.02, 0.15]]) k.S.ball(g, 0.06, C.paper, x, 0.13, z, { edges: false });
     } else if (d === 'spaghetti') {
-      k.dome(g, 0.26, 0xf3d27a, 0, 0.04, 0, 10, { edges: false });
-      k.ball(g, 0.1, C.red, 0, 0.3, 0, { edges: false });
+      k.S.dome(g, 0.26, 0xf3d27a, 0, 0.04, 0, 10, { edges: false });
+      k.S.ball(g, 0.1, C.red, 0, 0.3, 0, { edges: false });
     } else if (d === 'bruschetta') {
       for (const z of [-0.16, 0, 0.16]) {
-        k.box(g, 0.42, 0.06, 0.12, 0xe0a85a, 0, 0.04, z, { edges: false });
-        k.box(g, 0.34, 0.04, 0.09, C.red, 0, 0.1, z, { edges: false });
+        k.S.box(g, 0.42, 0.06, 0.12, 0xe0a85a, 0, 0.04, z, { edges: false });
+        k.S.box(g, 0.34, 0.04, 0.09, C.red, 0, 0.1, z, { edges: false });
       }
     } else if (d === 'lasagna') {
       [0xf6dca0, C.red, 0xf6dca0, C.red, 0xf6dca0].forEach((c, i) => k.box(g, 0.42, 0.05, 0.32, c, 0, 0.04 + i * 0.05, 0, { edges: false }));
     } else if (d === 'risotto') {
-      k.dome(g, 0.27, 0xf3e3b0, 0, 0.04, 0, 10, { edges: false });
-      k.ball(g, 0.05, C.leaf, 0.08, 0.27, 0.05, { edges: false });
+      k.S.dome(g, 0.27, 0xf3e3b0, 0, 0.04, 0, 10, { edges: false });
+      k.S.ball(g, 0.05, C.leaf, 0.08, 0.27, 0.05, { edges: false });
     } else if (d === 'ossobuco') {
-      k.cyl(g, 0.24, 0.26, 0.14, 0x8a4b25, 0, 0.04, 0, 10, { edges: false });
-      k.cyl(g, 0.08, 0.08, 0.04, C.paper, 0, 0.18, 0, 8, { edges: false });
+      k.S.cyl(g, 0.24, 0.26, 0.14, 0x8a4b25, 0, 0.04, 0, 10, { edges: false });
+      k.S.cyl(g, 0.08, 0.08, 0.04, C.paper, 0, 0.18, 0, 8, { edges: false });
     } else roll(0xe0a85a);
   },
   // the bread station, in the salsa bar's spot
   salsa(k, person, def) {
     const g = new THREE.Group();
-    k.box(g, 0.9, 1.1, 2.6, 0x7c4a2a, 0, 0, 0);
-    k.box(g, 1.0, 0.1, 2.7, MARBLE, 0, 1.1, 0);
-    for (const z of [-0.8, -0.1]) k.box(g, 0.45, 0.22, 0.5, 0xd29a4e, 0, 1.2, z);
-    k.cyl(g, 0.08, 0.1, 0.45, 0x65a30d, 0, 1.2, 0.55, 8);
-    k.cyl(g, 0.22, 0.2, 0.08, C.paper, 0, 1.2, 0.95, 10);
+    k.S.box(g, 0.9, 1.1, 2.6, 0x7c4a2a, 0, 0, 0);
+    k.S.box(g, 1.0, 0.1, 2.7, MARBLE, 0, 1.1, 0);
+    for (const z of [-0.8, -0.1]) k.S.box(g, 0.45, 0.22, 0.5, 0xd29a4e, 0, 1.2, z);
+    k.S.cyl(g, 0.08, 0.1, 0.45, 0x65a30d, 0, 1.2, 0.55, 8);
+    k.S.cyl(g, 0.22, 0.2, 0.08, C.paper, 0, 1.2, 0.95, 10);
     k.sign(g, 'PANE', 1.2, 0.4, 0, 1.9, 0, { bg: '#4d6b2f', fg: '#fffdf7' }).rotation.y = Math.PI / 2;
     const p = person(def.shirt, { apron: true }); p.position.set(-0.85, 0, 0); p.rotation.y = Math.PI / 2; g.add(p);
     return { group: g, p };
@@ -242,8 +242,8 @@ export const TRATTORIA = {
   // a string trio on a round stage in the middle of the room
   music(k, person, def) {
     const g = new THREE.Group();
-    k.cyl(g, 1.15, 1.2, 0.25, 0x5a3b22, 0, 0, 0, 16);
-    k.cyl(g, 1.17, 1.17, 0.03, C.gold, 0, 0.25, 0, 16, { edges: false });
+    k.S.cyl(g, 1.15, 1.2, 0.25, 0x5a3b22, 0, 0, 0, 16);
+    k.S.cyl(g, 1.17, 1.17, 0.03, C.gold, 0, 0.25, 0, 16, { edges: false });
     [[-0.55, -0.25, 0x1e293b], [0.55, -0.25, C.ink], [0, 0.45, 0x3b0764]].forEach(([x, z, shirt], i) => {
       const m = person(shirt, { tie: true, hair: [0x5a3b22, C.ink, 0xc9a05a][i] });
       m.position.set(x, 0.28, z); m.rotation.y = Math.atan2(-x, -z) + Math.PI; g.add(m);
@@ -251,7 +251,7 @@ export const TRATTORIA = {
         const v = k.box(m, 0.18, 0.5, 0.12, 0x9a3412, 0.3, 1.55, 0.25); v.rotation.z = -0.9;
         const bow = k.box(m, 0.03, 0.7, 0.03, C.paper, 0.05, 1.55, 0.4, { edges: false }); bow.rotation.z = 1.1;
       } else {
-        k.box(m, 0.45, 1.2, 0.25, 0x7c2d12, 0, 0.05, 0.45); // the cello
+        k.S.box(m, 0.45, 1.2, 0.25, 0x7c2d12, 0, 0.05, 0.45); // the cello
         const bow = k.box(m, 0.7, 0.03, 0.03, C.paper, 0, 0.8, 0.62, { edges: false }); bow.rotation.z = 0.2;
       }
     });
@@ -263,10 +263,10 @@ export const TRATTORIA = {
       // grapevines along the top of the back and left walls, with bunches hanging down
       const vine = (x, z, i, alongX) => {
         const y = 4.3 + Math.sin(i * 1.3) * 0.25;
-        k.ball(g, 0.24 + (i % 3) * 0.05, i % 2 ? C.leaf : C.leafDark, x, y, z, { edges: false });
-        if (i % 2) k.box(g, alongX ? 0.6 : 0.05, 0.05, alongX ? 0.05 : 0.6, C.trunk, x, y - 0.05, z, { edges: false });
-        if (i % 4 === 1) for (const dy of [0, 0.16, 0.3]) k.ball(g, 0.1 - dy * 0.12, 0x6b21a8, x, y - 0.3 - dy, z, { edges: false });
-        if (i % 5 === 3) k.box(g, 0.04, 0.9, 0.04, C.leafDark, x, y - 1.0, z, { edges: false }); // a tendril
+        k.S.ball(g, 0.24 + (i % 3) * 0.05, i % 2 ? C.leaf : C.leafDark, x, y, z, { edges: false });
+        if (i % 2) k.S.box(g, alongX ? 0.6 : 0.05, 0.05, alongX ? 0.05 : 0.6, C.trunk, x, y - 0.05, z, { edges: false });
+        if (i % 4 === 1) for (const dy of [0, 0.16, 0.3]) k.S.ball(g, 0.1 - dy * 0.12, 0x6b21a8, x, y - 0.3 - dy, z, { edges: false });
+        if (i % 5 === 3) k.S.box(g, 0.04, 0.9, 0.04, C.leafDark, x, y - 1.0, z, { edges: false }); // a tendril
       };
       let i = 0;
       for (let x = ROOM[0] + 0.3; x < ROOM[1]; x += 0.55) vine(x, -9.9, i++, true);
@@ -275,16 +275,16 @@ export const TRATTORIA = {
     if (up.busts) {
       const spots = [[ROOM[0] + 0.8, 3.95], [ROOM[0] + 0.8, 8.05], [-12.0, -5.2], [-12.2, 6.6]].slice(0, up.busts * 2);
       spots.forEach(([x, z], j) => {
-        k.cyl(g, 0.38, 0.42, 0.18, 0xe7e5df, x, 0, z, 10);
-        k.box(g, 0.5, 1.2, 0.5, 0xf1f0ec, x, 0.18, z);
-        k.box(g, 0.62, 0.1, 0.62, 0xe7e5df, x, 1.38, z);
+        k.S.cyl(g, 0.38, 0.42, 0.18, 0xe7e5df, x, 0, z, 10);
+        k.S.box(g, 0.5, 1.2, 0.5, 0xf1f0ec, x, 0.18, z);
+        k.S.box(g, 0.62, 0.1, 0.62, 0xe7e5df, x, 1.38, z);
         const b = new THREE.Group(); b.position.set(x, 1.48, z); b.rotation.y = j < 2 ? Math.PI / 2 : Math.PI / 4; g.add(b);
-        k.box(b, 0.7, 0.36, 0.34, 0xeeede8, 0, 0, 0);       // shoulders and toga
-        k.box(b, 0.16, 0.38, 0.36, 0xe4e2dc, 0.22, 0.05, 0.02, { edges: false }); // drape
-        k.cyl(b, 0.1, 0.12, 0.2, 0xeeede8, 0, 0.36, 0, 8);   // neck
-        k.ball(b, 0.24, 0xf4f3ef, 0, 0.68, 0);              // head
-        k.ball(b, 0.06, 0xeeede8, 0, 0.66, 0.24, { edges: false }); // nose
-        for (let l = 0; l < 6; l++) k.ball(b, 0.06, 0x84a35a, Math.cos(l * Math.PI / 3) * 0.22, 0.86, Math.sin(l * Math.PI / 3) * 0.22, { edges: false }); // laurel wreath
+        k.S.box(b, 0.7, 0.36, 0.34, 0xeeede8, 0, 0, 0);       // shoulders and toga
+        k.S.box(b, 0.16, 0.38, 0.36, 0xe4e2dc, 0.22, 0.05, 0.02, { edges: false }); // drape
+        k.S.cyl(b, 0.1, 0.12, 0.2, 0xeeede8, 0, 0.36, 0, 8);   // neck
+        k.S.ball(b, 0.24, 0xf4f3ef, 0, 0.68, 0);              // head
+        k.S.ball(b, 0.06, 0xeeede8, 0, 0.66, 0.24, { edges: false }); // nose
+        for (let l = 0; l < 6; l++) k.S.ball(b, 0.06, 0x84a35a, Math.cos(l * Math.PI / 3) * 0.22, 0.86, Math.sin(l * Math.PI / 3) * 0.22, { edges: false }); // laurel wreath
       });
     }
     if (n >= 1) for (const [x, z] of [[1.4, 9.3], [4.4, 9.3], [7.2, 9.3], [-12.2, 9.3], [-16.4, 9.3]]) potTree(k, g, x, z, 0.85, LEMON);
@@ -292,18 +292,18 @@ export const TRATTORIA = {
       // green, white and red banners on the left wall
       [-5.0, 8.8].forEach(z => {
         [0x15803d, C.paper, C.redDark].forEach((c, i) => k.box(g, 0.06, 1.9, 0.3, c, ROOM[0] + 0.06, 2.3, z - 0.3 + i * 0.3, { edges: false }));
-        k.box(g, 0.08, 0.06, 1.0, C.wood, ROOM[0] + 0.08, 4.25, z, { edges: false });
+        k.S.box(g, 0.08, 0.06, 1.0, C.wood, ROOM[0] + 0.08, 4.25, z, { edges: false });
       });
     }
     if (n >= 3) {
       // brass chandeliers with candles over the tables
       for (const [x, z] of [...BOOTHS, ...TABLES, ...LONGS]) {
-        k.box(g, 0.03, 0.75, 0.03, C.ink, x, 3.85, z, { edges: false }); // hangs from the ceiling
-        k.cyl(g, 0.55, 0.45, 0.08, C.gold, x, 3.8, z, 12);
+        k.S.box(g, 0.03, 0.75, 0.03, C.ink, x, 3.85, z, { edges: false }); // hangs from the ceiling
+        k.S.cyl(g, 0.55, 0.45, 0.08, C.gold, x, 3.8, z, 12);
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
-          k.cyl(g, 0.04, 0.04, 0.16, C.paper, x + Math.cos(a) * 0.45, 3.88, z + Math.sin(a) * 0.45, 5, { edges: false });
-          k.ball(g, 0.05, 0xfde68a, x + Math.cos(a) * 0.45, 4.08, z + Math.sin(a) * 0.45, { edges: false, emissive: 0xb45309 });
+          k.S.cyl(g, 0.04, 0.04, 0.16, C.paper, x + Math.cos(a) * 0.45, 3.88, z + Math.sin(a) * 0.45, 5, { edges: false });
+          k.S.ball(g, 0.05, 0xfde68a, x + Math.cos(a) * 0.45, 4.08, z + Math.sin(a) * 0.45, { edges: false, emissive: 0xb45309 });
         }
       }
     }

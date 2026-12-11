@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
@@ -87,26 +88,26 @@ export function createWarehouse(game) {
   const extras = new THREE.Group(); world.add(extras);
   (function buildHall() {
     const W = XE - XW, CX = (XE + XW) / 2, D = ZF - ZB, CZ = (ZF + ZB) / 2;
-    k.box(world, W + 16, 0.3, D + 6, 0xa8a29e, CX, -0.62, CZ + 1, { edges: false }).castShadow = false; // the yard
-    k.box(world, W, 0.32, D, 0xd6d3d1, CX, -0.32, CZ, { edges: false }).castShadow = false;            // concrete floor
-    for (let z = ZB + 3; z < ZF; z += 5.2) k.box(world, W - 1, 0.02, 0.14, 0xfacc15, CX, 0, z - 0.3, { edges: false }).castShadow = false; // aisle lines
+    k.S.box(world, W + 16, 0.3, D + 6, 0xa8a29e, CX, -0.62, CZ + 1, { edges: false }).castShadow = false; // the yard
+    k.S.box(world, W, 0.32, D, 0xd6d3d1, CX, -0.32, CZ, { edges: false }).castShadow = false;            // concrete floor
+    for (let z = ZB + 3; z < ZF; z += 5.2) k.S.box(world, W - 1, 0.02, 0.14, 0xfacc15, CX, 0, z - 0.3, { edges: false }).castShadow = false; // aisle lines
     // walls: back full height, the sides with dock doors, the front low so you can see in
-    k.box(world, W + 0.3, 4.2, 0.3, 0xb45309, CX, 0, ZB);
+    k.S.box(world, W + 0.3, 4.2, 0.3, 0xb45309, CX, 0, ZB);
     for (const [x, dz] of [[XW, FARM_DOCK.z], [XE, OUT_DOCK.z]]) {
-      k.box(world, 0.3, 4.2, dz - 1.6 - ZB, 0xb45309, x, 0, (ZB + dz - 1.6) / 2);
-      k.box(world, 0.3, 4.2, ZF - (dz + 1.6), 0xb45309, x, 0, (ZF + dz + 1.6) / 2);
-      k.box(world, 0.3, 1.2, 3.2, 0xb45309, x, 3.0, dz);
-      k.box(world, 2.6, 0.3, 3.4, 0x78716c, x + Math.sign(x) * 1.4, 0, dz); // dock plate
+      k.S.box(world, 0.3, 4.2, dz - 1.6 - ZB, 0xb45309, x, 0, (ZB + dz - 1.6) / 2);
+      k.S.box(world, 0.3, 4.2, ZF - (dz + 1.6), 0xb45309, x, 0, (ZF + dz + 1.6) / 2);
+      k.S.box(world, 0.3, 1.2, 3.2, 0xb45309, x, 3.0, dz);
+      k.S.box(world, 2.6, 0.3, 3.4, 0x78716c, x + Math.sign(x) * 1.4, 0, dz); // dock plate
     }
-    for (const [a, b] of [[XW, -1.6], [1.6, XE]]) k.box(world, b - a, 0.6, 0.3, 0xd97706, (a + b) / 2, 0, ZF);
+    for (const [a, b] of [[XW, -1.6], [1.6, XE]]) k.S.box(world, b - a, 0.6, 0.3, 0xd97706, (a + b) / 2, 0, ZF);
     k.sign(world, 'FOOD WAREHOUSE', 5.4, 0.9, 0, 1.3, ZF + 0.2, { bg: '#d97706', fg: '#ffffff' });
     k.sign(world, 'FROM THE FARMS', 2.6, 0.4, XW - 0.2, 3.9, FARM_DOCK.z, { bg: '#2a9459', fg: '#ffffff' }).rotation.y = -Math.PI / 2;
     k.sign(world, 'DELIVERIES', 2.2, 0.4, XE + 0.2, 3.9, OUT_DOCK.z, { bg: '#334155', fg: '#ffffff' }).rotation.y = Math.PI / 2;
     // office in the front corner
-    k.box(world, 3.6, 2.4, 2.6, 0xfef3c7, -10.6, 0, 6.6);
-    k.box(world, 2.2, 0.9, 0.08, C.glass, -10.6, 1.2, 5.28, { edges: false });
+    k.S.box(world, 3.6, 2.4, 2.6, 0xfef3c7, -10.6, 0, 6.6);
+    k.S.box(world, 2.2, 0.9, 0.08, C.glass, -10.6, 1.2, 5.28, { edges: false });
     k.sign(world, 'OFFICE', 1.4, 0.32, -10.6, 2.55, 5.3, { bg: '#78350f', fg: '#ffffff' });
-    for (const [x, z, s] of [[XE + 5, ZF - 1, 1.0], [XW - 5, ZF - 0.5, 0.9], [XW - 4, ZB + 1, 1.1]]) k.tree(world, x, z, s);
+    for (const [x, z, s] of [[XE + 5, ZF - 1, 1.0], [XW - 5, ZF - 0.5, 0.9], [XW - 4, ZB + 1, 1.1]]) k.S.tree(world, x, z, s);
     addHit(4, 3, 3, -10.6, 1.5, 6.6, { type: 'office', x: -10.6, z: 6.6 });
     addHit(4, 3, 4, XW - 2.5, 1.5, FARM_DOCK.z, { type: 'inbound', x: XW - 2.5, z: FARM_DOCK.z });
     addHit(4, 3, 9, XE + 3, 1.5, OUT_DOCK.z + 2.3, { type: 'trucks', x: XE + 3, z: OUT_DOCK.z + 2.3 });
@@ -116,8 +117,8 @@ export function createWarehouse(game) {
   for (const z of RACK_Z) for (const x of RACK_X) {
     const r = { x, z, root: new THREE.Group(), boxes: new THREE.Group(), n: -1 };
     r.root.position.set(x, 0, z);
-    for (const y of [0.15, 1.35, 2.55]) k.box(r.root, 3.6, 0.1, 1.4, 0xf97316, 0, y, 0, { edges: false });
-    for (const dx of [-1.75, 1.75]) for (const dz of [-0.62, 0.62]) k.box(r.root, 0.12, 3.6, 0.12, 0x1e40af, dx, 0, dz, { edges: false });
+    for (const y of [0.15, 1.35, 2.55]) k.S.box(r.root, 3.6, 0.1, 1.4, 0xf97316, 0, y, 0, { edges: false });
+    for (const dx of [-1.75, 1.75]) for (const dz of [-0.62, 0.62]) k.S.box(r.root, 0.12, 3.6, 0.12, 0x1e40af, dx, 0, dz, { edges: false });
     r.root.add(r.boxes);
     world.add(r.root);
     addHit(3.8, 3.6, 1.6, x, 1.8, z, { type: 'rack', x, z });
@@ -132,7 +133,7 @@ export function createWarehouse(game) {
       r.n = n; r.boxes.clear();
       for (let i = 0; i < n; i++) {
         const lvl = Math.floor(i / 2), side = i % 2 ? 0.85 : -0.85, c = [0xc89b6a, 0xd9c27a, 0x9fd8f5][lvl];
-        k.box(r.boxes, 1.5, 0.9, 1.1, c, side, 0.25 + lvl * 1.2, 0, { edges: false });
+        k.S.box(r.boxes, 1.5, 0.9, 1.1, c, side, 0.25 + lvl * 1.2, 0, { edges: false });
       }
     }
   }
@@ -140,9 +141,9 @@ export function createWarehouse(game) {
     extras.clear();
     if (A.up.cold) {
       // the cold room in the back corner: insulated white walls, a strip-curtain door, a compressor on the roof
-      k.box(extras, 4.6, 3.0, 3.4, 0xf8fafc, 10.6, 0, -7.6);
-      k.box(extras, 1.4, 2.2, 0.06, 0xbae6fd, 10.6, 0.1, -5.86, { edges: false });
-      k.box(extras, 1.2, 0.6, 1.0, C.steel, 11.4, 3.0, -8.0);
+      k.S.box(extras, 4.6, 3.0, 3.4, 0xf8fafc, 10.6, 0, -7.6);
+      k.S.box(extras, 1.4, 2.2, 0.06, 0xbae6fd, 10.6, 0.1, -5.86, { edges: false });
+      k.S.box(extras, 1.2, 0.6, 1.0, C.steel, 11.4, 3.0, -8.0);
       k.sign(extras, 'COLD ROOM', 1.8, 0.34, 10.6, 2.55, -5.84, { bg: '#0ea5e9', fg: '#ffffff' });
     }
   }
@@ -150,10 +151,10 @@ export function createWarehouse(game) {
   // ---------- vehicles ----------
   function truck(color) {
     const g = new THREE.Group();
-    k.box(g, 4.0, 2.0, 2.0, 0xffffff, -0.6, 0.4, 0);
-    k.box(g, 1.3, 1.4, 2.0, color, 2.0, 0.4, 0);
-    k.box(g, 0.06, 0.7, 1.7, C.glass, 2.66, 1.1, 0, { edges: false });
-    k.box(g, 4.02, 0.36, 2.02, color, -0.6, 1.4, 0, { edges: false });
+    k.S.box(g, 4.0, 2.0, 2.0, 0xffffff, -0.6, 0.4, 0);
+    k.S.box(g, 1.3, 1.4, 2.0, color, 2.0, 0.4, 0);
+    k.S.box(g, 0.06, 0.7, 1.7, C.glass, 2.66, 1.1, 0, { edges: false });
+    k.S.box(g, 4.02, 0.36, 2.02, color, -0.6, 1.4, 0, { edges: false });
     for (const [x, z] of [[-1.8, -1.0], [-1.8, 1.0], [1.9, -1.0], [1.9, 1.0]]) { const w = k.cyl(g, 0.38, 0.38, 0.24, 0x1f2937, x, 0.38, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.38; }
     world.add(g);
     return g;
@@ -175,13 +176,13 @@ export function createWarehouse(game) {
   // the forklift: carries a pallet from the inbound door to a rack
   function forkliftMesh() {
     const g = new THREE.Group();
-    k.box(g, 1.2, 0.7, 1.8, 0xfacc15, 0, 0.2, 0);
-    k.box(g, 0.9, 0.08, 1.4, 0x1f2937, 0, 1.6, -0.1, { edges: false });
-    for (const x of [-0.45, 0.45]) k.box(g, 0.08, 1.5, 0.08, 0x1f2937, x, 0.4, -0.6, { edges: false });
-    for (const x of [-0.3, 0.3]) k.box(g, 0.1, 0.06, 1.0, C.steel, x, 0.2, -1.3, { edges: false });
-    k.ball(g, 0.26, 0xe0ac69, 0, 1.45, 0.2);
+    k.S.box(g, 1.2, 0.7, 1.8, 0xfacc15, 0, 0.2, 0);
+    k.S.box(g, 0.9, 0.08, 1.4, 0x1f2937, 0, 1.6, -0.1, { edges: false });
+    for (const x of [-0.45, 0.45]) k.S.box(g, 0.08, 1.5, 0.08, 0x1f2937, x, 0.4, -0.6, { edges: false });
+    for (const x of [-0.3, 0.3]) k.S.box(g, 0.1, 0.06, 1.0, C.steel, x, 0.2, -1.3, { edges: false });
+    k.S.ball(g, 0.26, 0xe0ac69, 0, 1.45, 0.2);
     const pallet = new THREE.Group(); g.add(pallet); pallet.visible = false;
-    k.box(pallet, 1.1, 0.7, 0.9, 0xc89b6a, 0, 0.3, -1.3);
+    k.S.box(pallet, 1.1, 0.7, 0.9, 0xc89b6a, 0, 0.3, -1.3);
     g.userData.pallet = pallet;
     world.add(g);
     return g;
@@ -191,11 +192,12 @@ export function createWarehouse(game) {
   function person(shirt, hat) {
     const g = new THREE.Group(), body = new THREE.Group();
     g.add(body);
-    k.box(body, 0.22, 0.8, 0.26, 0x334155, -0.14, 0, 0);
-    k.box(body, 0.22, 0.8, 0.26, 0x334155, 0.14, 0, 0);
-    k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
-    k.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0);
-    if (hat != null) k.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    k.S.box(body, 0.22, 0.8, 0.26, 0x334155, -0.14, 0, 0);
+    k.S.box(body, 0.22, 0.8, 0.26, 0x334155, 0.14, 0, 0);
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0);
+    k.S.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0);
+    if (hat != null) k.S.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
+    bakeStatic(body);
     g.userData.body = body;
     scene.add(g);
     return g;

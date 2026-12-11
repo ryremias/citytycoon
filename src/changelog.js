@@ -2,6 +2,13 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.16', date: '2026-12-11', title: 'Smoother venue interiors',
+    items: [
+      '<b>Venue interiors draw much less.</b> The fixed parts of every room (walls, counters, shelves, decorations) and every person are now drawn as a few merged pieces instead of hundreds. The Cantina went from about 1,100 drawn pieces to about 370, the Hotel from about 700 to about 330 and the Aquarium from about 1,200 to about 700, with every other venue lighter too.',
+      'Nothing looks or plays differently: anything that moves, opens, fills up or changes with an upgrade is still drawn on its own.',
+    ],
+  },
+  {
     v: '0.15', date: '2026-12-11', title: 'Permit goals: build your way up',
     items: [
       '<b>Every permit goal is now something you build</b> in a venue you already own, instead of a milestone like "serve 10,000 meals". For example, the Steakhouse needs the IMAX screen at the Movie Theater, the Hospital needs the Food Warehouse\'s cold room, and the Shopping Mall needs the Zoo\'s Polar habitat. Each permit still needs its cash and city reputation.',

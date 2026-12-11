@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.15: Permit goals: build your way up (2026-12-11)
+
+- **Every permit goal is now something you build** in a venue you already own, instead of a milestone like "serve 10,000 meals". For example, the Steakhouse needs the IMAX screen at the Movie Theater, the Hospital needs the Food Warehouse's cold room, and the Shopping Mall needs the Zoo's Polar habitat. Each permit still needs its cash and city reputation.
+- The full list: Farm: the Cantina's dishwasher · Hotel: Farm sprinklers · Aquarium: the Hotel lounge · Bus Station: the Aquarium's Touch pool · Parking Garage: the Bus Station's Waiting hall · Gift Shop: EV chargers at the Parking Garage · Movie Theater: the Gift Shop's display window · Steakhouse: the IMAX screen · Food Warehouse: the Steakhouse's dry-aging cabinet · Hospital: the warehouse cold room · Factory: the Hospital's operating room · Stadium: the Aquarium's Shark tunnel · City Transit: the Hotel penthouse · Zoo: the Movie Theater's VIP Lounge · Shopping Mall: the Zoo's Polar habitat · University: the Mountain Forest habitat · Airport: the Hospital's helipad · Harbor: the Rainforest habitat · Theme Park: the zoo train.
+
 ## v0.14: The Zoo opens (2026-12-11)
 
 - **The Zoo (level 16) is open.** The illustrated zoo map is the venue: six habitats round the Entrance Plaza, seen from above. Visitors are the dots on the paths and your staff are the big dots. Hire a ticket clerk, a Savanna keeper and a janitor to open the gates; tickets are $30.

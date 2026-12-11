@@ -43,7 +43,7 @@ export function createCityHall(game, api) {
       const btn = `<button class="hire" data-permit="${v.id}" ${api.canUnlock(v) ? '' : 'disabled'}>Buy</button>`;
       return `<div class="srow"><div class="grow"><b>${v.name}</b> <span class="cnt">Lv ${v.level}</span>
         <div class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : ''}">${t}</span>`).join('')}</div>
-        ${r.meals || r.manager || r.track ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
+        ${r.meals || r.manager || r.track || r.own ? `<div class="sub">${api.goalText(v)}</div>` : ''}</div>${btn}</div>`;
     };
     const afRow = VENUES.find(x => x.id === 'farm')?.unlocked && !S.animalfarm?.open ? `<div class="srow"><div class="grow"><b>Animal Farm</b> <span class="cnt">With the Farm</span>
         <div class="sub">Hens, cows, sheep and pigs next to the Farm &middot; ${money(AF_COST)}</div></div><button class="hire" data-af ${S.cash < AF_COST ? 'disabled' : ''}>Buy</button></div>` : '';

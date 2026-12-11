@@ -707,10 +707,32 @@ const TRACK = {
   bestDay: () => state.bestDay || 0,
   managers: () => [state.staff?.manager, state.trattoria?.staff?.manager, state.farm?.staff?.foreman, state.hotel?.staff?.manager].filter(n => n > 0).length,
 };
+// permit goals: something bought in an earlier venue
+const OWN = {
+  cantinaDish: () => state.up?.machine > 0,
+  farmSprinkler: () => state.farm?.sprinkler > 0,
+  hotelLounge: () => state.hotel?.up?.lounge > 0,
+  aqTouch: () => !!state.aquarium?.ex?.touch,
+  busHall: () => state.bus?.up?.hall > 0,
+  garageEV: () => state.garage?.up?.ev > 0,
+  gsWindow: () => !!state.giftshop?.up?.window,
+  thImax: () => !!state.theater?.rooms?.imax,
+  luxAging: () => state.luxury?.up?.aging > 0,
+  whCold: () => !!state.warehouse?.up?.cold,
+  hpOR: () => !!state.hospital?.up?.or,
+  aqShark: () => !!state.aquarium?.ex?.shark,
+  hotelPenthouse: () => state.hotel?.up?.penthouse > 0,
+  thVip: () => !!state.theater?.rooms?.vip,
+  zooPolar: () => !!state.zoo?.sec?.polar,
+  zooMountain: () => !!state.zoo?.sec?.mountain,
+  hpHeli: () => !!state.hospital?.up?.heli,
+  zooRain: () => !!state.zoo?.sec?.rain,
+  zooTrain: () => !!state.zoo?.plaza?.train,
+};
 const have = v => TRACK[v.req.track]();
 const fmtGoal = (v, n) => (v.req.cash ? money(n) : v.req.stars ? `${n.toFixed(1)}★` : Math.floor(n).toLocaleString('en-US'));
-const goalMet = v => (v.req.track ? have(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
-const goalText = v => (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
+const goalMet = v => v.req.own ? !!OWN[v.req.own]?.() : (v.req.track ? have(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
+const goalText = v => v.req.own ? (goalMet(v) ? 'Done' : 'Not yet') : (v.req.track ? `${fmtGoal(v, Math.min(have(v), v.req.need))} / ${fmtGoal(v, v.req.need)}` : v.req.meals ? `${Math.min(state.meals, v.req.meals).toLocaleString('en-US')} / ${v.req.meals.toLocaleString('en-US')} meals${v.req.manager ? (state.staff?.manager ? ' · manager hired' : ' · no manager yet') : ''}` : 'Not yet');
 const afterOk = v => !v.req?.after || !!VENUES.find(x => x.id === v.req.after)?.unlocked;
 const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v) && afterOk(v);
 

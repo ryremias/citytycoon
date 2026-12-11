@@ -1244,7 +1244,9 @@ function watchFrames(raw) {
   if (perf.t < 3) return;
   const avg = perf.t / perf.n, pr = renderer.getPixelRatio();
   perf.t = perf.n = 0;
-  if (avg > 1 / 30 && pr > 0.75) renderer.setPixelRatio(Math.max(0.75, pr >= 1.5 ? pr - 0.5 : pr - 0.25));
+  // never below one pixel per screen pixel: under that, the painted maps and every label go blurry
+  const floor = Math.min(1, devicePixelRatio);
+  if (avg > 1 / 30 && pr > floor) renderer.setPixelRatio(Math.max(floor, pr >= 1.5 ? pr - 0.5 : pr - 0.25));
 }
 function animate() {
   const raw = clock.getDelta();

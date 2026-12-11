@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
 import { bakeStatic } from './bake.js';
-import { SEC, SEC_IDS, EX, EXHIBITS, exById, toWorld, cells, pens, blob, graph, inPoly, paintMap } from './zoomap.js';
+import { SEC, SEC_IDS, EX, EXHIBITS, exById, toWorld, cells, pens, blob, graph, inPoly, paintMap, clipTo } from './zoomap.js';
 
 // The Zoo: the illustrated map is the venue. Six habitats and the Entrance Plaza, seen from above. Visitors are dots
 // on the paths and staff are bigger dots; click the Entrance Plaza to go down into it, where people look like people.
@@ -91,8 +91,9 @@ export function createZoo(game) {
     }).catch(() => {}).finally(() => { painting = false; if (paintAgain) { paintAgain = false; repaint(); } });
   }
   // a clickable shape over every cell; the hover glow uses the same shapes
+  const rim = blob.map(p => [800 + (p[0] - 800) * 1.025, 520 + (p[1] - 520) * 1.025]); // the painted edge wobbles a little past the outline
   const cellGeo = cells.map((c, i) => {
-    let poly = c.filter(p => inPoly(p, blob)); if (poly.length < 3) poly = c;
+    let poly = clipTo(c, rim); if (poly.length < 3) poly = c; // cut to the zoo's edge, so the glow never spills off the map
     const sh = new THREE.Shape(poly.map(p => { const [x, z] = W(p[0], p[1]); return new THREE.Vector2(x, -z); }));
     return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
   });

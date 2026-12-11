@@ -47,14 +47,14 @@ export const EX = [
   E('moose', 'mountain', 1510, 560, '🦌', 'Moose & bison', 35000, 'plants', { two: ['🦬', 'Bison'] }),
   E('kangaroos', 'outback', 1130, 720, '🦘', 'Kangaroos & wallabies', 30000, 'plants', { two: ['🦘', 'Wallabies'] }),
   E('koalas', 'outback', 1300, 800, '🐨', 'Koalas', 30000, 'plants'),
-  E('emus', 'outback', 1450, 790, '🦤', 'Emus & ostriches', 25000, 'plants', { two: ['🐦', 'Ostriches'] }),
+  E('emus', 'outback', 1250, 740, '🦤', 'Emus & ostriches', 25000, 'plants', { two: ['🐦', 'Ostriches'] }),
   E('wombats', 'outback', 1060, 860, '🦫', 'Wombats', 20000, 'plants'),
   E('devils', 'outback', 1205, 865, '🦡', 'Tasmanian devils', 25000, 'meat'),
   E('komodo', 'outback', 1385, 745, '🦎', 'Komodo dragons', 55000, 'meat', { star: 1 }),
   E('camels', 'desert', 170, 700, '🐪', 'Camels', 35000, 'plants', { star: 1 }),
   E('meerkats', 'desert', 330, 750, '🦦', 'Meerkats & warthogs', 20000, 'plants', { two: ['🐗', 'Warthogs'] }),
   E('fennec', 'desert', 480, 690, '🦊', 'Fennec foxes', 20000, 'meat'),
-  E('tortoises', 'desert', 230, 860, '🐢', 'Tortoises', 15000, 'plants'),
+  E('tortoises', 'desert', 380, 660, '🐢', 'Tortoises', 15000, 'plants'),
   E('insects', 'desert', 420, 870, '🦂', 'Insect house', 25000, 'plants', { kind: 'house' }),
   E('rattlers', 'desert', 545, 820, '🐍', 'Rattlesnakes', 20000, 'meat'),
   // the Entrance Plaza
@@ -82,7 +82,7 @@ export const cells = EX.map((e, i) => { let poly = BOX; for (let j = 0; j < EX.l
 export const inPoly = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 const shrink = (poly, c, k) => poly.map(p => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
 // a cell cut to the zoo's edge (Sutherland-Hodgman against the blob, which is convex enough)
-function clipTo(poly, edge) {
+export function clipTo(poly, edge) {
   let out = poly;
   for (let i = 0; i < edge.length; i++) {
     const a = edge[i], b = edge[(i + 1) % edge.length], inp = out; out = [];

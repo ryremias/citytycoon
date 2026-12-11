@@ -2,11 +2,13 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
-## v0.19.1: Animal Farm dishes fixed, smarter waiters (2026-12-11)
+## v0.19.1: Animal Farm dishes fixed, smarter waiters, a sharper zoo map (2026-12-11)
 
 - **Chicken wings, turkey breast and pork chops can now be bought in the Menu tab** of the Cantina ($600), the Trattoria ($1,200) and the Steakhouse ($2,500), once the Food Warehouse is open. They are cooked while the warehouse has delivered that meat.
 - Fixed: these dishes showed as "undefined" in order bubbles and on the cooking stations. They now have their own pictures.
 - **Waiters carry as much as they can.** A waiter now picks up every ready plate that fits in their hands, on their tray or on a serving cart, from several tables at once, then serves those tables nearest first. A table's plates are claimed together, so two waiters no longer split one table's order.
+- **Sharper picture on slower computers.** When the game lowers its resolution to keep up, it no longer drops below one pixel per screen pixel, which had made the zoo map and its labels blurry.
+- Zoo map: hovering an exhibit at the edge of the zoo (like the lions) no longer lights up an area outside the map. The tortoises and the emus &amp; ostriches moved inside the zoo, as they had been drawn just past its edge.
 
 ## v0.19: The Shopping Mall opens, and a gentler closing time (2026-12-11)
 

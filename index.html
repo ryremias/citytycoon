@@ -104,7 +104,11 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #zp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  .mltables { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+  .mltables i { width: 14px; height: 14px; border-radius: 3px; background: #86efac; }
+  .mltables i.taken { background: #fbbf24; } .mltables i.dirty { background: #a8a29e; }
+  #mlnav { display: flex; gap: 4px; margin-top: 6px; } #mlnav button { flex: 1; }
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -589,6 +593,15 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="gsups"></div></section>
   </aside>
   <div id="gstoast" class="toast" hidden></div>
+</div>
+<div id="mlui" hidden>
+  <aside id="mlp">
+    <section class="rcard frost"><div class="rtop"><b>Shopping Mall</b><span id="mlday"></span></div><div class="rsub" id="mlsum"></div><div class="rsub" id="mlstars"></div><div id="mlnav"></div></section>
+    <section class="rcard frost"><div id="mlview"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="mlstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="mlups"></div></section>
+  </aside>
+  <div id="mltoast" class="toast" hidden></div>
 </div>
 <div id="stui" hidden>
   <aside id="stp">

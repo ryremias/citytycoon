@@ -25,7 +25,7 @@ export const PRODUCTS = {
   knives:    { name: 'Steak knife sets', short: 'Knives', by: 'luxury', cost: 25, price: 85, color: 0x1f2937, shape: 'box' },
 };
 const PKEYS = Object.keys(PRODUCTS);
-const VENUE_NAME = { giftshop: 'Gift Shop', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
+const VENUE_NAME = { giftshop: 'Gift Shop', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', mall: 'Shopping Mall', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
 // branch kiosks in other venues: each sells its host's own souvenir and three more; the takings go to the Gift Shop
 export const KIOSKS = {
   aquarium:   { name: 'Aquarium', cost: 12000, sells: ['sharks', 'postcards', 'keychains', 'mugs'], every: 4 },
@@ -34,6 +34,7 @@ export const KIOSKS = {
   theater:    { name: 'Movie Theater', cost: 18000, sells: ['posters', 'postcards', 'keychains', 'hotsauce'], every: 4.5 },
   luxury:     { name: 'Steakhouse', cost: 25000, sells: ['knives', 'hotsauce', 'oil', 'honey'], every: 6 },
   stadium:    { name: 'Stadium', cost: 35000, sells: ['jerseys', 'postcards', 'keychains', 'hotsauce'], every: 4 },
+  mall:       { name: 'Shopping Mall', cost: 40000, sells: ['postcards', 'keychains', 'mugs', 'plush'], every: 3.5 },
   zoo:        { name: 'Zoo', cost: 30000, sells: ['plush', 'postcards', 'keychains', 'mugs'], every: 4 },
 };
 const KKEYS = Object.keys(KIOSKS);

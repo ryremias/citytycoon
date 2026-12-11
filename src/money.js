@@ -2,8 +2,8 @@
 // with a Total tab. It keeps a running ledger: every change to your cash is booked to the venue that caused it.
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const NAMES = { restaurant: 'Cantina', trattoria: 'Trattoria', luxury: 'Steakhouse', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel',
-  busstation: 'Bus Station', parking: 'Parking Garage', aquarium: 'Aquarium', theater: 'Movie Theater', giftshop: 'Gift Shop', warehouse: 'Food Warehouse', hospital: 'Hospital', factory: 'Industrial Factory', stadium: 'Stadium', zoo: 'Zoo', city: 'City Hall and the map' };
-const IDS = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'factory', 'stadium', 'zoo'];
+  busstation: 'Bus Station', parking: 'Parking Garage', aquarium: 'Aquarium', theater: 'Movie Theater', giftshop: 'Gift Shop', warehouse: 'Food Warehouse', hospital: 'Hospital', factory: 'Industrial Factory', stadium: 'Stadium', mall: 'Shopping Mall', zoo: 'Zoo', city: 'City Hall and the map' };
+const IDS = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'factory', 'stadium', 'mall', 'zoo'];
 
 // what each venue's own day counter says about its money: [label, amount] rows (counts go in the note)
 const restLines = s => ({
@@ -26,6 +26,7 @@ const LINES = {
   hospital: s => ({ in: [['Walk-ins', s.walk], ['Standard visits', s.std], ['Emergencies', s.er], ['Surgery', s.surg], ['Air-lifts', s.air], ['Prescriptions', s.rx]], out: [], note: `${s.seen || 0} patients seen${s.left ? `, ${s.left} left before being seen` : ''}` }),
   factory: s => ({ in: [['Shipments', s.sales]], out: [['Materials', s.spent], ['Repairs', s.repairs]], note: `${s.made || 0} crates made, ${s.shipped || 0} shipped` }),
   stadium: s => ({ in: [['Tickets', s.tickets], ['Club seats', s.club], ['Suites', s.suites], ['Food', s.food], ['Jerseys', s.store], ['Jumbotron ads', s.ads]], out: [['Booking fees', s.fees], ['Snacks', s.snacks]], note: `${s.fans || 0} fans${s.name ? ` · ${s.name}` : ''}` }),
+  mall: s => ({ in: [['Shop rent', s.rent], ['Share of shop sales', s.share], ['Food court', s.food], ['Sushi bar', s.sushi], ['Arcade', s.arcade], ['Playground and parties', (s.play || 0) + (s.party || 0)], ['Kiosks', s.kiosk]], out: [['Food court ingredients', s.foodCost], ['Fish', s.fish], ['Repairs', s.repairs]], note: `${s.people || 0} shoppers, ${s.meals || 0} meals${s.stolen ? `, $${Math.round(s.stolen)} lost to shoplifting` : ''}` }),
   zoo: s => ({ in: [['Tickets', s.tickets], ['Food court', s.food], ['Carts and strollers', (s.carts || 0) + (s.strollers || 0)], ['Carousel', s.carousel], ['Zoo train', s.train]], out: [['Feed', s.spent]], note: `${s.visitors || 0} visitors${s.bus ? `, ${s.bus} by bus` : ''}` }),
   giftshop: s => ({ in: [['Shop sales', (s.sales || 0) - (s.wrap || 0)], ['Gift wrapping', s.wrap], ['Kiosk sales', s.kiosk]], out: [['Stock orders', s.spent]], note: `${s.orders || 0} orders at the tills` }),
 };

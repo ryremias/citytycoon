@@ -2,6 +2,14 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.21: City Transit opens (2026-12-11)
+
+- **City Transit (level 15) is open.** Its main screen is Central Station: riders come in from the street, tap through the gates and take a tram from the street platform or, once you build the metro, a train from the platform below. Hire a tram driver and a station attendant to open it.
+- **Stations at your big attractions.** Build a tram stop at the Aquarium, Theater, Stadium, Zoo or Mall for 10% more visitors there, or upgrade it to a metro station for 20%. The University, Airport, Harbor and Theme Park get stations when they open. Each stop also brings more riders, and fares, to Central Station.
+- Fares are $5 by tram and $8 by metro. Buy more trams and trains for more frequent service, and watch the morning and evening rush: if a platform gets too full, riders give up and walk, and your stations bring fewer visitors.
+- Staff: tram drivers, train operators, station attendants, a maintenance crew who fix worn-out vehicles, a fare inspector (without one, some riders slip through without paying), a dispatcher who runs trains closer together at rush hour, and a manager.
+- Upgrades: tap-to-ride cards, longer trains, express metro, platform screen doors, night service, a newsstand and a coffee cart. Central Station connects to the Bus Station.
+
 ## v0.20.1: A calmer closing time (2026-12-11)
 
 - Closing time is back to how it was: seated tables get the same time to finish as before, and guests are no longer extra patient after last call.

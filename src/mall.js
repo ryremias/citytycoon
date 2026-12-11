@@ -641,7 +641,7 @@ export function createMall(game) {
   let spawnAcc = 0;
   function arrivals(dt) {
     const d = draws(); if (!d) return;
-    const rate = (0.04 + 0.03 * d) * (0.7 + 0.12 * A.stars) * (A.staff.manager ? 1.1 : 1) * (saleOn() ? 1.5 : 1) * (isUnl('tram') ? 1.1 : 1) * (isUnl('parking') ? 1.05 : 1);
+    const rate = (0.04 + 0.03 * d) * (0.7 + 0.12 * A.stars) * (A.staff.manager ? 1.1 : 1) * (saleOn() ? 1.5 : 1) * (game.transit?.()?.boost?.('mall') ?? 1) * (isUnl('parking') ? 1.05 : 1);
     spawnAcc += dt * rate;
     while (spawnAcc >= 1) {
       spawnAcc -= 1;

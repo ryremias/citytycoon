@@ -799,7 +799,7 @@ export function createZoo(game) {
     clockT += dt;
     const open = crewReady() && daytime() && !closing();
     if (open) {
-      const rate = (0.12 + 2.3 * (1 - Math.exp(-totalDraw() / 140))) * (0.7 + 0.12 * A.stars);
+      const rate = (0.12 + 2.3 * (1 - Math.exp(-totalDraw() / 140))) * (0.7 + 0.12 * A.stars) * (game.transit?.()?.boost?.('zoo') ?? 1);
       spawnAcc += rate * dt;
       while (spawnAcc >= 1) { spawnAcc--; spawnVisitor('gate'); }
     }

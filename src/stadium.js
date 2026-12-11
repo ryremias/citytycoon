@@ -103,7 +103,7 @@ export function createStadium(game) {
   // any free day in the next week can be booked: home games take every other day
   const canBook = d => d >= S.day && d < S.day + WEEK && !eventOn(d) && !(d === S.day && (phase !== 'idle' || frac() >= LAST_IN - 0.12));
   function demand(id) {
-    const lights = A.up.lights ? 1.15 : 1;
+    const lights = (A.up.lights ? 1.15 : 1) * (game.transit?.()?.boost?.('stadium') ?? 1); // a transit station brings more fans
     if (id === 'game') { const r = T.results.slice(-5), form = r.length ? winsIn(r) / r.length : 0.5; return Math.round(L().draw * (0.75 + 0.5 * form) * lights); }
     return Math.round(EVENTS[id].draw * lights * (0.9 + 0.2 * (A.stars - 2.5) / 2.5));
   }

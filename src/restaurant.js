@@ -1412,7 +1412,7 @@ export function createRestaurant(game, T = CANTINA) {
       if (g.state !== 'waitFood') continue;
       const avail = slots.filter(sl => sl.plate?.g === g && !sl.plate.by);
       // a big table and a free cart: wheel the whole lot out in one trip
-      if (!a.cart && avail.length > TRAY && cartsOut() < (R.up.cart || 0)) takeCart(a);
+      if (!a.cart && avail.length && g.orders.length - g.served > TRAY && cartsOut() < (R.up.cart || 0)) takeCart(a);
       const n = need(g, a), min = passJammed() ? 1 : Math.min(2, n); // a full pass: take single plates, or nothing can land
       if (n && avail.length >= min) {
         avail.slice(0, n).forEach(sl => enqueue(a, actPickup(sl)));

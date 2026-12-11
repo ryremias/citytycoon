@@ -11,6 +11,8 @@ What changed in each version, newest first. The same notes are in the game: **Wh
 - **The Food court** has 7 counters: Golden Dragon, Southern Fried, Spice Route, Olive &amp; Za'atar, Big Stack Burgers, Polar Scoops and The Chippy, plus pretzel and cookie kiosks. Each counter needs a cashier and a cook. People line up to order, then eat at the tables off to the side; the Seating card shows each table, and janitors wipe them between diners.
 - **A gentler closing time, at every venue.** Last call is at 8pm: after that nobody new comes in. Diners already at a table are always served and finish their meal; only parties still waiting in line are sent home after 9pm. At the Aquarium, Zoo, Gift Shop, Mall, Theater, hayride and petting zoo, visitors start walking out at 8pm instead of disappearing, and the day ends once everyone has gone.
 - **More staff:** the Animal Farm can hire a third collector, and the Hospital has a new **Senior physician** (needs 3 doctors): every treatment is 25% quicker and standard visits pay $20 more. With one on staff and all 8 ER rooms, you can hire a 4th doctor.
+- **Serving carts** at the restaurants: a waiter wheels out up to 6 plates in one trip for a big table. One cart at the Cantina ($2,500) and the Trattoria ($4,000), two at the Steakhouse ($9,000 and $14,000).
+- **Up to 3 ticket clerks at the Aquarium**, side by side at the round desk, and a **Deluxe maid** at the Hotel (needs the deluxe floors) who only makes up the deluxe rooms, suites and penthouse, 25% faster than a maid.
 
 ## v0.18: The Stadium opens (2026-12-11)
 

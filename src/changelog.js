@@ -11,6 +11,8 @@ export const CHANGELOG = [
       '<b>The Food court</b> has 7 counters: Golden Dragon, Southern Fried, Spice Route, Olive &amp; Za\'atar, Big Stack Burgers, Polar Scoops and The Chippy, plus pretzel and cookie kiosks. Each counter needs a cashier and a cook. People line up to order, then eat at the tables off to the side; the Seating card shows each table, and janitors wipe them between diners.',
       '<b>A gentler closing time, at every venue.</b> Last call is at 8pm: after that nobody new comes in. Diners already at a table are always served and finish their meal; only parties still waiting in line are sent home after 9pm. At the Aquarium, Zoo, Gift Shop, Mall, Theater, hayride and petting zoo, visitors start walking out at 8pm instead of disappearing, and the day ends once everyone has gone.',
       '<b>More staff:</b> the Animal Farm can hire a third collector, and the Hospital has a new <b>Senior physician</b> (needs 3 doctors): every treatment is 25% quicker and standard visits pay $20 more. With one on staff and all 8 ER rooms, you can hire a 4th doctor.',
+      '<b>Serving carts</b> at the restaurants: a waiter wheels out up to 6 plates in one trip for a big table. One cart at the Cantina ($2,500) and the Trattoria ($4,000), two at the Steakhouse ($9,000 and $14,000).',
+      '<b>Up to 3 ticket clerks at the Aquarium</b>, side by side at the round desk, and a <b>Deluxe maid</b> at the Hotel (needs the deluxe floors) who only makes up the deluxe rooms, suites and penthouse, 25% faster than a maid.',
     ],
   },
   {

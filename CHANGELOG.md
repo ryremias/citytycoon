@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.19: The Shopping Mall opens, and a gentler closing time (2026-12-11)
+
+- **The Shopping Mall (level 17) is open.** Hire a janitor, a security guard and a customer service desk to open it. It has three views, like the Aquarium's rooms: Floor 1, Floor 2 and the Food court. Shops are their front windows: shoppers walk in and come back out with a bag.
+- **Lease the shops.** Floor 1 has Everyday Threads, Maison Lumière (needs a 4★ mall), Big Field Sports, Stuff-a-Pal Workshop and Pixel Grove. Floor 2's shops come from your other venues: the Factory Outlet and Wild Things Pet Shop now, and Campus Books, Sea &amp; Sail Outfitters and Thrill Zone Merch once the University, Harbor and Theme Park open. Each pays daily rent plus a share of its sales.
+- **Halloway's department store** fills both floors at the end of the mall. Its ground floor ($150,000) and upper floor ($120,000) are unlocked separately, and each brings more shoppers to its floor.
+- **Run your own businesses too:** an Arcade (claw machine up to a VR booth), a rotating sushi conveyor bar, a kids playground with a party room, a bubble tea kiosk, and a Gift Shop kiosk.
+- **The Food court** has 7 counters: Golden Dragon, Southern Fried, Spice Route, Olive &amp; Za'atar, Big Stack Burgers, Polar Scoops and The Chippy, plus pretzel and cookie kiosks. Each counter needs a cashier and a cook. People line up to order, then eat at the tables off to the side; the Seating card shows each table, and janitors wipe them between diners.
+- **A gentler closing time, at every venue.** Last call is at 8pm: after that nobody new comes in. Diners already at a table are always served and finish their meal; only parties still waiting in line are sent home after 9pm. At the Aquarium, Zoo, Gift Shop, Mall, Theater, hayride and petting zoo, visitors start walking out at 8pm instead of disappearing, and the day ends once everyone has gone.
+- **More staff:** the Animal Farm can hire a third collector, and the Hospital has a new **Senior physician** (needs 3 doctors): every treatment is 25% quicker and standard visits pay $20 more. With one on staff and all 8 ER rooms, you can hire a 4th doctor.
+
 ## v0.18: The Stadium opens (2026-12-11)
 
 - **The Stadium (level 14) is open: home of the City Stars.** Hire a ticket taker, a concession worker and a janitor to open it. Fans show as dots: they queue at the gates, stop at the food stands, fill the seats and head home after the event.

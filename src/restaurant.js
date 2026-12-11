@@ -1407,31 +1407,61 @@ export function createRestaurant(game, T = CANTINA) {
     }
     return false;
   }
-  // Pick up a full set of plates for one table (both for a 2-top, two at a time for a booth) and serve them.
-  function deliver(a) {
+  // A waiter fills their hands (or tray, or cart) with ready plates, from as many tables as fit, then serves those
+  // tables nearest first. A table's plates go out together where they can: a 2-top waits for both, unless the pass is full.
+  const left = g => g.orders.length - g.served;
+  const onPass = g => slots.filter(sl => sl.plate?.g === g && !sl.plate.by);
+  // the next plate this waiter could pick up: their own tables first, then the table that has waited longest
+  function nextPlate(a) {
+    if (a.hands.length >= cap(a)) return null;
+    const held = new Set(a.hands.map(p => p.g));
+    for (const g of held) { const sl = onPass(g)[0]; if (sl && holding(a, g) < left(g)) return sl; }
+    const jam = passJammed();
     for (const g of groups) {
-      if (g.state !== 'waitFood') continue;
-      const avail = slots.filter(sl => sl.plate?.g === g && !sl.plate.by);
-      // a big table and a free cart: wheel the whole lot out in one trip
-      if (!a.cart && avail.length && g.orders.length - g.served > TRAY && cartsOut() < (R.up.cart || 0)) takeCart(a);
-      const n = need(g, a), min = passJammed() ? 1 : Math.min(2, n); // a full pass: take single plates, or nothing can land
-      if (n && avail.length >= min) {
-        avail.slice(0, n).forEach(sl => enqueue(a, actPickup(sl)));
-        a.queue.push(actServe(g));
-        return true;
-      }
+      if (g.state !== 'waitFood' || held.has(g)) continue;
+      const av = onPass(g);
+      if (!av.length) continue;
+      // empty-handed: a table's plates in pairs (or what's left); already carrying: only a table whose whole order is ready and fits
+      if (jam || (a.hands.length ? av.length >= left(g) && left(g) <= cap(a) - a.hands.length : av.length >= Math.min(2, left(g)))) return av[0];
     }
-    return false;
+    return null;
+  }
+  function deliver(a) {
+    const sl = nextPlate(a);
+    if (!sl) return false;
+    // more plates waiting than two hands or a tray can take, and a free cart: wheel them all out in one trip
+    if (!a.cart && cartsOut() < (R.up.cart || 0)) {
+      const ready = groups.filter(g => g.state === 'waitFood').reduce((n, g) => n + onPass(g).length, 0);
+      if (ready > TRAY) takeCart(a);
+    }
+    // claim the whole load at once, so another waiter can't take half of a table's plates
+    let n = a.hands.length + 1;
+    enqueue(a, actPickup(sl));
+    const take = g => { for (const x of onPass(g)) { if (n >= cap(a)) return; if (enqueue(a, actPickup(x))) n++; } };
+    take(sl.plate.g);
+    for (const g of groups) {
+      if (n >= cap(a)) break;
+      if (g.state !== 'waitFood' || g === sl.plate.g) continue;
+      const av = onPass(g);
+      if (av.length && av.length >= left(g) && left(g) <= cap(a) - n) take(g);
+    }
+    return true;
   }
   function finishCarrying(a) {
     if (a.dirty) { a.queue.push(actDrop()); return true; }
     if (!a.hands.length) return false;
-    const g = a.hands[0].g;
-    if (holding(a, g) >= need(g, a)) { a.queue.push(actServe(g)); return true; }
-    const sl = slots.find(sl => sl.plate?.g === g && !sl.plate.by);
+    const sl = nextPlate(a);
     if (sl) { enqueue(a, actPickup(sl)); return true; }
-    if (passJammed() || holding(a, g) >= 2) { a.queue.push(actServe(g)); return true; } // a tray of two or more goes out; on a full pass, so does one
-    return true; // wait at the pass for the other plate
+    // nothing more to pick up: go out, unless it's a lone plate whose partner is nearly cooked
+    const gs = [...new Set(a.hands.map(p => p.g))];
+    const waitForPartner = a.hands.length === 1 && left(gs[0]) > 1 && !passJammed() && cap(a) > 1;
+    if (waitForPartner && (a.passWait = (a.passWait || 0) + 1) < 240) return true; // wait at the pass for the other plate (a few seconds at most)
+    a.passWait = 0;
+    const at = a.mesh.position;
+    gs.sort((x, y) => standAt(x.table).distanceTo(at) - standAt(y.table).distanceTo(at));
+    for (const g of gs) a.queue.push(actServe(g));
+    stats.trips = (stats.trips || 0) + 1; stats.plates = (stats.plates || 0) + a.hands.length; if (gs.length > 1) stats.multi = (stats.multi || 0) + 1;
+    return true;
   }
   function bus(a) {
     if (a.hands.length) return false;

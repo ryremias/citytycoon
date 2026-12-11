@@ -2,10 +2,11 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
-    v: '0.19.1', date: '2026-12-11', title: 'Animal Farm dishes fixed',
+    v: '0.19.1', date: '2026-12-11', title: 'Animal Farm dishes fixed, smarter waiters',
     items: [
       '<b>Chicken wings, turkey breast and pork chops can now be bought in the Menu tab</b> of the Cantina ($600), the Trattoria ($1,200) and the Steakhouse ($2,500), once the Food Warehouse is open. They are cooked while the warehouse has delivered that meat.',
       'Fixed: these dishes showed as "undefined" in order bubbles and on the cooking stations. They now have their own pictures.',
+      '<b>Waiters carry as much as they can.</b> A waiter now picks up every ready plate that fits in their hands, on their tray or on a serving cart, from several tables at once, then serves those tables nearest first. A table\'s plates are claimed together, so two waiters no longer split one table\'s order.',
     ],
   },
   {

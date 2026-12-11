@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>City Stars Stadium design</title>
+<style>
+  body { margin: 0; background: #b9dca0; font-family: "Inter", "Segoe UI", Arial, sans-serif; }
+  svg { display: block; }
+  .emo { font-family: "Noto Color Emoji"; }
+</style></head>
+<body>
+<svg id="s" width="1600" height="1100" viewBox="0 0 1600 1100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".28"/></filter>
+    <filter id="sh2" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".3"/></filter>
+    <pattern id="grass" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#b9dca0"/><circle cx="8" cy="10" r="1.4" fill="#a3cc87"/><circle cx="28" cy="30" r="1.2" fill="#a3cc87"/><circle cx="30" cy="8" r="1" fill="#cbe6b5"/></pattern>
+    <pattern id="asph" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#4b5563"/><circle cx="7" cy="9" r="0.9" fill="#555f6d"/><circle cx="21" cy="23" r="0.9" fill="#424b57"/></pattern>
+    <pattern id="pave" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="#e7dcc6"/><path d="M0 11H22M11 0V22" stroke="#d8cbb0" stroke-width="1"/></pattern>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3a67"/><stop offset="1" stop-color="#1b2547"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff7c2" stop-opacity=".9"/><stop offset="1" stop-color="#fff7c2" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1600" height="1100" fill="url(#grass)"/>
+  <g id="world"></g>
+</svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg', W = document.getElementById('world');
+const el = (tag, at, p = W) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); p.appendChild(e); return e; };
+const txt = (p, x, y, s, at = {}) => { const t = el('text', { x, y, 'text-anchor': 'middle', ...at }, p); t.textContent = s; return t; };
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const CX = 720, CY = 545;
+// a rounded rectangle centred on the stadium
+const rr = (w, h, r) => { const x = CX - w / 2, y = CY - h / 2; r = Math.min(r, w / 2, h / 2);
+  return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`; };
+const inRR = (px, py, w, h, r) => { const dx = Math.max(0, Math.abs(px - CX) - (w / 2 - r)), dy = Math.max(0, Math.abs(py - CY) - (h / 2 - r)); return dx * dx + dy * dy <= r * r; };
+const wedge = (a0, a1) => { const R = 2000; return `M${CX} ${CY}L${CX + Math.cos(a0) * R} ${CY + Math.sin(a0) * R}L${CX + Math.cos((a0 + a1) / 2) * R} ${CY + Math.sin((a0 + a1) / 2) * R}L${CX + Math.cos(a1) * R} ${CY + Math.sin(a1) * R}Z`; };
+let clipN = 0;
+function ring(inner, outer, sections, colorOf, opts = {}) {
+  const g = el('g', {});
+  sections.forEach((s, i) => {
+    const id = 'c' + clipN++;
+    const cp = el('clipPath', { id }, document.querySelector('defs')); el('path', { d: wedge(s[0], s[1]) }, cp);
+    el('path', { d: rr(...outer) + rr(...inner), 'fill-rule': 'evenodd', fill: colorOf(i, s), 'clip-path': `url(#${id})`, stroke: '#ffffff', 'stroke-width': 3 }, g);
+    // rows of seats
+    for (let t = 0.18; t < 1; t += 0.16) {
+      const w = inner[0] + (outer[0] - inner[0]) * t, h = inner[1] + (outer[1] - inner[1]) * t, r = inner[2] + (outer[2] - inner[2]) * t;
+      el('path', { d: rr(w, h, r), fill: 'none', stroke: 'rgba(0,0,0,.13)', 'stroke-width': 1.2, 'clip-path': `url(#${id})` }, g);
+    }
+    // fans as dots
+    if (opts.fans !== false) {
+      const fill = opts.fill ?? 0.7;
+      for (let k = 0; k < (opts.dots || 60); k++) {
+        const a = s[0] + (s[1] - s[0]) * (0.08 + rnd() * 0.84), t = 0.08 + rnd() * 0.84;
+        const w = inner[0] + (outer[0] - inner[0]) * t, h = inner[1] + (outer[1] - inner[1]) * t;
+        // find the point on that rounded rect along angle a
+        let lo = 0, hi = 1200; for (let it = 0; it < 22; it++) { const m = (lo + hi) / 2; if (inRR(CX + Math.cos(a) * m, CY + Math.sin(a) * m, w, h, inner[2] + (outer[2] - inner[2]) * t)) lo = m; else hi = m; }
+        if (rnd() > fill) continue;
+        const cols = opts.fanCols || ['#f97316', '#1e3a8a', '#ffffff', '#fbbf24', '#ef4444'];
+        el('circle', { cx: CX + Math.cos(a) * lo, cy: CY + Math.sin(a) * lo, r: 2.6, fill: cols[(rnd() * cols.length) | 0], stroke: 'rgba(0,0,0,.35)', 'stroke-width': .6 }, g);
+      }
+    }
+    if (opts.label) { const a = (s[0] + s[1]) / 2, t = 0.5, w = inner[0] + (outer[0] - inner[0]) * t, h = inner[1] + (outer[1] - inner[1]) * t; let lo = 0, hi = 1200; for (let it = 0; it < 22; it++) { const m = (lo + hi) / 2; if (inRR(CX + Math.cos(a) * m, CY + Math.sin(a) * m, w, h, inner[2] + (outer[2] - inner[2]) * t)) lo = m; else hi = m; }
+      const lab = opts.label(i); if (lab) { el('circle', { cx: CX + Math.cos(a) * lo, cy: CY + Math.sin(a) * lo, r: 11, fill: 'rgba(255,255,255,.85)' }, g); txt(g, CX + Math.cos(a) * lo, CY + Math.sin(a) * lo + 4, lab, { 'font-size': 10, 'font-weight': 900, fill: '#1f2937' }); } }
+  });
+  return g;
+}
+const secs = (n, off = 0, gap = 0) => Array.from({ length: n }, (_, i) => [off + i * 2 * Math.PI / n + gap, off + (i + 1) * 2 * Math.PI / n - gap]);
+
+// ---------- the city around it ----------
+// street along the bottom and the right
+el('rect', { x: 0, y: 985, width: 1600, height: 90, fill: 'url(#asph)' });
+for (let x = 20; x < 1600; x += 70) el('rect', { x, y: 1027, width: 36, height: 5, fill: '#fde68a' });
+el('rect', { x: 0, y: 975, width: 1600, height: 10, fill: '#d6d3d1' });
+el('rect', { x: 1265, y: 0, width: 26, height: 975, fill: '#d6d3d1' });
+// parking lot on the left
+el('rect', { x: 18, y: 120, width: 150, height: 800, rx: 14, fill: 'url(#asph)', filter: 'url(#sh2)' });
+for (let y = 140; y < 900; y += 38) { el('rect', { x: 26, y, width: 56, height: 3, fill: '#e5e7eb' }); el('rect', { x: 104, y, width: 56, height: 3, fill: '#e5e7eb' });
+  for (const x of [32, 110]) if (rnd() < 0.8) el('rect', { x, y: y + 8, width: 44, height: 22, rx: 5, fill: ['#ef4444', '#3b82f6', '#f8fafc', '#facc15', '#10b981', '#a855f7'][(rnd() * 6) | 0], stroke: '#1f2937', 'stroke-width': 1 }); }
+const tag = (x, y, s, bg, fg = '#fff', fs = 13) => { const g = el('g', { filter: 'url(#sh2)' }); const w = s.length * fs * 0.62 + 18; el('rect', { x: x - w / 2, y: y - fs, width: w, height: fs * 1.7, rx: fs * 0.85, fill: bg }, g); txt(g, x, y + fs * 0.25, s, { 'font-size': fs, 'font-weight': 800, fill: fg }); return g; };
+tag(93, 108, 'P  Fan parking', '#2563eb');
+// tram and bus stop on the street
+el('rect', { x: 330, y: 1000, width: 210, height: 34, rx: 8, fill: '#16a34a', filter: 'url(#sh2)' });
+for (let i = 0; i < 6; i++) el('rect', { x: 342 + i * 32, y: 1007, width: 22, height: 13, rx: 3, fill: '#bbf7d0' });
+tag(435, 1068, 'City Transit stop', '#16a34a');
+el('rect', { x: 960, y: 1000, width: 170, height: 36, rx: 8, fill: '#0ea5a4', filter: 'url(#sh2)' });
+for (let i = 0; i < 5; i++) el('rect', { x: 972 + i * 31, y: 1007, width: 22, height: 14, rx: 3, fill: '#ccfbf1' });
+tag(1045, 1068, 'Fan buses', '#0ea5a4');
+// trees
+for (const [x, y, s] of [[230, 70, 1], [300, 40, .8], [1180, 60, 1.1], [1220, 120, .8], [210, 950, .9], [1220, 940, 1], [1150, 960, .8], [260, 990, .7]]) { el('circle', { cx: x, cy: y + 6 * s, r: 24 * s, fill: '#5b8f3c' }); el('circle', { cx: x - 6 * s, cy: y, r: 20 * s, fill: '#79b04f' }); }
+
+// the front plaza: paving from the street to the gates
+el('path', { d: `M520 975 L600 880 L840 880 L920 975 Z`, fill: 'url(#pave)' });
+el('path', { d: `M175 540 L245 470 L245 620 Z`, fill: 'url(#pave)' });
+el('path', { d: `M1265 540 L1195 470 L1195 620 Z`, fill: 'url(#pave)' });
+
+// ---------- the stadium ----------
+// light towers at the corners
+for (const [x, y] of [[300, 175], [1140, 175], [300, 915], [1140, 915]]) { el('circle', { cx: x, cy: y, r: 60, fill: 'url(#glow)' }); el('rect', { x: x - 26, y: y - 14, width: 52, height: 28, rx: 4, fill: '#374151', stroke: '#111827', 'stroke-width': 2, filter: 'url(#sh2)' });
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) el('circle', { cx: x - 17 + i * 11.3, cy: y - 6 + j * 12, r: 4, fill: '#fef9c3' }); }
+// outer wall and concourse
+el('path', { d: rr(1080, 820, 330), fill: '#94a3b8', filter: 'url(#sh)' });
+el('path', { d: rr(1056, 796, 320), fill: 'url(#pave)' });
+// upper deck: 20 sections, blue
+const UP_IN = [880, 640, 280], UP_OUT = [980, 740, 312];
+W.appendChild(ring(UP_IN, UP_OUT, secs(22, 0.03, 0.012), i => ['#3b82f6', '#2563eb'][i % 2], { dots: 46, fill: 0.62, label: i => i % 2 ? '' : 'U' + (i / 2 + 1) }));
+// suites ring on the sidelines (between the decks)
+const SUITE_IN = [800, 560, 240], SUITE_OUT = [872, 632, 276];
+el('path', { d: rr(...SUITE_OUT) + rr(...SUITE_IN), 'fill-rule': 'evenodd', fill: '#cbd5e1' });
+for (const side of [-1, 1]) for (let i = 0; i < 5; i++) { const x = CX - 230 + i * 92, y = CY + side * 298; el('rect', { x: x - 38, y: y - 14, width: 76, height: 28, rx: 5, fill: '#7c3aed', stroke: '#fff', 'stroke-width': 2.5, filter: 'url(#sh2)' }); el('rect', { x: x - 30, y: y + (side < 0 ? 4 : -10), width: 60, height: 6, fill: '#c4b5fd' }); }
+tag(CX + 300, CY - 298, 'Luxury suites', '#7c3aed', '#fff', 12);
+// lower bowl: 16 sections; club seats on the main sideline (bottom middle)
+const LO_IN = [500, 330, 70], LO_OUT = [792, 552, 232];
+const loSecs = secs(16, -Math.PI / 16 + Math.PI / 2, 0.012);
+W.appendChild(ring(LO_IN, LO_OUT, loSecs, i => (i === 0 || i === 1 || i === 15) ? '#f59e0b' : ['#f97316', '#ea580c'][i % 2], { dots: 70, fill: 0.78, label: i => (i === 0 ? '' : String(100 + i)) }));
+// the field
+el('path', { d: rr(470, 300, 46), fill: '#15803d' });
+for (let i = 0; i < 10; i++) el('rect', { x: CX - 210 + i * 42, y: CY - 130, width: 21, height: 260, fill: '#16a34a' });
+const F = el('g', { stroke: '#fff', 'stroke-width': 3, fill: 'none' });
+el('rect', { x: CX - 210, y: CY - 130, width: 420, height: 260 }, F); el('line', { x1: CX, y1: CY - 130, x2: CX, y2: CY + 130 }, F); el('circle', { cx: CX, cy: CY, r: 38 }, F);
+for (const s of [-1, 1]) { el('rect', { x: s < 0 ? CX - 210 : CX + 150, y: CY - 62, width: 60, height: 124 }, F); el('rect', { x: s < 0 ? CX - 222 : CX + 210, y: CY - 26, width: 12, height: 52, fill: '#fff' }, F); }
+// players: City Stars in orange, visitors in white
+for (const [x, y] of [[-150, -60], [-120, 40], [-80, -20], [-40, 70], [-30, -80], [-180, 0], [10, 20]]) el('circle', { cx: CX + x, cy: CY + y, r: 6.5, fill: '#f97316', stroke: '#7c2d12', 'stroke-width': 1.5 });
+for (const [x, y] of [[150, 50], [110, -40], [70, 20], [40, -70], [30, 85], [185, 0], [-10, -30]]) el('circle', { cx: CX + x, cy: CY + y, r: 6.5, fill: '#f8fafc', stroke: '#334155', 'stroke-width': 1.5 });
+el('circle', { cx: CX - 18, cy: CY + 12, r: 4, fill: '#fff', stroke: '#000', 'stroke-width': 1 });
+// benches on the near sideline
+for (const s of [-1, 1]) el('rect', { x: CX + s * 90 - 45, y: CY + 140, width: 90, height: 10, rx: 3, fill: s < 0 ? '#f97316' : '#64748b' });
+// the jumbotron at the top end
+const J = el('g', { filter: 'url(#sh)' });
+el('rect', { x: CX - 150, y: CY - 392, width: 300, height: 74, rx: 8, fill: '#0f172a', stroke: '#facc15', 'stroke-width': 4 }, J);
+txt(J, CX - 70, CY - 362, 'CITY STARS', { 'font-size': 18, 'font-weight': 900, fill: '#fb923c' });
+txt(J, CX + 75, CY - 362, 'VISITORS', { 'font-size': 18, 'font-weight': 900, fill: '#e2e8f0' });
+txt(J, CX - 70, CY - 333, '3', { 'font-size': 26, 'font-weight': 900, fill: '#fef08a' });
+txt(J, CX + 75, CY - 333, '1', { 'font-size': 26, 'font-weight': 900, fill: '#fef08a' });
+txt(J, CX + 2, CY - 335, "78'", { 'font-size': 14, 'font-weight': 800, fill: '#4ade80' });
+
+// concourse: food stands, the team store, restrooms, first aid
+const stands = [['🌭', 'Hot dogs', '#ef4444'], ['🥤', 'Drinks', '#0ea5e9'], ['🌮', 'Cantina nachos', '#16a34a'], ['🍿', 'Snacks', '#f59e0b'], ['👕', 'Team store', '#7c3aed'], ['🚻', 'Restrooms', '#64748b'], ['🌭', 'Hot dogs', '#ef4444'], ['🥤', 'Drinks', '#0ea5e9'], ['🎁', 'Gift Shop kiosk', '#db2777'], ['🍔', 'Burgers', '#b45309'], ['🚻', 'Restrooms', '#64748b'], ['⛑️', 'First aid', '#dc2626']];
+stands.forEach(([e, name, c], i) => {
+  const a = -Math.PI / 2 + 0.62 + i * ((2 * Math.PI - 1.24) / (stands.length - 1));
+  let lo = 0, hi = 1200; for (let it = 0; it < 22; it++) { const m = (lo + hi) / 2; if (inRR(CX + Math.cos(a) * m, CY + Math.sin(a) * m, 1018, 760, 302)) lo = m; else hi = m; }
+  const x = CX + Math.cos(a) * lo, y = CY + Math.sin(a) * lo;
+  const g = el('g', { filter: 'url(#sh2)' });
+  el('rect', { x: x - 22, y: y - 18, width: 44, height: 36, rx: 7, fill: c, stroke: '#fff', 'stroke-width': 2.5 }, g);
+  for (let k = 0; k < 4; k++) el('rect', { x: x - 22 + k * 11, y: y - 18, width: 5.5, height: 9, fill: '#fff', opacity: .7 }, g);
+  txt(g, x, y + 12, e, { class: 'emo', 'font-size': 19 });
+  // a little queue of fans in front of each stand
+  for (let q = 0; q < 4; q++) { const qx = x - Math.cos(a) * (32 + q * 8), qy = y - Math.sin(a) * (32 + q * 8); el('circle', { cx: qx, cy: qy, r: 3, fill: ['#f97316', '#1e3a8a', '#fbbf24'][q % 3], stroke: 'rgba(0,0,0,.35)', 'stroke-width': .6 }); }
+});
+// fans walking the concourse, and staff (bigger dots with a ring)
+for (let k = 0; k < 240; k++) { const a = rnd() * Math.PI * 2, t = rnd();
+  let lo = 0, hi = 1200, w = 990 + t * 50, h = 750 + t * 36; for (let it = 0; it < 22; it++) { const m = (lo + hi) / 2; if (inRR(CX + Math.cos(a) * m, CY + Math.sin(a) * m, w, h, 300)) lo = m; else hi = m; }
+  el('circle', { cx: CX + Math.cos(a) * lo, cy: CY + Math.sin(a) * lo, r: 2.6, fill: ['#f97316', '#1e3a8a', '#ffffff', '#fbbf24'][(rnd() * 4) | 0], stroke: 'rgba(0,0,0,.35)', 'stroke-width': .6 }); }
+for (let k = 0; k < 18; k++) { const a = rnd() * Math.PI * 2; let lo = 0, hi = 1200; for (let it = 0; it < 22; it++) { const m = (lo + hi) / 2; if (inRR(CX + Math.cos(a) * m, CY + Math.sin(a) * m, 1010, 768, 304)) lo = m; else hi = m; }
+  el('circle', { cx: CX + Math.cos(a) * lo, cy: CY + Math.sin(a) * lo, r: 5.5, fill: ['#facc15', '#10b981', '#e11d48'][k % 3], stroke: '#111827', 'stroke-width': 2 }); }
+
+// gates: A at the front (the plaza), B and C on the sides, with turnstiles and queues
+const gate = (x, y, rot, name) => { const g = el('g', { transform: `translate(${x} ${y}) rotate(${rot})`, filter: 'url(#sh)' });
+  el('rect', { x: -70, y: -16, width: 140, height: 32, rx: 6, fill: '#1e3a8a', stroke: '#facc15', 'stroke-width': 3 }, g);
+  txt(g, 0, 6, name, { 'font-size': 15, 'font-weight': 900, fill: '#fff' });
+  for (let i = 0; i < 5; i++) el('rect', { x: -52 + i * 24, y: 20, width: 8, height: 14, rx: 2, fill: '#cbd5e1', stroke: '#334155' }, g);
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) if (rnd() < .8) el('circle', { cx: -48 + i * 24 + (rnd() - .5) * 6, cy: 46 + r * 11, r: 3, fill: ['#f97316', '#1e3a8a', '#fff', '#fbbf24'][(rnd() * 4) | 0], stroke: 'rgba(0,0,0,.35)', 'stroke-width': .6 }, g); };
+gate(CX, CY + 410, 0, 'GATE A');
+gate(CX - 540, CY, 90, 'GATE B');
+gate(CX + 540, CY, -90, 'GATE C');
+// the title banner over the plaza
+const B = el('g', { filter: 'url(#sh)' });
+el('path', { d: `M${CX - 230} 46 h460 l-24 22 l24 22 h-460 l24 -22 z`, fill: '#f97316', stroke: '#7c2d12', 'stroke-width': 3 }, B);
+txt(B, CX, 76, '★ CITY STARS STADIUM ★', { 'font-size': 24, 'font-weight': 900, fill: '#fff', stroke: '#7c2d12', 'stroke-width': .8 });
+for (const x of [CX - 150, CX + 150]) { el('rect', { x: x - 2, y: 905, width: 4, height: 62, fill: '#475569' }); el('path', { d: `M${x + 2} 907 l34 10 l-34 10 z`, fill: '#1e3a8a' }); }
+
+// labels for the parts
+tag(CX + 330, CY + 196, 'Lower bowl · 2,000', '#ea580c', '#fff', 12);
+tag(CX - 340, CY - 286, 'Upper deck · +3,000', '#2563eb', '#fff', 12);
+tag(CX, CY + 238, 'Club seats', '#b45309', '#fff', 12);
+tag(CX - 330, CY + 382, 'Concourse', '#78716c', '#fff', 12);
+
+// ---------- the legend ----------
+const L = el('g', { filter: 'url(#sh)' });
+el('rect', { x: 1305, y: 24, width: 278, height: 1048, rx: 16, fill: '#fffdf7', stroke: '#1e3a8a', 'stroke-width': 3 }, L);
+txt(L, 1444, 62, 'CITY STARS STADIUM', { 'font-size': 18, 'font-weight': 900, fill: '#1e3a8a' });
+txt(L, 1444, 84, 'Level 14 · design sketch', { 'font-size': 12, 'font-weight': 700, fill: '#64748b' });
+let ly = 118;
+const head = s => { txt(L, 1325, ly, s, { 'font-size': 13, 'font-weight': 900, fill: '#f97316', 'text-anchor': 'start' }); ly += 22; };
+const row = (c, s, sub) => { el('rect', { x: 1325, y: ly - 12, width: 16, height: 16, rx: 4, fill: c }, L); txt(L, 1350, ly + 1, s, { 'font-size': 13, 'font-weight': 800, fill: '#1f2937', 'text-anchor': 'start' }); if (sub) { txt(L, 1350, ly + 17, sub, { 'font-size': 11, fill: '#64748b', 'text-anchor': 'start' }); ly += 16; } ly += 24; };
+head('SEATS');
+row('#f97316', 'Lower bowl', '2,000 seats · built');
+row('#2563eb', 'Upper deck', '+3,000 · $60,000');
+row('#f59e0b', 'Club seats', '+500 at double price · $80,000');
+row('#7c3aed', 'Luxury suites', '10 at $1,500 an event · $120,000');
+ly += 6; head('THE TEAM CLIMBS');
+for (const [n, s, c] of [['Major league', '$60 tickets · 5,000-12,000 fans', '#1e3a8a'], ['Minor league', '$30 tickets · needs the upper deck', '#2563eb'], ['Local team', '$15 tickets · where you start', '#60a5fa']]) {
+  el('rect', { x: 1325, y: ly - 14, width: 238, height: 38, rx: 8, fill: c }, L);
+  txt(L, 1337, ly + 2, n, { 'font-size': 13, 'font-weight': 900, fill: '#fff', 'text-anchor': 'start' });
+  txt(L, 1337, ly + 17, s, { 'font-size': 10.5, fill: '#e0e7ff', 'text-anchor': 'start' });
+  ly += 46; if (n !== 'Local team') { txt(L, 1444, ly - 4, '▲ win 7 of the last 10', { 'font-size': 10.5, 'font-weight': 800, fill: '#16a34a' }); ly += 12; }
+}
+ly += 4; head('EVENTS · max 4 in 7 days');
+for (const [e, n, s] of [['⚽', 'Home game', 'every 5 days'], ['🎤', 'Concert', '$15k-60k to book'], ['🎪', 'Circus', 'families, more snacks'], ['🚚', 'Monster trucks', 'the field needs repair after'], ['🎡', 'Festival', 'all day, most food sold']]) {
+  txt(L, 1336, ly + 6, e, { class: 'emo', 'font-size': 20 });
+  txt(L, 1356, ly, n, { 'font-size': 13, 'font-weight': 800, fill: '#1f2937', 'text-anchor': 'start' });
+  txt(L, 1356, ly + 15, s, { 'font-size': 11, fill: '#64748b', 'text-anchor': 'start' }); ly += 38; }
+ly += 4; head('ON THE MAP');
+for (const [c, n, r] of [['#f97316', 'Fans', 3], ['#facc15', 'Staff (bigger, ringed)', 6]]) { el('circle', { cx: 1333, cy: ly - 4, r, fill: c, stroke: '#111827', 'stroke-width': r > 4 ? 2 : .6 }, L); txt(L, 1350, ly + 1, n, { 'font-size': 13, 'font-weight': 700, fill: '#1f2937', 'text-anchor': 'start' }); ly += 22; }
+ly += 6; head('WIN CHANCE STAFF');
+for (const s of ['Head coach +10%', 'Offensive coordinator +6%', 'Defensive coordinator +6%', 'Sports analysts +4% each (2)', 'Scout +5%', 'Groundskeeper +4%']) { txt(L, 1330, ly, '• ' + s, { 'font-size': 12, fill: '#1f2937', 'text-anchor': 'start' }); ly += 19; }
+</script>
+</body></html>

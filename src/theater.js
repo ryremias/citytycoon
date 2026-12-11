@@ -1119,7 +1119,7 @@ export function createTheater(game) {
       // you reorder snacks before they run out
       if (H.stock < 30 && !crateList.length && stockOrdered <= 0 && S.cash > stockCost() * 3) orderStock();
       const phase = game.dayInfo?.()?.phase;
-      if (phase === 'open') {
+      if (game.dayInfo?.()?.doors) {
         H.opening = Math.max(0, H.opening - dt); newRelease = Math.max(0, newRelease - dt);
         const rate = (0.06 + 0.045 * screens() + (isOpen('grand') ? 0.05 : 0)) * draw() * (0.6 + 0.15 * S.rep) * (0.55 + 0.15 * H.stars)
           * (H.opening > 0 ? 1.6 : 1) * (newRelease > 0 ? 1.3 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
@@ -1209,6 +1209,6 @@ export function createTheater(game) {
   }
   const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
   const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
-  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
+  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, busy: () => ents.filter(e => e.guest).length, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
     _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
 }

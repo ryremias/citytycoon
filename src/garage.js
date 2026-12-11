@@ -684,7 +684,7 @@ export function createGarage(game) {
     if (!running) dt = 0;
     clock += dt;
     if (running) {
-      if (game.dayInfo?.()?.phase === 'open') {
+      if (game.dayInfo?.()?.doors) {
         // demand: reputation, the fee you set, the shuttle and rush hours
         const feeF = Math.pow(FEE0 / G.fee, 1.3);
         const demand = (0.55 + 0.14 * S.rep + 0.08 * G.floors) * feeF * (crew.shuttle.length ? 1.1 : 1) * (rush ? 2.8 : 1) * (S.city?.festival > 0 ? 1.3 : 1);

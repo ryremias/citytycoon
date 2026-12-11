@@ -43,7 +43,7 @@ const X_W = -21.8; // the yard's west fence
 const SICK_EVERY = 700, HEAL_ALONE = 90;          // seconds: odds of falling sick, getting better on its own
 export const AF_STAFF = [
   { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs', cost: [400, 900], wage: 25, kind: 'job' },
-  { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900], wage: 25, kind: 'job' },
+  { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900, 1600], wage: 25, kind: 'job' },
   { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500], wage: 60, kind: 'job' },
   { id: 'miller', name: 'Feed miller', role: 'Grinds pond fish with soybeans (or wheat) from the Farm into fish feed. A Farm trucker hired at the Aquarium takes it there at a big discount', cost: [3000], wage: 35, kind: 'job', extra: true },
   { id: 'butcher', name: 'Butcher', role: 'Cuts the beef cattle\'s beef into prime cuts for the Steakhouse. With the Food Warehouse, also chicken wings, turkey breasts and pork chops for the restaurants', cost: [3500, 3500], wage: 40, kind: 'job', extra: true },
@@ -523,7 +523,7 @@ export function createAnimalFarm(game) {
   function closeOut() { for (const v of petz.visitors) scene.remove(v.mesh); petz.visitors.length = 0; }
   function petTick(dt) {
     if (!A.petting || !annexOn()) return;
-    const on = A.staff.petting > 0 && dt > 0 && game.dayInfo?.()?.phase === 'open'; // no new visitors after closing time
+    const on = A.staff.petting > 0 && dt > 0 && game.dayInfo?.()?.doors; // no new visitors after last call
     if (on) {
       petz.spawnT -= dt;
       if (petz.spawnT <= 0) {
@@ -807,5 +807,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => petz.visitors.length, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
 }

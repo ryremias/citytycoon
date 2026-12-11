@@ -1112,8 +1112,8 @@ export function createRestaurant(game, T = CANTINA) {
     g.mad = !quiet;
   }
   // closing time is over: whoever hasn't started eating heads home (no rating lost), so the day can end
-  function closeOut() {
-    for (const g of [...groups]) if (g.state !== 'leave' && g.state !== 'eating') angry(g, true);
+  function closeOut(force = false) {
+    for (const g of [...groups]) if (g.state !== 'leave' && g.state !== 'eating' && (force || g.state === 'enter' || g.state === 'queue')) angry(g, true);
     bar?.closeUp?.();
   }
   // last call: parties waiting outside (past the 8 places inside) are sent home, politely: no rating lost
@@ -2223,7 +2223,7 @@ export function createRestaurant(game, T = CANTINA) {
       spawnT -= dt;
       lastCallOn = clock >= DAY_LEN * 0.9;
       sendHome();
-      if (spawnT <= 0 && crewReady()) { // nobody comes in until the opening crew is hired
+      if (spawnT <= 0 && crewReady() && !lastCall()) { // nobody comes in until the opening crew is hired, or after last call
         spawnGroup();
         spawnT = nextArrival();
       }
@@ -2319,9 +2319,12 @@ export function createRestaurant(game, T = CANTINA) {
     for (const t of seats) t.cashTag.visible = false; // only the green +$ floats up when it is collected
     if (T.ownsDay && running && !open && clock >= DAY_LEN) {
       closeT += dt;
-      if (closeT > 18 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); game.closeVenues?.(); }
+      // the line is turned away a little after 9pm; every other venue empties on its own (visitors walk out from 8pm),
+      // and only if something is stuck long after closing is everyone sent home at once
+      if (closeT > 25 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); }
+      if (closeT > 75 && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
     }
-    if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && tablesCleared() && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true)) endDay();
+    if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && tablesCleared() && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true) && (swept === 2 || (game.venuesIdle?.() ?? true))) { if (swept !== 2) game.closeVenues?.(); endDay(); }
     uiT -= dt;
     if (uiT <= 0) { uiT = 0.2; updatePanel(); game.refresh(); }
   }
@@ -2358,7 +2361,8 @@ export function createRestaurant(game, T = CANTINA) {
     const phase = !card.hidden ? 'paused' : notStarted() ? 'morning' : open ? 'open' : 'closing';
     const text = phase === 'morning' ? 'Not open yet' : phase === 'paused' ? (clock >= DAY_LEN ? 'Night' : 'Paused')
       : phase === 'closing' ? 'Closing: day ends soon' : timeText();
-    return { day: S.day, phase, text, frac: phase === "morning" ? 0 : Math.min(1, clock / DAY_LEN) };
+    // doors: new guests may still come in (until last call at 8pm, everywhere in the city)
+    return { day: S.day, phase, text, frac: phase === "morning" ? 0 : Math.min(1, clock / DAY_LEN), doors: phase === 'open' && clock < DAY_LEN * 0.9 };
   }
 
   const jobs = () => STAFF.map(s => ({ ...s, n: R.staff[s.id], price: s.cost[R.staff[s.id]], lock: lockReason(s) }));

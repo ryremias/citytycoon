@@ -895,7 +895,10 @@ const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant |
   alerts: () => alertList,
   dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(),
   // closing time and after: public venues stop letting people in and send them home
-  closing: () => { const p = restaurant?.dayInfo()?.phase; return p === 'closing' || p === 'paused'; },
+  // closing: from last call at 8pm visitors start heading home, and nobody new comes in
+  closing: () => { const d = restaurant?.dayInfo(); return d?.phase === 'closing' || d?.phase === 'paused' || (d?.phase === 'open' && !d.doors); },
+  // every venue that has visitors walking out says how many are still inside; the day ends once they have all gone
+  venuesIdle: () => [aquarium, giftshop, theater, farm, animalfarm, ...Object.values(extra)].every(v => !(v?.busy?.() > 0)),
   // the end-of-day sweep: whoever is still inside any venue is shown out
   closeVenues: () => { for (const v of [aquarium, giftshop, theater, farm, animalfarm, ...Object.values(extra)]) v?.closeOut?.(); }, income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 

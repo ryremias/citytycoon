@@ -20,11 +20,12 @@ const KINDS = {
 export const HP_STAFF = [
   { id: 'receptionist', name: 'Receptionist', role: 'Checks patients in at the desk. Opening crew', cost: [600], wage: 25, kind: 'job' },
   { id: 'nurse', name: 'Nurse', role: 'Triages patients, and goes in with standard visits and surgery. Opening crew', cost: [900, 1500], wage: 35, kind: 'job' },
-  { id: 'doctor', name: 'Doctor', role: 'Treats patients in the ER rooms. Opening crew; each ER-room upgrade unlocks one more', cost: [2000, 3500, 5000], wage: 70, kind: 'job' },
+  { id: 'doctor', name: 'Doctor', role: 'Treats patients in the ER rooms. Opening crew; each ER-room upgrade unlocks one more, and a 4th comes with all 8 rooms and a Senior physician', cost: [2000, 3500, 5000, 7000], wage: 70, kind: 'job' },
   { id: 'janitor', name: 'Janitor', role: 'Cleans a room after every patient. Opening crew', cost: [500], wage: 20, kind: 'job' },
   { id: 'paramedic', name: 'Paramedic', role: 'Brings emergencies in by ambulance (and from the helipad)', cost: [3000], wage: 45, kind: 'job' },
   { id: 'surgeon', name: 'Surgeon', role: 'Operates in the operating room: some standard patients need surgery', cost: [8000], wage: 140, kind: 'job' },
   { id: 'pharmacist', name: 'Pharmacist', role: 'Like the Hotel concierge, with prescriptions: most patients buy one on the way out (+$15–30)', cost: [2500], wage: 40, kind: 'job' },
+  { id: 'senior', name: 'Senior physician', role: 'Oversees the ER: every treatment is 25% quicker and standard visits pay $20 more. Needs 3 doctors', cost: [12000], wage: 160, kind: 'job' },
   { id: 'manager', name: 'Manager', role: 'Check-in and triage go 15% faster', cost: [5000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['receptionist', 'nurse', 'doctor', 'janitor'];
@@ -54,7 +55,7 @@ const PHARM = V(11.0, 6.2), PHARMACIST = V(13.0, 6.2);
 const SIDE = V(XE - 1, -6.5), BAY_AT = V(XE + 4.6, -6.5), HELI_AT = V(XE + 5.2, 3.5);
 const SHIRTS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0x64748b, 0xf97316];
 const STAFF_LOOK = { receptionist: [0x0ea5e9, null], nurse: [0x60a5fa, 0x60a5fa], doctor: [0xf8fafc, null], janitor: [0xa16207, 0x78350f],
-  paramedic: [0xf97316, null], surgeon: [0x16a34a, 0x16a34a], pharmacist: [0x8b5cf6, null], manager: [0x1f2937, null] };
+  paramedic: [0xf97316, null], surgeon: [0x16a34a, 0x16a34a], pharmacist: [0x8b5cf6, null], senior: [0xf8fafc, 0x1e3a8a], manager: [0x1f2937, null] };
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
@@ -234,7 +235,7 @@ export function createHospital(game) {
     const [shirt, hat] = STAFF_LOOK[id];
     const a = { id, mesh: person(shirt, hat, id === 'surgeon' || id === 'nurse' ? shirt : 0x334155), path: [], task: null, speed: 3.6 };
     if (id === 'doctor') k.S.box(a.mesh.userData.body, 0.66, 0.5, 0.4, 0xf8fafc, 0, 0.5, 0, { edges: false }); // the long white coat
-    a.home = id === 'receptionist' ? RECEP.clone() : id === 'pharmacist' ? PHARMACIST.clone() : id === 'paramedic' ? V(BAY_AT.x - 2.2, BAY_AT.z + 3) : id === 'manager' ? V(-4, 1.6) : null;
+    a.home = id === 'receptionist' ? RECEP.clone() : id === 'pharmacist' ? PHARMACIST.clone() : id === 'paramedic' ? V(BAY_AT.x - 2.2, BAY_AT.z + 3) : id === 'manager' ? V(-4, 1.6) : id === 'senior' ? V(-2.4, 1.6) : null;
     if (!a.home) { const used = new Set(staff.map(s => s.spot)); a.spot = STAFF_SPOTS.findIndex((_, i) => !used.has(i)); a.home = STAFF_SPOTS[Math.max(0, a.spot)].clone(); }
     if (id === 'manager') { const tag = label('Manager', 'ytag mgr'); tag.position.set(0, 2.8, 0); a.mesh.add(tag); }
     a.mesh.position.copy(a.home);
@@ -385,12 +386,12 @@ export function createHospital(game) {
       p.mesh.visible = false; team.forEach(a => { a.mesh.visible = false; });
       r.s = 'occ'; r.t = 0;
     } else if (r.s === 'occ') {
-      r.t += dt;
+      r.t += dt * (A.staff.senior ? 1.25 : 1);
       const { p, team } = r.task;
       if (r.t < KINDS[p.kind].time) return;
       // done: they come back out; the patient pays and heads for the pharmacy or the door
       const door = doorOf(r);
-      const pay = KINDS[p.kind].pay + (p.kind === 'std' && A.up.xray ? 40 : 0);
+      const pay = KINDS[p.kind].pay + (p.kind === 'std' && A.up.xray ? 40 : 0) + (p.kind === 'std' && A.staff.senior ? 20 : 0);
       earn(pay, door);
       stats[p.kind] += pay; stats.seen++; stats.byKind[p.kind] = (stats.byKind[p.kind] || 0) + 1;
       team.forEach(goHome);
@@ -511,7 +512,8 @@ export function createHospital(game) {
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   function lockReason(s) {
     if (!crewReady() && !GATE.includes(s.id)) return 'Hire the opening crew first';
-    if (s.id === 'doctor' && A.staff.doctor >= 1 + A.er) return 'Needs more ER rooms';
+    if (s.id === 'doctor' && A.staff.doctor >= 1 + A.er) return A.staff.doctor >= 3 ? (A.staff.senior ? '' : 'Needs a Senior physician') : 'Needs more ER rooms';
+    if (s.id === 'senior' && A.staff.doctor < 3) return 'Needs 3 doctors';
     if (s.id === 'paramedic' && !A.up.bay) return 'Needs the ambulance bay';
     if (s.id === 'surgeon' && !A.up.or) return 'Needs the operating room';
     if (s.id === 'pharmacist' && !A.up.pharm) return 'Needs the pharmacy';
@@ -580,7 +582,7 @@ export function createHospital(game) {
     const lost = s.left + s.transferred, served = s.seen;
     const avgWait = s.waitN ? s.waitSum / s.waitN : 0;
     const target = 2.4 + 1.6 * (served / Math.max(1, served + lost)) - Math.min(0.8, avgWait / 90) - Math.min(0.4, s.turned / 20)
-      + 0.2 * (A.staff.manager > 0) + 0.1 * A.er + 0.1 * A.triage + 0.05 * A.chairs + 0.1 * (A.up.xray ? 1 : 0) + 0.1 * (A.staff.pharmacist ? 1 : 0);
+      + 0.2 * (A.staff.manager > 0) + 0.1 * A.er + 0.1 * A.triage + 0.05 * A.chairs + 0.1 * (A.up.xray ? 1 : 0) + 0.1 * (A.staff.pharmacist ? 1 : 0) + 0.15 * (A.staff.senior ? 1 : 0);
     if (served || lost) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     stats = freshStats();
     const rev = s.walk + s.std + s.er + s.surg + s.air + s.rx;
@@ -610,7 +612,7 @@ export function createHospital(game) {
   function update(dt) {
     clockT += dt;
     const open = crewReady();
-    if (open && daytime()) arrivals(dt);
+    if (open && daytime() && (game.dayInfo?.()?.doors ?? true)) arrivals(dt);
     vehicles(dt);
     checkinTick(dt);
     dispT -= dt;

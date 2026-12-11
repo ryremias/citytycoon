@@ -2210,7 +2210,7 @@ export function createAquarium(game) {
     return out;
   }
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
-  return { peek: () => stats, closeOut,
+  return { peek: () => stats, closeOut, busy: () => visitors().length,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {
       if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true };

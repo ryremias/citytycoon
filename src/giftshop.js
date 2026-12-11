@@ -787,5 +787,5 @@ export function createGiftShop(game) {
     return null;
   }
   const test = { shoppers, lanes, shelves, van, stats: () => stats, A };
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, closeOut, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, closeOut, busy: () => shoppers.length, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
 }

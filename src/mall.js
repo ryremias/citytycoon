@@ -110,9 +110,9 @@ function label(html, cls) { const el = document.createElement('div'); el.classNa
 const CAM_DIR = new THREE.Vector3(0, 0.55, 1).normalize();
 const aim = (x, y, z) => V(x, 0, z - y * CAM_DIR.z / CAM_DIR.y);
 const VIEWS = {
-  f1: { name: 'Floor 1', center: aim(-8, 3.6, -1), fit: [56, 12], panX: [-26, 30] },
-  f2: { name: 'Floor 2', center: aim(-8, H2 + 3.6, -3), fit: [56, 12], panX: [-26, 30] },
-  food: { name: 'Food court', center: aim(FX - 4, 2.6, 1), fit: [62, 14], panX: [FX - 14, FX + 14] },
+  f1: { name: 'Floor 1', center: aim(-8, 4.8, -1), fit: [56, 12], panX: [-26, 30] },
+  f2: { name: 'Floor 2', center: aim(-8, H2 + 4.8, -3), fit: [56, 12], panX: [-26, 30] },
+  food: { name: 'Food court', center: aim(FX - 4, 4.4, 1), fit: [62, 14], panX: [FX - 14, FX + 14] },
 };
 
 export function createMall(game) {
@@ -576,7 +576,7 @@ export function createMall(game) {
       const spot = queueSpot(c, i);
       if (Math.hypot(a.mesh.position.x - spot.x, a.mesh.position.z - spot.z) > 0.2 && !a.path.length) walkTo(a, spot);
       wait += 0.5; yield 0.5;
-      if (wait > 40 || closing()) { c.q.splice(c.q.indexOf(a), 1); stats.gaveFood++; popup(a.mesh.position, 'Gave up waiting', 'bad'); return; }
+      if (wait > 40 || !counterOpen(c)) { c.q.splice(c.q.indexOf(a), 1); stats.gaveFood++; popup(a.mesh.position, 'Gave up waiting', 'bad'); return; }
     }
     walkTo(a, queueSpot(c, 0)); yield 0; a.mesh.rotation.y = Math.PI;
     c.orderT = 2.2; yield 2.2; c.orderT = 0;
@@ -587,7 +587,7 @@ export function createMall(game) {
     // wait by the pickup end of the counter for the cook
     const job = { a, done: false, n: a.n }; c.wait.push(job);
     walkTo(a, V(c.x + 1.6 + (Math.random() - 0.5), 0, -3.0 + Math.random() * 0.8)); yield 0;
-    yield () => job.done || closing();
+    yield () => job.done;
     a.mesh.userData.tray.visible = true;
     // then off to the seating area
     yield* goTo(a, 'food', FX + 33, 2.5);
@@ -1001,7 +1001,7 @@ export function createMall(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, crewReady,
+  return { title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => shoppers.length + kids.length, crewReady,
     _t: { A, shoppers, counters, tables, stats: () => stats, sign, buyMachine, buyCounter, counterHire, counterUp, buyKiosk, upgrade, buyFish, setView, plates: () => plates, kids, machines, esc: () => escBroken, runSale },
     zoom: 2.2, get fit() { return VIEWS[view].fit; }, get center() { return VIEWS[view].center; }, get pan() { const c = VIEWS[view]; return { x: [c.panX[0], c.panX[1] + 12], z: [c.center.z - 4, c.center.z + 4] }; }, cam: CAM_DIR.clone().multiplyScalar(300), limits: { minZoom: 0.5, maxZoom: 5 } };
 }

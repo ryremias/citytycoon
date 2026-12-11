@@ -460,7 +460,7 @@ export function createBusStation(game) {
     const running = daytime();
     if (!running) dt = 0;
     if (running) {
-      if (game.dayInfo?.()?.phase === 'open') {
+      if (game.dayInfo?.()?.doors) {
         spawnT -= dt;
         if (spawnT <= 0) { spawnT = (30 / (4 + 1.4 * B.stars + nBays() + 0.6 * openVenues())) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.7 : 1) / ((B.up.kiosk ? 1.15 : 1) * (B.up.ads ? 1.3 : 1)); if (crewReady()) spawnPax(); }
       }

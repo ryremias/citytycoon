@@ -655,7 +655,7 @@ export function createStadium(game) {
   }
   const peek = () => stats;
   return { title: 'Stadium', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs: () => ST_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) })),
-    wages: () => ST_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0), nightly, alert, closeOut, crewReady,
+    wages: () => ST_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0), nightly, alert, closeOut, busy: () => fans.length, crewReady,
     _t: { dbg: () => ({ frac: frac() }), A, T, fans: () => fans, phase: () => phase, stats: () => stats, book, upgrade, buySnacks, winChance, capacity, demand, eventOn, canBook, gates: GATES },
     zoom: 1.3, fit: [96, 78], center: new THREE.Vector3(0, 0, 4), cam: CAM };
 }

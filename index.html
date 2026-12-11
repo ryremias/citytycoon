@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #zp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #zp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -589,6 +589,17 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="gsups"></div></section>
   </aside>
   <div id="gstoast" class="toast" hidden></div>
+</div>
+<div id="stui" hidden>
+  <aside id="stp">
+    <section class="rcard frost"><div class="rtop"><b>Stadium</b><span id="stday"></span></div><div class="rsub" id="stsum"></div><div class="rsub" id="ststars"></div></section>
+    <section class="rcard frost"><h4>The City Stars</h4><div id="stteam"></div></section>
+    <section class="rcard frost"><h4>Events · the next 7 days</h4><div id="stevents"></div></section>
+    <section class="rcard frost"><h4>Concessions</h4><div id="stfood"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="ststaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="stups"></div></section>
+  </aside>
+  <div id="sttoast" class="toast" hidden></div>
 </div>
 <div id="fcui" hidden>
   <aside id="fcp">

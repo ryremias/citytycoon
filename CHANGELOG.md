@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.18: The Stadium opens (2026-12-11)
+
+- **The Stadium (level 14) is open: home of the City Stars.** Hire a ticket taker, a concession worker and a janitor to open it. Fans show as dots: they queue at the gates, stop at the food stands, fill the seats and head home after the event.
+- **A home game every 5 days.** The City Stars start as a Local team ($15 tickets). Win 7 of the last 10 to move up to the Minor league ($30, needs the upper deck), then the Major league ($60, needs the club seats). Win 2 or fewer of the last 10 and they drop a league.
+- **Book other events** on free days in the next week: concerts from a local band ($2,000) up to a superstar ($13,000), the circus, monster trucks and festivals. At most 4 events in any 7 days, home games included. Each fee is paid on the event's day.
+- **Staff who help the team win:** a head coach, offensive and defensive coordinators, sports analysts, a scout and a groundskeeper. Ushers seat fans faster, security keeps the crowd calm, and an Event manager books free days on their own.
+- **Upgrades:** an upper deck, club seats, luxury suites, a jumbotron (ad money every event), stadium lights (bigger crowds) and a team store. The Gift Shop can also open a stadium kiosk that sells City Stars jerseys.
+- A full superstar concert in a fully built stadium cleared about $17,500 in a test day; a local home game clears about $1,500.
+
 ## v0.17: The Industrial Factory opens (2026-12-11)
 
 - **The Industrial Factory (level 13) is open.** Production lines turn materials into crates of goods: toys ($36 a crate), then bicycles ($60) and appliances ($110) once you build lines 2 and 3. Hire a line worker for each line; the first one opens the factory.

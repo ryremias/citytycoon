@@ -21,10 +21,11 @@ export const PRODUCTS = {
   keychains: { name: 'Keychains', short: 'Keys', by: 'parking', cost: 1, price: 5, color: 0xfacc15, shape: 'flat' },
   posters:   { name: 'Movie posters', short: 'Posters', by: 'theater', cost: 2, price: 12, color: 0x7c3aed, shape: 'tube' },
   plush:     { name: 'Zoo plushies', short: 'Plush', by: 'zoo', cost: 5, price: 18, color: 0xf59e0b, shape: 'ball' },
+  jerseys:   { name: 'City Stars jerseys', short: 'Jerseys', by: 'stadium', cost: 8, price: 28, color: 0xf97316, shape: 'box' },
   knives:    { name: 'Steak knife sets', short: 'Knives', by: 'luxury', cost: 25, price: 85, color: 0x1f2937, shape: 'box' },
 };
 const PKEYS = Object.keys(PRODUCTS);
-const VENUE_NAME = { giftshop: 'Gift Shop', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
+const VENUE_NAME = { giftshop: 'Gift Shop', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
 // branch kiosks in other venues: each sells its host's own souvenir and three more; the takings go to the Gift Shop
 export const KIOSKS = {
   aquarium:   { name: 'Aquarium', cost: 12000, sells: ['sharks', 'postcards', 'keychains', 'mugs'], every: 4 },
@@ -32,6 +33,7 @@ export const KIOSKS = {
   hotel:      { name: 'Hotel lobby', cost: 15000, sells: ['robes', 'postcards', 'mugs', 'honey'], every: 5 },
   theater:    { name: 'Movie Theater', cost: 18000, sells: ['posters', 'postcards', 'keychains', 'hotsauce'], every: 4.5 },
   luxury:     { name: 'Steakhouse', cost: 25000, sells: ['knives', 'hotsauce', 'oil', 'honey'], every: 6 },
+  stadium:    { name: 'Stadium', cost: 35000, sells: ['jerseys', 'postcards', 'keychains', 'hotsauce'], every: 4 },
   zoo:        { name: 'Zoo', cost: 30000, sells: ['plush', 'postcards', 'keychains', 'mugs'], every: 4 },
 };
 const KKEYS = Object.keys(KIOSKS);

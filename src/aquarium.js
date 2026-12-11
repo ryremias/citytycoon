@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, mat, whoRows } from './kit.js';
+import { branchKiosk } from './kiosk.js';
 
 // ---------- the Aquarium ----------
 // Its own little island: every exhibit is a building round a fountain park, joined in tour
@@ -702,6 +703,7 @@ export function createAquarium(game) {
   // =====================================================================
   const W = 38, D = 28, X0 = -W / 2, X1 = W / 2, Z0 = -D / 2, Z1 = D / 2;
   const ROOMS = {};
+  let gkiosk = null;
   function room(id, o, build) {
     const solo = id === 'cafe'; // the cafe: one door, out to the fountain park
     const i = TOUR.findIndex(b => b.id === id), prev = solo ? null : id === 'back' ? byId.shark : TOUR[i - 1], next = solo ? null : TOUR[i + 1];
@@ -1050,6 +1052,7 @@ export function createAquarium(game) {
     for (let x = -12; x <= 12; x += 6) { k.box(world, 5, 3.6, 1.2, C.woodLight, x, 0, Z0 + 0.7); for (let row = 0; row < 3; row++) { k.box(world, 5, 0.12, 1.3, C.wood, x, 0.6 + row * 1.1, Z0 + 0.8, flat); for (let j = 0; j < 4; j++) k.ball(world, 0.32, PL[(j + row + x / 6 + 6) % 6], x - 1.8 + j * 1.2, 1.05 + row * 1.1, Z0 + 1.1, flat); } }
     for (const [x, z] of [[-8, -3], [0, -4], [7, -2.5]]) { k.cyl(world, 2, 2.2, 1, 0xf8fafc, x, 0, z, 20); for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2; k.ball(world, 0.4, PL[j], x + Math.cos(a) * 1.1, 1.35, z + Math.sin(a) * 1.1, flat); } }
     const w = whaleModel(world, 0.4, 0x60a5fa); w.position.set(0, 2.4, -4);
+    gkiosk = branchKiosk(game, 'aquarium', { x: -3, z: 2.6 }); world.add(gkiosk.g); // the Gift Shop's branch kiosk, once bought
     const pg = penguin(7, -2.5, 0.4); pg.scale.setScalar(1.4); pg.position.y = 1;
     k.box(world, 4.5, 1.2, 1.4, 0xf472b6, 13, 0, 1); k.box(world, 0.8, 0.5, 0.6, 0x1f2937, 12.2, 1.2, 1, flat);
     rec.closed = label('', 0, 4, 2);
@@ -1688,7 +1691,7 @@ export function createAquarium(game) {
       const there = step(v, cafeSpot(i), v.speed * v.dt);
       v.atTill = i === 0 && there;
       patience -= v.dt;
-      return patience <= 0;
+      return patience <= 0 || closing();
     };
     v.atTill = false;
     if (!v.order) { // gave up on the line
@@ -1699,7 +1702,7 @@ export function createAquarium(game) {
       // wait by the pass for the food
       yield* walkRoom(v, CAFE.pass[0] + (Math.random() - 0.5) * 3, CAFE.pass[1] + 0.6 + Math.random() * 1.2);
       let wait2 = 0;
-      yield () => { wait2 += v.dt; return v.order.ready || wait2 > 45 * cafePatience(); };
+      yield () => { wait2 += v.dt; return v.order.ready || wait2 > 45 * cafePatience() || closing(); };
       const o = v.order; v.order = null;
       if (v.otag) { v.otag.element.remove(); v.mesh.remove(v.otag); v.otag = null; }
       const oi = cafeOrders.indexOf(o); if (oi >= 0) cafeOrders.splice(oi, 1);
@@ -1708,7 +1711,7 @@ export function createAquarium(game) {
         const t = CAFE.tables.find(x => !x.dirty && !x.by && x.seats.some(st => !st.by));
         if (t) {
           const seat = t.seats.find(st => !st.by);
-          yield* sit(v, seat, 8 + Math.random() * 6);
+          yield* sit(v, seat, 8 + Math.random() * 6, closing);
           v.sat++; v.ate = true;
           if (!t.seats.some(st => st.by)) { t.dirty = true; t.plate.visible = true; }
         } else { popup(v, 'No clean table: to go', 'bad'); v.ate = true; }
@@ -1719,7 +1722,7 @@ export function createAquarium(game) {
   }
   // the Hotel concierge and the Bus Station send people over: they arrive at the plaza a moment later
   function sendGuests(n, from) {
-    if (!daytime() || visitors().length >= 50) return;
+    if (!daytime() || closing() || visitors().length >= 50) return;
     for (let i = 0; i < Math.min(n, 4); i++) setTimeout(() => { if (visitors().length < 50) spawnVisitor(n > 2); }, 1500 + i * 450);
     stats[from === 'hotel' ? 'fromHotel' : 'fromBus'] = (stats[from === 'hotel' ? 'fromHotel' : 'fromBus'] || 0) + n;
   }
@@ -1739,11 +1742,11 @@ export function createAquarium(game) {
       const there = step(v, p, v.speed * v.dt);
       v.atFront = i === 0 && there;
       v.waited += v.dt; patience -= v.dt;
-      return v.ticket || patience <= 0;
+      return v.ticket || patience <= 0 || closing();
     };
-    if (!v.ticket) { // gave up waiting
+    if (!v.ticket) { // gave up waiting, or the doors are closing
       const i = deskQ.indexOf(v); if (i >= 0) deskQ.splice(i, 1);
-      stats.lost++; popup(v, 'Gave up waiting', 'bad');
+      if (closing()) popup(v, 'Closed for the night', 'bad'); else { stats.lost++; popup(v, 'Gave up waiting', 'bad'); }
       yield* walkRoom(v, ...ROOMS.lobby.doors.L);
       place(v, 'map', [byId.lobby.x, byId.lobby.z]);
       yield* walk(v, P.x, P.z, 1.2); yield* walk(v, ...ARRIVE, 1.2);
@@ -1752,6 +1755,7 @@ export function createAquarium(game) {
     yield* walkCurve(v, 0.43, 1);
     let i = 0;
     for (;;) {
+      if (closing()) { popup(v, 'Closing time', 'bad'); break; } // the doors are closing: head straight out
       const here = TOUR[i];
       // maybe slip out into the fountain park for a sit, and come back in further along
       const ahead = TOUR.slice(i + 1).filter(b => b.park);
@@ -1771,7 +1775,7 @@ export function createAquarium(game) {
           yield* walkRoom(v, ...ROOMS[here.id].doors.P);
           place(v, 'map', [here.x, here.z]);
           yield* walk(v, ...doorPt(here), 1.2);
-          yield* sit(v, seat, 6 + Math.random() * 6);
+          yield* sit(v, seat, 6 + Math.random() * 6, closing);
           v.sat++;
           yield* walk(v, ...doorPt(to), 1.2); yield* walk(v, to.x, to.z, 1.2);
           i = TOUR.indexOf(to);
@@ -1810,10 +1814,10 @@ export function createAquarium(game) {
     yield* walkCurve(v, u0, Math.max(u0, 0.5), 0.55);
     if (id === 'show' && (showOn > 0 || (showReady || nextShow < 18) && performers().length)) {
       const seat = freeSeat(SEATS.show.spots, A.seats.show || 0);
-      if (seat) { const seq = showSeq; v.showSeat = true; yield* sit(v, seat, 40, () => showSeq > seq && showOn <= 0); v.showSeat = false; v.sat++; v.seen += 2; }
+      if (seat) { const seq = showSeq; v.showSeat = true; yield* sit(v, seat, 40, () => (showSeq > seq && showOn <= 0) || closing()); v.showSeat = false; v.sat++; v.seen += 2; }
     } else if (Math.random() < 0.55) {
       const seat = freeSeat(SEATS[id]?.spots || [], A.seats[id] || 0);
-      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 3 + Math.random() * 3 + healthy(id).length); v.sat++; yield* walk(v, back.x, back.z); }
+      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 3 + Math.random() * 3 + healthy(id).length, closing); v.sat++; yield* walk(v, back.x, back.z); }
     }
     yield* walkCurve(v, Math.max(u0, 0.5), 1, 0.55);
   }
@@ -2046,9 +2050,24 @@ export function createAquarium(game) {
   // UPDATE
   // =====================================================================
   const daytime = () => game.dayRunning?.() ?? true;
+  // after closing time no one new comes in, and the people inside head for the exit
+  const closing = () => game.closing?.() ?? false;
+  // the end-of-day sweep: anyone still inside is shown out, and the lines and seats are cleared
+  function closeOut() {
+    for (const v of visitors()) {
+      if (v.otag) { v.otag.element.remove(); v.mesh.remove(v.otag); v.otag = null; }
+      removeEnt(v);
+    }
+    deskQ.length = 0; cafeQ.length = 0;
+    for (let i = cafeOrders.length - 1; i >= 0; i--) if (!cafeOrders[i].v || !ents.includes(cafeOrders[i].v)) cafeOrders.splice(i, 1);
+    const free = st => { if (st && st.by && st.by.visitor) st.by = null; };
+    for (const k in SEATS) (SEATS[k].spots || []).forEach(free);
+    parkSeats.forEach(free); CAFE.tables.forEach(t => t.seats.forEach(free));
+  }
   let spawnT = 2, tripT = 80, uiT = 0, pinT = 0, saleWas = '', cafeT = 0;
   function update(dt) {
     clock += dt;
+    gkiosk?.sync();
     const running = daytime();
     if (running) {
       // tanks: food and water drain, and long neglect makes something sick
@@ -2064,8 +2083,8 @@ export function createAquarium(game) {
       spawnT -= dt;
       A.buzz = Math.max(0, A.buzz - dt); A.opening = Math.max(0, A.opening - dt);
       const rate = (A.opening > 0 ? 1.6 : 1) * promo() * hallDraw() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1);
-      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46 && crewReady()) spawnVisitor(); }
-      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
+      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46 && crewReady() && !closing()) spawnVisitor(); }
+      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40 && !closing()) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk
       if (A.up.kiosk && !deskBy && deskQ[0]?.atFront) { kioskT += dt; if (kioskT >= 3.5) { kioskT = 0; sell(deskQ[0]); } } else kioskT = 0;
       // shows
@@ -2189,7 +2208,7 @@ export function createAquarium(game) {
     return out;
   }
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
-  return { peek: () => stats,
+  return { peek: () => stats, closeOut,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {
       if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true };

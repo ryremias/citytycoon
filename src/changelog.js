@@ -2,6 +2,16 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.13', date: '2026-12-11', title: 'Closing time, Skip to close and pricier kiosks',
+    items: [
+      '<b>Skip to close:</b> the end of the day no longer speeds up on its own. From last call a <b>Skip to close</b> button appears next to the speeds; click it to run the rest of the day fast to the end-of-day card.',
+      '<b>Venues close at the end of the day.</b> At closing time the Aquarium, the Gift Shop and the kiosks, the Hayride and the Petting zoo stop letting people in. Visitors inside head for the exit, and Gift Shop shoppers pay for what they have and leave.',
+      '<b>Gift Shop kiosks cost much more:</b> $12,000 at the Aquarium and Bus Station, $15,000 in the Hotel lobby, $18,000 at the Movie Theater and $25,000 at the Steakhouse. A kiosk clerk costs $1,500 to hire.',
+      '<b>You can see the kiosks:</b> a bought kiosk now stands inside its venue, with its clerk behind the counter once hired.',
+      '<b>Venues after the Gift Shop cost more to unlock:</b> the Movie Theater is $60,000, the Steakhouse $80,000, and the prices climb from there to $2.5 million for the last venue.',
+    ],
+  },
+  {
     v: '0.12', date: '2026-12-11', title: 'The Food Warehouse, the Hospital and bigger farms',
     items: [
       '<b>Food Warehouse (level 11) is open for business.</b> When the Farm\'s barn or an Animal Farm pen is full, the extra goes to the warehouse instead of going to waste. Send deliveries to the Cantina, Trattoria and Steakhouse at 15% below the supplier, with farm produce first. Whatever is left at the end of the day sells wholesale. Hire a forklift driver to open it, and a delivery driver to send trucks on their own.',

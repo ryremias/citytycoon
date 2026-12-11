@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
+import { branchKiosk } from './kiosk.js';
 import { FRESH_BONUS, FRESH_CAP, freshBonus } from './farm.js';
 
 // ---------- menu ----------
@@ -403,6 +404,9 @@ export function createRestaurant(game, T = CANTINA) {
   const k = makeKit(false);
   const room = new THREE.Group();
   scene.add(room);
+  // the Gift Shop's branch kiosk, in venues that host one (the Steakhouse)
+  const gkiosk = T.kiosk ? branchKiosk(game, T.id, T.kiosk) : null;
+  if (gkiosk) scene.add(gkiosk.g);
   let hits = [];
   const addHit = (parent, w, h, d, x, y, z, act) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
@@ -1672,6 +1676,7 @@ export function createRestaurant(game, T = CANTINA) {
   // ---------- the day ----------
   let here = false; // is the player inside this restaurant?
   let closeT = 0, swept = false;
+  let ffOn = false;
   let clock = 0, open = false, running = false, spawnT = 2, clockT = 0, uiT = 0;
   let stats, lastDay = '';
 
@@ -1789,7 +1794,7 @@ export function createRestaurant(game, T = CANTINA) {
     resetStats();
     game.farm?.()?.takeDayStats();
     game.animalfarm?.()?.takeDayStats();
-    clock = 0; open = true; running = true; spawnT = 1.5; lastCallOn = false; closeT = 0; swept = false;
+    clock = 0; ffOn = false; open = true; running = true; spawnT = 1.5; lastCallOn = false; closeT = 0; swept = false;
     game.refresh();
   }
   // The day closes once the last guest has left and every table's cash and dirty plates are collected.
@@ -2183,6 +2188,7 @@ export function createRestaurant(game, T = CANTINA) {
   // ---------- main update ----------
   function update(dt) {
     clockT += dt;
+    gkiosk?.sync();
     for (const f of flags) f.rotation.x = Math.sin(clockT * 3 + f.userData.phase) * 0.3;
     if (decor.mariachi) decor.mariachi.children.forEach((m, i) => { if (m.userData.body) m.userData.body.position.y = Math.abs(Math.sin(clockT * 6 + i)) * 0.08; });
     if (decor.prep) decor.prep.userData.body.rotation.x = Math.sin(clockT * 12) * 0.06;
@@ -2307,7 +2313,7 @@ export function createRestaurant(game, T = CANTINA) {
     for (const t of seats) t.cashTag.visible = false; // only the green +$ floats up when it is collected
     if (T.ownsDay && running && !open && clock >= DAY_LEN) {
       closeT += dt;
-      if (closeT > 18 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); }
+      if (closeT > 18 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); game.closeVenues?.(); }
     }
     if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && tablesCleared() && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true)) endDay();
     uiT -= dt;
@@ -2414,7 +2420,11 @@ export function createRestaurant(game, T = CANTINA) {
     stockCost: () => buyCost(),
     credit: () => R.credit, staffList: () => STAFF.filter(s => R.staff[s.id]).map(s => ({ name: s.name, n: R.staff[s.id], wage: s.wage })), scene, hits: () => hits, tipState: stateOf, _dbg, alert, gate: () => ({ step: gateStep(), list: gateList() }), update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
     clockNow: () => clock, isOpen: () => open, closeOut,
-    fastForward: () => running && card.hidden && clock >= DAY_LEN * 0.95, // 8:30 pm on: the rest of the day runs fast
+    // from last call on, the player can choose to run the rest of the day fast, to the end-of-day card
+    canSkip: () => running && card.hidden && clock >= DAY_LEN * 0.9,
+    skipToClose(on = !ffOn) { ffOn = !!on; },
+    skipping: () => ffOn,
+    fastForward: () => ffOn && running && card.hidden && clock >= DAY_LEN * 0.9,
     title: T.title, spot, fit: T.fit || [33, 27], center: V(RCX, DZ / 2),
     dayRunning: () => running && card.hidden, zoom: 2.0 };
 }

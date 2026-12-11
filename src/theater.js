@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
+import { branchKiosk } from './kiosk.js';
 
 // ---------- the Grand Movie Theater ----------
 // Guests come in off the street, buy tickets at the box office, maybe stop at the concessions
@@ -176,6 +177,8 @@ export function createTheater(game) {
   scene.add(sun);
   const k = makeKit(false);
   const world = new THREE.Group(); scene.add(world);
+  // the Gift Shop's branch kiosk, once bought
+  const gkiosk = branchKiosk(game, 'theater', { x: 8, z: 8 }); world.add(gkiosk.g);
   let hits = [];
   const addHit = (w, h, d, x, y, z, act, parent = world) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
@@ -1087,6 +1090,7 @@ export function createTheater(game) {
     return fs.length ? fs.reduce((a, f) => a + 0.3 + 0.7 * f.hype / 5, 0) / fs.length : 0;
   };
   function update(dt) {
+    gkiosk.sync();
     const running = daytime();
     if (!running) dt = 0;
     clock += dt;

@@ -24,11 +24,11 @@ const PKEYS = Object.keys(PRODUCTS);
 const VENUE_NAME = { giftshop: 'Gift Shop', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse' };
 // branch kiosks in other venues: each sells its host's own souvenir and three more; the takings go to the Gift Shop
 export const KIOSKS = {
-  aquarium:   { name: 'Aquarium', cost: 3000, sells: ['sharks', 'postcards', 'keychains', 'mugs'], every: 4 },
-  busstation: { name: 'Bus Station', cost: 3000, sells: ['buses', 'postcards', 'keychains', 'mugs'], every: 4.5 },
-  hotel:      { name: 'Hotel lobby', cost: 4000, sells: ['robes', 'postcards', 'mugs', 'honey'], every: 5 },
-  theater:    { name: 'Movie Theater', cost: 4000, sells: ['posters', 'postcards', 'keychains', 'hotsauce'], every: 4.5 },
-  luxury:     { name: 'Steakhouse', cost: 6000, sells: ['knives', 'hotsauce', 'oil', 'honey'], every: 6 },
+  aquarium:   { name: 'Aquarium', cost: 12000, sells: ['sharks', 'postcards', 'keychains', 'mugs'], every: 4 },
+  busstation: { name: 'Bus Station', cost: 12000, sells: ['buses', 'postcards', 'keychains', 'mugs'], every: 4.5 },
+  hotel:      { name: 'Hotel lobby', cost: 15000, sells: ['robes', 'postcards', 'mugs', 'honey'], every: 5 },
+  theater:    { name: 'Movie Theater', cost: 18000, sells: ['posters', 'postcards', 'keychains', 'hotsauce'], every: 4.5 },
+  luxury:     { name: 'Steakhouse', cost: 25000, sells: ['knives', 'hotsauce', 'oil', 'honey'], every: 6 },
 };
 const KKEYS = Object.keys(KIOSKS);
 export const GS_STAFF = [
@@ -39,7 +39,7 @@ export const GS_STAFF = [
   { id: 'manager', name: 'Manager', role: 'Opens a spare lane when the lines get long, restocks shelves the rest of the time', cost: [6000], wage: 80, kind: 'boss' },
 ];
 const GATE = ['cashier', 'stocker'];
-const CLERK_COST = 500, CLERK_WAGE = 12;
+const CLERK_COST = 1500, CLERK_WAGE = 12;
 const SHELF_N = [6, 9, 12], SHELF_COST = [6000, 12000];
 const LANE_COST = [4000, 8000]; // a 3rd and 4th checkout lane
 const UPS = { window: [5000, 'Display window', 'A dressed window draws 30% more shoppers in'], wrap: [3000, 'Gift wrapping', '+$2 on every order that wants it wrapped'], loyalty: [7000, 'Loyalty cards', 'Shoppers come back: 15% more of them, and they buy a little more'] };
@@ -461,6 +461,11 @@ export function createGiftShop(game) {
     }
   }
   function updShopper(a, dt) {
+    // closing time: browsers stop and either pay for what they have or head out
+    if (closingNow && (a.state === 'in' || a.state === 'go' || a.state === 'browse')) {
+      a.mesh.userData.body.rotation.x = 0;
+      if (a.basket.length) joinLane(a); else leave(a);
+    }
     const arrived = walk(a, dt);
     if (a.state === 'in') { if (arrived) nextStop(a); }
     else if (a.state === 'go') {
@@ -689,6 +694,16 @@ export function createGiftShop(game) {
   // ---------- update ----------
   let clockT = 0, active = false, spawnT = 2, buyT = 0, fillT = 0;
   const daytime = () => game.dayRunning?.() ?? true;
+  let closingNow = false;
+  // the end-of-day sweep: anyone still in the shop leaves, and what they had not paid for goes back to the stockroom
+  function closeOut() {
+    for (const a of shoppers) {
+      for (const p of a.basket) A.back[p] = (A.back[p] || 0) + 1;
+      scene.remove(a.mesh);
+    }
+    shoppers.length = 0;
+    for (const l of lanes) l.q.length = 0;
+  }
   function spawnEvery() {
     const m = (0.55 + 0.1 * (S.rep || 0) + 0.08 * A.stars) * (A.up.window ? 1.3 : 1) * (A.up.loyalty ? 1.15 : 1)
       * (isOpen('busstation') ? 1.1 : 1) * (isOpen('hotel') ? 1.1 : 1) * (S.city?.festival > 0 ? 1.2 : 1);
@@ -708,7 +723,8 @@ export function createGiftShop(game) {
     clockT += rawDt;
     const open = crewReady(), dt = rawDt;
     if (Math.floor(clockT) !== Math.floor(clockT - rawDt)) checkUnlocks();
-    if (open && daytime()) {
+    closingNow = game.closing?.() ?? false;
+    if (open && daytime() && !closingNow) {
       spawnT -= dt;
       if (spawnT <= 0) { spawnT = spawnEvery() * (0.6 + Math.random() * 0.8); if (shoppers.length < MAX_IN) spawnShopper(); }
       kioskTick(dt);
@@ -761,5 +777,5 @@ export function createGiftShop(game) {
     return null;
   }
   const test = { shoppers, lanes, shelves, van, stats: () => stats, A };
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, closeOut, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
 }

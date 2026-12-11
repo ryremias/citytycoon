@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
+import { branchKiosk } from './kiosk.js';
 
 // ---------- the Hotel lobby (v1) ----------
 // The lobby is how you run the hotel: guests check in at reception, ride the elevator up,
@@ -134,6 +135,8 @@ export function createHotel(game) {
   const k = makeKit(false);
   const world = new THREE.Group();
   scene.add(world);
+  // the Gift Shop's branch kiosk, once bought
+  const gkiosk = branchKiosk(game, 'hotel', { x: -6, z: 3.5, rot: Math.PI / 4 }); world.add(gkiosk.g);
   let hits = [];
   const addHit = (w, h, d, x, y, z, act) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
@@ -1234,6 +1237,7 @@ export function createHotel(game) {
   // ---------- update ----------
   let clockT = 0;
   function update(dt) {
+    gkiosk.sync();
     clockT += dt;
     const running = daytime();
     if (!running) dt = 0;

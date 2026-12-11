@@ -659,7 +659,11 @@ function refreshHUD() {
     document.querySelector('.daypill').classList.toggle('late', d.phase === 'open' && d.frac > 0.85);
     document.getElementById('daystart').hidden = d.phase !== 'morning';
   }
+  const sk = document.getElementById('skipbtn');
+  sk.hidden = !restaurant?.canSkip();
+  sk.classList.toggle('active', !!restaurant?.skipping());
 }
+document.getElementById('skipbtn').onclick = () => { restaurant?.skipToClose(); refreshHUD(); };
 // Money earned at a venue you're not in floats up under the cash counter.
 function income(amount, from) {
   const box = document.getElementById('income');
@@ -849,7 +853,11 @@ const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant |
   venueAt(id) { const rec = venueGroups.get(id); if (!rec) return null; const p = new THREE.Vector3(); rec.group.getWorldPosition(p); p.y += 3; return p; },
   mode: () => state.mode,
   alerts: () => alertList,
-  dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(), income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
+  dayRunning: () => !!restaurant?.dayRunning(), dayInfo: () => restaurant?.dayInfo(),
+  // closing time and after: public venues stop letting people in and send them home
+  closing: () => { const p = restaurant?.dayInfo()?.phase; return p === 'closing' || p === 'paused'; },
+  // the end-of-day sweep: whoever is still inside any venue is shown out
+  closeVenues: () => { for (const v of [aquarium, giftshop, theater, farm, animalfarm, ...Object.values(extra)]) v?.closeOut?.(); }, income, flash: msg => { if (state.mode === 'city') flash(msg); }, isUnlocked: id => !!VENUES.find(v => v.id === id)?.unlocked };
 
 // where to point the camera in a venue, leaving room for the side panel
 function venueFocus(x, z, zoom) {
@@ -1066,9 +1074,9 @@ document.getElementById('back').onclick = leaveVenue;
 document.getElementById('daystart').onclick = () => { restaurant?.startFromHud(); refreshHUD(); };
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (state.mode === 'venue') leaveVenue(); else closePanel(); } });
 
-document.querySelectorAll('#speed button').forEach(b => b.addEventListener('click', () => {
+document.querySelectorAll('#speed button[data-speed]').forEach(b => b.addEventListener('click', () => {
   state.speed = +b.dataset.speed;
-  document.querySelectorAll('#speed button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('#speed button[data-speed]').forEach(x => x.classList.toggle('active', x === b));
 }));
 document.getElementById('home-btn').onclick = async () => {
   if (state.busy || state.mode !== 'city') return;
@@ -1197,7 +1205,7 @@ function animate() {
   ledger.outside(here); ledger.tick(dt);
   alertT -= dt; if (alertT <= 0) { alertT = 0.5; checkAlerts(); }
   hudT -= dt; if (hudT <= 0) { hudT = 0.25; refreshHUD(); panelTabs.forEach(f => f()); }
-  // 1x is the old 3x; from 8:30 pm the rest of the day runs fast, to the end-of-day card
+  // 1x is the old 3x; after last call the player can click Skip to close to run the rest of the day fast
   const mul = state.speed * SPEED_BASE;
   const sdt = tut?.paused() ? 0 : dt * (mul && restaurant?.fastForward() ? Math.max(mul, 12) : mul);
   simTime += sdt;

@@ -164,7 +164,7 @@ function urn(k, g, x, z) {
 
 export const STEAKHOUSE = {
   ...CANTINA,
-  id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false, meat: 'chops',
+  id: 'luxury', title: 'Steakhouse', kiosk: { x: 12, z: 6 }, ownsDay: false, bar: true, farm: false, meat: 'chops',
   store: S => (S.luxury ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
   vipBooths: VIP_BOOTHS, guardPost: GUARD_POST, lounge: LOUNGE,

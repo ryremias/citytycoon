@@ -555,11 +555,13 @@ export function createFarm(game) {
     if (d <= st) { m.position.set(t.x, 0, t.z); r.path.shift(); } else { m.position.x += dx / d * st; m.position.z += dz / d * st; m.rotation.y = Math.atan2(dx, dz); }
     return !r.path.length;
   }
+  // the end-of-day sweep: the people still waiting for the hayride go home
+  function closeOut() { for (const r of hay.q) scene.remove(r.mesh); hay.q.length = 0; }
   function hayTick(dt) {
     if (!F.hayride || !wh()) return;
     const on = F.staff.hayride > 0;
     // riders come in from the road and queue on the lane by the platform
-    if (on && dt > 0) {
+    if (on && dt > 0 && game.dayInfo?.()?.phase === 'open') { // no new riders after closing time
       hay.spawnT -= dt;
       if (hay.spawnT <= 0) {
         const m = (0.65 + 0.08 * (S.rep || 0) + 0.06 * F.stars) * (game.isUnlocked?.('busstation') ? 1.08 : 1) * (game.isUnlocked?.('hotel') ? 1.05 : 1) * (S.city?.festival > 0 ? 1.2 : 1);
@@ -839,5 +841,5 @@ export function createFarm(game) {
     if (dry >= 2 && !F.sprinkler) return { text: `${dry} fields are dry and have stopped growing`, bad: false };
     return null;
   }
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, zoom: 1.9 };
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, zoom: 1.9 };
 }

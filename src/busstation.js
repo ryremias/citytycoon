@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
+import { branchKiosk } from './kiosk.js';
 
 // ---------- the Bus Station (framework) ----------
 // Passengers come in, queue at the ticket windows and buy a ticket, then wait on the benches
@@ -143,6 +144,8 @@ export function createBusStation(game) {
   k.box(kiosk, 2.5, 0.12, 1.0, C.red, 0, 2.4, -0.3);
   k.sign(kiosk, 'SNACKS', 1.8, 0.4, 0, 2.75, -0.3, { bg: '#dc2626', fg: '#ffffff' });
   kiosk.position.set(9.8, 0, -4.2); kiosk.rotation.y = -Math.PI / 2;
+  // the Gift Shop's branch kiosk, once bought
+  const gkiosk = branchKiosk(game, 'busstation', { x: -6.5, z: 0.5 }); world.add(gkiosk.g);
   const clock = new THREE.Group(); world.add(clock);
   k.cyl(clock, 0.7, 0.7, 0.12, C.white, 0, 0, 0, 20).rotation.x = Math.PI / 2;
   clock.position.set(-1, 3.0, -9.0);
@@ -449,6 +452,7 @@ export function createBusStation(game) {
     }
   }
   function update(dt) {
+    gkiosk.sync();
     clockT += dt;
     arrived *= Math.exp(-dt / 90);
     const running = daytime();

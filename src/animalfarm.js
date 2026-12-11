@@ -517,9 +517,11 @@ export function createAnimalFarm(game) {
     if (d <= st) { m.position.set(t.x, 0, t.z); v.path.shift(); } else { m.position.x += dx / d * st; m.position.z += dz / d * st; m.rotation.y = Math.atan2(dx, dz); }
     return !v.path.length;
   }
+  // the end-of-day sweep: the petting zoo empties out
+  function closeOut() { for (const v of petz.visitors) scene.remove(v.mesh); petz.visitors.length = 0; }
   function petTick(dt) {
     if (!A.petting || !annexOn()) return;
-    const on = A.staff.petting > 0 && dt > 0;
+    const on = A.staff.petting > 0 && dt > 0 && game.dayInfo?.()?.phase === 'open'; // no new visitors after closing time
     if (on) {
       petz.spawnT -= dt;
       if (petz.spawnT <= 0) {
@@ -803,5 +805,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
 }

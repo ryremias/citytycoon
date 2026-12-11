@@ -2,6 +2,14 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.13: Closing time, Skip to close and pricier kiosks (2026-12-11)
+
+- **Skip to close:** the end of the day no longer speeds up on its own. From last call a **Skip to close** button appears next to the speeds; click it to run the rest of the day fast to the end-of-day card.
+- **Venues close at the end of the day.** At closing time the Aquarium, the Gift Shop and the kiosks, the Hayride and the Petting zoo stop letting people in. Visitors inside head for the exit, and Gift Shop shoppers pay for what they have and leave.
+- **Gift Shop kiosks cost much more:** $12,000 at the Aquarium and Bus Station, $15,000 in the Hotel lobby, $18,000 at the Movie Theater and $25,000 at the Steakhouse. A kiosk clerk costs $1,500 to hire.
+- **You can see the kiosks:** a bought kiosk now stands inside its venue, with its clerk behind the counter once hired.
+- **Venues after the Gift Shop cost more to unlock:** the Movie Theater is $60,000, the Steakhouse $80,000, and the prices climb from there to $2.5 million for the last venue.
+
 ## v0.12: The Food Warehouse, the Hospital and bigger farms (2026-12-11)
 
 - **Food Warehouse (level 11) is open for business.** When the Farm's barn or an Animal Farm pen is full, the extra goes to the warehouse instead of going to waste. Send deliveries to the Cantina, Trattoria and Steakhouse at 15% below the supplier, with farm produce first. Whatever is left at the end of the day sells wholesale. Hire a forklift driver to open it, and a delivery driver to send trucks on their own.

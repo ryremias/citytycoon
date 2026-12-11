@@ -2,6 +2,17 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.14', date: '2026-12-11', title: 'The Zoo opens',
+    items: [
+      '<b>The Zoo (level 16) is open.</b> The illustrated zoo map is the venue: six habitats round the Entrance Plaza, seen from above. Visitors are the dots on the paths and your staff are the big dots. Hire a ticket clerk, a Savanna keeper and a janitor to open the gates; tickets are $30.',
+      '<b>Start with the Savanna and its zebras.</b> Buy more exhibits ($15,000 to $60,000) and open the other habitats with a permit: the Desert ($100,000), Outback ($150,000), Polar ($200,000), Mountain Forest ($250,000) and the Rainforest ($300,000). Star animals (lions, elephants, gorillas, tigers, polar bears, giant pandas, Komodo dragons and camels) draw the biggest crowds.',
+      '<b>Keep the animals happy:</b> two keepers per habitat feed and clean the exhibits. Hungry or dirty animals fall sick and draw only a third of the crowd until a vet treats them (twice as fast with the Hospital open). Feed is meat, hay and greens, or fish: buy it in the Feed tab, or hire the Food Warehouse\'s delivery driver and it restocks for you, 15% off.',
+      '<b>Click an exhibit</b> to see its animals and upgrade it: add the second species to shared exhibits, a viewing deck, enrichment (animals with enrichment may have babies, which draw twice the crowd for 3 days) and a habitat upgrade for each habitat.',
+      '<b>Click the Entrance Plaza</b> to go down into it, where visitors are people. Build the food court, the balloon and snack carts, stroller rental, the carousel and the zoo train, each with its own staff. The Gift Shop can open a zoo kiosk there that sells zoo plushies.',
+      'Feeding a star animal draws a crowd for a feeding talk, and the Bus Station\'s Zoo Express brings visitors by coach.',
+    ],
+  },
+  {
     v: '0.13', date: '2026-12-11', title: 'Closing time, Skip to close and pricier kiosks',
     items: [
       '<b>Skip to close:</b> the end of the day no longer speeds up on its own. From last call a <b>Skip to close</b> button appears next to the speeds; click it to run the rest of the day fast to the end-of-day card.',

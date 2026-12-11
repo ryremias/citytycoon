@@ -23,6 +23,7 @@ import { createTheater } from './theater.js';
 import { createGiftShop } from './giftshop.js';
 import { createWarehouse } from './warehouse.js';
 import { createHospital } from './hospital.js';
+import { createZoo } from './zoo.js';
 import { chooseSlot } from './home.js';
 import { saveSlot, flush } from './saves.js';
 
@@ -36,7 +37,7 @@ const DEG = Math.PI / 180;
 // ---------- state and saving ----------
 const state = { cash: 350, rep: 1.0, meals: 0, day: 1, staff: {}, tables: 3, stock: 30, unlocked: [],
   speed: 1, mode: 'city', hovered: null, selected: null, busy: false };
-const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'luxury', 'bus', 'bestDay', 'garage', 'aquarium', 'theater', 'animalfarm', 'giftshop', 'warehouse', 'hospital', 'tut'];
+const SAVED = ['cash', 'rep', 'meals', 'day', 'staff', 'tables', 'stock', 'unlocked', 'credit', 'booths', 'up', 'recipes', 'autoBuy', 'city', 'farm', 'fresh', 'hotel', 'trattoria', 'luxury', 'bus', 'bestDay', 'garage', 'aquarium', 'theater', 'animalfarm', 'giftshop', 'warehouse', 'hospital', 'zoo', 'tut'];
 // The home page picks one of three save slots before the city is built.
 const { slot, data: loaded } = await chooseSlot();
 if (loaded) for (const key of SAVED) if (key in loaded) state[key] = loaded[key];
@@ -78,6 +79,7 @@ app.appendChild(gameLabels.domElement);
 const VIEW = 64;
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1200);
 const camOffset = new THREE.Vector3(1, 0.82, 1).normalize().multiplyScalar(300);
+const CAM_BASE = camOffset.clone(); // a venue can look down more steeply (the Zoo's map)
 camera.position.copy(camOffset);
 camera.zoom = 0.8;
 
@@ -142,7 +144,8 @@ let here = null; // the venue you're in
 let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, luxury = null, animalfarm = null, bus = null, garage = null, aquarium = null, theater = null, giftshop = null;
 // newer venues live in one registry: each has its module and its side panel
 const EXTRA = { warehouse: { make: createWarehouse, ui: 'whui', hello: 'Food Warehouse unlocked! Hire a forklift driver to start taking in the farms\' extra.' },
-  hospital: { make: createHospital, ui: 'hpui', hello: 'Hospital unlocked! Hire a receptionist, a nurse, a doctor and a janitor to open the doors.' } };
+  hospital: { make: createHospital, ui: 'hpui', hello: 'Hospital unlocked! Hire a receptionist, a nurse, a doctor and a janitor to open the doors.' },
+  zoo: { make: createZoo, ui: 'zooui', hello: 'Zoo unlocked! Hire a ticket clerk, a Savanna keeper and a janitor to open the gates.' } };
 const extra = {};
 const ext = id => (extra[id] ||= EXTRA[id].make(game));
 let pickables = [];
@@ -825,8 +828,10 @@ const iris = document.getElementById('iris');
 const interiorCache = {};
 let saved = null, rotAngle = 0, hall = null;
 const show = (id, on) => { document.getElementById(id).hidden = !on; };
-const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, warehouse: () => extra.warehouse, hospital: () => extra.hospital, extras: () => Object.entries(extra), bus: () => bus, garage: () => garage, aquarium: () => aquarium, theater: () => theater,
+const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, warehouse: () => extra.warehouse, hospital: () => extra.hospital, zoo: () => extra.zoo, extras: () => Object.entries(extra), bus: () => bus, garage: () => garage, aquarium: () => aquarium, theater: () => theater,
   // the Aquarium moves the camera itself, between its map and each building
+  // zoom to fit a fw x fh area at (x, z), the way a venue is framed when you walk in
+  fitTo: (x, z, fw, fh, max = 6) => { const side = innerWidth > 720 ? 318 : 0; game.focus(x, z, Math.min(max, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight))); },
   focus: (x, z, zoom) => { const f = venueFocus(x, z, zoom); controls.target.copy(f.target); camera.position.copy(f.target).add(camOffset); camera.zoom = f.zoom; camera.updateProjectionMatrix(); },
   openTrattoria() {
     state.trattoria = { open: true }; trattoria ||= createRestaurant(game, TRATTORIA);
@@ -882,7 +887,7 @@ async function enterVenue(v) {
   await sleep(450);
   if (hop) {
     if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false); show('gsui', false); show('whui', false); show('hpui', false);
+    show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false); show('gsui', false); show('whui', false); show('hpui', false); show('zooui', false);
   }
   state.mode = 'venue'; here = v.id;
   tut?.entered(v.id);
@@ -891,6 +896,7 @@ async function enterVenue(v) {
   // (the new scene's labels are added back on its first render).
   gameLabels.domElement.replaceChildren();
   let zoom = 3.3, target = new THREE.Vector3();
+  camOffset.copy(CAM_BASE);
   const note = document.getElementById('venuenote');
   if (v.id === 'restaurant' || v.id === 'trattoria' || v.id === 'luxury') {
     const r = v.id === 'trattoria' ? (trattoria ||= createRestaurant(game, TRATTORIA)) : v.id === 'luxury' ? (luxury ||= createRestaurant(game, STEAKHOUSE)) : (restaurant ||= createRestaurant(game));
@@ -940,6 +946,8 @@ async function enterVenue(v) {
     zoom = Math.min(g.zoom, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight));
     target = g.center.clone();
     if (side) target.add(new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom));
+    if (g.cam) camOffset.copy(g.cam);
+    if (g.limits) { limits = g.limits; applyLimits(); }
     show(EXTRA[v.id].ui, true);
     gameLabels.domElement.style.display = '';
     note.hidden = true;
@@ -1057,11 +1065,12 @@ async function leaveVenue() {
   iris.classList.add('on');
   await sleep(450);
   if (activeGame) { activeGame.leave(); activeGame = null; save(); }
-  show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false); show('gsui', false); show('whui', false); show('hpui', false);
+  show('restui', false); show('hallui', false); show('farmui', false); show('hotelui', false); show('busui', false); show('garageui', false); show('aqui', false); show('thui', false); show('afui', false); show('gsui', false); show('whui', false); show('hpui', false); show('zooui', false);
   gameLabels.domElement.style.display = 'none';
   activeScene = city;
   state.mode = 'city';
   tut?.left(); here = null;
+  camOffset.copy(CAM_BASE);
   limits = CITY_LIMITS; applyLimits();
   controls.target.copy(saved.target);
   camera.position.copy(saved.target).add(camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotAngle));
@@ -1112,7 +1121,7 @@ const popEase = t => { const c = 1.70158 * 1.3; return 1 + (c + 1) * Math.pow(t 
 // ---------- alerts: a venue that has stalled (out of stock, a line nobody serves) gets a chip under the top bar ----------
 let alertList = [], alertT = 0, hudT = 0;
 const alertSince = {};
-const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['luxury', () => luxury], ['farm', () => farm], ['animalfarm', () => animalfarm], ['hotel', () => hotel], ['busstation', () => bus], ['parking', () => garage], ['aquarium', () => aquarium], ['theater', () => theater], ['giftshop', () => giftshop], ['warehouse', () => extra.warehouse], ['hospital', () => extra.hospital]];
+const ALERT_SRC = [['restaurant', () => restaurant], ['trattoria', () => trattoria], ['luxury', () => luxury], ['farm', () => farm], ['animalfarm', () => animalfarm], ['hotel', () => hotel], ['busstation', () => bus], ['parking', () => garage], ['aquarium', () => aquarium], ['theater', () => theater], ['giftshop', () => giftshop], ['warehouse', () => extra.warehouse], ['hospital', () => extra.hospital], ['zoo', () => extra.zoo]];
 function checkAlerts() {
   const now = performance.now(), list = [];
   // nothing to report until the day is under way (and nothing on day 1 before you press Start)
@@ -1148,7 +1157,7 @@ document.addEventListener('pointerdown', e => { const box = document.getElementB
 // venue side panels: the live status cards stay on top, everything else (staff, upgrades, menu...) sits behind tabs
 // so the panel is one short card instead of a long scroll
 const panelTabs = [];
-for (const id of ['rest', 'farmp', 'afp', 'hotelp', 'busp', 'garagep', 'aqp', 'thp', 'gsp']) {
+for (const id of ['rest', 'farmp', 'afp', 'hotelp', 'busp', 'garagep', 'aqp', 'thp', 'gsp', 'zp']) {
   const aside = document.getElementById(id);
   const secs = [...aside.children].filter(x => x.tagName === 'SECTION' && !x.hasAttribute('data-keep') && x.querySelector(':scope > h4'));
   if (secs.length < 2) continue;
@@ -1169,7 +1178,7 @@ for (const id of ['rest', 'farmp', 'afp', 'hotelp', 'busp', 'garagep', 'aqp', 't
   panelTabs.push(show);
 }
 // the Venues pill opens a quick list of every venue you can walk into
-const PLAYABLE = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'cityhall'];
+const PLAYABLE = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'zoo', 'cityhall'];
 function venueMenu() {
   let m = document.getElementById('vmenu');
   if (m) { m.remove(); return; }
@@ -1183,7 +1192,7 @@ function venueMenu() {
 }
 document.getElementById('unlocked').closest('.stat').onclick = venueMenu;
 // the money screen: click your cash for where today's money comes from and where it goes, venue by venue
-const ledger = createMoney(game, { here: () => here, get: id => ({ restaurant, trattoria, luxury, farm, animalfarm, hotel, busstation: bus, parking: garage, aquarium, theater, giftshop, warehouse: extra.warehouse, hospital: extra.hospital })[id] });
+const ledger = createMoney(game, { here: () => here, get: id => ({ restaurant, trattoria, luxury, farm, animalfarm, hotel, busstation: bus, parking: garage, aquarium, theater, giftshop, warehouse: extra.warehouse, hospital: extra.hospital, zoo: extra.zoo })[id] });
 game.dayClosing = () => ledger.closing();
 game.dayStarted = () => ledger.reset();
 document.getElementById('cash').closest('.stat').onclick = () => (ledger.isOpen() ? ledger.hide() : ledger.show());

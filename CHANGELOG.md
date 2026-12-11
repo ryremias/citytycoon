@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.14: The Zoo opens (2026-12-11)
+
+- **The Zoo (level 16) is open.** The illustrated zoo map is the venue: six habitats round the Entrance Plaza, seen from above. Visitors are the dots on the paths and your staff are the big dots. Hire a ticket clerk, a Savanna keeper and a janitor to open the gates; tickets are $30.
+- **Start with the Savanna and its zebras.** Buy more exhibits ($15,000 to $60,000) and open the other habitats with a permit: the Desert ($100,000), Outback ($150,000), Polar ($200,000), Mountain Forest ($250,000) and the Rainforest ($300,000). Star animals (lions, elephants, gorillas, tigers, polar bears, giant pandas, Komodo dragons and camels) draw the biggest crowds.
+- **Keep the animals happy:** two keepers per habitat feed and clean the exhibits. Hungry or dirty animals fall sick and draw only a third of the crowd until a vet treats them (twice as fast with the Hospital open). Feed is meat, hay and greens, or fish: buy it in the Feed tab, or hire the Food Warehouse's delivery driver and it restocks for you, 15% off.
+- **Click an exhibit** to see its animals and upgrade it: add the second species to shared exhibits, a viewing deck, enrichment (animals with enrichment may have babies, which draw twice the crowd for 3 days) and a habitat upgrade for each habitat.
+- **Click the Entrance Plaza** to go down into it, where visitors are people. Build the food court, the balloon and snack carts, stroller rental, the carousel and the zoo train, each with its own staff. The Gift Shop can open a zoo kiosk there that sells zoo plushies.
+- Feeding a star animal draws a crowd for a feeding talk, and the Bus Station's Zoo Express brings visitors by coach.
+
 ## v0.13: Closing time, Skip to close and pricier kiosks (2026-12-11)
 
 - **Skip to close:** the end of the day no longer speeds up on its own. From last call a **Skip to close** button appears next to the speeds; click it to run the rest of the day fast to the end-of-day card.

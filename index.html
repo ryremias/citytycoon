@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #zp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -457,6 +457,12 @@
   .cloudst.on { background: rgba(255,255,255,.18); color: #fff; }
 
   #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 40; background: linear-gradient(135deg, var(--jade), var(--jade-dark)); color: #fff; font-size: 22px; font-weight: 600; }
+  .zbar { display: inline-block; width: 46px; height: 7px; border-radius: 4px; background: rgba(0,0,0,.12); vertical-align: middle; margin-right: 6px; overflow: hidden; }
+  .zbar i { display: block; height: 100%; border-radius: 4px; }
+  .zsec { display: flex; justify-content: space-between; align-items: baseline; border-left: 4px solid; padding: 2px 0 2px 8px; margin: 10px 0 4px; font-size: 13px; }
+  .zsec span { font-size: 11px; opacity: .7; }
+  .srow.zex { cursor: pointer; }
+  .srow.zex:hover { background: rgba(0,0,0,.04); }
 </style>
 <script type="importmap">
 { "imports": {
@@ -606,6 +612,19 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="hpups"></div></section>
   </aside>
   <div id="hptoast" class="toast" hidden></div>
+</div>
+<div id="zooui" hidden>
+  <aside id="zp">
+    <section class="rcard frost"><div class="rtop"><b>City Zoo</b><span id="zday"></span></div><div class="rsub" id="zsum"></div><div class="rsub" id="zstars"></div>
+      <div class="rsub">Visitors pay $30 at the gate and tour the exhibits; star animals draw the biggest crowds. Dots are visitors, big dots are staff.</div>
+      <button class="hire" id="zview" style="margin-top:6px;width:100%">Visit the Entrance Plaza</button></section>
+    <section class="rcard frost"><h4>Exhibit</h4><div id="zsel"></div></section>
+    <section class="rcard frost"><h4>Exhibits</h4><div id="zex"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="zstaff"></div></section>
+    <section class="rcard frost"><h4>Plaza</h4><div id="zplaza"></div></section>
+    <section class="rcard frost"><h4>Feed</h4><div id="zfeed"></div></section>
+  </aside>
+  <div id="ztoast" class="toast" hidden></div>
 </div>
 <div id="hotelui" hidden>
   <aside id="hotelp">

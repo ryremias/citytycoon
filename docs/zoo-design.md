@@ -18,7 +18,15 @@ The look is settled: see `zoo-map.png` (source `zoo-map.html`).
   - Desert: camels, meerkats and warthogs, fennec foxes, tortoises, insect house (scorpions), rattlesnakes
   - Entrance Plaza: fountain, food court, gift kiosk, balloons and face paint, snacks and strollers, gate and tickets, carousel, zoo train
 
-## Next
+## Gameplay (built in v0.14)
 
-- Final tweaks to the animal list, if any.
-- Then gameplay: prices, staff, feeding, upkeep and what each section earns.
+- The main screen is the painted map in 3D, looked at from above. Visitors are dots on the paths, staff are bigger dots. Only the Entrance Plaza zooms in, and there people look like people.
+- Opening crew: a ticket clerk, a Savanna keeper and a janitor. Tickets are $30; no per-exhibit fees.
+- The zoo starts with the Savanna open and only the zebras. Exhibits cost $15,000 to $60,000; shared exhibits add their second species for 40% of the price (+30% draw).
+- Habitat permits: Desert $100,000, Outback $150,000, Polar $200,000, Mountain Forest $250,000, Rainforest $300,000.
+- Star animals: lions, elephants, gorillas, tigers, polar bears, giant pandas, Komodo dragons, camels.
+- Two keepers per habitat feed and clean; neglected animals get sick and draw a third of the crowd until a vet treats them (twice as fast with the Hospital).
+- Feed: meat, hay and greens, fish. Bought in the Feed tab, or restocked by the Food Warehouse's delivery driver (its stock first, the rest 15% off).
+- Exhibit upgrades: viewing deck $6,000, enrichment $10,000 (babies), a habitat upgrade $15,000.
+- Plaza: food court $40,000, carts $15,000, strollers $8,000, carousel $30,000, zoo train $60,000, plus the Gift Shop's zoo kiosk ($30,000).
+- Target: about $1,500 a day with just the zebras, $10,000-14,000 a day fully built.

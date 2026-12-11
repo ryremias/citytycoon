@@ -281,6 +281,10 @@ export function createWarehouse(game) {
   }
   const have = key => A.store[key] || 0;
   function take(key, n) { const m = Math.min(n, have(key)); if (m > 0) { A.store[key] -= m; if (!A.store[key]) delete A.store[key]; } return m; }
+  // the Zoo's feed: meat from the meat racks, greens from the crops (no fish here)
+  function feedOut(kind, n) { let got = 0; if (kind === 'fish') return 0;
+    for (const key of Object.keys(A.store)) { if (got >= n) break; if ((kind === 'meat') === key.startsWith('m:')) got += take(key, n - got); }
+    return got; }
   const freshFor = d => Object.keys(A.store).filter(key => CROP_FOR[key] === d).reduce((a, key) => a + A.store[key], 0);
   const meatFor = d => Object.keys(MEATS).find(m => MEATS[m].dest === d);
   // the price of a delivery: ten units of the restaurant's stock, 15% below its supplier
@@ -495,6 +499,6 @@ export function createWarehouse(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Food Warehouse', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, store, storeMeat, have, deliver, crewReady,
+  return { title: 'Food Warehouse', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, store, storeMeat, have, deliver, crewReady, feedOut,
     _t: { A, trucks, stats: () => stats }, zoom: 1.9, fit: [40, 28], center: V(0, -0.5) };
 }

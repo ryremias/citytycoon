@@ -2,8 +2,14 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
-## v0.19.1: Animal Farm dishes fixed, smarter waiters, a sharper zoo map (2026-12-11)
+## v0.20: Animal Farm dishes fixed, steadier restaurants, a busier Stadium (2026-12-11)
 
+- **Stadium: the City Stars play at home every other day**, and there is no longer a limit of 4 events a week: book concerts, the circus, monster trucks and festivals on any day in between.
+- **Stadium: the boss orders snacks automatically** on event days, topping the stands up to what the crowd will eat. Turn it off in the Food tab if you want to buy them yourself.
+- **Restaurants: seated guests are looked after first.** A table getting restless while it waits to order is now seen before the next plate run, the longest-waiting table orders first, and waiters no longer stand at the pass holding one plate while other tables wait.
+- Waiting for the next course drains patience half as fast as waiting for the first, and after last call diners are more forgiving.
+- Closing time: tables that are still eating or waiting for food now get much longer to finish before anyone is sent home.
+- A new alert tells you when seated tables are getting restless: that means you need another waiter.
 - **Chicken wings, turkey breast and pork chops can now be bought in the Menu tab** of the Cantina ($600), the Trattoria ($1,200) and the Steakhouse ($2,500), once the Food Warehouse is open. They are cooked while the warehouse has delivered that meat.
 - Fixed: these dishes showed as "undefined" in order bubbles and on the cooking stations. They now have their own pictures.
 - **Waiters carry as much as they can.** A waiter now picks up every ready plate that fits in their hands, on their tray or on a serving cart, from several tables at once, then serves those tables nearest first. A table's plates are claimed together, so two waiters no longer split one table's order.

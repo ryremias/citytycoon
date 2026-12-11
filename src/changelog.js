@@ -2,6 +2,18 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.17', date: '2026-12-11', title: 'The Industrial Factory opens',
+    items: [
+      '<b>The Industrial Factory (level 13) is open.</b> Production lines turn materials into crates of goods: toys ($36 a crate), then bicycles ($60) and appliances ($110) once you build lines 2 and 3. Hire a line worker for each line; the first one opens the factory.',
+      '<b>Ship the crates out of town:</b> the truck takes up to 20 crates a trip and you are paid on delivery. When the shipping dock fills up, the lines stop. Order materials at the left door ($250 for 50).',
+      '<b>Keep the machines repaired:</b> every crate wears its line down. Below 40% a line runs at half speed, and at 0% it stops. Click a line, or press Repair, for $150.',
+      '<b>Staff who work on their own:</b> a Shipper sends the truck once there are 10 crates, a Purchasing agent reorders materials 15% cheaper, a Mechanic repairs machines for free, and a Manager makes every line 10% faster.',
+      '<b>Upgrades:</b> line 2 ($20,000), line 3 ($45,000), faster belts (+30%), a quality control lab (crates sell for 15% more) and a bigger shipping dock. Fully built, the factory clears about $3,000 a day.',
+      '<b>Gift Shop goods cost 50% more until the factory opens</b>: before then they come from out of town. Unlock the factory and they go back to the normal price.',
+      'The Harbor\'s permit now asks for the factory\'s appliance line, since the Harbor ships its goods.',
+    ],
+  },
+  {
     v: '0.16', date: '2026-12-11', title: 'Smoother venue interiors',
     items: [
       '<b>Venue interiors draw much less.</b> The fixed parts of every room (walls, counters, shelves, decorations) and every person are now drawn as a few merged pieces instead of hundreds. The Cantina went from about 1,100 drawn pieces to about 370, the Hotel from about 700 to about 330 and the Aquarium from about 1,200 to about 700, with every other venue lighter too.',

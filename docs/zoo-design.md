@@ -20,5 +20,5 @@ The look is settled: see `zoo-map.png` (source `zoo-map.html`).
 
 ## Next
 
-- Which animals go in each section (the player has a list of animals they want included).
+- Final tweaks to the animal list, if any.
 - Then gameplay: prices, staff, feeding, upkeep and what each section earns.

@@ -831,6 +831,7 @@ const show = (id, on) => { document.getElementById(id).hidden = !on; };
 const game = { state, save, refresh: refreshHUD, restaurant: () => (restaurant ||= createRestaurant(game)), farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, warehouse: () => extra.warehouse, hospital: () => extra.hospital, zoo: () => extra.zoo, extras: () => Object.entries(extra), bus: () => bus, garage: () => garage, aquarium: () => aquarium, theater: () => theater,
   // the Aquarium moves the camera itself, between its map and each building
   // zoom to fit a fw x fh area at (x, z), the way a venue is framed when you walk in
+  setCam: v => { camOffset.copy(v || CAM_BASE); }, // a venue view can look down more or less steeply
   fitTo: (x, z, fw, fh, max = 6) => { const side = innerWidth > 720 ? 318 : 0; game.focus(x, z, Math.min(max, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight))); },
   focus: (x, z, zoom) => { const f = venueFocus(x, z, zoom); controls.target.copy(f.target); camera.position.copy(f.target).add(camOffset); camera.zoom = f.zoom; camera.updateProjectionMatrix(); },
   openTrattoria() {

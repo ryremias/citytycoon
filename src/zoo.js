@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
+import { bakeStatic } from './bake.js';
 import { SEC, SEC_IDS, EX, EXHIBITS, exById, toWorld, cells, pens, blob, graph, inPoly, paintMap } from './zoomap.js';
 
 // The Zoo: the illustrated map is the venue. Six habitats and the Entrance Plaza, seen from above. Visitors are dots
@@ -228,6 +229,145 @@ export function createZoo(game) {
     train.visible = !!A.plaza.train;
   }
 
+  // ---------- the Entrance Plaza up close: its own built area, like the Aquarium's rooms ----------
+  // The plaza part of the map, built out full size: the same paths and stalls, with people instead of dots.
+  // Room units are map units x K, centered on the plaza's middle; visitors walk the same routes as on the map.
+  const K = 1.3, PZ = 9.5;
+  const R = (x, z) => [x * K, (z - PZ) * K];
+  const roomG = new THREE.Group(); roomG.rotation.y = Math.PI / 4; roomG.visible = false; scene.add(roomG);
+  const roomStatic = new THREE.Group(); roomG.add(roomStatic);
+  const roomTrack = new THREE.Group(); roomG.add(roomTrack);
+  const roomHits = [];
+  const roomHit = (w, d, x, z, act) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), HIT_MAT); m.position.set(x, 1.5, z); m.userData.act = { ...act, rx: x, rz: z, r: Math.max(w, d) * 0.6 }; roomG.add(m); roomHits.push(m); };
+  const flat = (poly, color, y) => { const sh = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color })); m.position.y = y; roomStatic.add(m); return m; };
+  const clipRect = (poly, b) => { let out = poly;
+    for (const [ax, val, keepGreater] of [[0, b.x0, true], [0, b.x1, false], [1, b.z0, true], [1, b.z1, false]]) {
+      const inp = out; out = []; const ins = p => keepGreater ? p[ax] >= val : p[ax] <= val;
+      for (let j = 0; j < inp.length; j++) { const p = inp[j], q = inp[(j + 1) % inp.length];
+        if (ins(p)) out.push(p); if (ins(p) !== ins(q)) { const t = (val - p[ax]) / (q[ax] - p[ax]); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }
+      if (!out.length) break; }
+    return out; };
+  const clipSeg = (a, b, B) => { let t0 = 0, t1 = 1; const dx = b[0] - a[0], dz = b[1] - a[1];
+    for (const [p, q] of [[-dx, a[0] - B.x0], [dx, B.x1 - a[0]], [-dz, a[1] - B.z0], [dz, B.z1 - a[1]]]) {
+      if (p === 0) { if (q < 0) return null; continue; } const t = q / p; if (p < 0) { if (t > t1) return null; if (t > t0) t0 = t; } else { if (t < t0) return null; if (t < t1) t1 = t; } }
+    return [[a[0] + dx * t0, a[1] + dz * t0], [a[0] + dx * t1, a[1] + dz * t1], t0 > 0, t1 < 1]; };
+  const BOXP = { x0: PLAZA_BOX.x0, x1: PLAZA_BOX.x1, z0: PLAZA_BOX.z0, z1: 24.2 };
+  (function buildRoom() {
+    const g = roomStatic;
+    const [gx0, gz0] = R(BOXP.x0, BOXP.z0), [gx1, gz1] = R(BOXP.x1, 26.5);
+    k.box(g, gx1 - gx0 + 120, 0.3, gz1 - gz0 + 90, 0x8fbf6a, (gx0 + gx1) / 2, -0.62, (gz0 + gz1) / 2, { edges: false }).castShadow = false; // grass round it
+    // the ground: every cell the plaza area touches, in its own colors; the plaza's own cells are paving
+    EX.forEach((e, i) => {
+      const poly = clipRect(cells[i].map(p => W(p[0], p[1])), BOXP);
+      if (poly.length < 3) return;
+      const col = e.sec === 'plaza' ? '#e8d6b8' : SEC[e.sec].col[0];
+      flat(poly.map(([x, z]) => R(x, z)), new THREE.Color(col).getHex(), -0.3);
+    });
+    // the paths, along the same lines visitors walk; signs where they lead off to the habitats
+    const exits = [];
+    for (const [ia, ib] of graph.edges()) {
+      const c = clipSeg(graph.wn[ia], graph.wn[ib], BOXP);
+      if (!c) continue;
+      const [a, b] = [R(...c[0]), R(...c[1])], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const m = k.box(g, 2.4, 0.06, len + 2.4, 0xf6ecd6, (a[0] + b[0]) / 2, -0.28, (a[1] + b[1]) / 2, { edges: false }); m.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); m.castShadow = false;
+      for (const [cut, p, far] of [[c[2], c[0], graph.wn[ia]], [c[3], c[1], graph.wn[ib]]]) if (cut) exits.push({ p, far });
+    }
+    // low hedges round the edge, open where a path leaves
+    const open = (x, z) => exits.some(({ p }) => Math.hypot(p[0] - x, p[1] - z) < 1.6);
+    for (let x = BOXP.x0; x < BOXP.x1; x += 1) for (const z of [BOXP.z0]) if (!open(x + 0.5, z)) { const [rx, rz] = R(x + 0.5, z); k.box(g, K, 0.9, 0.7, 0x3f7a35, rx, -0.3, rz, { edges: false }); }
+    for (let z = BOXP.z0; z < 22; z += 1) for (const x of [BOXP.x0, BOXP.x1]) if (!open(x, z + 0.5)) { const [rx, rz] = R(x, z + 0.5); k.box(g, 0.7, 0.9, K, 0x3f7a35, rx, -0.3, rz, { edges: false }); }
+    const signs = [];
+    for (const { p, far } of exits) {
+      if (p[1] > 22) continue;
+      let best = null, bd = 1e9; for (const e of EXHIBITS) { const [ex, ez] = W(e.x, e.y), d = Math.hypot(ex - far[0], ez - far[1]); if (d < bd) { bd = d; best = e; } }
+      const [rx, rz] = R(p[0], p[1]), s = SEC[best.sec];
+      if (signs.some(q => q.sec === best.sec && Math.hypot(q.x - rx, q.z - rz) < 14)) continue; // one sign per habitat and side
+      signs.push({ sec: best.sec, x: rx, z: rz });
+      k.cyl(g, 0.08, 0.08, 2.4, 0x6b4423, rx + 1.6, -0.3, rz, 6);
+      k.sign(g, `${s.short} →`, 3.4, 0.7, rx + 1.6, 1.8, rz, { bg: s.ban, fg: '#ffffff' });
+    }
+    // the street and the gate arch
+    const [, sz] = R(0, 25.2);
+    k.box(g, gx1 - gx0 + 120, 0.04, 4.6, 0x8f949b, (gx0 + gx1) / 2, -0.3, sz, { edges: false }).castShadow = false;
+    for (let x = gx0 - 60; x < gx1 + 60; x += 4) k.box(g, 2, 0.02, 0.25, 0xffffff, x, -0.25, sz, { edges: false });
+    const [, gz] = R(0, 22.9);
+    for (const x of [-4.6, 4.6]) { k.box(g, 1.4, 5, 1.4, 0xa0522d, x, -0.3, gz); k.box(g, 1.7, 0.4, 1.7, 0x78350f, x, 4.7, gz); }
+    k.box(g, 10.6, 0.6, 1.0, 0x2f7d32, 0, 4.4, gz);
+    k.sign(g, 'CITY ZOO', 6.4, 1.4, 0, 4.9, gz + 0.1, { bg: '#b07a3a', fg: '#ffffff' });
+    for (const x of [-9, -7.6, 7.6, 9]) k.box(g, 1.4, 1.6, 0.4, 0x6b4423, x, -0.3, gz); // fence by the gate
+    // ticket booths
+    for (const [bx, bz] of P.booths) { const [x, z] = R(bx, bz);
+      k.box(g, 2.4, 2.4, 1.8, 0xfef3c7, x, -0.3, z); k.box(g, 2.8, 0.3, 2.2, 0xb45309, x, 2.1, z);
+      k.box(g, 1.8, 0.8, 0.06, 0x1f2937, x, 0.9, z + 0.92, { edges: false });
+      k.sign(g, 'TICKETS $30', 2.4, 0.5, x, 2.45, z + 1.0, { bg: '#78350f', fg: '#ffffff' }); }
+    // the fountain
+    { const [x, z] = R(...P.fountain);
+      k.cyl(g, 3.2, 3.4, 0.8, 0xd6d3d1, x, -0.3, z, 24); k.cyl(g, 2.8, 2.8, 0.06, 0x60a5fa, x, 0.48, z, 24, { edges: false });
+      k.cyl(g, 0.4, 0.6, 2.2, 0xd6d3d1, x, 0.4, z, 12); k.cyl(g, 1.2, 1.2, 0.3, 0xd6d3d1, x, 2.4, z, 16); k.ball(g, 0.6, 0x93c5fd, x, 3.1, z, { edges: false }); }
+    // trees, benches and flowerbeds
+    for (const [mx, mz] of [[-10, -4], [10, -4], [-10.5, 9], [10.5, 9], [-4, -5.5], [4, -5.5], [-10.5, 19], [10.5, 19], [-3.5, 15], [3.5, 15]]) { const [x, z] = R(mx, mz); k.tree(g, x, z, 1.3); }
+    for (const [mx, mz, r] of [[-3.2, -1], [3.2, -1], [-4.2, 12.4], [4.2, 12.4], [-2.2, 18], [2.2, 18]]) { const [x, z] = R(mx, mz); const b = k.box(g, 2.2, 0.5, 0.7, 0x8b5a2b, x, -0.3, z); b.rotation.y = r || 0; k.box(g, 2.2, 0.6, 0.15, 0x8b5a2b, x, 0.2, z - 0.3); }
+    for (const [mx, mz] of [[-6.5, 8.5], [6.5, 8.5], [0, 2.5], [-9.5, 14], [9.5, 14]]) { const [x, z] = R(mx, mz);
+      k.cyl(g, 1.3, 1.3, 0.35, 0x86b85a, x, -0.3, z, 14); for (let n = 0; n < 6; n++) k.ball(g, 0.2, [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c, 0xec4899, 0xffffff][n], x + Math.cos(n) * 0.8, 0.15, z + Math.sin(n) * 0.8, { edges: false }); }
+    // the train track
+    { const { c, rx, rz } = P.train;
+      for (let n = 0; n < 90; n++) { const a = n / 90 * Math.PI * 2, [x, z] = R(c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * rz);
+        const s = k.box(roomTrack, 1.6, 0.08, 0.3, 0x7c4a1e, x, -0.28, z, { edges: false }); s.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz) + Math.PI / 2; s.castShadow = false; } }
+    roomHit(10, 3, 0, gz, { i: IDX.gate });
+    for (const [bx, bz] of P.booths) roomHit(2.6, 2.2, ...R(bx, bz), { i: IDX.gate });
+    roomHit(7, 7, ...R(...P.fountain), { i: IDX.fountain });
+    roomHit(8, 8, ...R(...P.food), { i: IDX.food });
+    roomHit(4, 3, ...R(...P.kiosk), { i: IDX.kiosk });
+    roomHit(4, 3, ...R(...P.balloons), { i: IDX.balloons });
+    roomHit(5, 4, ...R(...P.snacks), { i: IDX.snacks });
+    roomHit(8, 8, ...R(...P.carousel), { plaza: 'carousel' });
+  })();
+  const roomFx = new THREE.Group(); roomG.add(roomFx);
+  const rgk = branchKiosk(game, 'zoo', { x: R(...P.kiosk)[0], z: R(...P.kiosk)[1], scale: 1.4 }); roomG.add(rgk.g);
+  const rCarousel = new THREE.Group(), rSpin = new THREE.Group(); rCarousel.add(rSpin);
+  { const [x, z] = R(...P.carousel); rCarousel.position.set(x, -0.3, z);
+    k.cyl(rCarousel, 3.6, 3.7, 0.4, 0xfde68a, 0, 0, 0, 24); k.cyl(rCarousel, 0.35, 0.35, 4.2, 0xfacc15, 0, 0.4, 0, 10);
+    k.cone(rCarousel, 4.1, 1.8, 0xef4444, 0, 4.5, 0, 16); k.cyl(rCarousel, 4.1, 4.1, 0.4, 0xfffdf7, 0, 4.2, 0, 16, { edges: false });
+    for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2, px = Math.cos(a) * 2.7, pz = Math.sin(a) * 2.7;
+      k.cyl(rSpin, 0.06, 0.06, 3.8, 0xe5e7eb, px, 0.4, pz, 5, { edges: false });
+      const h = new THREE.Group(); h.position.set(px, 1.3, pz); h.rotation.y = -a; rSpin.add(h);
+      const c = [0xffffff, 0x8b5a2b, 0xf472b6, 0x60a5fa][n % 4];
+      k.box(h, 0.5, 0.6, 1.3, c, 0, 0, 0); k.box(h, 0.4, 0.7, 0.35, c, 0, 0.4, 0.55); }
+    roomG.add(rCarousel); }
+  const rTrain = new THREE.Group(); roomG.add(rTrain);
+  const rCars = [0xdc2626, 0xfacc15, 0x22c55e, 0x3b82f6].map((c, n) => { const g = new THREE.Group();
+    k.box(g, 1.7, 1.0, 2.6, c, 0, 0, 0); if (!n) { k.box(g, 1.5, 1.2, 0.9, 0x1f2937, 0, 1.0, -0.6); k.cyl(g, 0.25, 0.3, 0.9, 0x1f2937, 0, 1.0, 0.8, 8); }
+    else { k.box(g, 1.7, 0.08, 2.6, 0xfffdf7, 0, 2.2, 0, { edges: false }); for (const [x, z] of [[-0.8, -1.2], [0.8, -1.2], [-0.8, 1.2], [0.8, 1.2]]) k.cyl(g, 0.05, 0.05, 1.2, 0xe5e7eb, x, 1.0, z, 4, { edges: false }); }
+    for (const x of [-0.85, 0.85]) for (const z of [-0.8, 0.8]) { const w = k.cyl(g, 0.35, 0.35, 0.2, 0x1f2937, x, 0, z, 10, { edges: false }); w.rotation.z = Math.PI / 2; w.position.y = 0.05; }
+    g.position.y = -0.3; rTrain.add(g); return g; });
+  function buildRoomFx() {
+    roomFx.clear();
+    if (A.plaza.food) { const [cx, cz] = R(...P.food);
+      k.box(roomFx, 5.2, 1.2, 1.4, 0xffffff, cx, -0.3, cz - 3.4); k.box(roomFx, 5.3, 0.12, 1.5, 0xef4444, cx, 0.9, cz - 3.4, { edges: false });
+      k.box(roomFx, 5.2, 2.6, 0.3, 0xfef2f2, cx, -0.3, cz - 4.4); k.sign(roomFx, 'FOOD COURT', 4.4, 0.8, cx, 2.5, cz - 4.2, { bg: '#ef4444', fg: '#ffffff' });
+      for (const [dx, dz] of [[-2.2, 0], [2.2, 0], [-2.2, 3.2], [2.2, 3.2]]) {
+        k.cyl(roomFx, 0.9, 0.9, 0.1, 0xf8fafc, cx + dx, 0.55, cz + dz, 14); k.cyl(roomFx, 0.1, 0.1, 0.85, 0x6b7280, cx + dx, -0.3, cz + dz, 6, { edges: false });
+        k.cyl(roomFx, 0.05, 0.05, 2.4, 0x6b7280, cx + dx, 0.6, cz + dz, 4, { edges: false });
+        k.cone(roomFx, 1.4, 0.6, [0xef4444, 0x3b82f6, 0xf59e0b, 0x22c55e][(dx > 0) + 2 * (dz > 1)], cx + dx, 2.7, cz + dz, 10);
+        for (const s of [-1, 1]) k.box(roomFx, 0.5, 0.5, 0.5, 0xfbbf24, cx + dx + s * 1.3, -0.3, cz + dz); } }
+    if (A.plaza.carts) {
+      const [bx, bz] = R(...P.balloons);
+      k.box(roomFx, 2.2, 1.1, 1.2, 0xfde7c7, bx, -0.3, bz);
+      for (const w of [-0.8, 0.8]) { const wh = k.cyl(roomFx, 0.3, 0.3, 0.15, 0x1f2937, bx + w, -0.3, bz + 0.65, 10, { edges: false }); wh.rotation.x = Math.PI / 2; wh.position.y = 0; }
+      for (let n = 0; n < 7; n++) { const x = bx - 0.9 + n * 0.3; k.cyl(roomFx, 0.015, 0.015, 2.2, 0x6b7280, x, 0.8, bz, 3, { edges: false }); k.ball(roomFx, 0.38, [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xec4899, 0xa855f7, 0xf97316][n], x, 3.1 + (n % 2) * 0.3, bz, { edges: false }); }
+      k.sign(roomFx, 'FACE PAINT $6', 2.2, 0.45, bx, 0.5, bz + 0.62, { bg: '#ec4899', fg: '#ffffff' });
+      const [sx, sz] = R(...P.snacks);
+      k.box(roomFx, 2.2, 1.1, 1.2, 0xfde7c7, sx, -0.3, sz);
+      for (let n = 0; n < 5; n++) k.box(roomFx, 0.5, 0.12, 1.6, n % 2 ? 0xffffff : 0x3b82f6, sx - 1 + n * 0.5, 2.3, sz, { edges: false });
+      k.cyl(roomFx, 0.05, 0.05, 1.6, 0x6b7280, sx, 0.8, sz, 4, { edges: false });
+      k.sign(roomFx, 'SNACKS', 2.0, 0.45, sx, 0.5, sz + 0.62, { bg: '#3b82f6', fg: '#ffffff' });
+      if (A.plaza.strollers) for (let n = 0; n < 3; n++) { const x = sx + 2.4 + n * 0.9; k.box(roomFx, 0.7, 0.55, 1.1, 0x0ea5e9, x, -0.05, sz + 0.5); k.box(roomFx, 0.7, 0.5, 0.4, 0x0369a1, x, 0.5, sz + 0.1, { edges: false }); for (const w of [-0.35, 0.35]) k.cyl(roomFx, 0.18, 0.18, 0.08, 0x1f2937, x + w, -0.3, sz + 0.5, 8, { edges: false }); }
+    }
+    rCarousel.visible = !!A.plaza.carousel;
+    rTrain.visible = roomTrack.visible = !!A.plaza.train;
+  }
+  bakeStatic(roomStatic);
+
   // ---------- people ----------
   function person(shirt, hat) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -235,11 +375,12 @@ export function createZoo(game) {
     k.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0, { edges: false });
     k.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0, { edges: false });
     if (hat != null) k.box(body, 0.6, 0.12, 0.6, hat, 0, 2.18, 0, { edges: false });
-    g.scale.setScalar(0.62); g.visible = false; g.userData.body = body;
-    plazaG.add(g);
+    g.visible = false; g.userData.body = body;
+    roomG.add(g);
     return g;
   }
-  const crowd = [...Array(70)].map(() => person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]));
+  // the plaza's visitors, drawn as people (only while you're down in the plaza)
+  const crowd = [...Array(90)].map(() => person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]));
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.33, 8, 6), new THREE.MeshLambertMaterial(), 700);
   dots.count = 0; dots.frustumCulled = false; mapG.add(dots);
   { const c = new THREE.Color(); for (let n = 0; n < 700; n++) dots.setColorAt(n, c.setHex(DOT_COLS[n % DOT_COLS.length])); }
@@ -261,7 +402,7 @@ export function createZoo(game) {
     const post = POST[id]?.(n);
     const start = post || graph.wn[sec ? graph.view[IDX[ownedEx().find(e => e.sec === sec)?.id ?? 'zebras']] : STOP.fountain];
     const a = { id, sec, mesh: g, x: start[0], z: start[1], node: nodeAt(start[0], start[1]), path: [], task: null, post, wait: Math.random() * 2 };
-    if (post) { a.body = person(TOKEN[id] === 0xf8fafc ? 0xe5e7eb : TOKEN[id], id === 'cook' ? 0xffffff : null); a.body.position.set(post[0], 0, post[1]); }
+    a.body = person(id === 'vet' ? 0xf8fafc : TOKEN[id], id === 'cook' || id === 'vet' ? 0xffffff : id === 'keeper' ? 0x854d0e : id === 'manager' ? null : TOKEN[id]); // how they look in the plaza
     staff.push(a);
     return a;
   }
@@ -438,26 +579,37 @@ export function createZoo(game) {
 
   // ---------- views: the whole map, or down in the Entrance Plaza ----------
   let view = 'map';
-  const MAP_C = new THREE.Vector3(0, 0, 1.2), PLAZA_C = new THREE.Vector3(0, 0, 9.5);
+  const MAP_C = new THREE.Vector3(0, 0, 1.2);
   const world = v => { mapG.updateMatrixWorld(true); return mapG.localToWorld(v.clone()); };
+  // the map, or down in the Entrance Plaza: one shows at a time, like the Aquarium's rooms
   function setView(v) {
     view = v;
-    const c = world(v === 'plaza' ? PLAZA_C : MAP_C);
-    if (v === 'plaza') game.fitTo?.(c.x, c.z, 36, 30, 7); else game.fitTo?.(c.x, c.z, 82, 48, 3);
+    mapG.visible = v === 'map'; roomG.visible = v === 'plaza';
+    glow.visible = false; ring.visible = false;
+    game.setCam?.(v === 'plaza' ? null : CAM);
+    if (v === 'plaza') { roomG.updateMatrixWorld(true); const c = roomG.localToWorld(new THREE.Vector3(0, 0, 0)); game.fitTo?.(c.x, c.z, 50, 32, 5); }
+    else { const c = world(MAP_C); game.fitTo?.(c.x, c.z, 82, 48, 3); }
     if ($('zview')) $('zview').textContent = v === 'plaza' ? '← Back to the zoo map' : 'Visit the Entrance Plaza';
   }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 }));
+  ring.visible = false; roomG.add(ring);
 
   // ---------- click and hover ----------
   let sel = null;
   function click(hit) {
     const a = hit?.userData.act;
     if (!a) return;
+    if (a.plaza) { openTab('Plaza'); toast(`${PLAZA[a.plaza][1]}: ${A.plaza[a.plaza] ? (plazaOn(a.plaza) ? 'open' : 'built, hire its staff') : `build it for ${money(PLAZA[a.plaza][0])} (Plaza tab)`}`); return; }
     const e = EX[a.i];
     if (e.sec === 'plaza' && view === 'map') { setView('plaza'); }
-    sel = a.i; pick.geometry = cellGeo[a.i]; pick.visible = true;
+    sel = a.i; pick.geometry = cellGeo[a.i]; pick.visible = view === 'map';
     renderSel(); openTab('Exhibit');
   }
-  function hover(hit) { const a = hit?.userData.act; glow.visible = !!a; if (a) glow.geometry = cellGeo[a.i]; }
+  function hover(hit) {
+    const a = hit?.userData.act;
+    if (view === 'plaza') { ring.visible = !!a; if (a) { ring.position.set(a.rx, 0.05 - 0.25, a.rz); ring.scale.setScalar(a.r); } return; }
+    glow.visible = !!a; if (a) glow.geometry = cellGeo[a.i];
+  }
 
   // ---------- panel ----------
   const $ = id => document.getElementById(id);
@@ -577,7 +729,7 @@ export function createZoo(game) {
   function buyPlaza(id) {
     const price = PLAZA[id]?.[0];
     if (price == null || A.plaza[id] || S.cash < price || !crewReady() || (id === 'strollers' && !A.plaza.carts)) return;
-    S.cash -= price; A.plaza[id] = 1; buildPlaza(); if (id === 'train') repaint();
+    S.cash -= price; A.plaza[id] = 1; buildPlaza(); buildRoomFx(); if (id === 'train') repaint();
     const who = { food: 'a cook and a cashier', carts: 'a cart vendor', carousel: 'a carousel operator', train: 'a train driver' }[id];
     done(`${PLAZA[id][1]} built${who ? `: hire ${who}` : ''}`);
   }
@@ -665,31 +817,47 @@ export function createZoo(game) {
   }
   // draw this frame: dots on the map, people in the plaza
   function render(dt) {
-    drawAnimals(dt);
-    if (A.plaza.carousel) spin.rotation.y += dt * (A.staff.operator ? 1.2 : 0);
-    gk.sync();
-    const close = view === 'plaza';
-    let n = 0, p = 0;
+    if (A.plaza.carousel) { const r = dt * (A.staff.operator ? 1.2 : 0); spin.rotation.y += r; rSpin.rotation.y += r * 0.6; }
+    if (view === 'map') {
+      drawAnimals(dt);
+      gk.sync();
+      let n = 0;
+      for (const v of visitors) {
+        if (v.state === 'ride') continue;
+        _p.set(v.x + v.off[0], 0.33, v.z + v.off[1]); dots.setMatrixAt(n, _m.makeTranslation(_p)); dots.setColorAt(n, _c.setHex(DOT_COLS[v.col % DOT_COLS.length])); n++;
+      }
+      dots.count = n; dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+      for (const a of staff) { a.mesh.position.set(a.x, a.id === 'driver' ? 0.5 : 0, a.z); a.mesh.visible = a.id !== 'driver' || !!A.plaza.train; }
+      return;
+    }
+    // down in the plaza: everyone in it as a person, nobody as a dot
+    rgk.sync();
+    if (A.plaza.train) { const { c, rx, rz } = P.train, t = clockT * 0.3;
+      rCars.forEach((g, n) => { const a = t - n * 0.11, [x, z] = R(c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * rz); g.position.x = x; g.position.z = z; g.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz); }); }
+    const out = (x, z) => x < BOXP.x0 - 0.5 || x > BOXP.x1 + 0.5 || z < BOXP.z0 - 0.5 || z > 26;
+    let p = 0;
     for (const v of visitors) {
       if (v.state === 'ride') continue;
       const x = v.x + v.off[0], z = v.z + v.off[1];
-      if (close && inPlaza(x, z) && p < crowd.length) { const g = crowd[p++]; g.visible = true; g.position.set(x, 0, z); if (v.dir != null) g.rotation.y = v.dir; g.userData.body.position.y = v.state === 'walk' || v.state === 'in' || v.state === 'out' ? Math.abs(Math.sin(clockT * 9 + v.col)) * 0.12 : 0; continue; }
-      _p.set(x, 0.33, z); dots.setMatrixAt(n, _m.makeTranslation(_p)); dots.setColorAt(n, _c.setHex(DOT_COLS[v.col % DOT_COLS.length])); n++;
+      if (out(x, z) || p >= crowd.length) continue;
+      const g = crowd[p++], [rx, rz] = R(x, z);
+      g.visible = true; g.position.set(rx, -0.3, rz); if (v.dir != null) g.rotation.y = v.dir;
+      g.userData.body.position.y = v.state === 'walk' || v.state === 'in' || v.state === 'out' ? Math.abs(Math.sin(clockT * 9 + v.col)) * 0.14 : 0;
     }
     for (; p < crowd.length; p++) crowd[p].visible = false;
-    dots.count = n; dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
     for (const a of staff) {
-      a.mesh.position.set(a.x, 0, a.z);
-      const asPerson = close && a.body;
-      a.mesh.visible = !asPerson && !(a.id === 'driver' && !A.plaza.train);
-      if (a.body) a.body.visible = asPerson;
-      if (a.id === 'driver') { a.mesh.visible = !!A.plaza.train && !close; a.mesh.position.y = 0.5; }
+      const b = a.body;
+      if (a.id === 'driver') { b.visible = !!A.plaza.train; if (b.visible) { b.position.copy(rCars[0].position); b.position.y += 0.4; b.rotation.y = rCars[0].rotation.y + Math.PI; } continue; }
+      const on = !out(a.x, a.z); b.visible = on; if (!on) continue;
+      const [rx, rz] = R(a.x, a.z); b.position.set(rx, -0.3, rz);
+      if (a.post) b.rotation.y = 0; else if (a.dir != null) b.rotation.y = a.dir;
+      b.userData.body.position.y = a.path.length ? Math.abs(Math.sin(clockT * 9 + rx)) * 0.14 : 0;
     }
   }
   const _c = new THREE.Color();
-  buildPlaza(); rebuildAnimals(); repaint();
-  function enter() { active = true; view = 'map'; renderPanel(); updatePanel(); drawBadges(); if ($('zview')) { $('zview').onclick = () => setView(view === 'map' ? 'plaza' : 'map'); $('zview').textContent = 'Visit the Entrance Plaza'; } }
-  function leaveV() { active = false; glow.visible = false; game.save(); }
+  buildPlaza(); buildRoomFx(); rebuildAnimals(); repaint();
+  function enter() { active = true; view = 'map'; mapG.visible = true; roomG.visible = false; renderPanel(); updatePanel(); drawBadges(); if ($('zview')) { $('zview').onclick = () => setView(view === 'map' ? 'plaza' : 'map'); $('zview').textContent = 'Visit the Entrance Plaza'; } }
+  function leaveV() { active = false; glow.visible = false; ring.visible = false; game.save(); }
   // closing time: everyone still in the zoo heads home
   function closeOut() { for (const v of visitors) v.gone = true; visitors.length = 0; spawnAcc = 0; }
   function alert() {
@@ -705,7 +873,7 @@ export function createZoo(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Zoo', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, crewReady, sendGuests,
+  return { title: 'Zoo', peek, scene, hits: () => view === 'plaza' ? roomHits : hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, crewReady, sendGuests,
     _t: { A, visitors, staff, stats: () => stats, setView, view: () => view, draw: totalDraw },
     zoom: 3, fit: [82, 48], center: world(MAP_C), cam: CAM, limits: { minZoom: 0.4, maxZoom: 7 } };
 }

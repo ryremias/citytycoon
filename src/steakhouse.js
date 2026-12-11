@@ -178,6 +178,7 @@ export const STEAKHOUSE = {
   decorNames: ['Red velvet drapes', 'Gold sconces and portraits', 'Crystal chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   lineCost: 40000, // the guest pager system
+  cartCost: [9000, 14000], // two serving carts
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,
   openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: 3,

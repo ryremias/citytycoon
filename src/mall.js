@@ -454,7 +454,7 @@ export function createMall(game) {
 
   // ---------- shoppers ----------
   const shoppers = [], kids = [];
-  const MAX_AGENTS = 70;
+  const MAX_AGENTS = 120;
   let stats = freshStats();
   function freshStats() { return { parties: 0, people: 0, shopVisits: 0, sales: 0, share: 0, rent: 0, arcade: 0, sushi: 0, play: 0, party: 0, kiosk: 0, food: 0, meals: 0, foodCost: 0, fish: 0, repairs: 0, stolen: 0, gaveFood: 0, gaveSushi: 0, noSeat: 0, byShop: {} }; }
   function walkTo(a, pts) { a.path = (Array.isArray(pts) ? pts : [pts]).map(p => p.clone()); }
@@ -641,7 +641,7 @@ export function createMall(game) {
   let spawnAcc = 0;
   function arrivals(dt) {
     const d = draws(); if (!d) return;
-    const rate = (0.04 + 0.022 * d) * (0.7 + 0.12 * A.stars) * (A.staff.manager ? 1.1 : 1) * (saleOn() ? 1.5 : 1) * (isUnl('tram') ? 1.1 : 1) * (isUnl('parking') ? 1.05 : 1);
+    const rate = (0.04 + 0.03 * d) * (0.7 + 0.12 * A.stars) * (A.staff.manager ? 1.1 : 1) * (saleOn() ? 1.5 : 1) * (isUnl('tram') ? 1.1 : 1) * (isUnl('parking') ? 1.05 : 1);
     spawnAcc += dt * rate;
     while (spawnAcc >= 1) {
       spawnAcc -= 1;

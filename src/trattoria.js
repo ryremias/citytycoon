@@ -147,6 +147,7 @@ export const TRATTORIA = {
   decorNames: ['Lemon trees', 'Tricolore banners', 'Chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   lineCost: 25000, // the guest pager system
+  cartCost: [4000],
   gate: ['server', 'host', 'cook', 'busboy'], // the opening crew, hired before anything else
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',

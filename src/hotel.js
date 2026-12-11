@@ -43,6 +43,7 @@ const TOUR = { tourist: 18, family: 15, couple: 12, business: 8 }; // what the c
 export const HOTEL_STAFF = [
   { id: 'receptionist', name: 'Receptionist', role: 'Checks guests in and out at their own desk spot', cost: [600, 1100, 2800], wage: 30, kind: 'job' },
   { id: 'maid', name: 'Maid', role: 'Cleans dirty rooms, lowest floors first. Needs clean linen', cost: [500, 750, 1500, 2500], wage: 25, kind: 'job' },
+  { id: 'dmaid', name: 'Deluxe maid', role: 'Only makes up the deluxe rooms, suites and penthouse, 25% faster than a maid, so the expensive rooms are ready first', cost: [1800, 3000], wage: 35, kind: 'job', needs: 'deluxe' },
   { id: 'bellhop', name: 'Bellhop', role: 'Takes guests\' bags up, so they take one elevator spot and tip 15% more', cost: [800, 1400], wage: 25, kind: 'job' },
   { id: 'laundry', name: 'Laundry attendant', role: 'Loads the washer whenever dirty linen piles up', cost: [1200], wage: 25, kind: 'job' },
   { id: 'concierge', name: 'Concierge', role: 'Sells city tours after check-in and books most guests into your attractions (Aquarium, Theater), which have no seat limit', cost: [3500], wage: 50, kind: 'job' },
@@ -684,7 +685,7 @@ export function createHotel(game) {
   const trainYou = () => { if (H.staff.manager) show(player); else hide(player); };
   youTag.position.set(0, 2.8, 0);
   player.mesh.add(youTag);
-  const receps = [], maids = [], bellhops = [], laundry = [], concs = [], runners = [], guards = [];
+  const receps = [], maids = [], dmaids = [], bellhops = [], laundry = [], concs = [], runners = [], guards = [];
   let orders = []; // room-service orders waiting for a runner
   function spawnStaff(id) {
     if (id === 'receptionist') {
@@ -692,6 +693,11 @@ export function createHotel(game) {
       const w = makeEnt(person(0x1e3a5f, { vest: C.gold, pants: 0x111827 }), spot.staff, 4, { name: 'Receptionist' });
       spot.by = w; receps.push(w);
       w.task = receptionist(w, spot);
+    }
+    if (id === 'dmaid') {
+      const w = makeEnt(person(0x1e1b4b, { pants: 0x1e1b4b, vest: C.gold, hat: 'cap', hatCol: C.gold }), V(CLOSET.x + 0.4 + dmaids.length * 0.8, CLOSET.z + 1.8), 3.6, { name: 'Deluxe maid' });
+      w.home = w.mesh.position.clone(); dmaids.push(w);
+      w.task = maidLoop(w, true);
     }
     if (id === 'maid') {
       const w = makeEnt(person(0x0f766e, { pants: 0x0f766e, hat: 'cap', hatCol: C.paper }), V(CLOSET.x + maids.length * 0.8, CLOSET.z + 1), 3.6, { name: 'Maid' });
@@ -738,8 +744,8 @@ export function createHotel(game) {
     }
   }
   // clean a room: take fresh linen, go up, make the room, come down, drop the dirty linen in the bin
-  function nextDirty() {
-    const i = rooms.findIndex((r, j) => r.s === 'dirty' && !roomBy[j]);
+  function nextDirty(fancy = false) {
+    const i = rooms.findIndex((r, j) => r.s === 'dirty' && !roomBy[j] && (!fancy || tierOf(j) !== 'std'));
     return i;
   }
   function* cleanRoom_(w, i, dur) {
@@ -757,13 +763,13 @@ export function createHotel(game) {
     yield* walk(w, V(BIN.x, BIN.z + 0.7));
     H.dirtyLinen++; drawLinen();
   }
-  function* maidLoop(w) {
+  function* maidLoop(w, fancy = false) {
     for (;;) {
       yield* walk(w, w.home);
       w.mesh.rotation.y = Math.PI;
-      yield () => nextDirty() >= 0 && H.linen > 0;
-      const i = nextDirty(); // another maid may have taken the last one since we looked
-      if (i >= 0) yield* cleanRoom_(w, i, CLEAN_MAID);
+      yield () => nextDirty(fancy) >= 0 && H.linen > 0;
+      const i = nextDirty(fancy); // another maid may have taken the last one since we looked
+      if (i >= 0) yield* cleanRoom_(w, i, CLEAN_MAID * (fancy ? 0.75 : 1));
     }
   }
   function* bellLoop(w) {
@@ -929,6 +935,7 @@ export function createHotel(game) {
     if (s?.needs === 'trattoria' && !S.trattoria?.open) return 'Needs the Trattoria';
     if (s?.needs === 'luxury' && !H.up.luxury) return 'Needs the Luxury suites';
     if (s?.needs === 'maid' && !H.staff.maid) return 'Needs a maid';
+    if (s?.needs === 'deluxe' && !H.up.deluxe) return 'Needs the deluxe floors';
     if (s?.needs === 'all' && HOTEL_STAFF.some(x => x.id !== 'manager' && !H.staff[x.id])) return 'Hire everyone else first';
     return '';
   }

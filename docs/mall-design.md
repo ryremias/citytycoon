@@ -2,7 +2,7 @@
 
 To unlock: $600,000, 4.0 reputation, and the Zoo's Polar habitat (unchanged).
 
-Status: design draft. The food court section is waiting on details from the owner.
+Status: design, ready to build.
 
 ## The three views
 
@@ -12,7 +12,7 @@ Like the Aquarium's rooms, the mall has three areas, each with its own view. A t
 |---|---|
 | Floor 1 | Main entrance, 5 shop units, the Arcade, the Sushi conveyor bar |
 | Floor 2 | 5 shop units, the Kids playground, 2 kiosks |
-| Food court | To be designed (details coming separately) |
+| Food court | 7 restaurant counters, a pretzel kiosk and a cookie kiosk, queues, off-screen seating |
 
 ### How a floor looks
 - **Side-on, horizontal view.** The camera faces one long wall of the mall, like looking along a high street.
@@ -24,58 +24,49 @@ Like the Aquarium's rooms, the mall has three areas, each with its own view. A t
 
 The Arcade, the Sushi bar and the Playground are bigger units. Their front is open or glass, so you can see the action from the corridor: arcade machines flashing, plates going round the sushi belt, kids on the slide.
 
-## Shop units (5 per floor, 10 total, plus the anchor)
+## Shop units (5 per floor)
 
-The mall's main income is **rent from tenants**.
+The mall's main income is **rent from tenants**. Every unit has a set tenant.
 
-1. **Empty unit:** shows a "For lease" sign. You click it and pick a tenant from that floor's list.
-2. **Fit-out:** you pay a one-off fit-out cost. The tenant moves in the next day.
+1. **Empty unit:** shows a "For lease" sign with the shop's name and fit-out price.
+2. **Signing a tenant:** you click the unit and pay the fit-out cost. The shop opens the next day.
 3. **Earnings:** every day the tenant pays a flat rent plus a share of its sales. Sales grow with the number of shoppers who walk past.
-4. **Changing tenant:** you can swap a tenant, but the unit stays shut for a day while the new one fits out.
 
-Every shop name is made up for the game, inspired by real kinds of stores. Each tenant can be in only one unit.
+Every shop name is made up for the game, inspired by real kinds of stores.
 
-### Floor 1: the high-street shops (pick 5 of 9)
+### Floor 1
 
 | Shop | Inspired by | Fit-out | Rent / day | Sales share | Draw | Link |
 |---|---|---|---|---|---|---|
 | Everyday Threads | Everyday clothing | $15,000 | $180 | 5% | ★★ | — |
 | Maison Lumière | Luxury fashion | $80,000 | $800 | 9% | ★★★ | Needs mall rating 4★ |
-| Tidewave Surf Co. | Surf and skate wear | $20,000 | $220 | 6% | ★★ | — |
-| Stride Athletic | Sneakers | $30,000 | $320 | 6% | ★★★ | — |
 | Big Field Sports | Sporting goods | $35,000 | $350 | 6% | ★★ | Stadium: +50% sales with a Major league team |
-| BrickBox | Building-brick toys | $30,000 | $300 | 6% | ★★★ | Factory toy line: +20% sales |
 | Stuff-a-Pal Workshop | Build-your-own teddy bear | $25,000 | $260 | 7% | ★★★ | Families stay longer: the Arcade earns 10% more |
-| Level Up Games | Video game store | $25,000 | $260 | 6% | ★★ | Arcade players shop here: +15% sales with the Arcade open |
 | Pixel Grove | Phones and laptops | $60,000 | $600 | 6% | ★★★★ | Factory appliance line: +20% sales |
 
-### The anchor: Halloway's department store (Floor 1)
-- **A tall, two-storey storefront** at the far end of Floor 1. It rises above the row of shop fronts, with its own big sign and revolving doors.
-- **It doesn't use one of the five units.** It's a separate purchase: $150,000 fit-out, $1,400 rent a day, 8% of sales.
-- **It pulls the crowd:** every other Floor 1 shop gets 15% more shoppers walking past.
+### Floor 2
+These shops belong to your other venues. A shop can be signed only once you own its venue, and it sells **25% more** while that venue is open.
 
-### Floor 2: shops from around the city (pick 5)
-Each Floor 2 shop belongs to one of your venues. It appears in the list only once you own that venue, and it sells **25% more** while that venue is open. The ones tied to venues after the mall unlock later, as you build those venues.
+| Shop | From | Fit-out | Rent / day | Sales share | Draw | Available |
+|---|---|---|---|---|---|---|
+| Factory Outlet | Industrial Factory | $30,000 | $340 | 6% | ★★★ | From the start (the Factory comes before the mall) |
+| Wild Things Pet Shop | Zoo | $35,000 | $380 | 7% | ★★★ | From the start (the Zoo comes before the mall) |
+| Campus Books | University | $30,000 | $320 | 6% | ★★ | Once the University is unlocked |
+| Sea & Sail Outfitters | Harbor | $45,000 | $480 | 7% | ★★★ | Once the Harbor is unlocked |
+| Thrill Zone Merch | Theme Park | $50,000 | $520 | 7% | ★★★★ | Once the Theme Park is unlocked |
 
-| Shop | From | Fit-out | Rent / day | Sales share | Draw |
-|---|---|---|---|---|---|
-| Salsa & Spice Co. | Cantina | $15,000 | $160 | 6% | ★ |
-| Farmstand Market | Farm | $15,000 | $170 | 6% | ★★ |
-| Hotel Home & Linen | Hotel | $25,000 | $260 | 6% | ★★ |
-| Ocean Explorer | Aquarium | $25,000 | $280 | 7% | ★★ |
-| Silver Screen Collectibles | Movie Theater | $25,000 | $270 | 7% | ★★ |
-| Butcher & Vine | Steakhouse | $35,000 | $360 | 7% | ★★ |
-| Wellness Pharmacy | Hospital | $30,000 | $320 | 6% | ★★ |
-| Factory Outlet | Industrial Factory | $30,000 | $340 | 6% | ★★★ |
-| City Stars Fan Shop | Stadium | $35,000 | $380 | 7% | ★★★ |
-| Wild Things | Zoo | $35,000 | $380 | 7% | ★★★ |
-| Campus Books | University (later) | $30,000 | $320 | 6% | ★★ |
-| Jet Set Luggage | Airport (later) | $45,000 | $480 | 7% | ★★★ |
-| Sea & Sail Outfitters | Harbor (later) | $45,000 | $480 | 7% | ★★★ |
-| Thrill Zone Merch | Theme Park (later) | $50,000 | $520 | 7% | ★★★★ |
+Until its venue is unlocked, a Floor 2 unit shows "Coming soon" with the venue it's waiting for.
 
-- **Variety:** every tenant is unique, so the variety rule from the first draft is gone.
-- **Swapping tenants:** a player who unlocks a later venue can swap a Floor 2 tenant for its shop.
+### Halloway's department store (both floors)
+- **A tall, multi-storey anchor** at the far end of the mall. It shows on both floor views: its ground floor on Floor 1 and its upper floor on Floor 2, with one big sign spanning both.
+- **You unlock each floor of Halloway's separately:**
+
+  | Part | Fit-out | Rent / day | Sales share | Effect |
+  |---|---|---|---|---|
+  | Halloway's ground floor | $150,000 | $1,400 | 8% | Every Floor 1 shop gets 15% more passers-by |
+  | Halloway's upper floor | $120,000 | $1,100 | 8% | Needs the ground floor. Every Floor 2 shop gets 15% more passers-by |
+
+- **It doesn't use any of the five units** on either floor.
 
 ## Businesses you run yourself
 
@@ -113,9 +104,47 @@ Each Floor 2 shop belongs to one of your venues. It appears in the list only onc
 They stand in the middle of the corridor.
 
 1. **Gift Shop kiosk:** uses the existing Gift Shop kiosk system, like the Zoo and the Stadium (city souvenirs, plush toys, keychains).
-2. **Second kiosk:** a choice of bubble tea, pretzels or phone cases (open question).
+2. **Bubble tea kiosk:** sells bubble tea ($6) to shoppers walking past.
 
 Each kiosk needs a clerk.
+
+## Food court (its own view)
+
+### The view
+- **Side-on, like the floors.** A long row of counters along the back wall, each with its own sign and menu board.
+- **The kiosks:** the two kiosks stand in front of the counters.
+- **Queues:** shoppers walk in, pick a counter and **line up in a visible queue** in front of it, then wait to order and to be served. A long wait makes people give up and leave.
+- **Seating:** once served, diners carry their tray off-screen to the seating area. The seating isn't drawn. Like the Hotel's room board, a **Seating** card lists the tables: free, taken (with time left) or dirty.
+
+### Restaurant counters (7)
+You own and run these, unlike the leased shops. Each counter needs a cook to open, and a second cook serves the line twice as fast.
+
+| Counter | Menu idea | Meal price | Fit-out |
+|---|---|---|---|
+| Golden Dragon | Chinese: orange chicken, lo mein, fried rice | $11 | $30,000 |
+| Southern Fried | Southern chicken: fried chicken, biscuits, mac & cheese | $12 | $30,000 |
+| Spice Route | Indian: butter chicken, tikka masala, naan | $13 | $35,000 |
+| Olive & Za'atar | Mediterranean: gyros, falafel, hummus plates | $12 | $30,000 |
+| Big Stack Burgers | Fast food: burgers, fries, shakes | $10 | $25,000 |
+| Polar Scoops | Ice cream: cones, sundaes | $6 | $15,000 |
+| The Chippy | British fish and chips: cod, chips, mushy peas | $13 | $35,000 |
+
+- **Supply:** meat, chicken and fish come from the Food Warehouse at 15% off, as with every other food venue. Southern Fried uses the Animal Farm's chicken, The Chippy uses fish, and Big Stack uses beef.
+- **Upgrades per counter:** a second register (two queues), a combo menu (+$3 a meal) and a bigger kitchen (faster cooking).
+
+### Food court kiosks (2)
+| Kiosk | Sells | Price |
+|---|---|---|
+| Pretzel Twist | Soft pretzels | $5 |
+| Cookie Jar | Fresh-baked cookies | $4 |
+
+Each needs a clerk. They sell to people waiting in the queues and walking past.
+
+### Seating
+- **Tables:** you start with 10 tables. Upgrades add more: +10 tables ($15,000), +10 ($30,000), +10 ($50,000).
+- **Eating:** each diner holds a table while they eat.
+- **No seats:** if every table is taken or dirty, people still in line give up and leave. A "No seats" alert shows on the counters.
+- **Cleaning:** a table stays **dirty** after the diner leaves, until a janitor wipes it. Food court janitors wipe tables (shown as a timer on the Seating card), so more janitors means tables turn over faster.
 
 ## Mall-wide
 
@@ -157,9 +186,13 @@ Shoppers arrive from opening, peak at lunch and in the late afternoon, and leave
 
 ## Target earnings
 - **Starting out:** about $2,500 a day, with 3 tenants and the arcade with 2 machines.
-- **Fully built:** about $14,000–16,000 a day, the biggest earner so far, to suit a level-17 venue. That comes from 10 tenants plus Halloway's (around $8,500), the arcade (around $2,500), the sushi bar (around $2,500), the playground (around $1,000) and the kiosks.
+- **Fully built:** about $18,000–20,000 a day, the biggest earner so far, to suit a level-17 venue. That comes from 10 tenants plus both floors of Halloway's (around $9,500), the food court (around $4,000), the arcade (around $2,000), the sushi bar (around $2,000), the playground (around $1,000) and the kiosks.
+
+## Decided
+- Floor 1 and Floor 2 tenants are fixed, as listed above.
+- Halloway's has two floors, unlocked separately.
+- The second Floor 2 kiosk sells bubble tea.
+- The food court has 7 counters and 2 kiosks, with queues, an off-screen seating area and janitors who wipe tables.
 
 ## Open questions
-1. Halloway's: is a two-storey storefront at the end of Floor 1, rising above the other shops, what you meant?
-2. What should the second kiosk sell: bubble tea, pretzels or phone cases?
-3. Food court: waiting on your details.
+1. None right now: ready to build on approval.

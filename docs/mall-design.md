@@ -24,32 +24,58 @@ Like the Aquarium's rooms, the mall has three areas, each with its own view. A t
 
 The Arcade, the Sushi bar and the Playground are bigger units. Their front is open or glass, so you can see the action from the corridor: arcade machines flashing, plates going round the sushi belt, kids on the slide.
 
-## Shop units (5 per floor, 10 total)
+## Shop units (5 per floor, 10 total, plus the anchor)
 
-The mall's main income is **rent from tenants**, as the unlock card promises.
+The mall's main income is **rent from tenants**.
 
-1. **Empty unit:** shows a "For lease" sign. You click it and pick a tenant.
+1. **Empty unit:** shows a "For lease" sign. You click it and pick a tenant from that floor's list.
 2. **Fit-out:** you pay a one-off fit-out cost. The tenant moves in the next day.
 3. **Earnings:** every day the tenant pays a flat rent plus a share of its sales. Sales grow with the number of shoppers who walk past.
 4. **Changing tenant:** you can swap a tenant, but the unit stays shut for a day while the new one fits out.
 
-### Tenant list (first pass)
+Every shop name is made up for the game, inspired by real kinds of stores. Each tenant can be in only one unit.
 
-| Tenant | Fit-out | Rent / day | Sales share | Draw | Needs |
+### Floor 1: the high-street shops (pick 5 of 9)
+
+| Shop | Inspired by | Fit-out | Rent / day | Sales share | Draw | Link |
+|---|---|---|---|---|---|---|
+| Everyday Threads | Everyday clothing | $15,000 | $180 | 5% | ★★ | — |
+| Maison Lumière | Luxury fashion | $80,000 | $800 | 9% | ★★★ | Needs mall rating 4★ |
+| Tidewave Surf Co. | Surf and skate wear | $20,000 | $220 | 6% | ★★ | — |
+| Stride Athletic | Sneakers | $30,000 | $320 | 6% | ★★★ | — |
+| Big Field Sports | Sporting goods | $35,000 | $350 | 6% | ★★ | Stadium: +50% sales with a Major league team |
+| BrickBox | Building-brick toys | $30,000 | $300 | 6% | ★★★ | Factory toy line: +20% sales |
+| Stuff-a-Pal Workshop | Build-your-own teddy bear | $25,000 | $260 | 7% | ★★★ | Families stay longer: the Arcade earns 10% more |
+| Level Up Games | Video game store | $25,000 | $260 | 6% | ★★ | Arcade players shop here: +15% sales with the Arcade open |
+| Pixel Grove | Phones and laptops | $60,000 | $600 | 6% | ★★★★ | Factory appliance line: +20% sales |
+
+### The anchor: Halloway's department store (Floor 1)
+- **A tall, two-storey storefront** at the far end of Floor 1. It rises above the row of shop fronts, with its own big sign and revolving doors.
+- **It doesn't use one of the five units.** It's a separate purchase: $150,000 fit-out, $1,400 rent a day, 8% of sales.
+- **It pulls the crowd:** every other Floor 1 shop gets 15% more shoppers walking past.
+
+### Floor 2: shops from around the city (pick 5)
+Each Floor 2 shop belongs to one of your venues. It appears in the list only once you own that venue, and it sells **25% more** while that venue is open. The ones tied to venues after the mall unlock later, as you build those venues.
+
+| Shop | From | Fit-out | Rent / day | Sales share | Draw |
 |---|---|---|---|---|---|
-| Clothing store | $20,000 | $250 | 6% | ★★ | — |
-| Shoe store | $20,000 | $220 | 6% | ★★ | — |
-| Bookshop | $15,000 | $150 | 5% | ★ | — |
-| Phone & electronics | $40,000 | $400 | 6% | ★★★ | Factory appliance line |
-| Toy store | $25,000 | $260 | 6% | ★★ | — |
-| Sports store | $30,000 | $300 | 6% | ★★ | The Stadium (Major league: +50% sales) |
-| Jewelry | $60,000 | $600 | 8% | ★★★ | Mall rating 4★ |
-| Cosmetics | $35,000 | $350 | 7% | ★★ | — |
-| Pet shop | $25,000 | $240 | 6% | ★★ | The Animal Farm |
-| Department store anchor | $120,000 | $1,200 | 8% | ★★★★ | Floor 1 only, takes 2 units |
+| Salsa & Spice Co. | Cantina | $15,000 | $160 | 6% | ★ |
+| Farmstand Market | Farm | $15,000 | $170 | 6% | ★★ |
+| Hotel Home & Linen | Hotel | $25,000 | $260 | 6% | ★★ |
+| Ocean Explorer | Aquarium | $25,000 | $280 | 7% | ★★ |
+| Silver Screen Collectibles | Movie Theater | $25,000 | $270 | 7% | ★★ |
+| Butcher & Vine | Steakhouse | $35,000 | $360 | 7% | ★★ |
+| Wellness Pharmacy | Hospital | $30,000 | $320 | 6% | ★★ |
+| Factory Outlet | Industrial Factory | $30,000 | $340 | 6% | ★★★ |
+| City Stars Fan Shop | Stadium | $35,000 | $380 | 7% | ★★★ |
+| Wild Things | Zoo | $35,000 | $380 | 7% | ★★★ |
+| Campus Books | University (later) | $30,000 | $320 | 6% | ★★ |
+| Jet Set Luggage | Airport (later) | $45,000 | $480 | 7% | ★★★ |
+| Sea & Sail Outfitters | Harbor (later) | $45,000 | $480 | 7% | ★★★ |
+| Thrill Zone Merch | Theme Park (later) | $50,000 | $520 | 7% | ★★★★ |
 
-- **Variety bonus:** shoppers like variety. Two of the same tenant on one floor each sell 25% less.
-- **Factory link:** the Toy store and Phone & electronics sell 20% more when your Factory makes toys or appliances.
+- **Variety:** every tenant is unique, so the variety rule from the first draft is gone.
+- **Swapping tenants:** a player who unlocks a later venue can swap a Floor 2 tenant for its shop.
 
 ## Businesses you run yourself
 
@@ -124,16 +150,16 @@ Shoppers arrive from opening, peak at lunch and in the late afternoon, and leave
 ## Links to the rest of the city
 - **Parking Garage and City Transit:** these bring shoppers. The Parking Garage already has a mall shuttle idea.
 - **Food Warehouse:** fish for the sushi bar, and stock for the food court.
-- **Industrial Factory:** stock for the Toy store and Phone & electronics.
+- **Industrial Factory:** BrickBox and Pixel Grove sell more when the Factory makes toys or appliances, and the Factory Outlet sells its goods.
+- **Every venue:** each one has its own shop on Floor 2.
 - **Gift Shop:** the mall kiosk.
-- **Stadium:** a Major league team lifts Sports store sales.
+- **Stadium:** a Major league team lifts Big Field Sports sales.
 
 ## Target earnings
 - **Starting out:** about $2,500 a day, with 3 tenants and the arcade with 2 machines.
-- **Fully built:** about $14,000–16,000 a day, the biggest earner so far, to suit a level-17 venue. That comes from 10 tenants (around $7,000), the arcade (around $2,500), the sushi bar (around $2,500), the playground (around $1,000) and the kiosks.
+- **Fully built:** about $14,000–16,000 a day, the biggest earner so far, to suit a level-17 venue. That comes from 10 tenants plus Halloway's (around $8,500), the arcade (around $2,500), the sushi bar (around $2,500), the playground (around $1,000) and the kiosks.
 
 ## Open questions
-1. Is the tenant list right? Add or remove any?
+1. Halloway's: is a two-storey storefront at the end of Floor 1, rising above the other shops, what you meant?
 2. What should the second kiosk sell: bubble tea, pretzels or phone cases?
-3. Should the Department store anchor be in, taking 2 of the 5 Floor 1 units?
-4. Food court: waiting on your details.
+3. Food court: waiting on your details.

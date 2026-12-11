@@ -15,6 +15,7 @@ const DISHES = {
   strip:      { name: 'New York strip',    price: 44, time: 4, station: 'grill',  w: 2.5 },
   filet:      { name: 'Filet mignon',      price: 58, time: 5, station: 'grill',  w: 2.2 },
   wellington: { name: 'Beef Wellington',   price: 72, time: 6, station: 'saute', w: 1.4 },
+  chops:      { name: 'Pork chop',         price: 38, time: 5, station: 'grill',  w: 2,   meat: 'chops' }, // while the Food Warehouse has chops
   lobster:    { name: 'Lobster tail',      price: 64, time: 5, station: 'saute',  w: 1.2, cost: 6000, blurb: 'Main: butter-poached in the sauté pans' },
   tomahawk:   { name: 'Tomahawk',          price: 140, time: 7, station: 'grill', w: 0.5, cost: 12000, blurb: 'Main: a 40-ounce bone-in ribeye, the big ticket' },
   lava:       { name: 'Chocolate lava cake', price: 14, time: 3, station: 'pastry', w: 2, course: 'dessert' },
@@ -163,7 +164,7 @@ function urn(k, g, x, z) {
 
 export const STEAKHOUSE = {
   ...CANTINA,
-  id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false,
+  id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false, meat: 'chops',
   store: S => (S.luxury ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
   vipBooths: VIP_BOOTHS, guardPost: GUARD_POST, lounge: LOUNGE,

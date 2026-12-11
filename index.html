@@ -104,7 +104,7 @@
   #iris .d { font-size: 36px; font-weight: 700; }
 
   /* ---------- restaurant ---------- */
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -143,6 +143,11 @@
   .hroom.locked { background: #cbd5e1; color: #64748b; } .hroom.lux { box-shadow: inset 0 0 0 2px #f2c94c; } .hroom.suite { box-shadow: inset 0 0 0 2px #c084fc; }
   .hroom.ph { box-shadow: inset 0 0 0 2px #f43f5e; font-weight: 700; }
   .hstar { color: #e0a400; letter-spacing: 1px; }
+  #hpboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .hproom { font-size: 11px; padding: 4px 2px; border-radius: 6px; color: #fff; text-align: center; line-height: 1.25; }
+  .hproom small { display: block; font-size: 10px; opacity: .92; }
+  .hproom.clean { background: #22c55e; } .hproom.occ { background: #3b82f6; } .hproom.dirty { background: #b45309; } .hproom.cleaning { background: #14b8a6; }
+  .hproom.or { box-shadow: inset 0 0 0 2px #bbf7d0; }
   .hkey { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .hkey i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
   .thchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
@@ -574,6 +579,29 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="gsups"></div></section>
   </aside>
   <div id="gstoast" class="toast" hidden></div>
+</div>
+<div id="whui" hidden>
+  <aside id="whp">
+    <section class="rcard frost"><div class="rtop"><b>Food Warehouse</b><span id="whday"></span></div><div class="rsub" id="whsum"></div><div class="rsub" id="whstars"></div>
+      <div class="rsub">Farm trucks drop off whatever the Farm and Animal Farm can't hold. Send stock to the restaurants at 15% under the supplier; what's left at day end sells wholesale.</div></section>
+    <section class="rcard frost"><h4>Storage</h4><div id="whstore"></div></section>
+    <section class="rcard frost"><h4>Deliveries</h4><div id="whdeliver"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="whstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="whups"></div></section>
+  </aside>
+  <div id="whtoast" class="toast" hidden></div>
+</div>
+<div id="hpui" hidden>
+  <aside id="hpp">
+    <section class="rcard frost"><div class="rtop"><b>Hospital</b><span id="hpday"></span></div><div class="rsub" id="hpsum"></div><div class="rsub" id="hpstars"></div>
+      <div class="rsub">Patients check in at reception, nurses triage them, then they wait for a room. Free staff wait in the triage area until they're needed.</div></section>
+    <section class="rcard frost"><h4>Rooms</h4><div id="hpboard"></div>
+      <div class="hkey"><span><i style="background:#22c55e"></i>Free</span><span><i style="background:#3b82f6"></i>Patient</span><span><i style="background:#b45309"></i>Needs cleaning</span><span><i style="background:#14b8a6"></i>Cleaning</span></div></section>
+    <section class="rcard frost"><h4>Waiting</h4><div id="hpwait"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="hpstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="hpups"></div></section>
+  </aside>
+  <div id="hptoast" class="toast" hidden></div>
 </div>
 <div id="hotelui" hidden>
   <aside id="hotelp">

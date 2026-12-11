@@ -57,7 +57,7 @@ export function createCityHall(game, api) {
   // what each open venue is about, in a line
   const OPEN_NOTE = { restaurant: 'Mexican food: seat, cook, serve, wash', trattoria: 'Italian dining off the hotel lobby, with a cocktail bar', luxury: 'Black-and-gold steakhouse: three courses and an island bar', animalfarm: 'Hens, cows, sheep and pigs, through the Farm gate', farm: 'Grow crops for the restaurants and the market', hotel: 'Check guests in and out, keep rooms clean',
     aquarium: 'Visitors pay for each exhibit; keep the tanks healthy', busstation: 'Sell tickets and bring visitors to the attractions', parking: 'Drivers pay by the hour; keep traffic moving',
-    giftshop: 'Souvenirs from every venue you own, plus branch kiosks', theater: 'Screen films and sell snacks', warehouse: 'Orders fish and supplies for the aquarium' };
+    giftshop: 'Souvenirs from every venue you own, plus branch kiosks', theater: 'Screen films and sell snacks', warehouse: 'Stores the farms\' extra and stocks the restaurants for less', hospital: 'Treats walk-ins, emergencies and surgery' };
   const jobRow = (s, attr) => {
     const max = s.cost.length;
     const btn = s.n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>`

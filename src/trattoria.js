@@ -14,6 +14,7 @@ const DISHES = {
   spaghetti:  { name: 'Spaghetti',  price: 12, time: 5, station: 'pasta', w: 3 },
   lasagna:    { name: 'Lasagna',    price: 20, time: 8, station: 'pizza', w: 2,   cost: 600,  blurb: 'Baked in the wood oven' },
   risotto:    { name: 'Risotto',    price: 22, time: 9, station: 'pasta', w: 1.8, cost: 800,  blurb: 'Slow-stirred on the pasta range' },
+  turkey:     { name: 'Turkey breast', price: 22, time: 7, station: 'grill', w: 2, meat: 'turkey' }, // while the Food Warehouse has turkey
   ossobuco:   { name: 'Ossobuco',   price: 32, time: 10, station: 'grill', w: 1.4, cost: 1200, blurb: 'Big ticket, braised on the grill' },
 };
 const ADDONS = {
@@ -137,7 +138,7 @@ function potTree(k, g, x, z, s, fruit) {
 
 export const TRATTORIA = {
   ...CANTINA,
-  id: 'trattoria', title: 'Trattoria', ownsDay: false, bar: true,
+  id: 'trattoria', title: 'Trattoria', ownsDay: false, bar: true, meat: 'turkey',
   store: S => (S.trattoria ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
   serverHomes: [[1.0, -4.6], [-0.2, -4.6], [-1.4, -4.6], [-2.6, -4.6]], // the Cantina's spots are under a long table here

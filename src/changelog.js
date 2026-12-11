@@ -2,6 +2,17 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.12', date: '2026-12-11', title: 'The Food Warehouse, the Hospital and bigger farms',
+    items: [
+      '<b>Food Warehouse (level 11) is open for business.</b> When the Farm\'s barn or an Animal Farm pen is full, the extra goes to the warehouse instead of going to waste. Send deliveries to the Cantina, Trattoria and Steakhouse at 15% below the supplier, with farm produce first. Whatever is left at the end of the day sells wholesale. Hire a forklift driver to open it, and a delivery driver to send trucks on their own.',
+      '<b>Bigger Farm with the warehouse:</b> 6 more fields (18 in all), 2 more farmhands, and the <b>Hayride</b> ($25,000): a tractor pulls two hay wagons of riders around the south fields, $8 a ride. Needs a Hayride driver.',
+      '<b>Meat at the Animal Farm:</b> the butcher now also cuts chicken wings (a new Cantina dish), pork chops (Steakhouse) and turkey breasts (Trattoria) from a new turkey pen. A second butcher can be hired. Meat goes to the warehouse; above 40 of a kind sells wholesale.',
+      '<b>Petting zoo</b> ($35,000) at the Animal Farm once the Zoo is unlocked: families pay $7 to pet the lambs, goats and hens. Needs a Petting zoo attendant.',
+      '<b>Hospital (level 12):</b> a lobby like the Hotel\'s. Patients check in at reception, nurses triage them, then they wait in the chairs for a room. The Rooms card shows who is in each room. Walk-ins, standard visits, emergencies by ambulance, surgery and air-lifts. Each ER-room upgrade lets you hire another doctor.',
+      'With the Hospital open, sick animals at the Aquarium and Animal Farm get better twice as fast. The Aquarium only reorders fish on its own once the warehouse has a delivery driver.',
+    ],
+  },
+  {
     v: '0.11', date: '2026-12-07', title: 'Big cities run smoothly',
     items: [
       '<b>The city map draws about 7 times faster.</b> Each building, and all the houses, trees and roads, used to be hundreds of separate pieces; they are now joined into a few, so large cities no longer lag.',

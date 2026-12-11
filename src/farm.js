@@ -24,8 +24,13 @@ const DRY_AFTER = 18;      // a watered field dries out after this many seconds;
 const SPOIL_AFTER = 45;    // ripe crops rot if nobody harvests them
 const PLOTS = [];          // 3 rows of 4 fields
 for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLOTS.push([-9 + c * 4.2, -5.6 + r * 4.4]);
+// the south fields, opened up by the Food Warehouse
+for (const z of [14.4, 18.8]) for (const x of [-9, -4.8, -0.6]) PLOTS.push([x, z]);
 // Prices are set against a maxed Cantina, which makes about $1,500 a day.
-const PLOT_SIZE = [4, 8, 12], PLOT_COST = [1100, 2600];
+const PLOT_SIZE = [4, 8, 12, 18], PLOT_COST = [1100, 2600, 6000]; // the last 6 need the Food Warehouse
+// the Hayride: a tractor pulls two hay wagons of riders in a loop around the south fields
+const HAYRIDE_COST = 25000, RIDE_PRICE = 8, WAGON_SEATS = 7, RIDE_SPEED = 3.2, RIDE_Q = 20;
+const LOOP = [[2.7, 16.2], [2.7, 22.4], [-12.3, 22.4], [-12.3, 11.9], [2.7, 11.9], [2.7, 16.2]];
 const BARN_SIZE = [60, 150, 300], BARN_COST = [900, 3500];
 const BARN_PRICE = 0.15; // each barn upgrade adds cold storage: the market pays 15% more
 const SPRINKLER_COST = 1500;
@@ -37,8 +42,9 @@ export const FRESH_BONUS = 0.15;
 const cantinaCrops = S => new Set((S.farm?.fields || []).map(f => f.plan || f.crop).filter(c => c && CROPS[c] && !CROPS[c].for));
 export const freshBonus = S => FRESH_BONUS + 0.05 * Math.max(0, Math.min(4, cantinaCrops(S).size) - 1);
 export const FARM_STAFF = [
-  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650], wage: 20, kind: 'job' },
+  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650, 1100, 1600], wage: 20, kind: 'job' }, // the 3rd and 4th need the Food Warehouse
   { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [1850], wage: 40, kind: 'job' },
+  { id: 'hayride', name: 'Hayride driver', role: 'Drives the tractor and its hay wagons around the south fields. Riders pay $8', cost: [800], wage: 30, kind: 'job' },
   { id: 'foreman', name: 'Foreman', role: 'Works the fields alongside the farmhands and picks crops for unplanned fields', cost: [4000], wage: 70, kind: 'boss' },
 ];
 const BARN = new THREE.Vector3(8.6, 0, -2.2), MARKET = new THREE.Vector3(8.6, 0, 5.6);
@@ -66,6 +72,10 @@ export function createFarm(game) {
   S.fresh ??= 0;
   for (const c of CROP_KEYS) F.barn[c] ??= 0;
   const plotCount = () => PLOT_SIZE[F.plots];
+  const wh = () => !!game.isUnlocked?.('warehouse');
+  F.staff.hayride ??= 0;
+  // when the barn is full, harvests can go on to the Food Warehouse (once it has a forklift driver)
+  const whTakes = () => !!game.warehouse?.()?.crewReady?.();
   const barnCap = () => BARN_SIZE[F.barnUp];
   const barnTotal = () => CROP_KEYS.reduce((a, c) => a + F.barn[c], 0);
   // Which restaurant each crop feeds, and how much room each one has for fresh produce.
@@ -112,9 +122,9 @@ export function createFarm(game) {
     k.box(world, 30.2, 0.4, 22.2, 0x6b4a2b, 0, -1.0, 0);
     // fence
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
-    for (let x = -14.6; x <= 14.6; x += 1.95) { post(x, -10.8); post(x, 10.8); }
+    for (let x = -14.6; x <= 14.6; x += 1.95) post(x, -10.8); // the south side is built by buildAnnex
     for (let z = -8.85; z <= 8.85; z += 1.95) { if (Math.abs(z) > 1.6) post(-14.8, z); post(14.8, z); }
-    for (const z of [-10.8, 10.8]) k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, z, { edges: false });
+    k.box(world, 29.4, 0.12, 0.1, C.paper, 0, 0.7, -10.8, { edges: false });
     k.box(world, 0.1, 0.12, 21.6, C.paper, 14.8, 0.7, 0, { edges: false });
     for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, -14.8, 0.7, s * 6.3, { edges: false });
     // the gate at the end of the lane: through it is the Animal Farm (bought here, click twice)
@@ -224,6 +234,7 @@ export function createFarm(game) {
   });
   const plotOn = p => p.i < plotCount();
   function buildPlot(p) {
+    p.root.visible = p.i < 12 || wh();
     [...p.root.children].forEach(c => { if (c !== p.tag && c !== p.plants) p.root.remove(c); });
     if (p.hit) { hits = hits.filter(h => h !== p.hit); world.remove(p.hit); p.hit = null; }
     if (!plotOn(p)) {
@@ -323,7 +334,10 @@ export function createFarm(game) {
   for (const s of FARM_STAFF) for (let n = 0; n < F.staff[s.id]; n++) spawnStaff(s.id);
   // the opening crew: a farmhand, before anything else (they do the planting, watering and harvesting)
   const crewReady = () => F.staff.farmhand > 0;
-  const lockReason = s => (!crewReady() && s.id !== 'farmhand' ? 'Hire a farmhand first' : s.id === 'foreman' && !FARM_STAFF.every(x => x.id === 'foreman' || F.staff[x.id] >= x.cost.length) ? 'Hire everyone else first' : '');
+  const lockReason = s => (!crewReady() && s.id !== 'farmhand' ? 'Hire a farmhand first'
+    : s.id === 'farmhand' && F.staff.farmhand >= 2 && !wh() ? 'Needs the Food Warehouse'
+    : s.id === 'hayride' && !F.hayride ? 'Build the Hayride first'
+    : s.id === 'foreman' && !FARM_STAFF.every(x => x.id === 'foreman' || x.id === 'hayride' || F.staff[x.id] >= Math.min(x.cost.length, x.id === 'farmhand' ? 2 : 9)) ? 'Hire everyone else first' : '');
 
   function step(obj, target, dist) {
     const dx = target.x - obj.position.x, dz = target.z - obj.position.z;
@@ -362,11 +376,12 @@ export function createFarm(game) {
     game.refresh();
   });
   const actWater = p => act(p, 0.8, () => !!p.f.crop && !p.f.ripe, () => { p.f.water = DRY_AFTER; });
-  const actHarvest = p => act(p, 1.2, () => p.f.ripe > 0 && barnTotal() < barnCap(), () => {
+  const actHarvest = p => act(p, 1.2, () => p.f.ripe > 0 && (barnTotal() < barnCap() || whTakes()), () => {
     const c = CROPS[p.f.crop];
     const n = Math.min(c.yield, barnCap() - barnTotal());
     F.barn[p.f.crop] += n;
-    stats.harvested += n;
+    const extra = c.yield - n ? game.warehouse?.()?.store?.(p.f.crop, c.yield - n) || 0 : 0; // the rest goes to the warehouse
+    stats.harvested += n + extra; stats.toWh += extra;
     Object.assign(p.f, { crop: null, t: 0, water: 0, ripe: 0 });
     renderPanel();
   });
@@ -382,7 +397,7 @@ export function createFarm(game) {
   function handAI(a) {
     if (busy(a)) return;
     const free = p => plotOn(p) && !p.by;
-    let p = plots.find(p => free(p) && p.f.ripe && barnTotal() < barnCap());
+    let p = plots.find(p => free(p) && p.f.ripe && (barnTotal() < barnCap() || whTakes()));
     if (p) return enqueue(a, actHarvest(p));
     p = !F.sprinkler && plots.find(p => free(p) && p.f.crop && !p.f.ripe && p.f.water <= 2);
     if (p) return enqueue(a, actWater(p));
@@ -450,6 +465,140 @@ export function createFarm(game) {
     game.refresh(); game.save(); renderPanel();
   }
 
+  // ---------- the south fields and the Hayride (with the Food Warehouse) ----------
+  const annex = new THREE.Group(); world.add(annex);
+  function buildAnnex() {
+    annex.clear();
+    const post = (x, z) => k.box(annex, 0.2, 1.0, 0.2, C.paper, x, 0, z);
+    if (!wh()) {
+      for (let x = -14.6; x <= 14.6; x += 1.95) post(x, 10.8);
+      k.box(annex, 29.4, 0.12, 0.1, C.paper, 0, 0.7, 10.8, { edges: false });
+      hay.g.visible = false;
+      return;
+    }
+    k.box(annex, 30, 0.6, 14, C.grass, 0, -0.6, 17.8, { edges: false }).castShadow = false;
+    k.box(annex, 30.2, 0.4, 14.2, 0x6b4a2b, 0, -1.0, 17.8);
+    for (let x = -14.6; x <= 14.6; x += 1.95) post(x, 24.8);
+    for (let z = 12.4; z <= 24; z += 1.95) { post(-14.8, z); post(14.8, z); }
+    k.box(annex, 29.4, 0.12, 0.1, C.paper, 0, 0.7, 24.8, { edges: false });
+    for (const x of [-14.8, 14.8]) k.box(annex, 0.1, 0.12, 14, C.paper, x, 0.7, 17.8, { edges: false });
+    k.box(annex, 3.4, 0.04, 13.6, 0xc8a26b, 6.0, 0, 17.6, { edges: false }).castShadow = false; // the lane runs on
+    for (const [x, z, sc] of [[12.6, 21.5, 1.1], [-13.6, 24, 0.9], [10.2, 23.4, 0.8]]) k.tree(annex, x, z, sc);
+    if (F.hayride) {
+      // the loop track around the south fields, and the boarding platform by the lane
+      for (let i = 0; i < LOOP.length - 1; i++) {
+        const [x0, z0] = LOOP[i], [x1, z1] = LOOP[i + 1];
+        k.box(annex, Math.abs(x1 - x0) + 1.1, 0.05, Math.abs(z1 - z0) + 1.1, 0xb08a55, (x0 + x1) / 2, 0, (z0 + z1) / 2, { edges: false }).castShadow = false;
+      }
+      k.box(annex, 1.2, 0.35, 4.0, C.woodLight, 4.0, 0, 13.4);
+      for (const z of [11.6, 15.2]) k.box(annex, 0.12, 2.2, 0.12, C.wood, 4.4, 0, z);
+      k.sign(annex, `HAYRIDE ${money(RIDE_PRICE)}`, 2.6, 0.5, 4.4, 2.4, 13.4, { bg: '#f2c94c', fg: '#7c2d12' }).rotation.y = Math.PI / 2;
+      for (const [x, z] of [[-6.9, 16.6], [-2.7, 16.6], [8.6, 18.6]]) k.cyl(annex, 0.55, 0.55, 0.9, C.tan, x, 0, z, 10).rotation.z = Math.PI / 2;
+    }
+    hay.g.visible = !!F.hayride;
+  }
+  // the tractor and two hay wagons with riders sitting on bales
+  const RIDER_SHIRTS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0x64748b];
+  const hay = { g: new THREE.Group(), tractor: new THREE.Group(), wagons: [], driver: null, s: 0, state: 'load', t: 0, riders: 0, q: [], walkers: [], spawnT: 2, bag: 0, bagT: 10 };
+  (function buildHayride() {
+    const T = hay.tractor;
+    k.box(T, 1.2, 0.8, 2.0, 0x15803d, 0, 0.4, 0.2);
+    k.box(T, 1.0, 0.9, 0.9, 0x15803d, 0, 0.9, -0.5);
+    k.cyl(T, 0.08, 0.08, 0.8, 0x1f2937, 0.3, 1.2, 0.8, 6);
+    for (const x of [-0.75, 0.75]) {
+      const w = k.cyl(T, 0.62, 0.62, 0.3, 0x1f2937, x, 0.62, -0.5, 12); w.rotation.z = Math.PI / 2; w.position.y = 0.62;
+      const f = k.cyl(T, 0.36, 0.36, 0.24, 0x1f2937, x, 0.36, 0.9, 10); f.rotation.z = Math.PI / 2; f.position.y = 0.36;
+    }
+    hay.driver = person(0xb91c1c, C.gold); scene.remove(hay.driver); hay.driver.scale.setScalar(0.85); hay.driver.position.set(0, 0.55, -0.6); T.add(hay.driver);
+    hay.driver.visible = F.staff.hayride > 0;
+    hay.g.add(T);
+    for (let i = 0; i < 2; i++) {
+      const w = new THREE.Group(), seated = [];
+      k.box(w, 1.5, 0.2, 2.4, C.wood, 0, 0.55, 0);
+      for (const x of [-0.72, 0.72]) k.box(w, 0.08, 0.45, 2.4, C.woodLight, x, 0.75, 0, { edges: false });
+      for (const z of [-0.8, 0, 0.8]) k.box(w, 1.2, 0.35, 0.5, C.tan, 0, 0.75, z, { edges: false });
+      for (const z of [-0.9, 0.9]) { const wl = k.cyl(w, 0.32, 0.32, 1.6, 0x1f2937, 0, 0.32, z, 10); wl.rotation.z = Math.PI / 2; wl.position.y = 0.32; }
+      for (let j = 0; j < WAGON_SEATS; j++) {
+        const m = new THREE.Group();
+        k.box(m, 0.4, 0.5, 0.3, RIDER_SHIRTS[(i * 7 + j) % RIDER_SHIRTS.length], 0, 0, 0, { edges: false });
+        k.ball(m, 0.18, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][j % 4], 0, 0.66, 0);
+        m.position.set(j % 2 ? 0.35 : -0.35, 1.1, -0.95 + Math.floor(j / 2) * 0.62);
+        m.visible = false; w.add(m); seated.push(m);
+      }
+      hay.g.add(w); hay.wagons.push({ g: w, seated });
+    }
+    world.add(hay.g);
+  })();
+  const segLen = LOOP.slice(1).map(([x, z], i) => Math.hypot(x - LOOP[i][0], z - LOOP[i][1]));
+  const LOOP_LEN = segLen.reduce((a, b) => a + b, 0);
+  function loopAt(s) {
+    s = ((s % LOOP_LEN) + LOOP_LEN) % LOOP_LEN;
+    for (let i = 0; i < segLen.length; i++) {
+      if (s <= segLen[i]) { const [x0, z0] = LOOP[i], [x1, z1] = LOOP[i + 1], f = s / segLen[i]; return { x: x0 + (x1 - x0) * f, z: z0 + (z1 - z0) * f, rot: Math.atan2(x1 - x0, z1 - z0) }; }
+      s -= segLen[i];
+    }
+    return { x: LOOP[0][0], z: LOOP[0][1], rot: 0 };
+  }
+  function placeHay() {
+    [hay.tractor, ...hay.wagons.map(w => w.g)].forEach((g, i) => { const at = loopAt(hay.s - i * 2.7); g.position.set(at.x, 0, at.z); g.rotation.y = at.rot; });
+  }
+  const RIDER_IN = V(15.6, 1.4), LANE_TOP = V(6.4, 1.4);
+  const qSpot = i => V(i < 14 ? 5.4 : 6.6, 15.0 - (i % 14) * 0.75);
+  function rider(x, z) {
+    const m = person(RIDER_SHIRTS[Math.floor(Math.random() * RIDER_SHIRTS.length)], [C.gold, C.red, 0x1f2937][Math.floor(Math.random() * 3)]);
+    m.scale.setScalar(0.9); m.position.set(x, 0, z); scene.add(m);
+    return { mesh: m, path: [] };
+  }
+  function walkR(r, dt) {
+    if (!r.path.length) return true;
+    const t = r.path[0], m = r.mesh, dx = t.x - m.position.x, dz = t.z - m.position.z, d = Math.hypot(dx, dz), st = 3.2 * dt;
+    if (d <= st) { m.position.set(t.x, 0, t.z); r.path.shift(); } else { m.position.x += dx / d * st; m.position.z += dz / d * st; m.rotation.y = Math.atan2(dx, dz); }
+    return !r.path.length;
+  }
+  function hayTick(dt) {
+    if (!F.hayride || !wh()) return;
+    const on = F.staff.hayride > 0;
+    // riders come in from the road and queue on the lane by the platform
+    if (on && dt > 0) {
+      hay.spawnT -= dt;
+      if (hay.spawnT <= 0) {
+        const m = (0.65 + 0.08 * (S.rep || 0) + 0.06 * F.stars) * (game.isUnlocked?.('busstation') ? 1.08 : 1) * (game.isUnlocked?.('hotel') ? 1.05 : 1) * (S.city?.festival > 0 ? 1.2 : 1);
+        hay.spawnT = (1.75 / m) * (0.6 + Math.random() * 0.8);
+        if (hay.q.length < RIDE_Q) { const r = rider(RIDER_IN.x, RIDER_IN.z); hay.q.push(r); r.path = [LANE_TOP, V(5.4, 4), qSpot(hay.q.length - 1)]; }
+      }
+    }
+    hay.q.forEach((r, i) => { if (!r.path.length && r.mesh.position.distanceTo(qSpot(i)) > 0.05) r.path = [qSpot(i)]; walkR(r, dt); });
+    for (const r of [...hay.walkers]) if (walkR(r, dt)) { scene.remove(r.mesh); hay.walkers.splice(hay.walkers.indexOf(r), 1); }
+    const seatAll = () => hay.wagons.forEach((w, i) => w.seated.forEach((m, j) => { m.visible = i * WAGON_SEATS + j < hay.riders; }));
+    if (hay.state === 'load') {
+      hay.s = 0;
+      if (on && dt > 0) {
+        hay.t += dt;
+        const head = hay.q[0];
+        if (head && !head.path.length && hay.riders < WAGON_SEATS * 2 && hay.t > 0.35) {
+          // board: pay and sit down on a bale
+          hay.t = 0; hay.q.shift(); scene.remove(head.mesh); hay.riders++;
+          S.cash += RIDE_PRICE; stats.hayride += RIDE_PRICE; stats.riders++; hay.bag += RIDE_PRICE;
+          seatAll(); game.refresh();
+        }
+        if (hay.riders >= WAGON_SEATS * 2 || (hay.riders && hay.t > 5)) { hay.state = 'ride'; hay.t = 0; popup(V(4.0, 13.4), `+${money(hay.riders * RIDE_PRICE)}`, 'good'); }
+      }
+    } else if (hay.state === 'ride') {
+      hay.s += RIDE_SPEED * dt;
+      if (hay.s >= LOOP_LEN) { hay.s = 0; hay.state = 'unload'; hay.t = 0; }
+    } else if (hay.state === 'unload') {
+      hay.t += dt;
+      if (hay.t > 0.25 && hay.riders > 0) {
+        hay.t = 0; hay.riders--; seatAll();
+        const r = rider(4.0, 12 + Math.random() * 2.6); r.path = [V(6.8, r.mesh.position.z), V(6.8, 1.4), RIDER_IN]; hay.walkers.push(r);
+      }
+      if (!hay.riders && hay.t > 0.6) { hay.state = 'load'; hay.t = 0; }
+    }
+    placeHay();
+    hay.bagT -= dt;
+    if (hay.bagT <= 0) { hay.bagT = 10; if (hay.bag && !active) game.income?.(hay.bag, 'Farm'); hay.bag = 0; }
+  }
+
   // ---------- input ----------
   function click(hit) {
     const a = hit?.userData.act;
@@ -488,7 +637,7 @@ export function createFarm(game) {
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
 
   // ---------- panel ----------
-  const freshStats = () => ({ harvested: 0, sold: 0, spent: 0, hauled: 0, spoiled: 0, dryT: 0, growT: 0 });
+  const freshStats = () => ({ harvested: 0, sold: 0, spent: 0, hauled: 0, spoiled: 0, dryT: 0, growT: 0, toWh: 0, hayride: 0, riders: 0 });
   let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
@@ -532,19 +681,21 @@ export function createFarm(game) {
     $('fstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
 
     const ups = [
-      ['plots', 'More fields', PLOT_COST[F.plots], `${plotCount()} fields${F.plots < 2 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}` : ''}`],
+      ['plots', 'More fields', PLOT_COST[F.plots] ?? null, `${plotCount()} fields${F.plots < 3 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}${F.plots === 2 ? ', the south fields' : ''}` : ''}`, F.plots === 2 && !wh()],
       ['sprinkler', 'Sprinklers', F.sprinkler ? null : SPRINKLER_COST, F.sprinkler ? 'Fields never dry out' : 'Fields never need watering'],
+      ['hayride', 'Hayride', F.hayride ? null : HAYRIDE_COST, F.hayride ? `A tractor pulls riders around the south fields at ${money(RIDE_PRICE)} a ride` : `A tractor pulls two hay wagons of riders around the south fields. Riders pay ${money(RIDE_PRICE)}. Needs a Hayride driver`, !wh()],
       ['barnUp', 'Bigger barn and cold room', BARN_COST[F.barnUp] ?? null, `Holds ${barnCap()}, market pays +${Math.round(BARN_PRICE * 100 * F.barnUp)}%${F.barnUp < 2 ? ` &middot; next: holds ${BARN_SIZE[F.barnUp + 1]}, market +${Math.round(BARN_PRICE * 100 * (F.barnUp + 1))}%` : ''}`],
     ];
-    $('fups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
-      ${price == null ? '<span class="hired">Done</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
+    $('fups').innerHTML = ups.map(([id, name, price, sub, locked]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
+      ${price == null ? '<span class="hired">Done</span>' : locked ? '<span class="lockd">Needs the Food Warehouse</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
     $('fups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const id = b.dataset.up;
-      const price = id === 'plots' ? PLOT_COST[F.plots] : id === 'barnUp' ? BARN_COST[F.barnUp] : F.sprinkler ? null : SPRINKLER_COST;
+      const price = id === 'plots' ? PLOT_COST[F.plots] : id === 'barnUp' ? BARN_COST[F.barnUp] : id === 'hayride' ? (F.hayride ? null : HAYRIDE_COST) : F.sprinkler ? null : SPRINKLER_COST;
       if (price == null || S.cash < price) return;
+      if ((id === 'hayride' || (id === 'plots' && F.plots === 2)) && !wh()) return;
       S.cash -= price;
-      if (id === 'sprinkler') F.sprinkler = 1; else F[id]++;
-      plots.forEach(buildPlot);
+      if (id === 'sprinkler') F.sprinkler = 1; else if (id === 'hayride') F.hayride = 1; else F[id]++;
+      plots.forEach(buildPlot); buildAnnex();
       toast('Upgrade done');
       game.refresh(); game.save(); renderPanel();
     });
@@ -556,6 +707,7 @@ export function createFarm(game) {
     if (price == null || S.cash < price || lockReason(s)) return '';
     S.cash -= price; F.staff[id]++;
     spawnStaff(id);
+    if (id === 'hayride') hay.driver.visible = true;
     game.refresh(); game.save(); renderPanel();
     return `${s.name} hired for the Farm`;
   }
@@ -657,6 +809,7 @@ export function createFarm(game) {
     truckTag.visible = trip > 0 && active;
     if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? `To the ${DEST_NAME[truck.userData.dest || 'cantina']} · ${Math.ceil(trip - TRIP / 2)}s` : `Coming back · ${Math.ceil(trip)}s`}</div>`;
 
+    hayTick(dt);
     for (const h of hands) handAI(h);
     if (dt > 0 && crew.foreman) foremanAI(crew.foreman);
     if (dt > 0 && crew.vendor) vendorSell(dt);
@@ -672,14 +825,16 @@ export function createFarm(game) {
     uiT -= 1 / 60;
     if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
   }
-  plots.forEach(buildPlot);
-  function enter() { active = true; renderPanel(); updatePanel(); }
+  plots.forEach(buildPlot); buildAnnex(); placeHay();
+  let annexWas = wh();
+  function enter() {
+    if (wh() !== annexWas) { annexWas = wh(); buildAnnex(); plots.forEach(buildPlot); } active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; game.save(); }
   function alert() {
     if (!crewReady()) return { text: 'Hire a farmhand to work the fields', bad: true };
     const ripe = F.fields.filter(f => f.crop && f.ripe > 0);
     if (ripe.some(f => f.ripe > SPOIL_AFTER * 0.6)) return { text: 'Ripe crops are about to spoil: hire another farmhand', bad: true };
-    if (ripe.length && barnTotal() >= barnCap()) return { text: 'The barn is full: sell produce or harvests stop', bad: true };
+    if (ripe.length && barnTotal() >= barnCap() && !whTakes()) return { text: 'The barn is full: sell produce or harvests stop', bad: true };
     const dry = F.fields.filter(f => f.crop && !f.ripe && f.water <= 0).length;
     if (dry >= 2 && !F.sprinkler) return { text: `${dry} fields are dry and have stopped growing`, bad: false };
     return null;

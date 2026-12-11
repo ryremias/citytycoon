@@ -1997,7 +1997,7 @@ export function createAquarium(game) {
     });
     $('aqroom').querySelectorAll('[data-whire]').forEach(b => b.onclick = () => { const m = hireWing(b.dataset.whire, cur); if (m) toast(m); });
     $('aqroom').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-    $('aqstock').innerHTML = `<div class="srow"><div class="grow"><b>&#128031; ${A.stock} / ${stockMax()} buckets</b><div class="sub">${truck ? (truck.phase === 'dock' ? `<span class="aqbad">${truck.crates} crates waiting at the dock</span>` : truck.phase === 'in' ? 'Truck on its way' : 'Truck leaving') : unlocked('warehouse') ? 'The Food Warehouse restocks you when you run low' : `${FISH_ORDER.n} buckets a delivery`}${A.staff.ftruck ? `<br>&#128666; ${ftruckText()}` : ''}</div></div>${btn('id="aqorder"', FISH_ORDER.price, `Order ${money(FISH_ORDER.price)}`, truck ? 'disabled' : '')}</div>`;
+    $('aqstock').innerHTML = `<div class="srow"><div class="grow"><b>&#128031; ${A.stock} / ${stockMax()} buckets</b><div class="sub">${truck ? (truck.phase === 'dock' ? `<span class="aqbad">${truck.crates} crates waiting at the dock</span>` : truck.phase === 'in' ? 'Truck on its way' : 'Truck leaving') : unlocked('warehouse') && S.warehouse?.staff?.driver ? 'The Food Warehouse delivery driver restocks you when you run low' : `${FISH_ORDER.n} buckets a delivery`}${A.staff.ftruck ? `<br>&#128666; ${ftruckText()}` : ''}</div></div>${btn('id="aqorder"', FISH_ORDER.price, `Order ${money(FISH_ORDER.price)}`, truck ? 'disabled' : '')}</div>`;
     $('aqorder').onclick = () => toast(orderFish(false));
     $('aqshowc').hidden = !owned('show');
     if (owned('show')) $('aqshow').innerHTML = `<div class="rsub">${!performers().length ? 'No healthy performers: buy sea lions in the arena' : showOn > 0 ? 'Show running!' : showReady ? '<b>Show time: walk to the podium to start it</b>' : `Next show in ${Math.ceil(nextShow)}s`}</div>${lastShow ? `<div class="rsub">Last show: ${lastShow.aud} watched, ${money(lastShow.pay)}</div>` : ''}`;
@@ -2074,7 +2074,7 @@ export function createAquarium(game) {
       tapT -= dt;
       if (tapT <= 0) { tapT = 60 + Math.random() * 70; if (visitors().length > 5) spawnTapper(); }
       // automatic fish orders through the Food Warehouse
-      if (unlocked('warehouse') && !truck && A.stock < 6 && !millCovers()) orderFish(true);
+      if (unlocked('warehouse') && S.warehouse?.staff?.driver && !truck && A.stock < 6 && !millCovers()) orderFish(true);
       farmRun(dt);
     }
     if (showOn > 0) { showOn -= dt; if (showOn <= 0) { showOn = 0; endShow(); renderPanel(); } }
@@ -2083,7 +2083,7 @@ export function createAquarium(game) {
     for (const id in A.sp) {
       const o = A.sp[id], s = SP[id];
       if (!s) { delete A.sp[id]; continue; }
-      if (o.sick) { o.sick += dt; if (o.sick > 120 && !sickBy[id]) o.sick = 0; } // without a vet it recovers on its own, slowly
+      if (o.sick) { o.sick += dt; if (o.sick > (game.hospital?.()?.healing?.() ? 60 : 120) && !sickBy[id]) o.sick = 0; } // without a vet it recovers on its own, slowly (twice as fast with the Hospital's vets)
       if (!s.starter && !condOk(s, true)) {
         o.fail = (o.fail || 0) + dt;
         if (o.fail >= DAY) { delete A.sp[id]; stats.died.push(s.name); toast(`The ${s.name.toLowerCase()} died: its condition stopped being met`); renderPanel(); }

@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.12: The Food Warehouse, the Hospital and bigger farms (2026-12-11)
+
+- **Food Warehouse (level 11) is open for business.** When the Farm's barn or an Animal Farm pen is full, the extra goes to the warehouse instead of going to waste. Send deliveries to the Cantina, Trattoria and Steakhouse at 15% below the supplier, with farm produce first. Whatever is left at the end of the day sells wholesale. Hire a forklift driver to open it, and a delivery driver to send trucks on their own.
+- **Bigger Farm with the warehouse:** 6 more fields (18 in all), 2 more farmhands, and the **Hayride** ($25,000): a tractor pulls two hay wagons of riders around the south fields, $8 a ride. Needs a Hayride driver.
+- **Meat at the Animal Farm:** the butcher now also cuts chicken wings (a new Cantina dish), pork chops (Steakhouse) and turkey breasts (Trattoria) from a new turkey pen. A second butcher can be hired. Meat goes to the warehouse; above 40 of a kind sells wholesale.
+- **Petting zoo** ($35,000) at the Animal Farm once the Zoo is unlocked: families pay $7 to pet the lambs, goats and hens. Needs a Petting zoo attendant.
+- **Hospital (level 12):** a lobby like the Hotel's. Patients check in at reception, nurses triage them, then they wait in the chairs for a room. The Rooms card shows who is in each room. Walk-ins, standard visits, emergencies by ambulance, surgery and air-lifts. Each ER-room upgrade lets you hire another doctor.
+- With the Hospital open, sick animals at the Aquarium and Animal Farm get better twice as fast. The Aquarium only reorders fish on its own once the warehouse has a delivery driver.
+
 ## v0.11: Big cities run smoothly (2026-12-07)
 
 - **The city map draws about 7 times faster.** Each building, and all the houses, trees and roads, used to be hundreds of separate pieces; they are now joined into a few, so large cities no longer lag.

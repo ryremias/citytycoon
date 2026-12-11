@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
+import { MEATS } from './warehouse.js';
 
 // The Animal Farm: part of the Farm, bought from the gate at the end of the Farm's lane.
 // Pens of hens, cows, sheep, pigs, a fish pond and beef cattle. Keepers fill the troughs from the feed shed, collectors carry
@@ -15,11 +16,18 @@ export const ANIMALS = {
   // fish for the feed mill: ground up with soybeans into fish feed for the Aquarium (sold at the cooler when there's no miller)
   pond:     { name: 'Fish pond', one: 'fish', many: 'fish', prod: 'fish', every: 20, price: 5, cost: 3000, double: true },
   // beef for the Steakhouse: the butcher cuts each steer's worth into prime cuts (sold at the cooler when there's no butcher)
+  // turkeys, with the Food Warehouse: raised for meat only, the butcher cuts them into turkey breasts for the Trattoria
+  turkeys:  { name: 'Turkeys', one: 'turkey', many: 'turkeys', prod: 'turkey breasts', every: 26, price: 0, cost: 4500, meatOnly: true, needWh: true },
   cattle:   { name: 'Beef cattle', one: 'steer', many: 'cattle', prod: 'beef', every: 30, price: 18, cost: 5000 },
 };
 const KEYS = Object.keys(ANIMALS);
 // pen centres: two on each side of the middle lane
-const PEN_AT = { chickens: [-10.5, -5.4], cows: [-3.5, -5.4], sheep: [-10.5, 5.4], pigs: [-3.5, 5.4], pond: [2.4, -6.2], cattle: [-17.5, -5.4] };
+const PEN_AT = { chickens: [-10.5, -5.4], cows: [-3.5, -5.4], sheep: [-10.5, 5.4], pigs: [-3.5, 5.4], pond: [2.4, -6.2], cattle: [-17.5, -5.4], turkeys: [-25.3, -5.4] };
+// with the Food Warehouse the butcher also cuts meat for the restaurants: pen → kind (see MEATS in warehouse.js)
+const MEAT_OF = { chickens: 'wings', pigs: 'chops', turkeys: 'turkey' };
+const MEAT_EVERY = { chickens: 40, pigs: 45 }, MEAT_CAP = 12; // seconds an animal takes to make one meat unit (turkeys: their own `every`)
+const X_W2 = -28.8; // the west fence once the yard grows for the turkeys and the petting zoo
+const PET_COST = 35000, PET_PRICE = 7;
 const DIMS = { pond: [1.9, 2.5] }; // half width / depth of the smaller pond
 const HW = 3.1, HD = 3.3;                         // half width / depth of a pen
 const PEN_SIZE = [3, 5, 8], PEN_COST = [3500, 9000]; // animals per pen
@@ -37,7 +45,8 @@ export const AF_STAFF = [
   { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900], wage: 25, kind: 'job' },
   { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500], wage: 60, kind: 'job' },
   { id: 'miller', name: 'Feed miller', role: 'Grinds pond fish with soybeans (or wheat) from the Farm into fish feed. A Farm trucker hired at the Aquarium takes it there at a big discount', cost: [3000], wage: 35, kind: 'job', extra: true },
-  { id: 'butcher', name: 'Butcher', role: 'Cuts the beef cattle\'s beef into prime cuts for the Steakhouse. Its Farm trucker drives them over, cheaper than the supplier and they sell for more', cost: [3500], wage: 40, kind: 'job', extra: true },
+  { id: 'butcher', name: 'Butcher', role: 'Cuts the beef cattle\'s beef into prime cuts for the Steakhouse. With the Food Warehouse, also chicken wings, turkey breasts and pork chops for the restaurants', cost: [3500, 3500], wage: 40, kind: 'job', extra: true },
+  { id: 'petting', name: 'Petting zoo attendant', role: 'Sells tickets and looks after the petting zoo. Visitors pay $7', cost: [800], wage: 30, kind: 'job', extra: true },
   { id: 'manager', name: 'Manager', role: 'Fills in on feeding and collecting when the team is stretched', cost: [5000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['keeper', 'collector'];
@@ -96,9 +105,8 @@ export function createAnimalFarm(game) {
     k.box(world, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     for (let x = 14.6; x >= X_W; x -= 1.95) { post(x, -10.8); post(x, 10.8); }
-    for (let z = -8.85; z <= 8.85; z += 1.95) { post(X_W, z); if (Math.abs(z) > 1.6) post(14.8, z); }
+    for (let z = -8.85; z <= 8.85; z += 1.95) { if (Math.abs(z) > 1.6) post(14.8, z); } // the west fence is built by buildAnnex
     for (const z of [-10.8, 10.8]) k.box(world, W - 0.6, 0.12, 0.1, C.paper, CX, 0.7, z, { edges: false });
-    k.box(world, 0.1, 0.12, 21.6, C.paper, X_W, 0.7, 0, { edges: false });
     for (const s of [-1, 1]) k.box(world, 0.1, 0.12, 9, C.paper, 14.8, 0.7, s * 6.3, { edges: false });
     // the lane between the pens, out through the gate to the Farm
     k.box(world, 14.5 - X_W, 0.04, 3.2, 0xc8a26b, (14.5 + X_W) / 2 + 0.5, 0, 0, { edges: false }).castShadow = false;
@@ -192,6 +200,14 @@ export function createAnimalFarm(game) {
       k.box(body, 0.52, 0.5, 0.5, 0x5a3416, 0, 0.98, 0.88);
       k.box(body, 0.44, 0.2, 0.12, 0xd6a77a, 0, 0.92, 1.15, { edges: false });
       for (const x of [-0.34, 0.34]) k.box(body, 0.22, 0.07, 0.07, 0xf5f0e1, x, 1.3, 0.84, { edges: false });
+    } else if (id === 'turkeys') {
+      // a brown body, a fanned tail and a red wattle
+      for (const x of [-0.12, 0.12]) k.box(body, 0.06, 0.32, 0.06, C.orange, x, 0, 0, { edges: false });
+      k.box(body, 0.56, 0.5, 0.66, 0x7c4a1e, 0, 0.3, 0);
+      const tail = k.box(body, 0.9, 0.7, 0.08, 0x5a3416, 0, 0.5, -0.38); tail.rotation.x = -0.25;
+      for (const [x, c] of [[-0.3, 0xb45309], [0, 0xd97706], [0.3, 0xb45309]]) k.box(body, 0.22, 0.14, 0.09, c, x, 1.05, -0.47, { edges: false });
+      k.ball(body, 0.15, 0x9ca3af, 0, 0.92, 0.32);
+      k.box(body, 0.07, 0.16, 0.07, C.red, 0, 0.72, 0.44, { edges: false });
     } else if (id === 'sheep') {
       legs(0.25, 0.3, 0.45, C.ink);
       const w = k.ball(body, 0.5, 0xf4efe2, 0, 0.8, 0); w.scale.set(1, 0.9, 1.25);
@@ -203,7 +219,7 @@ export function createAnimalFarm(game) {
       for (const x of [-0.18, 0.18]) k.box(body, 0.12, 0.14, 0.06, 0xe28aa6, x, 0.85, 0.42, { edges: false });
     }
     g.userData.body = body;
-    const cross = label('&#10010;', 'afsick'); cross.position.set(0, id === 'chickens' || id === 'pond' ? 1.1 : 2.0, 0); cross.visible = false; g.add(cross);
+    const cross = label('&#10010;', 'afsick'); cross.position.set(0, id === 'chickens' || id === 'pond' || id === 'turkeys' ? 1.3 : 2.0, 0); cross.visible = false; g.add(cross);
     g.userData.cross = cross;
     return g;
   }
@@ -212,7 +228,7 @@ export function createAnimalFarm(game) {
   const pens = KEYS.map(id => {
     const [x, z] = PEN_AT[id], side = Math.sign(z); // side: -1 back row, +1 front row; the trough faces the lane
     const [hw, hd] = DIMS[id] || [HW, HD], tx = DIMS[id] ? 0 : 1.4;
-    const p = { id, x, z, side, hw, hd, s: A.pens[id], root: new THREE.Group(), animals: [], feedLock: { by: null }, collLock: { by: null }, vetLock: { by: null } };
+    const p = { id, x, z, side, hw, hd, s: A.pens[id], root: new THREE.Group(), animals: [], feedLock: { by: null }, collLock: { by: null }, vetLock: { by: null }, meatLock: { by: null } };
     p.trough = V(x + tx, z - side * (hd - 0.5));
     p.stand = V(x + tx, -side * 1.2);
     p.root.position.set(x, 0, z);
@@ -222,6 +238,7 @@ export function createAnimalFarm(game) {
     return p;
   });
   function buildPen(p) {
+    p.root.visible = !ANIMALS[p.id].needWh || annexOn();
     [...p.root.children].forEach(c => { if (c !== p.tag) p.root.remove(c); });
     const own = p.s.own;
     if (p.id === 'pond') {
@@ -262,6 +279,7 @@ export function createAnimalFarm(game) {
     while (p.animals.length > want) scene.remove(p.animals.pop().mesh);
   }
   const owned = () => pens.filter(p => p.s.own);
+  const annexOn = () => !!game.isUnlocked?.('warehouse');
 
   // ---------- people ----------
   function person(shirt, hat) {
@@ -286,11 +304,11 @@ export function createAnimalFarm(game) {
     actors.push(a);
     return a;
   }
-  const team = { keeper: [], collector: [], vet: [], miller: [], butcher: [], manager: [] };
-  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], miller: [0xd6d3d1, 0x78716c], butcher: [0xffffff, 0x7f1d1d], manager: [C.paper, 0x6b3f1f] };
+  const team = { keeper: [], collector: [], vet: [], miller: [], butcher: [], petting: [], manager: [] };
+  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], miller: [0xd6d3d1, 0x78716c], butcher: [0xffffff, 0x7f1d1d], petting: [0xf472b6, C.gold], manager: [C.paper, 0x6b3f1f] };
   function spawnStaff(id) {
     const n = team[id].length;
-    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), miller: V(2.4, 1.0), butcher: V(-17.5, 1.0), manager: V(3, 0) }[id];
+    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), miller: V(2.4, 1.0), butcher: V(-17.5 - n * 1.2, 1.0), petting: V(-23.1, 10.3), manager: V(3, 0) }[id];
     const a = makeActor(person(...LOOK[id]), home, id === 'manager' ? 4.2 : 3.6, AF_STAFF.find(s => s.id === id).name, id);
     if (id === 'manager') { const tag = label('Manager', 'ytag mgr'); tag.position.set(0, 2.8, 0); a.mesh.add(tag); }
     team[id].push(a);
@@ -303,8 +321,10 @@ export function createAnimalFarm(game) {
     if (!crewReady() && !GATE.includes(s.id)) return 'Hire the opening crew first';
     if (s.id === 'miller' && !A.pens.pond.own) return 'Needs the Fish pond';
     if (s.id === 'miller' && !game.isUnlocked?.('aquarium')) return 'Needs the Aquarium';
-    if (s.id === 'butcher' && !A.pens.cattle.own) return 'Needs the Beef cattle';
-    if (s.id === 'butcher' && !game.isUnlocked?.('luxury')) return 'Needs the Steakhouse';
+    if (s.id === 'butcher' && A.staff.butcher >= 1 && !annexOn()) return 'Needs the Food Warehouse';
+    if (s.id === 'butcher' && !annexOn() && !A.pens.cattle.own) return 'Needs the Beef cattle';
+    if (s.id === 'butcher' && !annexOn() && !game.isUnlocked?.('luxury')) return 'Needs the Steakhouse';
+    if (s.id === 'petting' && !A.petting) return 'Build the petting zoo first';
     if (s.id === 'manager' && !others()) return 'Hire everyone else first';
     return '';
   }
@@ -438,6 +458,111 @@ export function createAnimalFarm(game) {
     game.refresh();
   }
 
+  // ---------- the west end: the turkey pen and the petting zoo (with the Food Warehouse) ----------
+  const annex = new THREE.Group(); world.add(annex);
+  const PET = V(-25.3, 5.4), PET_GATE = V(-25.3, 9.4), PET_ROAD = V(-25.3, 14.5);
+  function buildAnnex() {
+    annex.clear();
+    const post = (x, z) => k.box(annex, 0.2, 1.0, 0.2, C.paper, x, 0, z);
+    const on = annexOn(), xw = on ? X_W2 : X_W;
+    for (let z = -8.85; z <= 8.85; z += 1.95) post(xw, z);
+    k.box(annex, 0.1, 0.12, 21.6, C.paper, xw, 0.7, 0, { edges: false });
+    if (on) {
+      const W = X_W - X_W2, CX = (X_W + X_W2) / 2;
+      k.box(annex, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+      k.box(annex, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
+      for (let x = X_W - 1.95; x >= X_W2; x -= 1.95) { post(x, -10.8); if (Math.abs(x - PET_GATE.x) > 1.4) post(x, 10.8); }
+      k.box(annex, W, 0.12, 0.1, C.paper, CX, 0.7, -10.8, { edges: false });
+      for (const [a, b] of [[X_W2, PET_GATE.x - 1.3], [PET_GATE.x + 1.3, X_W]]) k.box(annex, b - a, 0.12, 0.1, C.paper, (a + b) / 2, 0.7, 10.8, { edges: false });
+      k.box(annex, W + 0.4, 0.04, 3.2, 0xc8a26b, CX, 0, 0, { edges: false }).castShadow = false; // the lane runs on
+      k.box(annex, 2.4, 0.04, 6, 0xc8a26b, PET_GATE.x, 0, 12.6, { edges: false }).castShadow = false; // path in from the road
+      if (A.petting) {
+        // the petting zoo: a low white fence, a gate and a ticket stand, hay and a water trough
+        const hw = 3.0, hd = 3.1;
+        for (const [w, d, x, z] of [[hw * 2, 0.1, 0, -hd], [0.1, hd * 2, -hw, 0], [0.1, hd * 2, hw, 0], [hw - 0.9, 0.1, -(hw + 0.9) / 2, hd], [hw - 0.9, 0.1, (hw + 0.9) / 2, hd]])
+          k.box(annex, w, 0.7, d, 0xffffff, PET.x + x, 0, PET.z + z);
+        k.box(annex, hw * 2 - 0.2, 0.05, hd * 2 - 0.2, 0xb6e388, PET.x, 0, PET.z, { edges: false }).castShadow = false;
+        k.box(annex, 1.4, 1.0, 0.8, C.woodLight, PET.x + 2.2, 0, PET.z + hd + 0.9);
+        k.sign(annex, `PETTING ZOO ${money(PET_PRICE)}`, 3.2, 0.5, PET.x, 2.0, PET.z + hd + 0.2, { bg: '#f472b6', fg: '#ffffff' });
+        k.cyl(annex, 0.5, 0.5, 0.8, C.tan, PET.x - 2.1, 0, PET.z - 2.2, 10).rotation.z = Math.PI / 2;
+        k.box(annex, 1.4, 0.4, 0.5, C.wood, PET.x + 1.8, 0, PET.z - 2.4);
+      }
+    }
+    pets.forEach(m => { m.mesh.visible = on && !!A.petting; });
+  }
+  // the petting zoo's animals: lambs, a goat or two and some hens
+  const pets = [];
+  for (let i = 0; i < 7; i++) {
+    const mesh = animalMesh(i < 4 ? 'sheep' : i < 5 ? 'pigs' : 'chickens');
+    if (i < 5) mesh.scale.setScalar(0.7);
+    mesh.userData.cross.visible = false;
+    mesh.position.set(PET.x + (Math.random() - 0.5) * 4, 0, PET.z + (Math.random() - 0.5) * 4);
+    scene.add(mesh); pets.push({ mesh, tx: mesh.position.x, tz: mesh.position.z, wait: Math.random() * 2 });
+  }
+  const PET_SHIRTS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899];
+  const petz = { visitors: [], spawnT: 2, bag: 0, bagT: 10 };
+  function visitor() {
+    const g = new THREE.Group(), kid = Math.random() < 0.5;
+    k.box(g, 0.2, 0.7, 0.24, 0x334155, -0.13, 0, 0); k.box(g, 0.2, 0.7, 0.24, 0x334155, 0.13, 0, 0);
+    k.box(g, 0.58, 0.74, 0.34, PET_SHIRTS[Math.floor(Math.random() * PET_SHIRTS.length)], 0, 0.7, 0);
+    k.ball(g, 0.28, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.72, 0);
+    if (kid) g.scale.setScalar(0.65);
+    g.position.set(PET_ROAD.x + (Math.random() - 0.5) * 2, 0, PET_ROAD.z);
+    scene.add(g);
+    return { mesh: g, path: [PET_GATE.clone(), V(PET.x + (Math.random() - 0.5) * 4.2, PET.z + (Math.random() - 0.5) * 4)], stay: 6 + Math.random() * 4, state: 'in' };
+  }
+  function walkV(v, dt) {
+    if (!v.path.length) return true;
+    const t = v.path[0], m = v.mesh, dx = t.x - m.position.x, dz = t.z - m.position.z, d = Math.hypot(dx, dz), st = 2.6 * dt;
+    if (d <= st) { m.position.set(t.x, 0, t.z); v.path.shift(); } else { m.position.x += dx / d * st; m.position.z += dz / d * st; m.rotation.y = Math.atan2(dx, dz); }
+    return !v.path.length;
+  }
+  function petTick(dt) {
+    if (!A.petting || !annexOn()) return;
+    const on = A.staff.petting > 0 && dt > 0;
+    if (on) {
+      petz.spawnT -= dt;
+      if (petz.spawnT <= 0) {
+        const m = (0.6 + 0.08 * (S.rep || 0) + 0.06 * A.stars) * (game.isUnlocked?.('zoo') ? 1.15 : 1) * (game.isUnlocked?.('hotel') ? 1.05 : 1) * (S.city?.festival > 0 ? 1.2 : 1);
+        petz.spawnT = (1.35 / m) * (0.6 + Math.random() * 0.8);
+        if (petz.visitors.length < 26) {
+          const v = visitor(); petz.visitors.push(v);
+          // they pay at the ticket stand on the way in
+          S.cash += PET_PRICE; stats.petting += PET_PRICE; stats.petters++; petz.bag += PET_PRICE; game.refresh();
+        }
+      }
+    }
+    for (const v of [...petz.visitors]) {
+      const done = walkV(v, dt || 0.016 * (on ? 1 : 3));
+      if (v.state === 'in' && done) { v.stay -= dt || 0.05; if (Math.random() < 0.02) v.path = [V(PET.x + (Math.random() - 0.5) * 4.2, PET.z + (Math.random() - 0.5) * 4)]; if (v.stay <= 0 || !on) { v.state = 'out'; v.path = [PET_GATE.clone(), V(PET_ROAD.x + (Math.random() - 0.5) * 2, PET_ROAD.z)]; } }
+      else if (v.state === 'out' && done) { scene.remove(v.mesh); petz.visitors.splice(petz.visitors.indexOf(v), 1); }
+    }
+    petz.bagT -= dt;
+    if (petz.bagT <= 0) { petz.bagT = 10; if (petz.bag) { if (active) popup(PET_GATE, `Petting zoo +${money(petz.bag)}`, 'good'); else game.income?.(petz.bag, 'Animal Farm'); } petz.bag = 0; }
+    if (active) for (const a of pets) {
+      a.wait -= 1 / 60;
+      if (a.wait > 0) continue;
+      const m = a.mesh, dx = a.tx - m.position.x, dz = a.tz - m.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.1) { a.wait = 1 + Math.random() * 3; a.tx = PET.x + (Math.random() - 0.5) * 4.4; a.tz = PET.z + (Math.random() - 0.5) * 4.4; continue; }
+      m.position.x += dx / d * 0.02; m.position.z += dz / d * 0.02; m.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+  // the butcher's other work with the Food Warehouse: chickens become wings, turkeys breasts, pigs chops, sent on to the warehouse
+  function meatJob(a) {
+    const wh = game.warehouse?.();
+    if (!annexOn() || !wh?.crewReady?.()) return false;
+    const p = owned().filter(p => MEAT_OF[p.id] && (p.s.meat || 0) >= 2 && !p.meatLock.by).sort((x, y) => y.s.meat - x.s.meat)[0];
+    if (!p) return false;
+    return claim(a, p.meatLock, [
+      { at: p.stand, dur: 1.0, ok: () => p.s.meat > 0, run: () => { a.carry = Math.min(4, Math.floor(p.s.meat)); p.s.meat -= a.carry; } },
+      { at: BUTCHER_STAND.clone(), dur: 2.0, ok: () => a.carry > 0, run: () => {
+        const kind = MEAT_OF[p.id], n = wh.storeMeat(kind, a.carry * 2); a.carry = 0;
+        stats.meat += n; stats.byMeat[kind] = (stats.byMeat[kind] || 0) + n;
+        if (n) popup(BUTCHER, `+${n} ${MEATS[kind].name.toLowerCase()} to the Food Warehouse`, 'good');
+      } },
+    ]);
+  }
+
   // ---------- input ----------
   function click(hit) {
     const a = hit?.userData.act;
@@ -473,16 +598,17 @@ export function createAnimalFarm(game) {
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
 
   // ---------- panel ----------
-  const freshStats = () => ({ cuts: 0, cutsSold: 0, chow: 0, chowSold: 0, sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {} });
+  const freshStats = () => ({ cuts: 0, cutsSold: 0, chow: 0, chowSold: 0, sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {}, toWh: 0, meat: 0, byMeat: {}, petting: 0, petters: 0 });
   let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   const perDay = id => Math.round(150 / (ANIMALS[id].every * (A.up.parlor && ANIMALS[id].parlor ? 0.65 : 1)) * penSize() * (ANIMALS[id].double ? 2 : 1) * ANIMALS[id].price * priceMul());
   function renderPanel() {
     if (!$('afpens')) return;
-    $('afpens').innerHTML = pens.map(p => {
+    $('afpens').innerHTML = pens.filter(p => !ANIMALS[p.id].needWh || annexOn()).map(p => {
       const an = ANIMALS[p.id];
-      const sub = p.s.own ? `${p.animals.length} ${an.many} &middot; ${p.s.ready} ${an.prod} waiting &middot; trough ${p.s.trough}/${TROUGH} &middot; about ${money(perDay(p.id))}/day`
+      const sub = an.meatOnly ? `${p.s.own ? `${p.animals.length} ${an.many} &middot; ${Math.floor(p.s.meat || 0)} ready for the butcher` : `${penSize()} ${an.many}`} &middot; raised for meat: the butcher cuts turkey breasts for the Trattoria, through the Food Warehouse`
+        : p.s.own ? `${p.animals.length} ${an.many} &middot; ${p.s.ready} ${an.prod} waiting &middot; trough ${p.s.trough}/${TROUGH} &middot; about ${money(perDay(p.id))}/day`
         : `${an.prod[0].toUpperCase() + an.prod.slice(1)}, ${money(an.price)} each &middot; ${penSize() * (an.double ? 2 : 1)} ${an.many} would make about ${money(perDay(p.id))}/day`;
       const right = p.s.own ? '<span class="hired">Yours</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-pen="${p.id}"`, an.cost);
       return `<div class="srow"><div class="grow"><b>${an.name}</b><div class="sub">${sub}</div></div>${right}</div>`;
@@ -496,8 +622,11 @@ export function createAnimalFarm(game) {
       <div class="rsub">${!A.pens.pond.own ? 'Buy the Fish pond, then hire a Feed miller: pond fish ground with soybeans make fish feed for the Aquarium.' : !A.staff.miller ? 'Hire a Feed miller to grind pond fish with soybeans into fish feed for the Aquarium.' : `1 fish + 1 crate of soybeans (or wheat) = 1 bucket. Farm barn: ${S.farm?.barn?.soybeans || 0} soybeans, ${S.farm?.barn?.wheat || 0} wheat. ${stats.chowSold ? `The Aquarium took ${stats.chowSold} buckets today.` : 'Hire a Farm trucker at the Aquarium to take it there at $12 a bucket (fish costs $30).'}`}</div>
       <div class="rrow"><span class="grow">Prime cuts at the butcher</span><b>${cutsLeft()} / ${CUTS_CAP}</b></div>
       <div class="rsub">${!A.pens.cattle.own ? 'Buy the Beef cattle, then hire a Butcher: their beef becomes prime cuts for the Steakhouse.' : !A.staff.butcher ? 'Hire a Butcher to cut the cattle\'s beef into prime cuts for the Steakhouse (until then, collectors sell the beef at the cooler).' : `Each steer's worth of beef makes ${CUTS_PER} prime cuts. ${stats.cutsSold ? `The Steakhouse took ${stats.cutsSold} today.` : 'Hire a Farm trucker at the Steakhouse to take them there at $4 a cut (the supplier charges $8).'}`}</div>
+      ${annexOn() ? `<div class="rrow"><span class="grow">Meat to the Food Warehouse today</span><b>${stats.meat}</b></div>
+      <div class="rsub">${!A.staff.butcher ? 'Hire a Butcher: they cut chicken wings (Cantina), pork chops (Steakhouse) and, once you buy turkeys, turkey breasts (Trattoria), and send them to the Food Warehouse.' : `Ready for the butcher: ${pens.filter(p => MEAT_OF[p.id] && p.s.own).map(p => `${Math.floor(p.s.meat || 0)} ${ANIMALS[p.id].many}`).join(', ')}. ${Object.entries(stats.byMeat).map(([k2, n]) => `${n} ${MEATS[k2].name.toLowerCase()}`).join(', ') || ''}`}</div>` : ''}
+      ${A.petting ? `<div class="rrow"><span class="grow">Petting zoo today</span><b>${stats.petters} &middot; ${money(stats.petting)}</b></div>${!A.staff.petting ? '<div class="rsub">Hire a Petting zoo attendant to open it.</div>' : ''}` : ''}
       <div class="rrow"><span class="grow">Sold today</span><b>${money(stats.sold)}</b></div>
-      <div class="rsub">${KEYS.filter(id => stats.byProd[id]).map(id => `${stats.byProd[id]} ${ANIMALS[id].prod}`).join(' &middot; ') || 'Nothing yet today'}${stats.wasted ? ` &middot; <span class="neg">${stats.wasted} wasted</span>` : ''}</div>`;
+      <div class="rsub">${KEYS.filter(id => stats.byProd[id]).map(id => `${stats.byProd[id]} ${ANIMALS[id].prod}`).join(' &middot; ') || 'Nothing yet today'}${stats.toWh ? ` &middot; ${stats.toWh} sent to the Food Warehouse` : ''}${stats.wasted ? ` &middot; <span class="neg">${stats.wasted} wasted</span>` : ''}</div>`;
 
     $('afstaff').innerHTML = AF_STAFF.map(s => {
       const n = A.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
@@ -511,26 +640,28 @@ export function createAnimalFarm(game) {
       ['silo', 'Feed silo', A.up.silo ? null : SILO_COST, `The shed holds ${feedCap()} feed${A.up.silo ? '' : ` &middot; next: ${FEED_CAP[1]}`}`],
       ['parlor', 'Milking and shearing barn', A.up.parlor ? null : PARLOR_COST, 'Cows and sheep make milk and wool a third faster'],
       ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
+      ...(annexOn() ? [['petting', 'Petting zoo', A.petting ? null : PET_COST, `Families pay ${money(PET_PRICE)} to pet the lambs, goats and hens. Needs a Petting zoo attendant`, !game.isUnlocked?.('zoo') && 'Needs the Zoo']] : []),
     ];
-    $('afups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
-      ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
+    $('afups').innerHTML = ups.map(([id, name, price, sub, lock]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
+      ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : lock ? `<span class="lockd">${lock}</span>` : btn(`data-up="${id}"`, price)}</div>`).join('');
     $('afups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => upgrade(b.dataset.up));
     lastCash = S.cash;
   }
   function buyPen(id) {
     const p = pens.find(x => x.id === id), cost = ANIMALS[id].cost;
-    if (p.s.own || S.cash < cost || !crewReady()) return;
+    if (p.s.own || S.cash < cost || !crewReady() || (ANIMALS[id].needWh && !annexOn())) return;
     S.cash -= cost; p.s.own = true; p.s.trough = TROUGH; p.s.ready = 0;
     buildPen(p); syncAnimals(p);
     toast(`${p.animals.length} ${ANIMALS[id].many} moved in`);
     game.refresh(); game.save(); renderPanel();
   }
   function upgrade(id) {
-    const price = id === 'size' ? PEN_COST[A.size] : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST }[id];
+    const price = id === 'size' ? PEN_COST[A.size] : id === 'petting' ? (A.petting ? null : PET_COST) : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST }[id];
     if (price == null || S.cash < price || !crewReady()) return;
+    if (id === 'petting' && (!annexOn() || !game.isUnlocked?.('zoo'))) return;
     S.cash -= price;
-    if (id === 'size') A.size++; else A.up[id] = 1;
-    pens.forEach(syncAnimals); buildExtras();
+    if (id === 'size') A.size++; else if (id === 'petting') A.petting = 1; else A.up[id] = 1;
+    pens.forEach(syncAnimals); buildExtras(); buildAnnex();
     toast('Upgrade done');
     game.refresh(); game.save(); renderPanel();
   }
@@ -572,7 +703,7 @@ export function createAnimalFarm(game) {
     let html = '';
     if (p.s.own) {
       const hungry = p.animals.filter(x => x.full <= 0).length, sick = p.animals.filter(x => x.sick > 0).length;
-      html = `<div class="sn">${an.name} · ${p.s.ready} ${an.prod}</div>`
+      html = `<div class="sn">${an.name} · ${an.meatOnly ? `${Math.floor(p.s.meat || 0)} for the butcher` : `${p.s.ready} ${an.prod}${MEAT_OF[p.id] && annexOn() && A.staff.butcher ? ` · ${Math.floor(p.s.meat || 0)} for the butcher` : ''}`}</div>`
         + (hungry ? `<div class="sc full">${hungry} hungry${p.s.trough ? '' : ': trough empty'}</div>` : '')
         + (sick ? `<div class="sc full">${sick} sick</div>` : '')
         + (p.s.ready >= READY_CAP ? `<div class="sc full">Full: collect it</div>` : '');
@@ -608,14 +739,21 @@ export function createAnimalFarm(game) {
       const an0 = ANIMALS[p.id], speed = A.up.parlor && an0.parlor ? 1 / 0.65 : 1;
       for (const an of p.animals) {
         if (dt > 0) {
-          if (an.sick > 0) { an.sick += dt; stats.sickT += dt; if (an.sick >= HEAL_ALONE) an.sick = 0; }
+          if (an.sick > 0) { an.sick += dt; stats.sickT += dt; if (an.sick >= HEAL_ALONE / (game.hospital?.()?.healing?.() ? 2 : 1)) an.sick = 0; }
           else if (Math.random() < dt / (SICK_EVERY * (A.up.shade ? 1.6 : 1) * (p.animals.length > 5 ? 0.8 : 1))) { an.sick = 0.001; stats.sick++; }
           if (an.full <= 0 && p.s.trough > 0) { p.s.trough--; an.full = FULL_FOR; }
           if (an.full > 0) {
             an.full -= dt; stats.fedT += dt;
             if (!an.sick) {
               an.prog += dt * speed;
-              if (an.prog >= an0.every) { an.prog = 0; if (p.s.ready < READY_CAP) p.s.ready++; else stats.wasted++; }
+              if (an.prog >= an0.every) {
+                an.prog = 0;
+                if (an0.meatOnly) p.s.meat = Math.min(MEAT_CAP, (p.s.meat || 0) + 1);
+                else if (p.s.ready < READY_CAP) p.s.ready++;
+                else if (game.warehouse?.()?.store?.(p.id, 1)) stats.toWh++; // a full pen sends the rest to the Food Warehouse
+                else stats.wasted++;
+              }
+              if (MEAT_EVERY[p.id] && annexOn() && A.staff.butcher) { an.mprog = (an.mprog || 0) + dt; if (an.mprog >= MEAT_EVERY[p.id]) { an.mprog = 0; p.s.meat = Math.min(MEAT_CAP, (p.s.meat || 0) + 1); } }
             }
           } else stats.hungryT += dt;
           if (an.full <= 0 && p.s.trough > 0) { p.s.trough--; an.full = FULL_FOR; } // eats again as soon as it's done
@@ -630,12 +768,13 @@ export function createAnimalFarm(game) {
       for (const a of team.keeper) if (!busy(a)) feedJob(a);
       for (const a of team.collector) if (!busy(a)) collectJob(a) || collectJob(a, 1);
       for (const a of team.miller) if (!busy(a)) millJob(a);
-      for (const a of team.butcher) if (!busy(a)) butcherJob(a);
+      for (const a of team.butcher) if (!busy(a)) butcherJob(a) || meatJob(a);
       for (const a of team.manager) if (!busy(a)) feedJob(a) || collectJob(a, 6);
     }
+    petTick(dt);
     for (const a of actors) updActor(a, dt);
     if (!active) return;
-    { const html = A.staff.butcher || A.cuts ? `<div class="sn">Prime cuts · ${cutsLeft()}/${CUTS_CAP}</div>` : ''; butcherTag.visible = !!html; if (butcherTag.element.dataset.h !== html) { butcherTag.element.innerHTML = html; butcherTag.element.dataset.h = html; } }
+    { const html = (A.staff.butcher && A.pens.cattle.own) || A.cuts ? `<div class="sn">Prime cuts · ${cutsLeft()}/${CUTS_CAP}</div>` : ''; butcherTag.visible = !!html; if (butcherTag.element.dataset.h !== html) { butcherTag.element.innerHTML = html; butcherTag.element.dataset.h = html; } }
     { const html = A.staff.miller || A.chow ? `<div class="sn">Fish feed · ${chowLeft()}/${CHOW_CAP}</div>${A.staff.miller && !grain() ? '<div class="sc full">No soybeans or wheat in the Farm barn</div>' : ''}` : ''; millTag.visible = !!html; if (millTag.element.dataset.h !== html) { millTag.element.innerHTML = html; millTag.element.dataset.h = html; } }
     for (const p of pens) {
       penTag(p);
@@ -651,8 +790,9 @@ export function createAnimalFarm(game) {
     if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
   }
   pens.forEach(p => { buildPen(p); syncAnimals(p); });
-  buildExtras();
-  function enter() { active = true; renderPanel(); updatePanel(); }
+  buildExtras(); buildAnnex();
+  let annexWas = annexOn();
+  function enter() { if (annexOn() !== annexWas) { annexWas = annexOn(); buildAnnex(); pens.forEach(buildPen); } active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; for (const p of pops) scene.remove(p.o); pops.length = 0; game.save(); }
   function alert() {
     if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft().join(' and ')}`, bad: true };
@@ -663,5 +803,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, fit: [52, 32], center: V(X_W + 12.8, 4) }; // framed a little west of the middle: the alert list covers the left edge
+  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
 }

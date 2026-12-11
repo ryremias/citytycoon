@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
-import { FRESH_BONUS, freshBonus } from './farm.js';
+import { FRESH_BONUS, FRESH_CAP, freshBonus } from './farm.js';
 
 // ---------- menu ----------
 // Dishes with a cost are recipes you buy; the rest are on the menu from day one.
@@ -13,6 +13,7 @@ export const DISHES = {
   enchiladas:  { name: 'Enchiladas',  price: 14, time: 7, station: 'oven',  w: 2,   cost: 255, blurb: 'Baked in the oven' },
   chimichanga: { name: 'Chimichanga', price: 16, time: 8, station: 'fryer', w: 2.5, cost: 340, blurb: 'A fried burrito' },
   tamales:     { name: 'Tamales',     price: 13, time: 8, station: 'oven',  w: 1.8, cost: 425, blurb: 'Steamed in the oven' },
+  wings:       { name: 'Chicken wings', price: 12, time: 5, station: 'comal', w: 2.5, meat: 'wings' }, // only while the Food Warehouse has delivered wings
   fajitas:     { name: 'Sizzling fajitas', price: 20, time: 9, station: 'comal', w: 1.6, cost: 680, blurb: 'Big ticket, cooked on the comal' },
 };
 // Add-ons need no cooking: guests add them to their bill.
@@ -166,7 +167,7 @@ function boardMaterial(lines, aspect, title = 'MENÚ') {
 // createRestaurant is shared by every sit-down restaurant: a theme says what it serves,
 // who works there and how the room looks. The Cantina keeps its state at the top level of the save.
 export const CANTINA = {
-  id: 'restaurant', title: 'Cantina', ownsDay: true,
+  id: 'restaurant', title: 'Cantina', ownsDay: true, meat: 'wings',
   store: S => S,
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, decorNames: DECOR,
   boothName: 'booth', boothCap: 4, ceilingAt: 1,
@@ -362,6 +363,7 @@ export function createRestaurant(game, T = CANTINA) {
   R.longs ??= 0;
   R.stock ??= 30;
   R.fresh ??= 0; // farm produce hauled in by truck
+  R.meat ??= 0; // the Food Warehouse's meat for this kitchen's meat dish (wings, turkey or chops)
   R.credit ??= 0; // owed to the supplier, paid back at the end of the day
   R.up = { pass: 0, wait: 0, rack: 0, machine: 0, decor: 0, ...(R.up || {}) };
   for (const u of T.extraUpgrades || []) R.up[u.id] ??= 0;
@@ -373,7 +375,9 @@ export function createRestaurant(game, T = CANTINA) {
   R.meals ??= 0;
   S.day ??= 1;
   const owns = id => !(DISHES[id]?.cost || ADDONS[id]) || R.recipes.includes(id);
-  const menu = () => Object.keys(DISHES).filter(owns);
+  const menu = () => Object.keys(DISHES).filter(d => owns(d) && (!DISHES[d].meat || R.meat > 0)); // a meat dish only while there's meat
+  // farm-fresh dishes sell for more; the Food Warehouse's cold room adds 10%
+  const freshPct = () => (T.ownsDay ? freshBonus(S) : FRESH_BONUS) + (S.warehouse?.up?.cold ? 0.1 : 0);
   const passSize = () => PASS_SIZE[R.up.pass];
   // after 8 pm (9/10 of the day: the day runs 11 am to 9 pm) only the 8 places inside count: the pager line outside goes home
   let lastCallOn = false; // set each frame in update(), once the clock exists
@@ -724,6 +728,13 @@ export function createRestaurant(game, T = CANTINA) {
     return a.path.length > 1 ? a.path[0] : wp;
   }
 
+  // the Food Warehouse's meat dishes look the same in every kitchen
+  function meatDish(g, m) {
+    if (m === 'wings') for (const [x, z] of [[-0.14, -0.08], [0.1, -0.12], [0.16, 0.1], [-0.08, 0.14], [0, 0]]) k.box(g, 0.16, 0.08, 0.1, 0xb45309, x, 0.05, z, { edges: false }).rotation.y = x * 6;
+    else if (m === 'turkey') { k.box(g, 0.36, 0.1, 0.22, 0xe7c08f, 0, 0.05, 0, { edges: false }); for (const x of [-0.08, 0.08]) k.box(g, 0.02, 0.03, 0.22, 0x9a6236, x, 0.15, 0, { edges: false }); }
+    else { k.box(g, 0.34, 0.09, 0.26, 0xc0855a, 0, 0.05, 0, { edges: false }); k.box(g, 0.05, 0.12, 0.05, 0xf5f0e1, 0.18, 0.06, -0.1, { edges: false }); }
+    k.ball(g, 0.05, C.leaf, 0.22, 0.08, 0.14, { edges: false });
+  }
   function dishMesh(d) {
     const g = new THREE.Group();
     k.cyl(g, 0.36, 0.3, 0.06, C.paper, 0, 0, 0, 12, { edges: false });
@@ -731,6 +742,7 @@ export function createRestaurant(game, T = CANTINA) {
       const geo = new THREE.CylinderGeometry(r, r, 0.56, 8); geo.rotateZ(Math.PI / 2);
       return k.mesh(g, geo, color, 0, 0.19, z, { edges: false });
     };
+    if (DISHES[d]?.meat) { meatDish(g, DISHES[d].meat); return g; }
     T.dish(k, g, d, roll);
     return g;
   }
@@ -1135,7 +1147,7 @@ export function createRestaurant(game, T = CANTINA) {
     a.hands = a.hands.filter(pl => {
       if (pl.g !== g) return true;
       pl.mesh.parent?.remove(pl.mesh);
-      if (pl.fresh) g.bonus += DISHES[pl.dish].price * (T.ownsDay ? freshBonus(S) : FRESH_BONUS); // the Cantina earns more for a varied farm
+      if (pl.fresh) g.bonus += DISHES[pl.dish].price * freshPct(); // the Cantina earns more for a varied farm
       const m = dishMesh(pl.dish);
       const p = foodPos(t, g.size === 1 ? 0 : g.served);
       m.position.copy(p);
@@ -1289,6 +1301,7 @@ export function createRestaurant(game, T = CANTINA) {
       s.ticket = tk; s.t = 0; s.done = false;
       s.dur = DISHES[tk.dish].time * (R.staff.prep ? 0.7 : 1);
       if (R.fresh > 0) { R.fresh--; tk.fresh = true; stats.fresh++; } else R.stock--; // farm produce first
+      if (DISHES[tk.dish].meat) R.meat = Math.max(0, R.meat - 1);
     } });
 
   // Wine is ordered at the table: someone fetches it from the bar's wine station and pours it there.
@@ -1799,7 +1812,8 @@ export function createRestaurant(game, T = CANTINA) {
     const aqWages = game.aquarium?.()?.wages() || 0;
     const thWages = game.theater?.()?.wages() || 0;
     const gsWages = game.giftshop?.()?.wages() || 0;
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + luxWages + busWages + garageWages + aqWages + thWages + gsWages) * (S.city.taxBreak ? 0.85 : 1));
+    const extras = (game.extras?.() || []).map(([id, v]) => ({ id, v, w: v.wages() || 0 })); // newer venues: one generic hook
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + luxWages + busWages + garageWages + aqWages + thWages + gsWages + extras.reduce((a, e) => a + e.w, 0)) * (S.city.taxBreak ? 0.85 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const ls = game.luxury?.()?.nightly(); // the Steakhouse's day
@@ -1808,6 +1822,7 @@ export function createRestaurant(game, T = CANTINA) {
     const as = game.aquarium?.()?.nightly(); // tickets, souvenirs and shows
     const ths = game.theater?.()?.nightly(); // movie tickets, snacks and premieres
     const gss = game.giftshop?.()?.nightly(); // souvenirs, in the shop and at the kiosks
+    for (const e of extras) e.n = e.v.nightly();
     if (S.city.adDays > 0) S.city.adDays--;
     if (S.city.festival > 0) S.city.festival--;
     S.cash -= wages;
@@ -1829,12 +1844,15 @@ export function createRestaurant(game, T = CANTINA) {
       stats.lost && `<span class="neg">${n1(stats.lost, 'party')} left upset</span>`,
       stats.critic && `Food critic: ${stats.critic > 0 ? '+' : ''}${stats.critic.toFixed(1)}&#9733;`,
     ], stats.lost > 3 ? 'Guests are walking out: more staff or tables?' : '');
-    if (fs) add('farm', 'Farm', fs.sold, fs.spent, farmWages, fs.stars, fs.starsWas, [
-      `${fs.harvested} harvested, ${fs.hauled} trucked to the Cantina (saves on ingredients)`,
+    if (fs) add('farm', 'Farm', fs.sold + (fs.hayride || 0), fs.spent, farmWages, fs.stars, fs.starsWas, [
+      `${fs.harvested} harvested, ${fs.hauled} trucked to the Cantina (saves on ingredients)${fs.toWh ? `, ${fs.toWh} to the Food Warehouse` : ''}`,
+      fs.riders && `Hayride: ${fs.riders} riders paid ${money(fs.hayride)}`,
       `Market ${money(fs.sold)} &middot; seeds ${money(fs.spent)}`,
       fs.spoiled && `<span class="neg">${fs.spoiled} crops spoiled</span>`,
     ], fs.spoiled ? 'Crops are spoiling in the field' : '');
-    if (afs) add('animalfarm', 'Animal Farm', afs.sold, afs.spent, afWages, afs.stars, afs.starsWas, [
+    if (afs) add('animalfarm', 'Animal Farm', afs.sold + (afs.petting || 0), afs.spent, afWages, afs.stars, afs.starsWas, [
+      afs.petters && `Petting zoo: ${afs.petters} visitors paid ${money(afs.petting)}`,
+      afs.meat && `Butcher sent ${afs.meat} cuts of meat to the Food Warehouse`,
       `${afs.collected} collected &middot; sold ${money(afs.sold)}${afs.prodText ? ` (${afs.prodText})` : ''}`,
       (afs.spent || afs.corn) && `Feed ${money(afs.spent)}${afs.corn ? ` &middot; ${afs.corn} crates of corn and wheat from the Farm` : ''}`,
       afs.sick && `${n1(afs.sick, 'animal')} fell sick${afs.treated ? `, ${afs.treated} treated by the vet` : ''}`,
@@ -1888,6 +1906,7 @@ export function createRestaurant(game, T = CANTINA) {
       gss.spent && `Stock ordered ${money(gss.spent)}`,
       (gss.walk || gss.left) && `<span class="neg">${gss.walk ? `${gss.walk} gave up in line` : ''}${gss.walk && gss.left ? ' &middot; ' : ''}${gss.left ? `${gss.left} left empty-handed (empty shelves)` : ''}</span>`,
     ], gss.walk > 4 ? 'Long checkout lines: another cashier' : gss.left > 4 ? 'Empty shelves: order stock or hire a stocker' : '');
+    for (const e of extras) if (e.n) add(e.id, e.v.title, e.n.rev, e.n.cost || 0, e.w, e.n.stars, e.n.starsWas, e.n.lines, e.n.flag || '');
     const net = L.reduce((a, v) => a + v.net, 0);
     S.city.lastDay = { day: S.day, v: L.map(({ id, name, rev, cost, wages, net, lines }) => ({ id, name, rev, cost, wages, net, lines })) }; // yesterday, for the money screen
     // a week of history per venue, for City Hall's Venues tab
@@ -1895,7 +1914,7 @@ export function createRestaurant(game, T = CANTINA) {
     // overnight the city's reputation is pulled toward the average rating of every open venue,
     // and the city expects a little more every day: a 5.0 needs every venue near 5 stars
     const vstars = [R.stars, S.trattoria?.open && S.trattoria.stars, S.luxury?.open && S.luxury.stars, game.farm?.() && S.farm?.stars, game.animalfarm?.() && S.animalfarm?.stars, game.hotel?.() && S.hotel?.stars,
-      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars, game.theater?.() && S.theater?.stars, game.giftshop?.() && S.giftshop?.stars].filter(x => typeof x === 'number');
+      game.bus?.() && S.bus?.stars, game.garage?.() && S.garage?.stars, game.aquarium?.() && S.aquarium?.stars, game.theater?.() && S.theater?.stars, game.giftshop?.() && S.giftshop?.stars, ...extras.map(e => S[e.id]?.open && S[e.id].stars)].filter(x => typeof x === 'number');
     const avgStars = vstars.reduce((a, b) => a + b, 0) / vstars.length;
     if (T.ownsDay) S.rep = Math.max(0, Math.min(5, S.rep * 0.6 + avgStars * 0.4 - 0.04));
     const dRep = S.rep - stats.rep0;
@@ -1984,7 +2003,9 @@ export function createRestaurant(game, T = CANTINA) {
     if (!n) return;
     stats.spent += n * sp.price; supLoad = n; supT = sp.trip;
   }
-  const freshText = () => `${T.supply?.label || 'Fresh from the farm'}: ${R.fresh} (dishes sell for ${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% more)${supplyText() ? ` · ${supplyText()}` : ''}`;
+  const meatId = Object.keys(DISHES).find(d => DISHES[d].meat);
+  const meatLine = () => (meatId && S.warehouse ? `${farmOn() ? ' · ' : ''}${DISHES[meatId].name} from the Food Warehouse: ${R.meat}${R.meat ? '' : ' (off the menu until a delivery)'}` : '');
+  const freshText = () => `${T.supply?.label || 'Fresh from the farm'}: ${R.fresh} (dishes sell for ${Math.round(freshPct() * 100)}% more)${supplyText() ? ` · ${supplyText()}` : ''}`;
   const supplyText = () => { const sp = T.supply; if (!sp || !R.staff[sp.staff]) return ''; const left = sp.source(game)?.[sp.left]?.() || 0;
     return supT > sp.trip / 2 ? `Farm trucker arriving in ${Math.ceil(supT - sp.trip / 2)}s with ${supLoad} ${sp.unit}` : supT > 0 ? `Farm trucker heading back to the ${sp.from}` : left ? `The ${sp.from} has ${left} ${sp.unit} ready` : `Waiting on the ${sp.from}`; };
   const autoOn = () => false; // no automatic reordering: you buy ingredients yourself
@@ -2092,7 +2113,7 @@ export function createRestaurant(game, T = CANTINA) {
     const onCredit = S.cash < cost;
     $('rbuy').textContent = onCredit ? '+10 on credit' : `+10 for ${money(cost)}`;
     $('rbuy').disabled = onCredit && R.credit + cost > CREDIT_LIMIT;
-    $('rfresh').textContent = farm ? freshText() : '';
+    $('rfresh').textContent = (farm ? freshText() : '') + meatLine();
     $('rtruck').textContent = R.credit ? `Owed to supplier: ${money(R.credit)} (paid at closing)`
       : T.supplierNote ? T.supplierNote(R) : R.staff.trucker ? 'Trucker delivers from the Farm' : farm ? 'Hire the Trucker for cheaper farm produce' : 'Short on cash? The supplier gives credit.';
     $('rauto').innerHTML = '';
@@ -2113,7 +2134,7 @@ export function createRestaurant(game, T = CANTINA) {
     $('rgoal').textContent = `${goal} / 100`;
     $('rgoalbar').style.width = `${goal}%`;
     $('rstock').textContent = R.stock + R.fresh;
-    { const ft = farmOn() ? freshText() : ''; if (farmShown !== ft) { farmShown = ft; $('rfresh').textContent = ft; } }
+    { const ft = (farmOn() ? freshText() : '') + meatLine(); if (farmShown !== ft) { farmShown = ft; $('rfresh').textContent = ft; } }
     $('rstock').classList.toggle('low', R.stock + R.fresh < 5);
     if (Math.abs(lastCash - S.cash) > 0.5) renderPanel();
   }
@@ -2385,8 +2406,12 @@ export function createRestaurant(game, T = CANTINA) {
   const _dbg = () => ({ grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' ') });
   return { peek: () => stats, mults: () => [
       R.staff.salsa && ['Salsa bar', '+5% on every bill'], R.up.decor && ['Decorations', `+${R.up.decor * DECOR_PCT}% on every bill`],
-      R.fresh > 0 && ['Farm-fresh dishes', `+${Math.round((T.ownsDay ? freshBonus(S) : FRESH_BONUS) * 100)}% on dishes cooked with farm produce`],
+      R.fresh > 0 && ['Farm-fresh dishes', `+${Math.round(freshPct() * 100)}% on dishes cooked with farm produce`],
       R.staff.trucker && ['Trucker discount', 'Supplier orders cost less'], ['Rating', `${R.stars.toFixed(1)}★: more stars, more guests`]].filter(Boolean),
+    // the Food Warehouse: what's in the kitchen, a truck's drop, and what 10 ingredients cost from the supplier
+    pantry: () => ({ stock: R.stock, fresh: R.fresh, freshRoom: FRESH_CAP - R.fresh, meat: R.meat }),
+    warehouseDrop({ stock = 0, fresh = 0, meat = 0 }) { R.stock += stock; R.fresh = Math.min(FRESH_CAP, R.fresh + fresh); R.meat += meat; if (stock || fresh || meat) delivery?.(stock + fresh + meat); game.refresh(); },
+    stockCost: () => buyCost(),
     credit: () => R.credit, staffList: () => STAFF.filter(s => R.staff[s.id]).map(s => ({ name: s.name, n: R.staff[s.id], wage: s.wage })), scene, hits: () => hits, tipState: stateOf, _dbg, alert, gate: () => ({ step: gateStep(), list: gateList() }), update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
     clockNow: () => clock, isOpen: () => open, closeOut,
     fastForward: () => running && card.hidden && clock >= DAY_LEN * 0.95, // 8:30 pm on: the rest of the day runs fast

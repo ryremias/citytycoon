@@ -148,6 +148,9 @@
   .hproom small { display: block; font-size: 10px; opacity: .92; }
   .hproom.clean { background: #22c55e; } .hproom.occ { background: #3b82f6; } .hproom.dirty { background: #b45309; } .hproom.cleaning { background: #14b8a6; }
   .hproom.or { box-shadow: inset 0 0 0 2px #bbf7d0; }
+  #thboard { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .hproom.thscr { border: 0; cursor: pointer; font: inherit; font-size: 11px; padding: 5px 4px; }
+  .hproom.locked { background: #64748b; }
   .hkey { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .hkey i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
   .thchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
@@ -663,6 +666,7 @@
       <div class="rsub" id="thyou"></div>
 </section>
     <section class="rcard frost"><h4>Who does what</h4><div id="thwho"></div></section>
+    <section class="rcard frost"><h4>Screens board</h4><div id="thboard"></div></section>
     <section class="rcard frost"><h4>Rooms</h4><div id="throoms"></div></section>
     <section class="rcard frost"><h4>Films</h4><div id="thmarket"></div></section>
     <section class="rcard frost"><h4>Concessions</h4><div id="thsnacks"></div></section>

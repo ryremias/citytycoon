@@ -8,7 +8,9 @@ What changed in each version, newest first. The same notes are in the game: **Wh
 - **Venues close at the end of the day.** At closing time the Aquarium, the Gift Shop and the kiosks, the Hayride and the Petting zoo stop letting people in. Visitors inside head for the exit, and Gift Shop shoppers pay for what they have and leave.
 - **Gift Shop kiosks cost much more:** $12,000 at the Aquarium and Bus Station, $15,000 in the Hotel lobby, $18,000 at the Movie Theater and $25,000 at the Steakhouse. A kiosk clerk costs $1,500 to hire.
 - **You can see the kiosks:** a bought kiosk now stands inside its venue, with its clerk behind the counter once hired.
-- **Venues after the Gift Shop cost more to unlock:** the Movie Theater is $60,000, the Steakhouse $80,000, and the prices climb from there to $2.5 million for the last venue.
+- **Venues after the Gift Shop cost more to unlock:** the Movie Theater is $60,000, the Steakhouse $80,000, and the prices climb from there to $2 million for the Theme Park.
+- **A new look for the Movie Theater:** it is now all lobby, like the Hotel. Each screen opens off the back wall through its own door, with film posters and benches for the guests waiting to go in. A new **Screens board** lists every screen with its film, what is happening, and the seats sold. Films, snacks, staff and premieres work as before.
+- **Fewer, bigger venues ahead:** the Tram Line and Subway Metro are now one venue, **City Transit** (level 15), and the Cargo Port and Cruise Port are now the **Harbor** (level 20). The Textile Mill is gone. The later levels are renumbered: Zoo 16, Shopping Mall 17, University 18, Airport 19 and Theme Park 21.
 
 ## v0.12: The Food Warehouse, the Hospital and bigger farms (2026-12-11)
 

@@ -31,7 +31,7 @@ const TOUR = [
   { id: 'cold', name: 'Cold waters', a: 185, rb: 5.5, roof: 0x7dd3fc, price: 14000 },
   { id: 'shark', name: 'Shark tunnel', a: 222, rb: 7.5, roof: 0x1d4ed8, price: 25000, big: true },
   { id: 'deep', name: 'Deep ocean hall', a: 262, rb: 7, roof: 0x1e40af, price: 50000, big: true, park: true },
-  { id: 'ship', name: 'Shipwreck Lagoon', a: 300, rb: 7.5, roof: 0x92400e, price: 80000, big: true, needs: 'cruise', needName: 'the Cruise Port' },
+  { id: 'ship', name: 'Shipwreck Lagoon', a: 300, rb: 7.5, roof: 0x92400e, price: 80000, big: true, needs: 'cruise', needName: 'the Harbor' },
   { id: 'show', name: 'Show arena', a: 336, rb: 6, roof: 0xf97316, price: 30000, needs: 'stadium', needName: 'the Stadium', park: true },
   { id: 'gift', name: 'Gift shop', a: 12, rb: 4, roof: 0xf472b6 },
 ];

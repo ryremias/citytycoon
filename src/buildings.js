@@ -412,9 +412,14 @@ export const BUILDERS = {
     k.box(g, 4.8, 0.15, 1.6, C.paper, 1.6, 1.8, 3.1);
     for (const x of [-5.6, 5.6]) { k.cyl(g, 0.07, 0.07, 3.2, C.steel, x, 0, 4.5, 5); k.box(g, 0.08, 0.08, 1.6, C.steel, x, 3.1, 3.7); }
     k.box(g, 11.2, 0.03, 0.03, C.ink, 0, 3.0, 3.1, { edges: false });
-    car(k, g, C.gold, 4.4, 0, -2.4, 0);
-    k.box(g, 2.6, 1.4, 1.1, C.gold, 4.4, 0.3, -0.6);
-    k.sign(g, 'TRAM DEPOT', 3.6, 0.6, -1.6, 3.4, 0.25, { bg: '#16a34a', fg: '#fffdf7' });
+    // the metro entrance beside the depot: stairs down under a glass canopy
+    k.box(g, 3.6, 0.3, 3.4, C.concrete, 4.4, 0, -2.2);
+    k.box(g, 2.2, 0.1, 2.2, C.ink, 4.4, 0.3, -2.1, { edges: false });
+    for (let i = 0; i < 4; i++) k.box(g, 2.0, 0.08, 0.4, C.steel, 4.4, 0.28 - i * 0.02, -2.9 + i * 0.5, { edges: false });
+    for (const x of [3.1, 5.7]) k.box(g, 0.12, 2.2, 2.4, C.glass, x, 0.3, -2.1);
+    k.box(g, 3.0, 0.2, 2.8, C.green, 4.4, 2.5, -2.1);
+    k.sign(g, 'METRO', 2.0, 0.5, 4.4, 2.7, -0.7, { bg: '#16a34a', fg: '#fffdf7' });
+    k.sign(g, 'CITY TRANSIT', 4.2, 0.6, -1.6, 3.4, 0.25, { bg: '#16a34a', fg: '#fffdf7' });
     return g;
   },
 
@@ -570,14 +575,15 @@ export const BUILDERS = {
     k.box(g, 15, 4, 6.4, C.paper, -7, 0, 1.6);
     k.box(g, 15.2, 1.6, 6.6, C.glass, -7, 1.5, 1.6);
     halfBarrel(k, g, 3.4, 15.4, C.purple, -7, 4, 1.6, 0.4);
-    k.sign(g, 'CRUISE PORT', 5.6, 1.0, -7, 2.4, 4.85, { bg: '#7c3aed', fg: '#fffdf7' });
+    k.sign(g, 'HARBOR', 5.6, 1.0, -7, 2.4, 4.85, { bg: '#7c3aed', fg: '#fffdf7' });
     // gangways from the terminal to the ship
     for (const x of [-11, -4]) k.box(g, 1.2, 0.5, 5, C.steel, x, 3.2, -4.4);
-    // tour buses and flags
-    for (const x of [6, 10.5]) {
-      k.box(g, 3.6, 1.6, 1.5, C.gold, x, 0.25, 2.4);
-      k.box(g, 3.62, 0.5, 1.52, C.glass, x, 1.1, 2.4, { edges: false });
-    }
+    // the cargo side: stacked containers and a gantry crane over the quay
+    const cc = [C.red, C.blue, C.orange, C.green, 0x0ea5a4, C.purple];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) for (let h = 0; h < (i + j) % 3 + 1; h++) k.box(g, 2.4, 1, 1.1, cc[(i + j + h) % 6], 3.6 + i * 2.6, h, 1.6 + j * 1.3);
+    for (const x of [4.6, 8.6]) for (const z of [-4.4, 0.2]) k.box(g, 0.3, 7, 0.3, C.orange, x, 0, z);
+    k.box(g, 4.6, 0.5, 6.2, C.orange, 6.6, 7, -2.1);
+    k.box(g, 1.1, 0.9, 1.1, C.gold, 6.6, 6.1, -3.6);
     for (const x of [14, 15.6]) { k.cyl(g, 0.06, 0.06, 4.2, C.steel, x, 0, 4.4, 5); k.flag(g, 1.0, 0.6, x > 15 ? C.blue : C.purple, x + 0.5, 3.8, 4.4); }
     // the cruise ship (docked along the quay)
     const ship = new THREE.Group();

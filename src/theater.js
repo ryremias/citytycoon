@@ -189,7 +189,15 @@ export function createTheater(game) {
   // floors: patterned lobby carpet, dark screen rooms, the street
   k.box(world, 45, 0.2, 12.4, 0x7f1d1d, 0, -0.2, 3, { edges: false });
   for (let x = -21; x <= 21; x += 3) for (let z = -2; z <= 8; z += 3) k.box(world, 0.6, 0.02, 0.6, 0xfbbf24, x, 0, z, { edges: false });
-  k.box(world, 45, 0.2, 13.2, 0x2a2238, 0, -0.2, -9.6, { edges: false });
+  // the back wall of the lobby: every screen opens off it through its own door, like the Hotel's rooms off its lobby
+  k.box(world, 45.2, 4.2, 0.5, 0x3b2f52, 0, 0, DOOR_Z - 0.45);
+  k.box(world, 45.2, 0.3, 0.6, 0xfbbf24, 0, 4.2, DOOR_Z - 0.45, { edges: false });
+  // film posters between the doors
+  const POSTER = [0xe5484d, 0x22c55e, 0xf59e0b, 0xec4899, 0x7c3aed, 0x0ea5e9];
+  [-8, -3, 2, 7, 12, 17].forEach((x, i) => { k.box(world, 1.1, 1.6, 0.08, 0xfbbf24, x, 1.0, DOOR_Z - 0.16, { edges: false }); k.box(world, 0.95, 1.45, 0.1, POSTER[i], x, 1.07, DOOR_Z - 0.14, { edges: false }); });
+  // lobby seating: two rows of benches by the screen doors, where guests wait for doors to open
+  for (const x of [-7.6, -2.6, 2.4, 7.4]) { k.box(world, 2.6, 0.45, 0.7, 0x7f1d1d, x, 0, 1.0); k.box(world, 2.6, 0.6, 0.18, 0x7f1d1d, x, 0.45, 0.72); }
+  for (const x of [-8, 12]) { k.cyl(world, 0.45, 0.5, 0.6, 0x4c3d66, x, 0, 7.4, 10); k.cone(world, 0.7, 1.4, 0x3cb371, x, 0.6, 7.4, 7); }
   k.box(world, 60, 0.05, 6, 0x4a5563, 0, -0.3, 13.6, { edges: false });
   for (let x = -28; x < 29; x += 3) k.box(world, 1.4, 0.02, 0.14, C.white, x, -0.26, 14.2, { edges: false });
   k.box(world, 60, 0.22, 1.6, 0xd9dde3, 0, -0.3, 10.4, { edges: false });
@@ -210,27 +218,26 @@ export function createTheater(game) {
   for (const r of ROOMS) {
     const big = r.id === 'grand', w = big ? 13 : 5, x0 = r.x - w / 2;
     const g = new THREE.Group(); world.add(g);
-    // side walls and the front wall with a door gap
-    k.box(g, 0.25, 1.6, 13.2, 0x4c3d66, x0, 0, -9.6, { edges: false });
-    k.box(g, 0.25, 1.6, 13.2, 0x4c3d66, x0 + w, 0, -9.6, { edges: false });
-    k.box(g, (w - 1.6) / 2, 1.6, 0.25, 0x4c3d66, x0 + (w - 1.6) / 4, 0, DOOR_Z);
-    k.box(g, (w - 1.6) / 2, 1.6, 0.25, 0x4c3d66, x0 + w - (w - 1.6) / 4, 0, DOOR_Z);
-    // the screen and the seats
-    const scr = k.box(g, w - 1, 2.4, 0.15, 0xe5e7eb, r.x, 0.9, -15.8, { emissive: 0x111111 });
+    // the auditorium itself is not drawn: the Screens board lists what is on. Only its door shows in the lobby
+    const inner = new THREE.Group();
+    const dw = big ? 2.6 : 1.6;
+    k.box(g, dw + 0.3, 2.5, 0.12, 0xfbbf24, r.x, 0, DOOR_Z - 0.2, { edges: false });
+    k.box(g, dw, 2.3, 0.14, 0x111827, r.x, 0, DOOR_Z - 0.18, { edges: false });
+    const scr = k.box(inner, w - 1, 2.4, 0.15, 0xe5e7eb, r.x, 0.9, -15.8, { emissive: 0x111111 });
     scr.material = scr.material.clone();
     const rows = big ? 9 : 6, cols = big ? 5 : 2;
     const seatCol = r.id === 'vip' ? 0x1e3a5f : r.id === 'kids' ? 0x22c55e : 0x9f1239;
-    for (let i = 0; i < rows; i++) k.box(g, w - 1.2, 0.45, 0.6, seatCol, r.x, 0, -12.6 + i * (big ? 1.0 : 1.3), { edges: false });
+    for (let i = 0; i < rows; i++) k.box(inner, w - 1.2, 0.45, 0.6, seatCol, r.x, 0, -12.6 + i * (big ? 1.0 : 1.3), { edges: false });
     const slots = [];
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) slots.push(V(r.x + (cols === 1 ? 0 : (j - (cols - 1) / 2) * ((w - 2) / (cols - 1 || 1))), -12.2 + i * (big ? 1.0 : 1.3)));
     const lock = new THREE.Group(); g.add(lock);
-    k.box(lock, 1.6, 1.6, 0.15, 0x6b7280, r.x, 0, DOOR_Z, { edges: false });
-    k.sign(lock, r.cost ? money(r.cost) : '', 1.4, 0.45, r.x, 1.8, DOOR_Z + 0.2, { bg: '#111827', fg: '#fbbf24' });
-    k.sign(g, r.name.toUpperCase(), Math.min(w - 0.6, 3.6), 0.5, r.x, 1.85, DOOR_Z + 0.25, { bg: big ? '#7f1d1d' : '#1b1530', fg: '#fde68a' });
-    const mess = new THREE.Group(); g.add(mess);
+    k.box(lock, dw, 2.3, 0.15, 0x6b7280, r.x, 0, DOOR_Z - 0.1, { edges: false });
+    k.sign(lock, r.cost ? money(r.cost) : '', 1.4, 0.45, r.x, 1.2, DOOR_Z + 0.05, { bg: '#111827', fg: '#fbbf24' });
+    k.sign(g, r.name.toUpperCase(), Math.min(w - 0.6, 3.6), 0.5, r.x, 2.9, DOOR_Z - 0.15, { bg: big ? '#7f1d1d' : '#1b1530', fg: '#fde68a' });
+    const mess = new THREE.Group(); inner.add(mess);
     for (let i = 0; i < (big ? 10 : 5); i++) { const s = pick(slots); k.box(mess, 0.25, 0.2, 0.25, pick([0xfacc15, 0xe5484d, 0xf4f4f5]), s.x + (Math.random() - 0.5), 0.45, s.z + 0.5); }
     const tag = label('', 'sb'); tag.position.set(r.x, 3.4, DOOR_Z); world.add(tag);
-    const hit = addHit(w, 2.4, 13, r.x, 1.2, -9.6, { type: 'room', id: r.id });
+    const hit = addHit(dw + 1, 3, 1.4, r.x, 1.5, DOOR_Z + 0.2, { type: 'room', id: r.id });
     R[r.id] = { r, g, scr, slots, lock, mess, tag, hit, state: 'dirty', t: 0, next: 0, inShow: 0, groups: [], late: 0, cleanBy: null, filmNow: null };
   }
   // the projection booth stairs, the usher podium, the box office, the schedule board
@@ -1062,8 +1069,19 @@ export function createTheater(game) {
         <label class="rsub"><input type="checkbox" id="thpcater"> Afterparty catering ${money(CATER)}: +$15 a guest</label>
         <button class="hire" id="thbook" style="width:100%">Book the premiere</button>`);
   }
+  // the Screens board: every screen, its film, what is happening and the seats sold, like the Hotel's room board
+  function boardHtml() {
+    return ROOMS.filter(r => isOpen(r.id)).map(r => {
+      const s = R[r.id], f = showing(r);
+      const on = s.state === 'play' || s.state === 'exit';
+      const seats = on ? `${s.inShow || 0} watching &middot; ${s.next || 0} booked next` : `${s.next || 0} / ${cap(r)} seats sold`;
+      const col = !f ? 'locked' : s.state === 'play' ? 'occ' : s.state === 'dirty' ? (s.cleanBy ? 'cleaning' : 'dirty') : 'clean';
+      return `<button class="hproom thscr ${col}" data-room="${r.id}"><b>${r.name}</b><small>${f ? f.name : 'No film'}</small><small>${roomStatus(s)}</small><small>${seats}</small></button>`;
+    }).join('');
+  }
   function updatePanel() {
     if (!active) return;
+    if ($('thboard')) { const h = boardHtml(); if ($('thboard').dataset.h !== h) { $('thboard').dataset.h = h; $('thboard').innerHTML = h; $('thboard').querySelectorAll('[data-room]').forEach(b => b.onclick = () => selectRoom(b.dataset.room)); } }
     $('thday').textContent = `Day ${S.day}`;
     $('thstars').innerHTML = `${stars(H.stars)} Theater rating ${H.stars.toFixed(1)} &middot; short lines, clean rooms, shows on time and the films people want raise it`;
     const inside = ents.filter(e => e.guest).length;
@@ -1121,6 +1139,8 @@ export function createTheater(game) {
       if (!e.task || dt === 0) continue;
       if (!e.cond) { const n = e.task.next(); if (n.done) { e.task = null; continue; } e.cond = n.value; }
       if (e.cond()) e.cond = null;
+      const behind = e.mesh.position.z < DOOR_Z - 0.3; // through a screen door: inside the auditorium, out of sight
+      if (behind !== !!e.behind) { e.behind = behind; e.mesh.visible = !behind; if (e.tag) e.tag.visible = !behind; }
       const body = e.mesh.userData.body;
       if (body && !e.fan) {
         const p = e.mesh.position, mv = e.lx !== undefined && Math.hypot(p.x - e.lx, p.z - e.lz) > 0.001;
@@ -1187,6 +1207,6 @@ export function createTheater(game) {
   }
   const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
   const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
-  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, sendGuests, diners, dayStats: () => stats, zoom: 1.5,
+  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
     _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
 }

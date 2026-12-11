@@ -46,6 +46,9 @@ function save() {
 for (const id of state.unlocked) { const v = VENUES.find(x => x.id === id); if (v) v.unlocked = true; }
 VENUES.find(v => v.id === 'trattoria').unlocked = !!state.trattoria?.open; // the Trattoria opens from the Hotel, not by permit
 // the Animal Farm opens from the Farm's gate; saves where it was a permit keep it, with its opening crew
+// merged and removed venues: the Subway is part of City Transit, the Cargo Port part of the Harbor, the Textile Mill is gone
+{ const MERGED = { subway: 'tram', cargoport: 'cruise', textile: null };
+  state.unlocked = [...new Set(state.unlocked.map(id => (id in MERGED ? MERGED[id] : id)).filter(Boolean))]; }
 if (state.unlocked.includes('animalfarm')) { state.animalfarm ??= { open: true, gift: 1 }; state.unlocked = state.unlocked.filter(id => id !== 'animalfarm'); }
 VENUES.find(v => v.id === 'animalfarm').unlocked = !!state.animalfarm?.open;
 addEventListener('pagehide', save);
@@ -992,8 +995,9 @@ async function enterVenue(v) {
     activeGame = theater;
     activeScene = theater.scene;
     const side = innerWidth > 720 ? 318 : 0;
-    zoom = Math.min(theater.zoom, ((innerWidth - side - 20) * VIEW) / (40 * innerHeight), ((innerHeight - 90) * VIEW) / (34 * innerHeight));
-    target = new THREE.Vector3(0, 0, -3);
+    const [fw, fh] = theater.fit;
+    zoom = Math.min(theater.zoom, ((innerWidth - side - 20) * VIEW) / (fw * innerHeight), ((innerHeight - 90) * VIEW) / (fh * innerHeight));
+    target = theater.center.clone();
     if (side) target.add(new THREE.Vector3(1, 0, -1).normalize().multiplyScalar(side / 2 * (VIEW / innerHeight) / zoom));
     limits = { minZoom: 0.5, maxZoom: 5 }; applyLimits();
     show('thui', true);

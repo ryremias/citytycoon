@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>University campus map design</title>
+<style>
+  body { margin: 0; background: #bfdca6; font-family: "Inter", "Segoe UI", Arial, sans-serif; }
+  svg { display: block; }
+  .lbl { font-size: 12.5px; font-weight: 800; fill: #1f2937; }
+  .sub { font-size: 10.5px; font-weight: 600; fill: #475569; }
+  .ban { font-size: 15px; font-weight: 900; fill: #fff; letter-spacing: .5px; }
+  .ttl { font-size: 34px; font-weight: 900; fill: #fff7ed; letter-spacing: 2px; }
+</style></head>
+<body>
+<svg id="s" width="1600" height="1100" viewBox="0 0 1600 1100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="wob" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="2" seed="5" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wob2" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="2" dy="4" stdDeviation="3" flood-opacity=".28"/></filter>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f1d1d"/><stop offset="1" stop-color="#5b1414"/></linearGradient>
+    <radialGradient id="pondG" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0284c7"/></radialGradient>
+    <pattern id="brick" width="10" height="6" patternUnits="userSpaceOnUse"><rect width="10" height="6" fill="#b45309"/><path d="M0 3h10M5 0v3M0 6V3M10 6V3" stroke="#92400e" stroke-width=".8"/></pattern>
+    <pattern id="lot" width="22" height="40" patternUnits="userSpaceOnUse"><rect width="22" height="40" fill="#4b5563"/><path d="M0 0v18M0 22v18" stroke="#f8fafc" stroke-width="1.5"/></pattern>
+  </defs>
+  <rect width="1600" height="1100" fill="#bfdca6"/>
+  <g id="zones" filter="url(#wob)"></g>
+  <g id="paths" filter="url(#wob2)"></g>
+  <g id="water" filter="url(#wob2)"></g>
+  <g id="trees"></g>
+  <g id="bld"></g>
+  <g id="dots"></g>
+  <g id="top"></g>
+</svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el('text', { x, y, 'text-anchor': 'middle', ...a }, p); t.textContent = s; return t; };
+let seed = 17; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const Z = $('zones'), PA = $('paths'), W = $('water'), T = $('trees'), B = $('bld'), D = $('dots'), TOP = $('top');
+
+// ---------- area zones (soft coloured ground) ----------
+const zones = [
+  { d: 'M60 120 L520 90 L560 470 L90 520 Z', c: '#c7d2fe' },          // academic row (indigo)
+  { d: 'M70 520 L560 480 L600 760 L80 790 Z', c: '#fbcfe8' },          // professional schools (pink)
+  { d: 'M560 70 L1020 60 L1040 640 L580 660 Z', c: '#d9f99d' },        // the lawn (green)
+  { d: 'M1040 60 L1540 80 L1540 470 L1060 470 Z', c: '#fed7aa' },      // athletics (orange)
+  { d: 'M1060 470 L1540 470 L1540 800 L1060 800 Z', c: '#e9d5ff' },    // housing (purple)
+  { d: 'M600 660 L1060 640 L1060 820 L620 830 Z', c: '#bbf7d0' },      // student life (mint)
+  { d: 'M60 800 L1540 810 L1540 960 L60 960 Z', c: '#e7e5e4' },        // front gate (stone)
+];
+for (const z of zones) el('path', { d: z.d, fill: z.c, opacity: .85 }, Z);
+
+// ---------- road and gate ----------
+el('rect', { x: 0, y: 975, width: 1600, height: 80, fill: '#374151' }, TOP.parentNode.insertBefore(document.createElementNS(NS, 'g'), Z));
+const road = Z.previousSibling;
+for (let x = 20; x < 1600; x += 70) el('rect', { x, y: 1012, width: 36, height: 5, fill: '#f8fafc' }, road);
+el('rect', { x: 0, y: 963, width: 1600, height: 12, fill: '#d6d3d1' }, road);
+el('rect', { x: 0, y: 1055, width: 1600, height: 45, fill: '#bfdca6' }, road);
+
+// ---------- paths ----------
+const P = (pts, w = 16, c = '#f5e6c8') => el('polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, PA);
+const routes = [
+  [[800, 975], [800, 860], [800, 640], [800, 230]],                  // main axis up the lawn
+  [[800, 860], [330, 850], [150, 860]],                               // gate row west
+  [[800, 860], [1250, 850], [1480, 860]],                             // gate row east
+  [[800, 560], [560, 520], [320, 470], [150, 420]],                   // to academic row
+  [[320, 470], [300, 300], [280, 170]],                               // up academic row
+  [[560, 520], [420, 640], [250, 700]],                               // to professional schools
+  [[800, 420], [1060, 380], [1250, 300], [1420, 250]],                // to athletics
+  [[1060, 560], [1200, 600], [1420, 640]],                            // to housing
+  [[800, 700], [900, 740], [1000, 720]],                              // student life loop
+  [[150, 420], [140, 650], [150, 860]],                               // west loop
+  [[1420, 250], [1460, 520], [1450, 860]],                            // east loop
+];
+for (const r of routes) { P(r, 22, '#d6c39b'); }
+for (const r of routes) { P(r, 15); }
+// the lawn itself, terraced
+el('rect', { x: 715, y: 250, width: 170, height: 380, rx: 10, fill: '#86c76a', stroke: '#5a9a45', 'stroke-width': 3 }, PA);
+for (let y = 300; y < 620; y += 64) el('line', { x1: 720, y1: y, x2: 880, y2: y, stroke: '#6fb257', 'stroke-width': 3 }, PA);
+el('line', { x1: 800, y1: 250, x2: 800, y2: 630, stroke: '#f5e6c8', 'stroke-width': 10 }, PA);
+
+// ---------- the giant pond ----------
+const pond = 'M880 470 C 930 420, 1010 430, 1030 480 C 1050 540, 1010 600, 960 610 C 900 625, 860 600, 850 560 C 840 520, 850 490, 880 470 Z';
+el('path', { d: pond, fill: '#a8d5ba', transform: 'translate(0,6) scale(1.0)' }, W);
+el('path', { d: pond, fill: 'url(#pondG)', stroke: '#e0f2fe', 'stroke-width': 4 }, W);
+// footbridge, fountain, boats, ducks
+el('rect', { x: 905, y: 528, width: 110, height: 12, fill: '#a16207', stroke: '#713f12', 'stroke-width': 2, transform: 'rotate(-18 960 534)' }, B);
+for (let i = 0; i < 8; i++) el('circle', { cx: 958 + Math.cos(i / 8 * 6.28) * 10, cy: 500 + Math.sin(i / 8 * 6.28) * 10, r: 3, fill: '#e0f2fe' }, B);
+el('circle', { cx: 958, cy: 500, r: 6, fill: '#fff' }, B);
+for (const [x, y, c] of [[900, 575, '#f87171'], [995, 585, '#facc15'], [1005, 470, '#34d399']]) { el('ellipse', { cx: x, cy: y, rx: 11, ry: 6, fill: c, stroke: '#1f2937', 'stroke-width': 1.2 }, B); }
+for (const [x, y] of [[880, 510], [888, 516], [1018, 520]]) { el('circle', { cx: x, cy: y, r: 3.5, fill: '#fef3c7', stroke: '#92400e', 'stroke-width': .8 }, B); }
+
+// ---------- trees ----------
+function tree(x, y, s = 1) { el('circle', { cx: x + 2, cy: y + 4, r: 11 * s, fill: '#000', opacity: .15 }, T); el('circle', { cx: x, cy: y, r: 11 * s, fill: rnd() < .5 ? '#15803d' : '#166534' }, T); el('circle', { cx: x - 3 * s, cy: y - 3 * s, r: 4 * s, fill: '#22c55e', opacity: .6 }, T); }
+for (let y = 270; y < 620; y += 42) { tree(700, y, .9); tree(900, y, .9); }        // the lawn's tree rows
+const avoid = [[60, 90, 1540, 960]];
+for (let i = 0; i < 160; i++) {
+  const x = 70 + rnd() * 1460, y = 90 + rnd() * 860;
+  if (x > 690 && x < 910 && y > 240 && y < 640) continue;
+  if (x > 830 && x < 1050 && y > 420 && y < 630) continue;
+  if (rnd() < .55) tree(x, y, .6 + rnd() * .5);
+}
+
+// ---------- buildings ----------
+// each: name, x, y, w, h, roof colour, wall colour, shape, separate venue?
+function banner(x, y, s, c) {
+  const w = s.length * 7.6 + 18;
+  el('rect', { x: x - w / 2, y: y - 13, width: w, height: 19, rx: 4, fill: c, filter: 'url(#sh)' }, TOP);
+  txt(TOP, x, y + 1.5, s, { class: 'lbl', fill: '#fff', style: 'fill:#fff;font-size:11.5px' });
+}
+function box(x, y, w, h, roof, wall = '#f5f5f4', opt = {}) {
+  const g = el('g', { filter: 'url(#sh)' }, B);
+  el('rect', { x, y, width: w, height: h, rx: 3, fill: wall, stroke: '#57534e', 'stroke-width': 1.5 }, g);
+  el('rect', { x: x + 4, y: y + 4, width: w - 8, height: h - 8, rx: 2, fill: roof }, g);
+  if (opt.ridge) el('line', { x1: x + 6, y1: y + h / 2, x2: x + w - 6, y2: y + h / 2, stroke: '#00000033', 'stroke-width': 2 }, g);
+  return g;
+}
+function label(x, y, name, sub, c, sy = y - 20) { banner(x, y, name, c); if (sub) { const t = txt(TOP, x, sy, sub, { class: 'sub', style: 'paint-order:stroke;stroke:#fffbeb;stroke-width:3px' }); } }
+
+// front gate area
+// Welcome & Admissions Center
+box(720, 870, 160, 70, 'url(#brick)', '#fef3c7', { ridge: true });
+el('rect', { x: 785, y: 925, width: 30, height: 15, fill: '#f8fafc', stroke: '#57534e' }, B);
+for (let i = 0; i < 5; i++) el('circle', { cx: 740 + i * 30, cy: 944, r: 3.4, fill: '#f8fafc', stroke: '#57534e' }, B);
+label(800, 862, 'WELCOME & ADMISSIONS', 'start here', '#b91c1c', 958);
+// gate arch on the road
+el('rect', { x: 760, y: 950, width: 8, height: 30, fill: '#7f1d1d' }, B); el('rect', { x: 832, y: 950, width: 8, height: 30, fill: '#7f1d1d' }, B);
+el('path', { d: 'M756 952 Q800 925 844 952', fill: 'none', stroke: '#7f1d1d', 'stroke-width': 7 }, B);
+// campus store
+box(560, 880, 110, 60, '#7f1d1d', '#fde68a'); label(615, 873, 'CAMPUS STORE', '', '#7f1d1d');
+for (let i = 0; i < 5; i++) el('rect', { x: 566 + i * 20, y: 936, width: 14, height: 6, fill: i % 2 ? '#fde68a' : '#b91c1c' }, B);
+// parking lot
+el('rect', { x: 110, y: 860, width: 380, height: 92, rx: 6, fill: 'url(#lot)', stroke: '#d6d3d1', 'stroke-width': 4 }, B);
+for (let i = 0; i < 14; i++) if (rnd() < .7) el('rect', { x: 117 + i * 22 + (i > 7 ? 30 : 0), y: rnd() < .5 ? 866 : 914, width: 14, height: 26, rx: 4, fill: ['#ef4444', '#3b82f6', '#f8fafc', '#22c55e', '#eab308', '#111827'][(rnd() * 6) | 0] }, B);
+label(300, 852, 'PARKING', 'paid on game days', '#475569');
+// transit stop
+el('rect', { x: 1080, y: 930, width: 170, height: 22, rx: 4, fill: '#94a3b8', stroke: '#475569', 'stroke-width': 2 }, B);
+el('rect', { x: 1095, y: 900, width: 140, height: 28, rx: 3, fill: '#0f766e', opacity: .9 }, B);
+el('rect', { x: 1090, y: 984, width: 150, height: 28, rx: 8, fill: '#14b8a6', stroke: '#0f766e', 'stroke-width': 2 }, B);
+for (let i = 0; i < 6; i++) el('rect', { x: 1098 + i * 23, y: 990, width: 15, height: 10, rx: 2, fill: '#e0f2fe' }, B);
+label(1165, 892, 'CITY TRANSIT STOP', '', '#0f766e');
+
+// the lawn: rotunda at the head, library pavilions along the sides
+const R0 = [800, 175];
+el('rect', { x: 745, y: 210, width: 110, height: 40, fill: '#f5f5f4', stroke: '#57534e', 'stroke-width': 1.5, filter: 'url(#sh)' }, B); // portico
+for (let i = 0; i < 6; i++) el('circle', { cx: 755 + i * 18, cy: 244, r: 4, fill: '#fff', stroke: '#57534e' }, B);
+el('circle', { cx: R0[0], cy: R0[1], r: 62, fill: '#f5f5f4', stroke: '#57534e', 'stroke-width': 2, filter: 'url(#sh)' }, B);
+el('circle', { cx: R0[0], cy: R0[1], r: 50, fill: '#e2e8f0', stroke: '#94a3b8', 'stroke-width': 2 }, B);
+for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; el('line', { x1: R0[0] + Math.cos(a) * 12, y1: R0[1] + Math.sin(a) * 12, x2: R0[0] + Math.cos(a) * 50, y2: R0[1] + Math.sin(a) * 50, stroke: '#cbd5e1', 'stroke-width': 2 }, B); }
+el('circle', { cx: R0[0], cy: R0[1], r: 12, fill: '#bae6fd', stroke: '#94a3b8', 'stroke-width': 2 }, B);
+label(800, 98, 'THE ROTUNDA', 'campus landmark · graduation on the Lawn', '#1e3a8a', 76);
+// colonnade pavilions (University Library left, smaller pavilions right)
+box(600, 260, 95, 150, '#94a3b8', '#f5f5f4', { ridge: true });
+for (let y = 270; y < 405; y += 14) el('circle', { cx: 700, cy: y, r: 3, fill: '#fff', stroke: '#57534e' }, B);
+label(648, 252, 'UNIVERSITY LIBRARY', '', '#1e3a8a');
+txt(TOP, 800, 650, 'THE LAWN', { class: 'lbl', style: 'font-size:15px;fill:#14532d;letter-spacing:3px' });
+
+// academic row (left)
+const acad = [
+  ['ENGLISH', 120, 140, 150, 80, '#6366f1', 'starting building'],
+  ['MATH', 320, 130, 130, 80, '#4f46e5', ''],
+  ['SCIENCE', 120, 270, 150, 90, '#4338ca', ''],
+  ['ENGINEERING WING', 330, 260, 170, 110, '#3730a3', ''],
+];
+for (const [n, x, y, w, h, c, s] of acad) { box(x, y, w, h, c, '#e0e7ff', { ridge: true }); label(x + w / 2, y - 8, n, s, '#3730a3', y + h + 15); }
+// space observatory on its hill
+el('ellipse', { cx: 470, cy: 445, rx: 80, ry: 40, fill: '#a3b18a', opacity: .8 }, B);
+el('circle', { cx: 470, cy: 438, r: 34, fill: '#e2e8f0', stroke: '#475569', 'stroke-width': 2, filter: 'url(#sh)' }, B);
+el('path', { d: 'M436 438 A34 34 0 0 1 504 438 Z', fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 2 }, B);
+el('rect', { x: 465, y: 404, width: 10, height: 34, fill: '#1e293b' }, B);
+label(470, 386, 'SPACE OBSERVATORY', 'stargazing nights', '#3730a3', 500);
+
+// professional schools (lower left)
+const prof = [
+  ['BUSINESS SCHOOL', 110, 560, 160, 80, '#be185d'],
+  ['MEDICAL SCHOOL', 320, 560, 190, 100, '#9d174d'],
+  ['ARTS & MUSIC', 140, 690, 170, 70, '#db2777'],
+];
+for (const [n, x, y, w, h, c] of prof) { box(x, y, w, h, c, '#fce7f3', { ridge: true }); label(x + w / 2, y - 8, n, '', '#9d174d'); }
+el('path', { d: 'M180 700 q15 -8 30 0 q15 8 30 0', fill: 'none', stroke: '#fff', 'stroke-width': 3 }, B); // music wave on the roof
+el('rect', { x: 410, y: 595, width: 14, height: 34, fill: '#fff' }, B); el('rect', { x: 400, y: 605, width: 34, height: 14, fill: '#fff' }, B); // medical cross
+
+// student life (bottom middle)
+box(620, 690, 150, 90, '#15803d', '#dcfce7', { ridge: true }); label(695, 682, 'CAMPUS COMMONS', 'dining hall', '#166534', 818);
+for (let i = 0; i < 6; i++) el('circle', { cx: 640 + i * 22, cy: 795, r: 6, fill: '#fef9c3', stroke: '#a16207', 'stroke-width': 1 }, B); // patio tables
+box(830, 700, 110, 70, '#16a34a', '#dcfce7'); label(885, 692, 'STUDY HALL', 'smaller library', '#166534', 786);
+box(960, 660, 90, 60, '#0d9488', '#ccfbf1'); label(1005, 652, 'HEALTH CENTER', '', '#0f766e');
+el('rect', { x: 998, y: 676, width: 14, height: 30, fill: '#fff' }, B); el('rect', { x: 990, y: 684, width: 30, height: 14, fill: '#fff' }, B);
+box(960, 740, 90, 60, '#059669', '#d1fae5'); label(1005, 732, 'REC CENTER', '', '#047857');
+txt(TOP, 955, 428, 'THE GIANT POND', { class: 'lbl', style: 'font-size:13px;fill:#075985;letter-spacing:2px' });
+
+// housing (right middle): two dorm towers with floor bands
+function dorm(x, y, w, h, floors, built, name, sub) {
+  box(x, y, w, h, '#7c3aed', '#ede9fe');
+  for (let f = 0; f < floors; f++) el('rect', { x: x + 8, y: y + 8 + f * ((h - 16) / floors), width: w - 16, height: (h - 16) / floors - 4, rx: 2, fill: f < built ? '#a78bfa' : '#ddd6fe', stroke: f < built ? 'none' : '#a78bfa', 'stroke-dasharray': f < built ? '' : '4 3' }, B);
+  label(x + w / 2, y - 8, name, sub, '#6d28d9', y + h + 15);
+}
+dorm(1100, 520, 150, 150, 4, 2, 'FRESHMAN DORM', '2 of 4 floors built');
+dorm(1300, 500, 170, 190, 5, 1, 'UPPERCLASS DORM', '1 of 5 floors built');
+box(1130, 720, 300, 50, '#c4b5fd', '#f5f3ff'); txt(TOP, 1280, 752, 'dorm courtyard', { class: 'sub' });
+
+// athletics (top right): aquatics (part of campus), football + basketball (own venues)
+// football stadium
+const FS = [1300, 225];
+el('rect', { x: FS[0] - 160, y: FS[1] - 110, width: 320, height: 220, rx: 100, fill: '#9ca3af', stroke: '#4b5563', 'stroke-width': 3, filter: 'url(#sh)' }, B);
+el('rect', { x: FS[0] - 140, y: FS[1] - 92, width: 280, height: 184, rx: 84, fill: '#7f1d1d' }, B);
+for (let i = 0; i < 3; i++) el('rect', { x: FS[0] - 130 + i * 6, y: FS[1] - 82 + i * 6, width: 260 - i * 12, height: 164 - i * 12, rx: 76 - i * 6, fill: 'none', stroke: '#991b1b', 'stroke-width': 2 }, B);
+el('rect', { x: FS[0] - 100, y: FS[1] - 52, width: 200, height: 104, fill: '#16a34a', stroke: '#fff', 'stroke-width': 2 }, B);
+for (let i = 1; i < 10; i++) el('line', { x1: FS[0] - 100 + i * 20, y1: FS[1] - 52, x2: FS[0] - 100 + i * 20, y2: FS[1] + 52, stroke: '#ffffff88', 'stroke-width': 1.2 }, B);
+el('rect', { x: FS[0] - 100, y: FS[1] - 52, width: 16, height: 104, fill: '#7f1d1d', opacity: .8 }, B);
+el('rect', { x: FS[0] + 84, y: FS[1] - 52, width: 16, height: 104, fill: '#1e3a8a', opacity: .8 }, B);
+el('rect', { x: FS[0] - 60, y: FS[1] - 100, width: 120, height: 14, rx: 3, fill: '#facc15' }, B); txt(B, FS[0], FS[1] - 89, 'DONOR SUITES', { style: 'font-size:9px;font-weight:900;fill:#713f12' });
+label(FS[0], FS[1] - 122, '★ COLLEGE FOOTBALL STADIUM', 'its own venue · $1,000,000', '#b45309', FS[1] - 142);
+// basketball arena
+const BA = [1130, 430];
+el('ellipse', { cx: BA[0], cy: BA[1], rx: 95, ry: 62, fill: '#f97316', stroke: '#9a3412', 'stroke-width': 3, filter: 'url(#sh)' }, B);
+el('ellipse', { cx: BA[0], cy: BA[1], rx: 78, ry: 48, fill: '#fdba74' }, B);
+el('rect', { x: BA[0] - 44, y: BA[1] - 24, width: 88, height: 48, fill: '#d97706', stroke: '#fff', 'stroke-width': 2 }, B);
+el('line', { x1: BA[0], y1: BA[1] - 24, x2: BA[0], y2: BA[1] + 24, stroke: '#fff', 'stroke-width': 2 }, B);
+el('circle', { cx: BA[0], cy: BA[1], r: 9, fill: 'none', stroke: '#fff', 'stroke-width': 2 }, B);
+label(BA[0], BA[1] - 72, '★ BASKETBALL ARENA', 'its own venue · $1,000,000', '#b45309', BA[1] + 52);
+// aquatics center
+box(1360, 350, 160, 100, '#38bdf8', '#e0f2fe');
+el('rect', { x: 1375, y: 365, width: 130, height: 70, rx: 4, fill: '#0ea5e9' }, B);
+for (let i = 1; i < 6; i++) el('line', { x1: 1375, y1: 365 + i * 11.6, x2: 1505, y2: 365 + i * 11.6, stroke: '#e0f2fe', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, B);
+label(1440, 342, 'AQUATICS CENTER', '', '#0369a1');
+
+// ---------- people: students are small dots on the paths, staff bigger dots ----------
+function along(pts, n, col, r) {
+  const seg = []; let L = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); L += l; }
+  for (let k = 0; k < n; k++) { let d = rnd() * L, i = 0; while (d > seg[i]) d -= seg[i++]; const t = d / seg[i], x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t + (rnd() - .5) * 8, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t + (rnd() - .5) * 8;
+    el('circle', { cx: x, cy: y, r, fill: col, stroke: '#1f2937', 'stroke-width': r > 4 ? 1.6 : .6 }, D); }
+}
+const SC = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#f8fafc'];
+for (const r of routes) for (let k = 0; k < 14; k++) along(r, 1, SC[(rnd() * SC.length) | 0], 3.4);
+along([[730, 300], [870, 300], [870, 600], [730, 600]], 26, '#f8fafc', 3.2);           // students on the lawn
+along([[860, 640], [1040, 640]], 10, '#fde047', 3.2);                                 // by the pond
+for (let i = 0; i < 120; i++) { const a = rnd() * 6.283, rr = .82 + rnd() * .14; el('circle', { cx: FS[0] + Math.cos(a) * 148 * rr, cy: FS[1] + Math.sin(a) * 100 * rr, r: 2.4, fill: SC[(rnd() * SC.length) | 0] }, D); } // a crowd in the stands
+const staff = [[300, 470, '#7c2d12'], [800, 470, '#7c2d12'], [690, 735, '#16a34a'], [1440, 400, '#0284c7'], [800, 900, '#b91c1c'], [1170, 600, '#6d28d9'], [180, 610, '#be185d'], [1005, 690, '#0d9488']];
+for (const [x, y, c] of staff) el('circle', { cx: x, cy: y, r: 6.5, fill: c, stroke: '#fff', 'stroke-width': 2.2 }, D);
+
+// ---------- title and legend ----------
+el('rect', { x: 40, y: 22, width: 470, height: 58, rx: 10, fill: 'url(#wood)', filter: 'url(#sh)' }, TOP);
+txt(TOP, 275, 63, 'CITY UNIVERSITY', { class: 'ttl' });
+const LG = el('g', {}, TOP);
+el('rect', { x: 1215, y: 830, width: 0, height: 0 }, LG);
+const lg = [['#c7d2fe', 'Academic row'], ['#fbcfe8', 'Professional schools'], ['#d9f99d', 'The Lawn'], ['#bbf7d0', 'Student life'], ['#e9d5ff', 'Housing'], ['#fed7aa', 'Athletics'], ['#e7e5e4', 'Front gate']];
+el('rect', { x: 1300, y: 880, width: 280, height: 86, rx: 8, fill: '#fffbeb', stroke: '#a16207', 'stroke-width': 2, filter: 'url(#sh)', opacity: .96 }, LG);
+lg.forEach(([c, n], i) => { const x = 1312 + (i % 2) * 135, y = 896 + Math.floor(i / 2) * 18; el('rect', { x, y: y - 9, width: 14, height: 12, rx: 2, fill: c, stroke: '#78716c' }, LG); txt(LG, x + 20, y + 1, n, { 'text-anchor': 'start', style: 'font-size:10.5px;font-weight:700;fill:#44403c' }); });
+el('circle', { cx: 1460, cy: 950, r: 3.4, fill: '#3b82f6', stroke: '#1f2937', 'stroke-width': .6 }, LG); txt(LG, 1468, 954, 'student', { 'text-anchor': 'start', style: 'font-size:10px;fill:#44403c' });
+el('circle', { cx: 1520, cy: 950, r: 6, fill: '#7c2d12', stroke: '#fff', 'stroke-width': 2 }, LG); txt(LG, 1530, 954, 'staff', { 'text-anchor': 'start', style: 'font-size:10px;fill:#44403c' });
+txt(TOP, 1440, 1085, '★ = a venue of its own, opened from the University', { style: 'font-size:11px;font-weight:700;fill:#365314' });
+</script>
+</body></html>

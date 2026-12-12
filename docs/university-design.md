@@ -164,6 +164,11 @@ full view, staff, rating, upgrades, money and day-end card.
 - **Between games:** football has tailgating and practice days; basketball can host other events (graduation
   overflow, concerts) on free days.
 - **Upgrades:** more seating sections, a video board, lights, suites, a team store, a student section upgrade.
+- **Donor suites (unlocked by winning):** after the team's first win, a row of donor suites opens. Donors pay a high
+  ticket price to sit there every home game. After each home game, there is a **10% chance a donor also makes a big
+  one-day donation**. The chance goes **up 5% with every consecutive win** (2 wins in a row: 15%, 3: 20%, and so on)
+  and drops back to 10% after a loss. A donation can happen **at most once every 7 days** at each venue (the
+  football and basketball donors are counted separately).
 - **Winning helps the University:** a winning season brings more applicants.
 - **Football also helps the City Stars:** while the college football stadium is open, the Stadium's home team gets
   +5% win chance (shared training facilities).

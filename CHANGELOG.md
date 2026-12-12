@@ -2,10 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
-## v0.21.4: Rare aquarium animals sooner (2026-12-12)
+## v0.21.4: Rare aquarium animals sooner, with progress shown (2026-12-12)
 
 - **Sawfish:** now unlocks after 250 visitors through the Shark tunnel, down from 500.
 - **Giant squid:** now unlocks after 500 visitors through the Deep ocean hall, down from 1,000. Visitors already counted still count.
+- **See how close you are.** Locked animals with a counted condition now show your progress and a bar in the exhibit's collection book, for example "120 / 250 so far" for the Sawfish. This also covers the conditions counted in days, like the Seahorse, Blue lobster, Lion's mane, Sea otter and Anglerfish.
 
 ## v0.21.3: Hotel linen fixed, farms close at night, aquarium ticket lines (2026-12-12)
 

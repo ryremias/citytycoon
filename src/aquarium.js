@@ -55,7 +55,7 @@ const SPECIES = {
   reef: [
     { id: 'clown', name: 'Clownfish', price: 1500, draw: 1 },
     { id: 'tang', name: 'Blue tang', price: 2500, draw: 1.2 },
-    { id: 'seahorse', name: 'Seahorse', price: 4000, draw: 1.6, cond: 'Water above 70% for 2 days', buy: A => A.days.reef?.w70 >= 2, live: A => A.tank.reef.water > 0.4, liveText: 'Reef water above 40%' },
+    { id: 'seahorse', name: 'Seahorse', price: 4000, draw: 1.6, cond: 'Water above 70% for 2 days', buy: A => A.days.reef?.w70 >= 2, prog: A => [A.days.reef?.w70 || 0, 2, 'days'], live: A => A.tank.reef.water > 0.4, liveText: 'Reef water above 40%' },
     { id: 'clam', name: 'Giant clam', price: 3500, draw: 1.4, cond: 'An Aquarist hired in this wing', buy: A => A.wing?.reef?.aquarist > 0 },
     { id: 'moray', name: 'Moray eel', price: 8000, draw: 2.4, cond: 'The Zoo unlocked', zoo: true },
   ],
@@ -63,21 +63,21 @@ const SPECIES = {
     { id: 'star', name: 'Starfish', price: 800, draw: 0.8 },
     { id: 'hermit', name: 'Hermit crab', price: 1200, draw: 1 },
     { id: 'horseshoe', name: 'Horseshoe crab', price: 2000, draw: 1.3, cond: 'Aquarium rated 3.5★ or more', buy: A => A.stars >= 3.5, live: A => A.stars >= 3, liveText: 'Aquarium rating 3★ or more' },
-    { id: 'lobster', name: 'Blue lobster', price: 3000, draw: 1.8, cond: 'Touch pool water above 70% for 2 days', buy: A => A.days.touch?.w70 >= 2 || !!A.lobsterReady },
+    { id: 'lobster', name: 'Blue lobster', price: 3000, draw: 1.8, cond: 'Touch pool water above 70% for 2 days', buy: A => A.days.touch?.w70 >= 2 || !!A.lobsterReady, prog: A => [A.days.touch?.w70 || 0, 2, 'days'] },
     { id: 'ray', name: 'Stingray', price: 5000, draw: 2.2, cond: 'A Security guard hired and the Zoo unlocked', zoo: true, buy: A => A.staff.security > 0 },
   ],
   jelly: [
     { id: 'moon', name: 'Moon jelly', price: 2000, draw: 1.2 },
     { id: 'nettle', name: 'Sea nettle', price: 3500, draw: 1.5, cond: 'A Water chemist hired in this wing', buy: A => A.wing?.jelly?.chemist > 0 },
     { id: 'upside', name: 'Upside-down jelly', price: 3000, draw: 1.4, cond: 'Better filters upgrade', buy: A => A.up.filters > 0 },
-    { id: 'mane', name: "Lion's mane", price: 6000, draw: 2, cond: '3 days with no sick species in the room', buy: A => A.days.jelly?.clean >= 3, live: A => !SPECIES.jelly.some(s => A.sp[s.id]?.sick > 40), liveText: 'No species sick in the room for long' },
+    { id: 'mane', name: "Lion's mane", price: 6000, draw: 2, cond: '3 days with no sick species in the room', buy: A => A.days.jelly?.clean >= 3, prog: A => [A.days.jelly?.clean || 0, 3, 'days'], live: A => !SPECIES.jelly.some(s => A.sp[s.id]?.sick > 40), liveText: 'No species sick in the room for long' },
     { id: 'comb', name: 'Glowing comb jelly', price: 9000, draw: 2.6, cond: 'The Zoo unlocked', zoo: true },
   ],
   cold: [
     { id: 'penguin', name: 'Penguin', price: 3000, draw: 1.6, performer: true },
     { id: 'puffin', name: 'Puffin', price: 4000, draw: 1.5, cond: 'Chiller upgrade', buy: A => A.up.chiller > 0 },
     { id: 'seal', name: 'Harbor seal', price: 5000, draw: 1.8, cond: 'Show arena owned', buy: A => !!A.ex.show, performer: true },
-    { id: 'otter', name: 'Sea otter', price: 6000, draw: 2.2, cond: 'Food above 70% for 3 days', buy: A => A.days.cold?.f70 >= 3, live: A => A.tank.cold.food > 0.4, liveText: 'Cold waters food above 40%', performer: true },
+    { id: 'otter', name: 'Sea otter', price: 6000, draw: 2.2, cond: 'Food above 70% for 3 days', buy: A => A.days.cold?.f70 >= 3, prog: A => [A.days.cold?.f70 || 0, 3, 'days'], live: A => A.tank.cold.food > 0.4, liveText: 'Cold waters food above 40%', performer: true },
     { id: 'leopard', name: 'Leopard seal', price: 12000, draw: 3, cond: 'The Zoo unlocked', zoo: true, performer: true },
   ],
   shark: [
@@ -85,15 +85,15 @@ const SPECIES = {
     { id: 'turtle', name: 'Sea turtle', price: 6000, draw: 2.2, cond: 'A Vet hired in this wing', buy: A => A.wing?.shark?.vet > 0 },
     { id: 'zebra', name: 'Zebra shark', price: 6500, draw: 2.2, cond: 'A Water chemist hired in this wing', buy: A => A.wing?.shark?.chemist > 0 },
     { id: 'hammer', name: 'Hammerhead', price: 9000, draw: 2.8, cond: 'A Diver hired in this wing', buy: A => A.wing?.shark?.diver > 0 },
-    { id: 'saw', name: 'Sawfish', price: 11000, draw: 3, cond: '250 visitors through the tunnel', buy: A => (A.seen.shark || 0) >= 250 },
+    { id: 'saw', name: 'Sawfish', price: 11000, draw: 3, cond: '250 visitors through the tunnel', buy: A => (A.seen.shark || 0) >= 250, prog: A => [A.seen.shark || 0, 250] },
     { id: 'white', name: 'Great white', price: 20000, draw: 4, cond: 'The Zoo unlocked', zoo: true },
   ],
   deep: [
     { id: 'manta', name: 'Manta ray', price: 10000, draw: 3 },
     { id: 'mola', name: 'Ocean sunfish', price: 12000, draw: 3.2, cond: 'A Tour guide hired', buy: A => A.staff.guide > 0 },
     { id: 'grouper', name: 'Giant grouper', price: 14000, draw: 3.4, cond: 'Every other exhibit owned', buy: A => ['reef', 'touch', 'jelly', 'cold', 'shark'].every(id => A.ex[id]) },
-    { id: 'angler', name: 'Anglerfish', price: 9000, draw: 2.8, cond: 'Deep hall water above 70% for 3 days', buy: A => A.days.deep?.w70 >= 3, live: A => A.tank.deep.water > 0.4, liveText: 'Deep hall water above 40%' },
-    { id: 'squid', name: 'Giant squid', price: 22000, draw: 4.2, cond: '500 visitors through the Deep ocean hall', buy: A => (A.seen.deep || 0) >= 500 },
+    { id: 'angler', name: 'Anglerfish', price: 9000, draw: 2.8, cond: 'Deep hall water above 70% for 3 days', buy: A => A.days.deep?.w70 >= 3, prog: A => [A.days.deep?.w70 || 0, 3, 'days'], live: A => A.tank.deep.water > 0.4, liveText: 'Deep hall water above 40%' },
+    { id: 'squid', name: 'Giant squid', price: 22000, draw: 4.2, cond: '500 visitors through the Deep ocean hall', buy: A => (A.seen.deep || 0) >= 500, prog: A => [A.seen.deep || 0, 500] },
     { id: 'whale', name: 'Whale shark', price: 30000, draw: 5, cond: 'The Zoo unlocked and a 4.5★ Aquarium', zoo: true, buy: A => A.stars >= 4.5, live: A => A.stars >= 4, liveText: 'Aquarium rating 4★ or more' },
   ],
   ship: [
@@ -185,6 +185,9 @@ export function createAquarium(game) {
   const ownedSp = ex => SPECIES[ex].filter(s => A.sp[s.id]);
   const healthy = ex => ownedSp(ex).filter(s => !A.sp[s.id].sick);
   const unlocked = id => !!game.isUnlocked?.(id);
+  // how close you are to a counted condition, e.g. " · 123 / 250 so far"
+  const progText = s => { if (!s.prog) return ''; const [have, need, unit] = s.prog(A); const h = Math.min(have, need);
+    return ` <span class="cnt">&middot; ${h.toLocaleString()} / ${need.toLocaleString()}${unit ? ' ' + unit : ''} so far</span><div class="aqprog"><i style="width:${Math.round(100 * h / need)}%"></i></div>`; };
   const condOk = (s, live) => !s.cond || ((!s.zoo || unlocked('zoo')) && (live && s.live ? s.live(A) : s.buy ? s.buy(A) : true));
 
   // ---------- scene ----------
@@ -1896,7 +1899,7 @@ export function createAquarium(game) {
   function buySpecies(spId) {
     const s = SP[spId];
     if (A.sp[spId] || !owned(s.ex)) return;
-    if (!condOk(s)) { toast(`Needs: ${s.cond}`); return; }
+    if (!condOk(s)) { toast(`Needs: ${s.cond}${s.prog ? ` (${Math.min(...s.prog(A).slice(0, 2))} / ${s.prog(A)[1]} so far)` : ''}`); return; }
     if (S.cash < s.price) { toast(`${s.name} costs ${money(s.price)}`); return; }
     S.cash -= s.price; A.sp[spId] = { sick: 0, fail: 0 }; A.buzz = Math.max(A.buzz, 90);
     toast(`${s.name} added to ${byId[s.ex].name}`);
@@ -1988,7 +1991,7 @@ export function createAquarium(game) {
             const o = A.sp[s.id];
             if (o) return `<div class="srow"><div class="grow"><b>${s.name}</b><div class="sub">${o.sick ? `<span class="aqbad">Sick: ${sickBy[s.id] ? 'the vet is treating it' : (A.wing[s.ex]?.vet ? 'the vet is on the way' : 'hire a vet for this wing')}</span>` : o.fail ? `<span class="aqbad">Failing: ${s.liveText || s.cond}. ${Math.ceil(DAY - o.fail)}s left</span>` : s.starter ? 'Starter species' : 'Healthy'}</div></div>${o.sick ? '<span class="lockd">Sick</span>' : '<span class="hired">&#10003;</span>'}</div>`;
             const ok = condOk(s);
-            return `<div class="srow ${ok ? '' : 'aqsil'}"><div class="grow"><b>${ok ? s.name : '???'}</b><div class="sub">${s.cond ? (ok ? 'Condition met' : s.cond) : 'Always available'}</div></div>${ok ? btn(`data-sp="${s.id}"`, s.price) : `<span class="lockd">Locked</span>`}</div>`;
+            return `<div class="srow ${ok ? '' : 'aqsil'}"><div class="grow"><b>${ok ? s.name : '???'}</b><div class="sub">${s.cond ? (ok ? 'Condition met' : s.cond + progText(s)) : 'Always available'}</div></div>${ok ? btn(`data-sp="${s.id}"`, s.price) : `<span class="lockd">Locked</span>`}</div>`;
           }).join('') + `<h4 style="margin-top:8px">Wing staff</h4>` + WING_STAFF.map(w => {
             const p = wingCost(w, cur);
             return `<div class="srow"><div class="grow"><b>${w.name}</b><div class="sub">${w.role} &middot; ${money(w.wage)}/day</div></div>${A.wing[cur][w.id] ? '<span class="hired">Hired</span>' : btn(`data-whire="${w.id}"`, p)}</div>`;

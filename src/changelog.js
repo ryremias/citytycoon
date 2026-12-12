@@ -2,10 +2,11 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
-    v: '0.21.4', date: '2026-12-12', title: 'Rare aquarium animals sooner',
+    v: '0.21.4', date: '2026-12-12', title: 'Rare aquarium animals sooner, with progress shown',
     items: [
       '<b>Sawfish:</b> now unlocks after 250 visitors through the Shark tunnel, down from 500.',
       '<b>Giant squid:</b> now unlocks after 500 visitors through the Deep ocean hall, down from 1,000. Visitors already counted still count.',
+      '<b>See how close you are.</b> Locked animals with a counted condition now show your progress and a bar in the exhibit\'s collection book, for example "120 / 250 so far" for the Sawfish. This also covers the conditions counted in days, like the Seahorse, Blue lobster, Lion\'s mane, Sea otter and Anglerfish.',
     ],
   },
   {

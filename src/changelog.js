@@ -2,6 +2,14 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.5', date: '2026-12-12', title: 'The Entrance hall is the aquarium\'s hub',
+    items: [
+      '<b>The Jellyfish tower, Deep ocean hall and Show arena now open onto the Entrance hall</b> instead of the fountain park. From the Entrance hall you can walk to any of them, or to the Reef café.',
+      '<b>Where visitors go after buying a ticket:</b> 30% start at the Reef gallery, 20% each head straight to the Jellyfish tower, the Deep ocean hall or the Show arena, and 10% stop at the Reef café first. Exhibits you have not bought yet drop out of the choice.',
+      '<b>Nobody misses an exhibit.</b> Visitors who take a shortcut finish the route from there, then walk back through the Entrance hall to see the exhibits they skipped, and leave through the gift shop.',
+    ],
+  },
+  {
     v: '0.21.4', date: '2026-12-12', title: 'Rare aquarium animals sooner, with progress shown',
     items: [
       '<b>Sawfish:</b> now unlocks after 250 visitors through the Shark tunnel, down from 500.',

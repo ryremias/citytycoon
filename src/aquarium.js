@@ -16,7 +16,9 @@ const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
 // visitors stroll through an exhibit a little slower than they walk between them: slow enough to look, quick enough
 // that a whole tour fits in a day
 const ROOM_PACE = 1.5;
-const ROOM_FULL = 20, CAFE_CHANCE = 0.15; // an exhibit holds 20 before people move on; 15% take a café break
+const ROOM_FULL = 20; // an exhibit holds 20 before people move on
+// where visitors head from the Entrance hall, in percent (exhibits not yet owned drop out)
+const HUB_PICK = [['reef', 30], ['jelly', 20], ['deep', 20], ['show', 20], ['cafe', 10]];
 const MAX_VIS = 600; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
 const TICKET = 12;    // the entry ticket at the desk (before extra exhibits raise it)
 const EX_FEE = 4;     // and every exhibit a visitor walks through charges its own fee: $4, +$1 for each species in it and each seat upgrade
@@ -645,7 +647,9 @@ export function createAquarium(game) {
     EDGES.push({ a: 'shark', b: 'back', pts: [[a.x, a.z], [b.x, b.z]], ea: 'S', eb: 'L' });
   }
   const PARKERS = TOUR.filter(b => b.park);
+  // the Entrance hall is the hub: its park door leads to the Jellyfish tower, the Deep ocean hall and the Show arena
   for (let i = 0; i < PARKERS.length; i++) for (let j = i + 1; j < PARKERS.length; j++) {
+    if (PARKERS[i].id !== 'lobby' && PARKERS[j].id !== 'lobby') continue;
     const a = PARKERS[i], b = PARKERS[j], da = doorPt(a), db = doorPt(b);
     const pts = [[a.x, a.z], da];
     const mid = (a.ang + b.ang) / 2 + (Math.abs(b.ang - a.ang) > Math.PI ? Math.PI : 0);
@@ -654,9 +658,9 @@ export function createAquarium(game) {
     pts.push(db, [b.x, b.z]);
     EDGES.push({ a: a.id, b: b.id, pts, ea: 'P', eb: 'P', park: true });
   }
-  // every park door also leads to the Reef cafe in the middle
+  // and to the Reef cafe in the middle
   const cafeDoor = b => [7.4 * Math.cos(b.ang), 7.4 * Math.sin(b.ang)];
-  for (const b of PARKERS) EDGES.push({ a: b.id, b: 'cafe', pts: [[b.x, b.z], doorPt(b), cafeDoor(b)], ea: 'P', eb: 'L', park: true, cafe: true });
+  for (const b of PARKERS.filter(x => x.id === 'lobby')) EDGES.push({ a: b.id, b: 'cafe', pts: [[b.x, b.z], doorPt(b), cafeDoor(b)], ea: 'P', eb: 'L', park: true, cafe: true });
   addHit(13, 6, 13, 0, 3, 0, { type: 'building', id: 'cafe' }, MAP);
   mapPins.cafe = pin('<b>Reef caf&eacute;</b>', 0, 10.4, 0, () => go('cafe'));
   // entrance plaza: wave arch, kiosks, whale-tail fountain; the way out runs from the gift shop round to it
@@ -737,7 +741,7 @@ export function createAquarium(game) {
       else { k.S.box(world, 4.6, 4.6, 0.3, 0xe2e8f0, x, 0, Z0 + 0.1); k.S.box(world, 3.6, 3.9, 0.34, 0x0b1630, x, 0, Z0 + 0.14, flat); pin(`<b>${text}</b>`, x, 5.6, Z0 + 0.6, onClick, 'door'); doors[key] = [x, Z0 + 1.2]; }
     };
     doorway(0, door, 'left', prev ? `&#9664; ${prev.name}` : solo ? '&#9664; Fountain park' : '&#9664; Out to the plaza', () => go(prev ? prev.id : 'map'), 'L');
-    if (o.park) doorway(o.park[0], o.park[1], o.park[2], '&#9650; Fountain park', () => go('map'), 'P');
+    if (o.park) doorway(o.park[0], o.park[1], o.park[2], id === 'lobby' ? '&#9650; Reef caf&eacute; &amp; exhibits' : '&#9650; Entrance hall', () => go(id === 'lobby' ? 'map' : 'lobby'), 'P');
     if (o.staff) doorway(o.staff[0], o.staff[1], o.staff[2], '&#9650; Back room', () => go('back'), 'S');
     if (id !== 'back' && !solo) {
       const lg = new THREE.Group(); lg.position.set(X1 + 2.6, 0, exit); root.add(lg); glassLink(lg, 6.4, byId[id].roof);
@@ -1096,7 +1100,7 @@ export function createAquarium(game) {
     // the door out to the park
     const door = new THREE.Group(); door.position.set(CAFE_R * dx, 0, CAFE_R * dz); door.rotation.y = -DOOR_A; world.add(door);
     k.S.box(door, 0.4, 4.6, 4.4, 0xe2e8f0, 0, 0, 0); k.S.box(door, 0.44, 3.9, 3.4, 0x0b1630, 0, 0, 0, flat);
-    pin('<b>&#9664; Fountain park</b>', (CAFE_R - 0.6) * dx, 5.6, (CAFE_R - 0.6) * dz, () => go('map'), 'door');
+    pin('<b>&#9664; Entrance hall</b>', (CAFE_R - 0.6) * dx, 5.6, (CAFE_R - 0.6) * dz, () => go('lobby'), 'door');
     const inDoor = [(CAFE_R - 1.4) * dx, (CAFE_R - 1.4) * dz];
     const pathPts = [inDoor, [-4, 4], [4, 4], [10, 0]];
     const c = path(pathPts, false, 0.4);
@@ -1252,13 +1256,13 @@ export function createAquarium(game) {
   for (const ed of EDGES) ed.len ??= plen(ed.pts) + (ed.out ? 30 : 0);
   // the staff-only service tunnel: from the back room straight under to each tank's hatch
   for (const b of EXHIBITS) EDGES.push({ a: 'back', b: b.id, pts: [[BACK.x, BACK.z], [b.x, b.z]], ea: 'T', eb: 'T', tunnel: true, len: Math.hypot(BACK.x - b.x, BACK.z - b.z) * 0.6 });
-  function route(from, to, tunnel = false) {
+  function route(from, to, tunnel = false, noOut = false) {
     const dist = { [from]: 0 }, prev = {}, todo = new Set([...TOUR.map(b => b.id), 'back', 'cafe']);
     while (todo.size) {
       let u = null; for (const n of todo) if (dist[n] != null && (u == null || dist[n] < dist[u])) u = n;
       if (u == null || u === to) break;
       todo.delete(u);
-      for (const ed of EDGES) { if (ed.tunnel && !tunnel) continue; if (ed.cafe && from !== 'cafe' && to !== 'cafe') continue; const v = ed.a === u ? ed.b : ed.b === u ? ed.a : null; if (!v || !todo.has(v)) continue; const d = dist[u] + ed.len + 14 /* crossing a room costs too */; if (dist[v] == null || d < dist[v]) { dist[v] = d; prev[v] = [u, ed]; } }
+      for (const ed of EDGES) { if (ed.tunnel && !tunnel) continue; if (ed.out && noOut) continue; if (ed.cafe && from !== 'cafe' && to !== 'cafe') continue; const v = ed.a === u ? ed.b : ed.b === u ? ed.a : null; if (!v || !todo.has(v)) continue; const d = dist[u] + ed.len + 14 /* crossing a room costs too */; if (dist[v] == null || d < dist[v]) { dist[v] = d; prev[v] = [u, ed]; } }
     }
     const hops = []; for (let n = to; n !== from; n = prev[n][0]) hops.unshift({ to: n, ed: prev[n][1] });
     return hops;
@@ -1277,6 +1281,8 @@ export function createAquarium(game) {
     for (const p of pts.slice(1)) yield* walk(e, p[0], p[1], 2.2); // brisk outside: the map is drawn smaller than the rooms
     place(e, toRoom, ROOMS[toRoom].doors[fwd ? ed.eb : ed.ea]);
   }
+  // walk room to room to dest by the shortest way; returns which door they came in by
+  function* travel(e, dest) { let door = 'L'; for (const h of route(e.room, dest, false, true)) { door = h.ed.a === e.room ? h.ed.eb : h.ed.ea; yield* hop(e, h.ed, h.to); } return door; }
   function* goTo(e, dest) { if (e.room === dest) return; for (const h of route(e.room, dest, !e.visitor && e.name !== 'guide' && e.name !== 'host')) yield* hop(e, h.ed, h.to); }
   const edgeOf = (a, b, park) => EDGES.find(ed => ((ed.a === a && ed.b === b) || (ed.a === b && ed.b === a)) && !!ed.park === !!park);
 
@@ -1796,40 +1802,41 @@ export function createAquarium(game) {
       yield* walk(v, P.x, P.z, 1.2); yield* walk(v, ...ARRIVE, 1.2);
       removeEnt(v); return;
     }
-    yield* walkCurve(v, 0.43, 1);
-    let i = 0;
+    // From the Entrance hall: 30% start at the Reef gallery, 20% each go straight to the Jellyfish tower, the Deep
+    // ocean hall or the Show arena, and 10% stop at the Reef cafe first (then pick again).
+    const tidx = id => TOUR.findIndex(b => b.id === id);
+    let start = 'reef';
+    for (;;) {
+      if (closing()) break;
+      const late = (game.dayInfo?.()?.frac ?? 0) > 0.6;
+      const opts = HUB_PICK.filter(([id]) => id === 'reef' || (id === 'cafe' ? !v.ate && !late && cafeOpen() : owned(id) && inRoom(id) <= ROOM_FULL));
+      let r = Math.random() * opts.reduce((a, o) => a + o[1], 0);
+      start = (opts.find(o => (r -= o[1]) < 0) || opts[0])[0];
+      if (start !== 'cafe') break;
+      stats.hubCafe = (stats.hubCafe || 0) + 1;
+      yield* visitCafe(v, byId.lobby);
+      yield* walk(v, ...doorPt(byId.lobby), 1.2); yield* walk(v, byId.lobby.x, byId.lobby.z, 1.2);
+      place(v, 'lobby', ROOMS.lobby.doors.P);
+    }
+    // Then they see every exhibit they have not seen yet: first the ones further along the route from where they
+    // started, then (if they took a shortcut) back through the Entrance hall for the ones they skipped, then out
+    // through the gift shop.
+    const done = new Set();
+    let s0 = 1, looping = false;
+    if (start === 'reef' || closing()) yield* walkCurve(v, 0.43, 1);
+    else { stats.hubShort = (stats.hubShort || 0) + 1; s0 = tidx(start); }
+    const todo = () => TOUR.filter((b, k) => k > 0 && b.id !== 'gift' && owned(b.id) && !done.has(b.id));
     for (;;) {
       if (closing()) { popup(v, 'Closing time', 'bad'); break; } // the doors are closing: head straight out
-      const here = TOUR[i];
-      // the Reef cafe is the only way out of an exhibit into the park before the end of the tour
-      // no break before they have seen anything, nor late in the day when the break would cost them the rest of the tour
-      const late = (game.dayInfo?.()?.frac ?? 0) > 0.6;
-      const ahead = i > 0 && !late ? TOUR.slice(i + 1).filter(b => b.park) : [];
-      // hungry? stop at the Reef cafe in the middle of the park, then carry on further along
-      // Either way they come back in through the door they left by and carry on with the next exhibit, so a
-      // break in the park never skips part of the tour.
-      const backIn = function* () {
-        yield* walk(v, ...doorPt(here), 1.2); yield* walk(v, here.x, here.z, 1.2);
-        place(v, here.id, ROOMS[here.id].doors.P);
-      };
-      // 85% carry straight on to the next exhibit; 15% stop at the Reef cafe once
-      if (here.park && ahead.length && i < TOUR.length - 2 && !v.ate && cafeOpen() && Math.random() < CAFE_CHANCE) {
-        yield* visitCafe(v, here);
-        yield* backIn();
-        continue;
-      }
-      if (i === TOUR.length - 1) break;
-      const next = TOUR[i + 1];
-      yield* walkRoom(v, ...ROOMS[here.id].doors.R);
-      const ed = edgeOf(here.id, next.id);
-      place(v, 'map', ed.pts[0]);
-      yield* walk(v, ...ed.pts[1], 1.2);
-      place(v, next.id, ROOMS[next.id].doors.L);
-      i++;
-      // already 20 people in there? walk on through to the next exhibit instead
-      if (owned(next.id) && next.id !== 'gift' && inRoom(next.id) > ROOM_FULL) { stats.crowdSkip = (stats.crowdSkip || 0) + 1; yield* walkCurve(v, 0, 1, 1.6); }
-      else yield* visitRoom(v, next.id, false);
+      const left = todo(), t = left.find(b => tidx(b.id) > s0 || tidx(b.id) === s0) || left[0];
+      if (!t) break;
+      if (tidx(t.id) < s0 && !looping) { looping = true; stats.hubLoop = (stats.hubLoop || 0) + 1; yield* travel(v, 'lobby'); }
+      const door = yield* travel(v, t.id);
+      done.add(t.id);
+      if (inRoom(t.id) > ROOM_FULL) { stats.crowdSkip = (stats.crowdSkip || 0) + 1; continue; } // 20 in there already: on to the next
+      yield* visitRoom(v, t.id, door === 'P');
     }
+    if (!closing()) { yield* travel(v, 'gift'); yield* walkCurve(v, 0, 1); }
     // out through the gift shop and back round to the plaza
     if (unlocked('giftshop')) { const spend = 6 + Math.round(Math.random() * 10 + (lastShow ? 3 : 0)); S.cash += spend; stats.merch += spend; popup(v, `+${money(spend)}`, 'good'); }
     finishVisit(v);
@@ -1998,7 +2005,7 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">Then every exhibit they walk through charges its own fee: ${money(EX_FEE)}, +$1 for each species in it and each seat upgrade. Today: ${money(stats.exFees || 0)} in exhibit fees.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">Then every exhibit they walk through charges its own fee: ${money(EX_FEE)}, +$1 for each species in it and each seat upgrade. Today: ${money(stats.exFees || 0)} in exhibit fees.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
         <h4 style="margin-top:8px">Decorate the hall</h4>${HALL_DECOR.map(d => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${hasHall(d.id) ? '<span class="hired">Done</span>' : btn(`data-hdecor="${d.id}"`, d.price)}</div>`).join('')}${hallDraw() > 1.001 ? `<div class="rsub">Decorations draw ${Math.round((hallDraw() - 1) * 100)}% more visitors${stats.photos ? ` &middot; photos today ${money(stats.photos)}` : ''}</div>` : ''}`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;

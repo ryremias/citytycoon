@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.21.5: The Entrance hall is the aquarium's hub (2026-12-12)
+
+- **The Jellyfish tower, Deep ocean hall and Show arena now open onto the Entrance hall** instead of the fountain park. From the Entrance hall you can walk to any of them, or to the Reef café.
+- **Where visitors go after buying a ticket:** 30% start at the Reef gallery, 20% each head straight to the Jellyfish tower, the Deep ocean hall or the Show arena, and 10% stop at the Reef café first. Exhibits you have not bought yet drop out of the choice.
+- **Nobody misses an exhibit.** Visitors who take a shortcut finish the route from there, then walk back through the Entrance hall to see the exhibits they skipped, and leave through the gift shop.
+
 ## v0.21.4: Rare aquarium animals sooner, with progress shown (2026-12-12)
 
 - **Sawfish:** now unlocks after 250 visitors through the Shark tunnel, down from 500.

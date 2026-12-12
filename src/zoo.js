@@ -6,13 +6,13 @@ import { SEC, SEC_IDS, EX, EXHIBITS, exById, toWorld, cells, pens, blob, graph, 
 
 // The Zoo: the illustrated map is the venue. Six habitats and the Entrance Plaza, seen from above. Visitors are dots
 // on the paths and staff are bigger dots; click the Entrance Plaza to go down into it, where people look like people.
-// Visitors pay $30 at the gate, tour a few exhibits (the stars draw the most), and spend on food, carts, the carousel
+// Visitors pay at the gate ($20, +$1 per exhibit), tour a few exhibits (the stars draw the most), and spend on food, carts, the carousel
 // and the zoo train. Two keepers per habitat feed and clean the exhibits; vets treat sick animals (twice as fast with
 // the Hospital). Feed comes from the Food Warehouse when its delivery driver is hired, or you buy it here.
-const TICKET = 30;
+const TICKET = 20; // the gate price before exhibits: +$1 for every exhibit you own
 const FEED = { meat: { name: 'Meat', price: 3 }, plants: { name: 'Hay and greens', price: 1 }, fish: { name: 'Fish', price: 2.5 } };
 const FEED_PACK = 50, FEED_USE = 3, FEED_USE_TWO = 2;
-const EX_UPS = { deck: [6000, 'Viewing deck', 'Visitors see more: +20% draw and happier visitors'], enrich: [10000, 'Enrichment', 'Toys and puzzles: +20% draw, and the animals may have babies'], hab: [15000, null, '+25% draw'] };
+const EX_UPS = { deck: [6000, 'Viewing deck', 'Visitors see more: +20% draw and happier visitors'], enrich: [10000, 'Enrichment', 'Toys and puzzles: +2% visitors to the whole zoo, and the animals may have babies'], hab: [15000, null, '+25% draw'] };
 const PLAZA = {
   food: [40000, 'Food court', 'Burgers and fries, $14 a visitor. Needs a cook and a cashier'],
   carts: [15000, 'Balloon and snack carts', 'Balloons $5, face paint $6, snacks $4. Needs a cart vendor'],
@@ -21,7 +21,7 @@ const PLAZA = {
   train: [60000, 'Zoo train', 'A loop round the plaza, $5 a ride. Needs a train driver'],
 };
 export const ZOO_STAFF = [
-  { id: 'clerk', name: 'Ticket clerk', role: 'Sells $30 tickets at the gate. Opening crew', cost: [800], wage: 25, kind: 'job' },
+  { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the gate ($20, +$1 per exhibit). Opening crew', cost: [800], wage: 25, kind: 'job' },
   { id: 'janitor', name: 'Janitor', role: 'Keeps the paths clean. Opening crew', cost: [600, 1200, 1800], wage: 20, kind: 'job' },
   { id: 'vet', name: 'Vet', role: 'Treats sick animals (twice as fast with the Hospital open)', cost: [4000, 7000], wage: 90, kind: 'job' },
   { id: 'cook', name: 'Food court cook', role: 'Cooks at the food court', cost: [1500], wage: 30, kind: 'job' },
@@ -62,6 +62,8 @@ export function createZoo(game) {
   const owned = id => !!A.ex[id];
   const secOpen = id => id === 'plaza' || !!A.sec[id];
   const ownedEx = () => EXHIBITS.filter(e => owned(e.id));
+  const ticket = () => TICKET + ownedEx().length; // $20, +$1 per exhibit
+  const enrichBoost = () => 1 + 0.02 * ownedEx().filter(e => A.ex[e.id].enrich).length; // each enriched exhibit: +2% visitors
   const crewReady = () => A.staff.clerk > 0 && A.staff.janitor > 0 && A.keepers.savanna > 0;
   const crewLeft = () => [!A.staff.clerk && 'a ticket clerk', !A.keepers.savanna && 'a Savanna keeper', !A.staff.janitor && 'a janitor'].filter(Boolean);
   const daytime = () => game.dayRunning?.() ?? true;
@@ -188,7 +190,7 @@ export function createZoo(game) {
       k.S.box(plazaG, 1.9, 0.18, 1.6, 0xb45309, bx, 1.5, bz);
       k.S.box(plazaG, 1.2, 0.5, 0.06, 0x1f2937, bx, 0.8, bz + 0.66, { edges: false });
     }
-    k.sign(plazaG, 'TICKETS $30', 3.6, 0.6, 0, 2.2, 21.0, { bg: '#78350f', fg: '#ffffff' });
+    k.sign(plazaG, 'TICKETS', 3.6, 0.6, 0, 2.2, 21.0, { bg: '#78350f', fg: '#ffffff' });
     for (const [x, z] of [[-9, 2], [9, 2], [-4.5, -6], [4.5, -6], [-9.5, 17], [9.5, 18]]) k.S.tree(plazaG, x, z, 0.8);
     for (const [x, z] of [[-3.2, 1.5], [3.2, 1.5], [-2.6, -5.4], [2.6, -5.4]]) k.S.box(plazaG, 1.6, 0.4, 0.5, 0x8b5a2b, x, 0, z); // benches
   })();
@@ -300,7 +302,7 @@ export function createZoo(game) {
     for (const [bx, bz] of P.booths) { const [x, z] = R(bx, bz);
       k.S.box(g, 2.4, 2.4, 1.8, 0xfef3c7, x, -0.3, z); k.S.box(g, 2.8, 0.3, 2.2, 0xb45309, x, 2.1, z);
       k.S.box(g, 1.8, 0.8, 0.06, 0x1f2937, x, 0.9, z + 0.92, { edges: false });
-      k.sign(g, 'TICKETS $30', 2.4, 0.5, x, 2.45, z + 1.0, { bg: '#78350f', fg: '#ffffff' }); }
+      k.sign(g, 'TICKETS', 2.4, 0.5, x, 2.45, z + 1.0, { bg: '#78350f', fg: '#ffffff' }); }
     // the fountain
     { const [x, z] = R(...P.fountain);
       k.S.cyl(g, 3.2, 3.4, 0.8, 0xd6d3d1, x, -0.3, z, 24); k.S.cyl(g, 2.8, 2.8, 0.06, 0x60a5fa, x, 0.48, z, 24, { edges: false });
@@ -435,7 +437,7 @@ export function createZoo(game) {
   function draw(e) {
     const x = A.ex[e.id]; if (!x) return 0;
     const care = Math.min(1, (x.food + x.clean) / 2 + 0.2);
-    return baseDraw(e) * (1 + 0.2 * x.deck + 0.2 * x.enrich + 0.25 * x.hab) * (x.two && e.two ? 1.3 : 1) * (x.baby > 0 ? 2 : 1) * (x.sick ? 0.3 : 1) * (0.6 + 0.4 * care);
+    return baseDraw(e) * (1 + 0.2 * x.deck + 0.25 * x.hab) * (x.two && e.two ? 1.3 : 1) * (x.baby > 0 ? 2 : 1) * (x.sick ? 0.3 : 1) * (0.6 + 0.4 * care);
   }
   const totalDraw = () => ownedEx().reduce((s, e) => s + draw(e), 0);
   function plan() {
@@ -473,7 +475,7 @@ export function createZoo(game) {
   function arrive(v) {
     if (v.state === 'in') {
       if (!crewReady() || closing()) { v.state = 'out'; goToAfter(v, graph.street); return; }
-      earn(TICKET, 'tickets'); stats.visitors++;
+      earn(ticket(), 'tickets'); stats.visitors++;
       if (plazaOn('strollers') && Math.random() < 0.12) earn(6, 'strollers');
       v.plan = plan(); next(v); return;
     }
@@ -683,7 +685,7 @@ export function createZoo(game) {
     let h = `<div class="rtop"><b>${e.emo} ${e.name}</b><span style="color:${s.ban}">${s.short}</span></div>`;
     if (e.sec === 'plaza') {
       const key = { food: 'food', balloons: 'carts', snacks: 'carts', gate: null, fountain: null, kiosk: null }[e.id];
-      h += e.id === 'gate' ? `<div class="rsub">Tickets are ${money(TICKET)}. ${A.staff.clerk ? `${stats.visitors} visitors today.` : 'Hire a ticket clerk to open the gates.'}</div>`
+      h += e.id === 'gate' ? `<div class="rsub">Tickets are ${money(ticket())} ($20, +$1 for each of your ${ownedEx().length} exhibits).${enrichBoost() > 1 ? ` Enrichment: +${Math.round((enrichBoost() - 1) * 100)}% visitors.` : ''} ${A.staff.clerk ? `${stats.visitors} visitors today.` : 'Hire a ticket clerk to open the gates.'}</div>`
         : e.id === 'fountain' ? `<div class="rsub">The heart of the plaza. ${visitors.filter(v => !v.gone && inPlaza(v.x, v.z)).length} people in the plaza right now.</div>`
         : e.id === 'kiosk' ? `<div class="rsub">${S.giftshop?.kiosks?.zoo?.own ? 'The Gift Shop\'s zoo kiosk: its takings go to the Gift Shop.' : 'Buy the zoo kiosk at the Gift Shop.'}</div>`
         : `<div class="rsub">${PLAZA[key][2]}. ${A.plaza[key] ? (plazaOn(key) ? 'Open.' : 'Built: hire its staff (Staff tab).') : ''}</div>${!A.plaza[key] && crewReady() ? `<div class="srow"><div class="grow"><b>Build the ${PLAZA[key][1].toLowerCase()}</b></div>${btn(`data-zplaza="${key}"`, PLAZA[key][0])}</div>` : ''}`;
@@ -800,7 +802,7 @@ export function createZoo(game) {
     clockT += dt;
     const open = crewReady() && daytime() && !closing();
     if (open) {
-      const rate = (0.12 + 2.3 * (1 - Math.exp(-totalDraw() / 140))) * (0.7 + 0.12 * A.stars) * (game.transit?.()?.boost?.('zoo') ?? 1);
+      const rate = (0.12 + 2.3 * (1 - Math.exp(-totalDraw() / 140))) * (0.7 + 0.12 * A.stars) * enrichBoost() * (game.transit?.()?.boost?.('zoo') ?? 1);
       spawnAcc += rate * dt;
       while (spawnAcc >= 1) { spawnAcc--; spawnVisitor('gate'); }
     }

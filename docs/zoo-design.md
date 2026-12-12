@@ -21,7 +21,7 @@ The look is settled: see `zoo-map.png` (source `zoo-map.html`).
 ## Gameplay (built in v0.14)
 
 - The main screen is the painted map in 3D, looked at from above. Visitors are dots on the paths, staff are bigger dots. Only the Entrance Plaza zooms in, and there people look like people.
-- Opening crew: a ticket clerk, a Savanna keeper and a janitor. Tickets are $30; no per-exhibit fees.
+- Opening crew: a ticket clerk, a Savanna keeper and a janitor. Tickets are $20, +$1 per exhibit owned; no per-exhibit fees. Each enriched exhibit adds 2% visitors to the whole zoo.
 - The zoo starts with the Savanna open and only the zebras. Exhibits cost $15,000 to $60,000; shared exhibits add their second species for 40% of the price (+30% draw).
 - Habitat permits: Desert $100,000, Outback $150,000, Polar $200,000, Mountain Forest $250,000, Rainforest $300,000.
 - Star animals: lions, elephants, gorillas, tigers, polar bears, giant pandas, Komodo dragons, camels.

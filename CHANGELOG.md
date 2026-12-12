@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.21.8: Zoo tickets grow with the zoo (2026-12-12)
+
+- **Zoo: the ticket now grows as you build.** It starts at $20 and goes up $1 for every exhibit you own, so a zoo with all 40 exhibits charges $60 instead of a flat $30.
+- **Zoo: enrichment brings more visitors.** Each exhibit with enrichment now adds 2% more visitors to the whole zoo, instead of only raising its own exhibit's draw. It still lets the animals have babies.
+
 ## v0.21.7: Cheaper aquarium tickets (2026-12-12)
 
 - **Aquarium: the entry ticket starts at $8** instead of $12. Each exhibit, every 3 species and each seat upgrade still add to it, so a fully built Aquarium charges about $54.

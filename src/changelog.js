@@ -2,6 +2,13 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.8', date: '2026-12-12', title: 'Zoo tickets grow with the zoo',
+    items: [
+      '<b>Zoo: the ticket now grows as you build.</b> It starts at $20 and goes up $1 for every exhibit you own, so a zoo with all 40 exhibits charges $60 instead of a flat $30.',
+      '<b>Zoo: enrichment brings more visitors.</b> Each exhibit with enrichment now adds 2% more visitors to the whole zoo, instead of only raising its own exhibit\'s draw. It still lets the animals have babies.',
+    ],
+  },
+  {
     v: '0.21.7', date: '2026-12-12', title: 'Cheaper aquarium tickets',
     items: [
       '<b>Aquarium: the entry ticket starts at $8</b> instead of $12. Each exhibit, every 3 species and each seat upgrade still add to it, so a fully built Aquarium charges about $54.',

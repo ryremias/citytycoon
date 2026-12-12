@@ -11,8 +11,11 @@ Build a campus, fill it with students, and the University pays you through **tui
 
 ## The view
 
-- **One screen: an illustrated campus map**, like the Zoo, with buildings around a central lawn and a giant pond,
-  joined by tree-lined paths, each area in its own colour. No building zooms into its own view.
+- **The University's screen is an illustrated campus map**, like the Zoo, with buildings around a central lawn and a
+  giant pond, joined by tree-lined paths, each area in its own colour.
+- **Two buildings on the map are venues of their own:** the college football stadium and the college basketball
+  arena. Clicking one opens its own full view, the way the Trattoria opens from the Hotel (see "College sports
+  venues" below).
 - **Students are dots** walking between dorms, classes, the libraries and the Commons. Staff are bigger dots.
 - **Buildings you have not built** are greyed out with their price, like locked Zoo habitats.
 - **Click a building** to see it in the side panel: who is inside, its staff, its upgrades.
@@ -27,7 +30,7 @@ Build a campus, fill it with students, and the University pays you through **tui
 | **Professional schools** | Business school, Medical school, Arts & Music school |
 | **Student life** | Campus Commons (dining hall), smaller library / study hall, Rec center, Student Health Center, the giant pond |
 | **Housing** | Freshman dorm and upperclass dorm, each built floor by floor |
-| **Athletics** | College football stadium, college basketball arena, aquatics center |
+| **Athletics** | Aquatics center (part of the University); the college football stadium and basketball arena are separate venues |
 
 The Rotunda is our own neoclassical domed building with columns and steps, not a copy of a real one.
 
@@ -56,11 +59,12 @@ The Rotunda is our own neoclassical domed building with columns and steps, not a
 | **Dorm rent** | Paid daily per filled bed |
 | **Campus Commons** | Students buy meals; the Food Warehouse can supply it at 15% off |
 | **Campus store** | Textbooks, hoodies, game-day gear; sells more on game days |
-| **Football and basketball games** | Ticket sales from students and city fans, plus concessions |
 | **Swim meets** | Smaller events at the aquatics center |
 | **Observatory nights** | Public stargazing tickets in the evening |
 | **Arts & Music concerts** | Occasional student concerts with ticket sales |
 | **Parking lot** | Visitors on game days pay to park |
+
+Football and basketball money goes to their own venues, not to the University.
 
 ### Money out
 Professor and staff wages, building upkeep.
@@ -99,16 +103,8 @@ Each teaches a subject, has classroom seats and needs professors.
 
 The University panel shows each milestone's progress (for example "Engineering: 64 / 100 graduates").
 
-### College sports
-- **Football:** a home game every 4 days at the college stadium. Students fill the student section; city fans buy
-  the rest of the tickets.
-- **The college football stadium also helps your city team:** while it's built, the Stadium's home team gets a
-  higher win chance (first pass: +5%), for shared training facilities.
-- **Basketball:** games on other days at the arena, smaller crowds, lower prices.
-- **Aquatics center:** swim meets, and students use the pool (happier students). Needs a lifeguard.
-- **Teams win and lose.** A head coach, assistant coaches and a trainer raise the win chance. Winning seasons bring
-  more applicants and more fans.
-- Game-day crowds use the campus parking lot and the City Transit stop.
+### Aquatics center
+- Swim meets (small ticket sales) and students use the pool (happier students). Needs a lifeguard.
 
 ### The giant pond
 - The centerpiece between the Lawn and the Commons. Students sit on its banks between classes (happier students).
@@ -127,7 +123,6 @@ The University panel shows each milestone's progress (for example "Engineering: 
 | RA (resident advisor) | One per dorm: fewer dropouts |
 | Campus nurse | Runs the Student Health Center: sick students recover instead of dropping out |
 | Rec center attendant | Opens the Rec center |
-| Head coach, assistant coaches, trainer | Raise the win chance for football and basketball |
 | Lifeguard | Needed to open the aquatics center |
 | Astronomer | Needed for observatory nights |
 | Parking attendant | Runs the campus lot on game days |
@@ -138,16 +133,49 @@ The University panel shows each milestone's progress (for example "Engineering: 
    Enough to open with a small class.
 2. Then in any order: dorm floors, the main Library, Math, Science, the campus store, the Rec center, the Health
    Center, parking and the transit stop, pond upgrades.
-3. Later: Engineering, Business school, Arts & Music, the upperclass dorm, the basketball arena, the aquatics center.
-4. Big-ticket: the Medical school, the football stadium, the Space observatory, the Rotunda.
+3. Later: Engineering, Business school, Arts & Music, the upperclass dorm, the aquatics center.
+4. Big-ticket: the Medical school, the Space observatory, the Rotunda.
 
-**Target earnings:** about $5,000 a day at the start, rising to about $25,000–30,000 fully built, plus the
-milestone perks.
+**Target earnings (University only):** about $5,000 a day at the start, rising to about **$25,000** fully built, plus
+the milestone perks. Football and basketball earn separately (below).
+
+## College sports venues (separate venues, opened from the University)
+
+The college football stadium and the college basketball arena each work like the Trattoria does with the Hotel:
+you open them from the University (its map shows them as buildings), but each is its own venue with its own
+full view, staff, rating, upgrades, money and day-end card.
+
+| | College football stadium | College basketball arena |
+|---|---|---|
+| **Cost to open** | $1,000,000 | $1,000,000 |
+| **Needs** | The University | The University |
+| **Home games** | Every 3 days | Every 2 days |
+| **Crowd** | Big: a student section plus city fans | Smaller, closer to the court, pricier seats |
+| **The view** | Seen from above: field, stands in sections, scoreboard, marching band, tailgate lot; fans are dots, like the Stadium | Seen from above: court, bleachers, courtside seats, jumbotron; fans are dots |
+| **Target fully built** | $30,000–35,000 a day | $30,000–35,000 a day |
+
+**How each one plays (shared ideas)**
+- **The team:** a college team (generic name) with a win/loss record. Coaches raise the win chance: head coach,
+  offensive and defensive coordinators and a trainer for football; head coach, assistant coach and a trainer for
+  basketball.
+- **Students come from the University:** the more students enrolled, the bigger the student section (cheap
+  tickets). City fans buy the rest at full price, and more come when the team is winning.
+- **Money:** tickets, concessions (Food Warehouse supply at 15% off), team store, and later suites and TV rights.
+- **Between games:** football has tailgating and practice days; basketball can host other events (graduation
+  overflow, concerts) on free days.
+- **Upgrades:** more seating sections, a video board, lights, suites, a team store, a student section upgrade.
+- **Winning helps the University:** a winning season brings more applicants.
+- **Football also helps the City Stars:** while the college football stadium is open, the Stadium's home team gets
+  +5% win chance (shared training facilities).
+- **Staff:** ticket takers, concession workers and a janitor as the opening crew, plus ushers, security, the coaches
+  and a manager.
+
 
 ## Links to the rest of the city
 - **Students eat out:** extra customers at the Cantina, Trattoria and Steakhouse, and moviegoers at the Theater.
 - **Food Warehouse:** delivers to the Commons.
 - **Shopping Mall:** Campus Books (Floor 2) opens.
 - **City Transit:** the University station opens (the campus stop).
-- **Stadium:** the college football stadium raises the home team's win chance.
+- **Stadium:** the college football stadium raises the City Stars' win chance.
+- **College football and basketball:** two venues of their own, opened from the University.
 - **Gift Shop:** a campus store kiosk.

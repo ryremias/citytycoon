@@ -9,7 +9,7 @@ import { makeKit } from './kit.js';
 const KINDS = {
   cfootball: {
     title: 'College Football Stadium', short: 'football stadium', team: 'City U Owls', p: 'cf', every: 3, per: 10,
-    ticket: 17, student: 5, food: 6, donor: 1500, nDonor: 10, gift: [50000, 100000], tv: 8000, ads: 2000,
+    ticket: 13, student: 5, food: 6, donor: 1500, nDonor: 10, gift: [50000, 100000], tv: 8000, ads: 2000,
     seats: { student: 120, lower: 160, upper: 220 }, colors: [0x7f1d1d, 0x991b1b], up2: [0x1e3a8a, 0x1d4ed8], ground: 0x9fcf86,
     ring: { field: [30, 16, 2], loIn: [34, 20, 4], loOut: [48, 34, 12], upIn: [52, 38, 14], upOut: [62, 48, 18], conIn: [62, 48, 18], conOut: [70, 56, 22] },
     coaches: [['coach', 'Head coach', 15000, 160, 0.10], ['ocoord', 'Offensive coordinator', 9000, 100, 0.06], ['dcoord', 'Defensive coordinator', 9000, 100, 0.06], ['trainer', 'Trainer', 6000, 70, 0.05]],
@@ -99,7 +99,7 @@ export function createCollege(game, id) {
   function demand(e) {
     const lights = (A.up.lights ? 1.15 : 1);
     const stud = Math.min(studentSeats(), Math.round(uniStudents() * 2.5 / K.per)); // each dot is K.per fans: students bring their friends
-    if (e === 'game') return { stud, city: Math.round(cityCap() * (0.55 + 0.35 * form() + 0.05 * (A.stars - 2.5)) * lights) };
+    if (e === 'game') return { stud, city: Math.round(cityCap() * (0.5 + 0.25 * form() + 0.05 * (A.stars - 2.5)) * lights) };
     return { stud: Math.round(stud * 0.5), city: Math.round(cityCap() * K.events[e].draw * lights) };
   }
   const canBook = d => d >= S.day && d < S.day + WEEK && !eventOn(d) && !(d === S.day && (phase !== 'idle' || frac() >= LAST_IN - 0.12));

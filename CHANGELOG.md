@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.21.4: Rare aquarium animals sooner (2026-12-12)
+
+- **Sawfish:** now unlocks after 250 visitors through the Shark tunnel, down from 500.
+- **Giant squid:** now unlocks after 500 visitors through the Deep ocean hall, down from 1,000. Visitors already counted still count.
+
 ## v0.21.3: Hotel linen fixed, farms close at night, aquarium ticket lines (2026-12-12)
 
 - **Hotel: rooms no longer get stuck.** Clicking a dirty room on the room board used to reserve it for you, but nobody ever came to clean it, so the maids skipped it for the rest of the session. Clicking a room now puts it first in line for the maids.

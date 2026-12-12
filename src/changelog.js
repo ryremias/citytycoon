@@ -2,6 +2,13 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.4', date: '2026-12-12', title: 'Rare aquarium animals sooner',
+    items: [
+      '<b>Sawfish:</b> now unlocks after 250 visitors through the Shark tunnel, down from 500.',
+      '<b>Giant squid:</b> now unlocks after 500 visitors through the Deep ocean hall, down from 1,000. Visitors already counted still count.',
+    ],
+  },
+  {
     v: '0.21.3', date: '2026-12-12', title: 'Hotel linen fixed, farms close at night, aquarium ticket lines',
     items: [
       '<b>Hotel: rooms no longer get stuck.</b> Clicking a dirty room on the room board used to reserve it for you, but nobody ever came to clean it, so the maids skipped it for the rest of the session. Clicking a room now puts it first in line for the maids.',

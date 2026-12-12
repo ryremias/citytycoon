@@ -85,7 +85,7 @@ const SPECIES = {
     { id: 'turtle', name: 'Sea turtle', price: 6000, draw: 2.2, cond: 'A Vet hired in this wing', buy: A => A.wing?.shark?.vet > 0 },
     { id: 'zebra', name: 'Zebra shark', price: 6500, draw: 2.2, cond: 'A Water chemist hired in this wing', buy: A => A.wing?.shark?.chemist > 0 },
     { id: 'hammer', name: 'Hammerhead', price: 9000, draw: 2.8, cond: 'A Diver hired in this wing', buy: A => A.wing?.shark?.diver > 0 },
-    { id: 'saw', name: 'Sawfish', price: 11000, draw: 3, cond: '500 visitors through the tunnel', buy: A => (A.seen.shark || 0) >= 500 },
+    { id: 'saw', name: 'Sawfish', price: 11000, draw: 3, cond: '250 visitors through the tunnel', buy: A => (A.seen.shark || 0) >= 250 },
     { id: 'white', name: 'Great white', price: 20000, draw: 4, cond: 'The Zoo unlocked', zoo: true },
   ],
   deep: [
@@ -93,7 +93,7 @@ const SPECIES = {
     { id: 'mola', name: 'Ocean sunfish', price: 12000, draw: 3.2, cond: 'A Tour guide hired', buy: A => A.staff.guide > 0 },
     { id: 'grouper', name: 'Giant grouper', price: 14000, draw: 3.4, cond: 'Every other exhibit owned', buy: A => ['reef', 'touch', 'jelly', 'cold', 'shark'].every(id => A.ex[id]) },
     { id: 'angler', name: 'Anglerfish', price: 9000, draw: 2.8, cond: 'Deep hall water above 70% for 3 days', buy: A => A.days.deep?.w70 >= 3, live: A => A.tank.deep.water > 0.4, liveText: 'Deep hall water above 40%' },
-    { id: 'squid', name: 'Giant squid', price: 22000, draw: 4.2, cond: '1,000 visitors through the Deep ocean hall', buy: A => (A.seen.deep || 0) >= 1000 },
+    { id: 'squid', name: 'Giant squid', price: 22000, draw: 4.2, cond: '500 visitors through the Deep ocean hall', buy: A => (A.seen.deep || 0) >= 500 },
     { id: 'whale', name: 'Whale shark', price: 30000, draw: 5, cond: 'The Zoo unlocked and a 4.5★ Aquarium', zoo: true, buy: A => A.stars >= 4.5, live: A => A.stars >= 4, liveText: 'Aquarium rating 4★ or more' },
   ],
   ship: [

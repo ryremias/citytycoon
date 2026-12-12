@@ -20,7 +20,7 @@ const ROOM_FULL = 20; // an exhibit holds 20 before people move on
 // where visitors head from the Entrance hall, in percent (exhibits not yet owned drop out)
 const HUB_PICK = [['reef', 30], ['jelly', 20], ['deep', 20], ['show', 20], ['cafe', 10]];
 const MAX_VIS = 600; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
-const TICKET = 12;    // the entry ticket at the desk (before extra exhibits raise it)
+const TICKET = 8;     // the entry ticket at the desk (before extra exhibits raise it)
 const DAY = 150;                      // seconds in a city day: a failing species has one day
 const STOCK0 = 12, STOCK_MAX = 20, STOCK_BIG = 40;
 const FISH_ORDER = { n: 10, price: 300 };
@@ -1402,7 +1402,7 @@ export function createAquarium(game) {
   }
   // the ticket price grows with the collection: every exhibit, animal and seat upgrade adds to it
   const seatLevels = () => Object.values(A.seats).reduce((a, n) => a + (n || 0), 0);
-  // $6 to start; +$2 for every exhibit after the first, +$1 for every 3 species, +$1 per seating upgrade (and $1 for the statue)
+  // $8 to start; +$2 for every exhibit after the first, +$1 for every 3 species, +$1 per seating upgrade (and $1 for the statue)
   const ticketPrice = () => TICKET + 2 * Math.max(0, EXHIBITS.filter(b => owned(b.id)).length - 1)
     + Math.floor(EXHIBITS.reduce((n, b) => n + ownedSp(b.id).length, 0) / 3) + seatLevels() + (hasHall('statue') ? 1 : 0);
   function sell(v) {

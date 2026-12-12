@@ -2,6 +2,12 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.7', date: '2026-12-12', title: 'Cheaper aquarium tickets',
+    items: [
+      '<b>Aquarium: the entry ticket starts at $8</b> instead of $12. Each exhibit, every 3 species and each seat upgrade still add to it, so a fully built Aquarium charges about $54.',
+    ],
+  },
+  {
     v: '0.21.6', date: '2026-12-12', title: 'No more aquarium exhibit fees',
     items: [
       '<b>Aquarium: exhibits no longer charge a fee.</b> Walking through an exhibit used to cost visitors $4, plus $1 for each species and seat upgrade in it. Now the entry ticket covers everything. A fully built Aquarium earns roughly half as much per visitor as before.',

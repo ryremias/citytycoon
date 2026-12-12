@@ -2,7 +2,7 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
-## v0.21.3: Hotel linen fixed, farms close at night, a busier mall (2026-12-12)
+## v0.21.3: Hotel linen fixed, farms close at night, aquarium ticket lines (2026-12-12)
 
 - **Hotel: rooms no longer get stuck.** Clicking a dirty room on the room board used to reserve it for you, but nobody ever came to clean it, so the maids skipped it for the rest of the session. Clicking a room now puts it first in line for the maids.
 - **Hotel: always more linen than rooms.** You now have a set of linen for every room you own, plus 12 spares, plus the Fine linen upgrades. Opening the deluxe floors, the suites or the penthouse adds linen for the new rooms. Older saves get their closet topped up.
@@ -10,6 +10,9 @@ What changed in each version, newest first. The same notes are in the game: **Wh
 - **Shopping Mall: four new decorations.** Atrium greenery ($15,000), atrium fountains ($30,000), hanging art and banners ($22,000) and pendant lights ($35,000). Each brings 4% more shoppers and raises the rating, and you can see them in the mall.
 - **The Food Warehouse delivers to the Shopping Mall.** Its Deliveries card has a Shopping Mall row for the sushi bar's fish, and the Delivery driver sends a truck on their own when the fish runs low.
 - **The Steakhouse no longer has a Gift Shop kiosk.** If you bought one, its price and its clerk's fee are refunded, and its stock goes back to the Gift Shop.
+- **Aquarium: one line per ticket clerk.** Each clerk now has their own line of up to 20 people in front of their window, so 3 clerks means 3 lines. Newcomers join the shortest line, and only turn back when every open line is full.
+- **Aquarium: crowded exhibits get walked past.** If an exhibit already has 20 people inside, visitors carry on to the next one.
+- **Aquarium: the fountain park is no longer a break.** The only way out of an exhibit into the park is now the Reef café, and 85% of visitors carry straight on to the next exhibit instead. The park benches are now where café diners eat when the café tables are full.
 
 ## v0.21.2: Aquarium visitors see the whole aquarium (2026-12-12)
 

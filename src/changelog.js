@@ -2,7 +2,7 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
-    v: '0.21.3', date: '2026-12-12', title: 'Hotel linen fixed, farms close at night, a busier mall',
+    v: '0.21.3', date: '2026-12-12', title: 'Hotel linen fixed, farms close at night, aquarium ticket lines',
     items: [
       '<b>Hotel: rooms no longer get stuck.</b> Clicking a dirty room on the room board used to reserve it for you, but nobody ever came to clean it, so the maids skipped it for the rest of the session. Clicking a room now puts it first in line for the maids.',
       '<b>Hotel: always more linen than rooms.</b> You now have a set of linen for every room you own, plus 12 spares, plus the Fine linen upgrades. Opening the deluxe floors, the suites or the penthouse adds linen for the new rooms. Older saves get their closet topped up.',
@@ -10,6 +10,9 @@ export const CHANGELOG = [
       '<b>Shopping Mall: four new decorations.</b> Atrium greenery ($15,000), atrium fountains ($30,000), hanging art and banners ($22,000) and pendant lights ($35,000). Each brings 4% more shoppers and raises the rating, and you can see them in the mall.',
       '<b>The Food Warehouse delivers to the Shopping Mall.</b> Its Deliveries card has a Shopping Mall row for the sushi bar\'s fish, and the Delivery driver sends a truck on their own when the fish runs low.',
       '<b>The Steakhouse no longer has a Gift Shop kiosk.</b> If you bought one, its price and its clerk\'s fee are refunded, and its stock goes back to the Gift Shop.',
+      '<b>Aquarium: one line per ticket clerk.</b> Each clerk now has their own line of up to 20 people in front of their window, so 3 clerks means 3 lines. Newcomers join the shortest line, and only turn back when every open line is full.',
+      '<b>Aquarium: crowded exhibits get walked past.</b> If an exhibit already has 20 people inside, visitors carry on to the next one.',
+      '<b>Aquarium: the fountain park is no longer a break.</b> The only way out of an exhibit into the park is now the Reef café, and 85% of visitors carry straight on to the next exhibit instead. The park benches are now where café diners eat when the café tables are full.',
     ],
   },
   {

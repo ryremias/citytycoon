@@ -107,11 +107,11 @@ export const STAFF = [
 const DECOR_PCT = 8;
 const CART_PLATES = 6; // plates a waiter wheels out on a serving cart
 const DECOR = ['Cactus garden and papel picado', 'Fiesta banners, talavera plates and chili ristras', 'String lights, a piñata, a sombrero and a guitar'];
-const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500]) => [
+const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500], pass = { size: PASS_SIZE, cost: [170, 380] }) => [
   ...extra,
   { id: 'cart', name: cartCost.length > 1 ? 'Serving carts' : 'Serving cart', cost: cartCost, sub: n => (n ? `${n} serving cart${n > 1 ? 's' : ''}: a waiter wheels out up to ${CART_PLATES} plates at once for a big table` : 'Waiters carry the plates by hand'), next: n => (n ? 'a second cart, so two waiters can use one at once' : `a cart: a waiter takes up to ${CART_PLATES} plates in one trip`) },
   { id: 'decor', name: 'Decorations', cost: [425, 1000, 2100], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: every bill ${n * DECOR_PCT}% bigger` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, bills +${DECOR_PCT}%` },
-  { id: 'pass', name: 'Longer server line', cost: [170, 380], sub: n => `Holds ${PASS_SIZE[n]} plates`, next: n => `${PASS_SIZE[n + 1]} plates` },
+  { id: 'pass', name: 'Longer server line', cost: pass.cost, sub: n => `Holds ${pass.size[n]} plates`, next: n => `${pass.size[n + 1]} plates` },
   { id: 'wait', name: 'Waiting area', cost: [130, lineCost], sub: n => (n === 2 ? 'Guest pager system: everyone gets a buzzer, so the line never fills (they still lose patience). After 8 pm only the 8 places inside count: the rest go home' : n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: n => (n ? 'a guest pager system: unlimited line, no one turned away' : '8 in line') },
   { id: 'rack', name: 'Bigger dish rack', cost: [170], sub: n => `Holds ${RACK_SIZE[n]} dirty plates`, next: n => `${RACK_SIZE[n + 1]} plates` },
   { id: 'machine', name: 'Dishwasher', cost: [510], sub: n => (n ? `Washes ${MACHINE_LOAD} plates in ${MACHINE_TIME} s. Someone only has to load it.` : `Hand washing takes ${HAND_WASH} s a plate`), next: () => `a machine for ${MACHINE_LOAD} plates at a time` },
@@ -354,7 +354,8 @@ export function createRestaurant(game, T = CANTINA) {
   const SALSA = T.salsaAt ? { x: T.salsaAt[0], z: T.salsaAt[1] } : { x: 8.9, z: 0.6 + DZ };
   // The room runs X0..X1 along x (the Cantina's is -12..12); the kitchen line stays at -12..12.
   const [X0, X1] = T.room || [-12, 12], RW = X1 - X0, RCX = (X0 + X1) / 2;
-  const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost, T.cartCost);
+  const PASS_SIZE_T = T.pass?.size || PASS_SIZE, PASS_X_T = T.pass?.x || PASS_X;
+  const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost, T.cartCost, T.pass);
   const S = game.state;
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
   R.staff ||= {};
@@ -384,7 +385,7 @@ export function createRestaurant(game, T = CANTINA) {
   const menu = () => Object.keys(DISHES).filter(d => owns(d) && (!DISHES[d].meat || R.meat > 0)); // a meat dish only while there's meat
   // farm-fresh dishes sell for more; the Food Warehouse's cold room adds 10%
   const freshPct = () => (T.ownsDay ? freshBonus(S) : FRESH_BONUS) + (S.warehouse?.up?.cold ? 0.1 : 0);
-  const passSize = () => PASS_SIZE[R.up.pass];
+  const passSize = () => PASS_SIZE_T[Math.min(R.up.pass, PASS_SIZE_T.length - 1)];
   // after 8 pm (9/10 of the day: the day runs 11 am to 9 pm) only the 8 places inside count: the pager line outside goes home
   let lastCallOn = false; // set each frame in update(), once the clock exists
   const lastCall = () => lastCallOn;
@@ -488,9 +489,10 @@ export function createRestaurant(game, T = CANTINA) {
       k.sign(room, 'KITCHEN', 1.5, 0.34, DOOR_X, 3.05, KW + 0.22, { bg: '#0d0d0d', fg: '#c9a227' });
     } else { wall(X0, -7.6); wall(1.95, 3.2); wall(4.8, 6.75); wall(8.45, 12); }
     // the pass (server line)
-    k.S.box(room, 9.55, 1.25, 0.9, C.wood, -2.825, 0, PASS_Z);
-    k.S.box(room, 9.65, 0.12, 1.1, C.woodLight, -2.825, 1.25, PASS_Z);
-    k.sign(room, 'PASS', 1.6, 0.4, -2.8, 3.25, PASS_Z, { bg: '#e5484d', fg: '#fffdf7' });
+    const px0 = Math.min(...PASS_X_T) - 0.75, px1 = 1.95, pmid = (px0 + px1) / 2;
+    k.S.box(room, px1 - px0, 1.25, 0.9, C.wood, pmid, 0, PASS_Z);
+    k.S.box(room, px1 - px0 + 0.1, 0.12, 1.1, C.woodLight, pmid, 1.25, PASS_Z);
+    k.sign(room, 'PASS', 1.6, 0.4, pmid, 3.25, PASS_Z, { bg: '#e5484d', fg: '#fffdf7' });
     // kitchen door frame and swinging doors
     if (!CLOSED) {
       for (const x of [3.2, 4.8]) k.S.box(room, 0.22, 2.6, 0.4, C.wood, x, 0, KZ);
@@ -536,7 +538,7 @@ export function createRestaurant(game, T = CANTINA) {
   bakeStatic(room, [passDecor, waitDecor, ceilGroup]); // the room never changes: draw it in a handful of calls
   function buildPassDecor() {
     passDecor.clear();
-    PASS_X.forEach((x, i) => {
+    PASS_X_T.forEach((x, i) => {
       if (i >= passSize()) return;
       k.S.cyl(passDecor, 0.03, 0.03, 1.4, C.ink, x, 2.4, PASS_Z, 4, { edges: false });
       k.S.cone(passDecor, 0.35, 0.3, C.red, x, 2.3, PASS_Z, 8);
@@ -889,13 +891,21 @@ export function createRestaurant(game, T = CANTINA) {
     addHit(room, 3.0, 2.6, 2.4, s.x, 1.3, COUNTER_Z + 0.3, { type: 'station', s: st });
     return st;
   });
-  const slots = PASS_X.map((x, i) => {
-    const sl = { i, x, plate: null };
+  const slots = PASS_X_T.map((x, i) => {
+    const sl = { i, x, z: PASS_Z, pick: V(x, PICK_Z), plate: null };
     addHit(room, 1.1, 1.4, 1.8, x, 1.6, PASS_Z + 0.3, { type: 'plate', sl });
     return sl;
   });
-  const slotOn = sl => sl.i < passSize();
-  const passJammed = () => !slots.some(x => slotOn(x) && !x.plate);
+  // a pickup shelf at a station: its plates wait right there and waiters fetch them, no trip to the pass
+  const shelfStation = T.pickupShelf ? STATIONS.find(st => st.id === T.pickupShelf.station) : null;
+  if (shelfStation) for (let j = 0; j < T.pickupShelf.n; j++) {
+    const x = shelfStation.x - 0.9 + j * (1.8 / Math.max(1, T.pickupShelf.n - 1)), z = COUNTER_Z + 0.5;
+    const sl = { i: -1, shelf: true, x, z, pick: V(shelfStation.x + (j % 2 ? 0.5 : -0.5), STAND_Z), plate: null };
+    addHit(room, 1.0, 1.4, 1.0, x, 1.6, z, { type: 'plate', sl });
+    slots.push(sl);
+  }
+  const slotOn = sl => sl.shelf || sl.i < passSize();
+  const passJammed = () => !slots.some(x => !x.shelf && slotOn(x) && !x.plate);
   const rack = { count: 0, incoming: 0, mesh: null, sink: { by: null } };
   rack.tag = label('', 'sb');
   rack.tag.position.set(DISH_X, 2.7, KZ);
@@ -1315,10 +1325,11 @@ export function createRestaurant(game, T = CANTINA) {
     } });
   const actPickup = sl => {
     const plate = sl.plate;
-    return { claim: plate, at: V(sl.x, PICK_Z), dur: 0.25,
+    return { claim: plate, at: sl.pick.clone(), dur: 0.25,
       ok: a => sl.plate === plate && a.hands.length < cap(a) && a.dirty === 0,
       run: a => {
         sl.plate = null;
+        if (sl.shelf) stats.shelf = (stats.shelf || 0) + 1;
         plate.mesh.parent?.remove(plate.mesh);
         { const i = a.hands.length; if (a.cart) plate.mesh.position.set(((i % 3) - 1) * 0.32, 0.86, 0.82 + Math.floor(i / 3) * 0.28); else plate.mesh.position.set(i % 2 ? 0.42 : -0.42, 1.3 + (i >> 1) * 0.16, 0.32 - (i >> 1) * 0.1); }
         a.mesh.add(plate.mesh);
@@ -1720,7 +1731,7 @@ export function createRestaurant(game, T = CANTINA) {
     let p, s = 1;
     if (act.type === 'table') { p = V(act.t.x, act.t.z); s = isLong(act.t) ? (LONG8 ? 3.2 : 2.6) : act.t.kind === 'booth' ? 2.0 : 2.1; }
     if (act.type === 'station') { p = V(act.s.x, STAND_Z + 0.2); s = 1.4; }
-    if (act.type === 'plate') { p = V(act.sl.x, PICK_Z - 0.4); s = 0.6; }
+    if (act.type === 'plate') { p = act.sl.shelf ? act.sl.pick.clone() : V(act.sl.x, PICK_Z - 0.4); s = 0.6; }
     if (act.type === 'sink') { p = V(DISH_X, PICK_Z - 0.4); s = 0.9; }
     if (act.type === 'machine') { p = LOADER; s = 0.9; }
     if (act.type === 'bar') { p = V(act.s.x, act.s.z); s = 0.7; }
@@ -2353,10 +2364,10 @@ export function createRestaurant(game, T = CANTINA) {
       if (s.ticket && s.done) {
         if (s.ticket.dead) { s.ticket = null; }
         else {
-          const sl = slots.find(x => slotOn(x) && !x.plate);
+          const sl = (s.id === shelfStation?.id && slots.find(x => x.shelf && !x.plate)) || slots.find(x => !x.shelf && slotOn(x) && !x.plate);
           if (sl) {
             const mesh = dishMesh(s.ticket.dish);
-            mesh.position.set(sl.x, 1.42, PASS_Z);
+            mesh.position.set(sl.x, 1.42, sl.z);
             room.add(mesh);
             sl.plate = { dish: s.ticket.dish, g: s.ticket.g, fresh: !!s.ticket.fresh, mesh, by: null };
             s.ticket = null;
@@ -2462,7 +2473,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (name === 'queue') { const g = queue.find(q => q.state === 'queue'); if (g) p = V(g.anchor.x, g.anchor.z); }
     else if (name === 'table') { const t = seats.find(tableFree); if (t) p = V(t.x, t.z); }
     else if (name === 'station') { const st = stations.find(x => x.ticket && !x.done) || (tickets.length ? stations[0] : null); if (st) p = V(st.x, COUNTER_Z); }
-    else if (name === 'pass') { const sl = slots.find(x => x.plate); if (sl) p = V(sl.x, PASS_Z); }
+    else if (name === 'pass') { const sl = slots.find(x => x.plate); if (sl) p = V(sl.x, sl.z); }
     else if (name === 'cash') { const t = seats.find(x => x.cash > 0); if (t) p = V(t.x, t.z); }
     else if (name === 'dirty') { const t = seats.find(x => x.dirty); if (t) p = V(t.x, t.z); }
     else if (name === 'sink') { if (rack.count > 0) p = V(SINK_X, COUNTER_Z); }

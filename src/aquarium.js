@@ -13,7 +13,7 @@ import { branchKiosk } from './kiosk.js';
 // then fill them from the collection book. Species get sick from neglect, and die only when
 // the condition you bought them under stops being true.
 const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
-const TICKET = 6;     // the entry ticket at the desk
+const TICKET = 12;    // the entry ticket at the desk (before extra exhibits raise it)
 const EX_FEE = 4;     // and every exhibit a visitor walks through charges its own fee: $4, +$1 for each species in it and each seat upgrade
 const DAY = 150;                      // seconds in a city day: a failing species has one day
 const STOCK0 = 12, STOCK_MAX = 20, STOCK_BIG = 40;

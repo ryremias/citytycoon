@@ -2,6 +2,15 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.1', date: '2026-12-11', title: 'Faster desserts at the Steakhouse, a smoother zoo plaza',
+    items: [
+      '<b>Steakhouse: desserts wait at the pastry station.</b> Finished lava cakes, cheesecakes and crème brûlées sit on a shelf at the pastry station (room for 4) and waiters pick them up there, so they no longer take up space on the server line.',
+      '<b>Steakhouse: the server line can hold up to 12 plates.</b> Two new tiers of the Longer server line upgrade: 10 plates ($3,000) and 12 plates ($6,000). It now fills from the kitchen door end, so waiters walk less.',
+      '<b>Zoo: the Entrance Plaza no longer glitches.</b> People in the plaza had been swapping places and changing shirts whenever someone came or went. Each visitor now keeps the same look the whole time they are in the plaza, and the plaza shows up to 140 people instead of 90.',
+      '<b>Aquarium: the entry ticket starts at $12</b> instead of $6. Opening more exhibits still raises it from there.',
+    ],
+  },
+  {
     v: '0.21', date: '2026-12-11', title: 'City Transit opens',
     items: [
       '<b>City Transit (level 15) is open.</b> Its main screen is Central Station: riders come in from the street, tap through the gates and take a tram from the street platform or, once you build the metro, a train from the platform below. Hire a tram driver and a station attendant to open it.',

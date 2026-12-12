@@ -382,7 +382,8 @@ export function createZoo(game) {
     return g;
   }
   // the plaza's visitors, drawn as people (only while you're down in the plaza)
-  const crowd = [...Array(90)].map(() => person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]));
+  const crowd = [...Array(140)].map(() => person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]));
+  const freeCrowd = crowd.map((_, i) => i).reverse(); // each visitor keeps the same person while they're in the plaza
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.33, 8, 6), new THREE.MeshLambertMaterial(), 700);
   dots.count = 0; dots.frustumCulled = false; mapG.add(dots);
   { const c = new THREE.Color(); for (let n = 0; n < 700; n++) dots.setColorAt(n, c.setHex(DOT_COLS[n % DOT_COLS.length])); }
@@ -837,16 +838,19 @@ export function createZoo(game) {
     if (A.plaza.train) { const { c, rx, rz } = P.train, t = clockT * 0.3;
       rCars.forEach((g, n) => { const a = t - n * 0.11, [x, z] = R(c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * rz); g.position.x = x; g.position.z = z; g.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz); }); }
     const out = (x, z) => x < BOXP.x0 - 0.5 || x > BOXP.x1 + 0.5 || z < BOXP.z0 - 0.5 || z > 26;
-    let p = 0;
+    const used = new Set();
     for (const v of visitors) {
-      if (v.state === 'ride') continue;
       const x = v.x + v.off[0], z = v.z + v.off[1];
-      if (out(x, z) || p >= crowd.length) continue;
-      const g = crowd[p++], [rx, rz] = R(x, z);
+      const here = v.state !== 'ride' && !v.gone && !out(x, z);
+      if (!here) { if (v.pm != null) { freeCrowd.push(v.pm); v.pm = null; } continue; }
+      if (v.pm == null) { if (!freeCrowd.length) continue; v.pm = freeCrowd.pop(); crowd[v.pm].rotation.y = v.dir ?? Math.PI; }
+      used.add(v.pm);
+      const g = crowd[v.pm], [rx, rz] = R(x, z);
       g.visible = true; g.position.set(rx, -0.3, rz); if (v.dir != null) g.rotation.y = v.dir;
       g.userData.body.position.y = v.state === 'walk' || v.state === 'in' || v.state === 'out' ? Math.abs(Math.sin(clockT * 9 + v.col)) * 0.14 : 0;
     }
-    for (; p < crowd.length; p++) crowd[p].visible = false;
+    // people whose visitor has gone home (or left the list) go back to the pool
+    for (let i = 0; i < crowd.length; i++) if (!used.has(i)) { crowd[i].visible = false; if (!freeCrowd.includes(i)) freeCrowd.push(i); }
     for (const a of staff) {
       const b = a.body;
       if (a.id === 'driver') { b.visible = !!A.plaza.train; if (b.visible) { b.position.copy(rCars[0].position); b.position.y += 0.4; b.rotation.y = rCars[0].rotation.y + Math.PI; } continue; }

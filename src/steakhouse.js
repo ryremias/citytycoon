@@ -179,6 +179,9 @@ export const STEAKHOUSE = {
   decorNames: ['Red velvet drapes', 'Gold sconces and portraits', 'Crystal chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   lineCost: 40000, // the guest pager system
+  // a 12-plate server line, filled from the kitchen door end, and the pastry station keeps its own plates for waiters to fetch
+  pass: { size: [4, 6, 8, 10, 12], cost: [170, 380, 3000, 6000], x: Array.from({ length: 12 }, (_, i) => 1.2 - i * 1.15) },
+  pickupShelf: { station: 'pastry', n: 4 },
   cartCost: [9000, 14000], // two serving carts
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,

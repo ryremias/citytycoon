@@ -24,9 +24,10 @@ const NAME = { corn: 'corn', beans: 'beans', tomatoes: 'tomatoes', peppers: 'pep
 // which restaurant each crop is fresh produce for
 const CROP_FOR = { corn: 'restaurant', beans: 'restaurant', tomatoes: 'restaurant', peppers: 'restaurant', avocados: 'restaurant', wheat: 'trattoria', grapes: 'trattoria' };
 const DESTS = { restaurant: 'Cantina', trattoria: 'Trattoria', luxury: 'Steakhouse' };
+const destName = d => DESTS[d] || (d === 'mall' ? 'Shopping Mall' : d);
 export const WH_STAFF = [
   { id: 'forklift', name: 'Forklift driver', role: 'Unloads the farm trucks and stacks the racks. Opens the warehouse', cost: [900, 1600], wage: 30, kind: 'job' },
-  { id: 'driver', name: 'Delivery driver', role: 'Drives a delivery on their own whenever a restaurant runs low (otherwise you click Deliver)', cost: [2500], wage: 45, kind: 'job' },
+  { id: 'driver', name: 'Delivery driver', role: 'Drives a delivery on their own whenever a restaurant runs low, or the Shopping Mall\'s sushi bar runs out of fish (otherwise you click Deliver)', cost: [2500], wage: 45, kind: 'job' },
   { id: 'manager', name: 'Manager', role: 'Lends a hand unloading when the dock backs up', cost: [5000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['forklift'];
@@ -310,6 +311,20 @@ export function createWarehouse(game) {
     if (!auto) toast(`Truck loaded for the ${DESTS[d]}: ${DELIVER_STOCK} ingredients${fresh ? `, ${fresh} farm produce` : ''}${meat ? `, ${meat} ${MEATS[mk].name.toLowerCase()}` : ''}`);
     return '';
   }
+  // the Shopping Mall's sushi bar: a truck of fish, at the mall's (already discounted) price
+  const mallV = () => (isOpen('mall') ? game.mall?.() : null);
+  function deliverMall(auto = false) {
+    const t = trucks.find(t => truckOn(t) && !t.load), m = mallV();
+    if (!t || !crewReady() || !m?.fishOrder) return '';
+    const { n, cost } = m.fishOrder();
+    if (S.cash < cost) return `A delivery costs ${money(cost)}`;
+    S.cash -= cost; stats.spent += cost;
+    t.load = { d: 'mall', stock: 1, fresh: 0, meat: 0, fish: n }; t.t = 0;
+    stats.deliveries++; stats.byDest.mall = (stats.byDest.mall || 0) + 1;
+    game.refresh();
+    if (!auto) toast(`Truck loaded for the Shopping Mall: ${n} fish for the sushi bar`);
+    return '';
+  }
   function truckUpdate(t, dt) {
     if (!truckOn(t)) { t.g.visible = false; return; }
     t.g.visible = true;
@@ -319,12 +334,13 @@ export function createWarehouse(game) {
     t.g.position.set(t.home.x, 0, t.home.z + d * 20);
     if (t.load.stock && t.t >= trip / 2) { // drops it all at the restaurant
       const L = t.load;
-      venue(L.d)?.warehouseDrop?.({ stock: L.stock, fresh: L.fresh, meat: L.meat, kind: L.mk });
+      if (L.d === 'mall') game.mall?.()?.warehouseDrop?.({ fish: L.fish });
+      else venue(L.d)?.warehouseDrop?.({ stock: L.stock, fresh: L.fresh, meat: L.meat, kind: L.mk });
       stats.freshOut += L.fresh; stats.meatOut += L.meat;
       L.stock = 0;
     }
     t.tag.visible = active;
-    if (active) { const html = `<div class="sn">${t.t < trip / 2 ? `To the ${DESTS[t.load.d]} · ${Math.ceil(trip / 2 - t.t)}s` : `Coming back · ${Math.ceil(trip - t.t)}s`}</div>`; if (t.tag.element.dataset.h !== html) { t.tag.element.innerHTML = html; t.tag.element.dataset.h = html; } }
+    if (active) { const html = `<div class="sn">${t.t < trip / 2 ? `To the ${destName(t.load.d)} · ${Math.ceil(trip / 2 - t.t)}s` : `Coming back · ${Math.ceil(trip - t.t)}s`}</div>`; if (t.tag.element.dataset.h !== html) { t.tag.element.innerHTML = html; t.tag.element.dataset.h = html; } }
     if (t.t >= trip) { t.load = null; t.g.position.copy(t.home); renderPanel(); }
   }
   // the delivery driver: a restaurant that runs low gets a truck on its own
@@ -342,6 +358,8 @@ export function createWarehouse(game) {
       const low = (p.stock ?? 99) < 12 || (mk && have('m:' + mk) >= 4 && (p.meat || 0) < 4) || (freshFor(d) >= 10 && (p.freshRoom || 0) >= 20);
       if (low && S.cash >= stockCost(d) + 50) { deliver(d, true); return; }
     }
+    const m = mallV();
+    if (m?.fishLeft && !busy('mall') && m.fishLeft() < 12 && S.cash >= m.fishOrder().cost + 50) deliverMall(true);
   }
 
   // ---------- input ----------
@@ -388,8 +406,15 @@ export function createWarehouse(game) {
       const sub = `Stock ${p.stock ?? '?'}${p.fresh != null && d !== 'luxury' ? ` &middot; fresh ${p.fresh}/${FRESH_CAP}` : ''}${mk ? ` &middot; ${MEATS[mk].short.toLowerCase()} ${p.meat || 0}` : ''} &middot; here: ${freshFor(d) ? `${freshFor(d)} produce, ` : ''}${mk ? `${have('m:' + mk)} ${MEATS[mk].short.toLowerCase()}` : ''}`;
       const right = !crewReady() ? '<span class="lockd">Hire a forklift driver first</span>' : out ? '<span class="hired">Truck out</span>' : !free ? '<span class="lockd">No free truck</span>' : btn(`data-deliver="${d}"`, stockCost(d), `Deliver &middot; ${money(stockCost(d))}`);
       return `<div class="srow"><div class="grow"><b>${DESTS[d]}</b><div class="sub">${sub}</div></div>${right}</div>`;
-    }).join('') + `<div class="rsub">A delivery is ${DELIVER_STOCK} ingredients at ${Math.round(WH_DISCOUNT * 100)}% below the supplier, plus the farm produce and meat that restaurant uses. ${A.staff.driver ? 'Your delivery driver sends trucks on their own.' : 'A Delivery driver (Staff) sends trucks on their own.'}</div>`;
+    }).join('') + (() => {
+      const m = mallV();
+      if (!m?.fishOrder) return isOpen('mall') ? '' : '<div class="srow"><div class="grow"><b>Shopping Mall</b><div class="sub">Not open yet</div></div></div>';
+      const o = m.fishOrder(), out = trucks.find(t => t.load?.d === 'mall'), free = trucks.some(t => truckOn(t) && !t.load);
+      const right = !crewReady() ? '<span class="lockd">Hire a forklift driver first</span>' : out ? '<span class="hired">Truck out</span>' : !free ? '<span class="lockd">No free truck</span>' : btn('data-delmall="1"', o.cost, `Deliver &middot; ${money(o.cost)}`);
+      return `<div class="srow"><div class="grow"><b>Shopping Mall</b><div class="sub">Sushi fish ${Math.floor(m.fishLeft())} left &middot; a truck brings ${o.n}</div></div>${right}</div>`;
+    })() + `<div class="rsub">A delivery is ${DELIVER_STOCK} ingredients at ${Math.round(WH_DISCOUNT * 100)}% below the supplier, plus the farm produce and meat that restaurant uses. ${A.staff.driver ? 'Your delivery driver sends trucks on their own.' : 'A Delivery driver (Staff) sends trucks on their own.'}</div>`;
     $('whdeliver').querySelectorAll('[data-deliver]').forEach(b => b.onclick = () => { const m = deliver(b.dataset.deliver); if (m) toast(m); renderPanel(); });
+    $('whdeliver').querySelectorAll('[data-delmall]').forEach(b => b.onclick = () => { const m = deliverMall(); if (m) toast(m); renderPanel(); });
 
     $('whstaff').innerHTML = WH_STAFF.map(s => {
       const n = A.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
@@ -444,7 +469,7 @@ export function createWarehouse(game) {
     const target = 3.0 + Math.min(0.8, s.deliveries * 0.1) + Math.min(0.5, s.intake / 150) - Math.min(1.2, s.refused / 40) + 0.2 * (A.staff.manager > 0) + 0.15 * (A.up.cold ? 1 : 0) + 0.1 * A.size;
     if (s.intake || s.deliveries) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     stats = freshStats(); drawRacks();
-    const dests = Object.entries(s.byDest).map(([d, m]) => `${m} to the ${DESTS[d]}`).join(', ');
+    const dests = Object.entries(s.byDest).map(([d, m]) => `${m} to the ${destName(d)}`).join(', ');
     return { rev: cash, cost: s.spent, stars: A.stars, starsWas, flag: s.refused > 20 ? 'The warehouse is full: bigger racks' : '',
       lines: [
         `${s.intake} taken in from the farms${s.meatIn ? `, ${s.meatIn} meat from the butchers` : ''}${s.refused ? ` &middot; <span class="neg">${s.refused} turned away (full)</span>` : ''}`,

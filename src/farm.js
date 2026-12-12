@@ -752,6 +752,8 @@ export function createFarm(game) {
   }
   let active = false;
   const daytime = () => game.dayRunning?.() ?? true;
+  // closing time: from 8 pm nobody starts a new job; they finish what they're doing and head back to the farmhouse
+  const openNow = () => game.dayInfo?.()?.doors ?? true;
   function update(dt) {
     clockT += dt;
     // the farm works on the city's day: nothing grows overnight or before the day starts
@@ -784,7 +786,7 @@ export function createFarm(game) {
         truck.userData.load = 0; crates.clear();
       }
       if (trip <= 0) { trip = 0; truck.position.copy(TRUCK_HOME); truck.rotation.y = 0; renderPanel(); }
-    } else if (S.staff?.trucker && haulable(bestDest()) >= 5) startHaul(); // only a hired Trucker drives on their own; otherwise you send the truck
+    } else if (S.staff?.trucker && openNow() && haulable(bestDest()) >= 5) startHaul(); // only a hired Trucker drives on their own; otherwise you send the truck
     // the Trattoria's driver
     truck2.visible = trattDriver() || tt.trip > 0;
     if (tt.trip > 0) {
@@ -799,7 +801,7 @@ export function createFarm(game) {
         tt.load = 0; crates2.clear();
       }
       if (tt.trip <= 0) { tt.trip = 0; truck2.position.copy(TRUCK2_HOME); truck2.rotation.y = 0; renderPanel(); }
-    } else if (dt > 0 && trattDriver() && haulable('trattoria') >= 5) {
+    } else if (dt > 0 && openNow() && trattDriver() && haulable('trattoria') >= 5) {
       const n = takeFromBarn(Math.min(TRUCK_LOAD, roomAt('trattoria')), 'trattoria');
       if (n) {
         tt.load = n; tt.trip = TRIP;
@@ -814,9 +816,11 @@ export function createFarm(game) {
     if (truckTag.visible) truckTag.element.innerHTML = `<div class="sn">${trip > TRIP / 2 ? `To the ${DEST_NAME[truck.userData.dest || 'cantina']} · ${Math.ceil(trip - TRIP / 2)}s` : `Coming back · ${Math.ceil(trip)}s`}</div>`;
 
     hayTick(dt);
-    for (const h of hands) handAI(h);
-    if (dt > 0 && crew.foreman) foremanAI(crew.foreman);
-    if (dt > 0 && crew.vendor) vendorSell(dt);
+    if (openNow()) {
+      for (const h of hands) handAI(h);
+      if (dt > 0 && crew.foreman) foremanAI(crew.foreman);
+      if (dt > 0 && crew.vendor) vendorSell(dt);
+    }
     for (const a of actors) updActor(a, dt);
     if (!active) return;
     for (const p of plots) { drawPlants(p); plotTag(p); }

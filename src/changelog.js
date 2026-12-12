@@ -2,6 +2,17 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.3', date: '2026-12-12', title: 'Hotel linen fixed, farms close at night, a busier mall',
+    items: [
+      '<b>Hotel: rooms no longer get stuck.</b> Clicking a dirty room on the room board used to reserve it for you, but nobody ever came to clean it, so the maids skipped it for the rest of the session. Clicking a room now puts it first in line for the maids.',
+      '<b>Hotel: always more linen than rooms.</b> You now have a set of linen for every room you own, plus 12 spares, plus the Fine linen upgrades. Opening the deluxe floors, the suites or the penthouse adds linen for the new rooms. Older saves get their closet topped up.',
+      '<b>The Farm and the Animal Farm close at 8 pm.</b> Farmhands, the Foreman, keepers, collectors, millers and butchers finish what they are doing and go back to their posts. The market stand and the trucks stop starting new runs. A vet still treats a sick animal.',
+      '<b>Shopping Mall: four new decorations.</b> Atrium greenery ($15,000), atrium fountains ($30,000), hanging art and banners ($22,000) and pendant lights ($35,000). Each brings 4% more shoppers and raises the rating, and you can see them in the mall.',
+      '<b>The Food Warehouse delivers to the Shopping Mall.</b> Its Deliveries card has a Shopping Mall row for the sushi bar\'s fish, and the Delivery driver sends a truck on their own when the fish runs low.',
+      '<b>The Steakhouse no longer has a Gift Shop kiosk.</b> If you bought one, its price and its clerk\'s fee are refunded, and its stock goes back to the Gift Shop.',
+    ],
+  },
+  {
     v: '0.21.2', date: '2026-12-12', title: 'Aquarium visitors see the whole aquarium',
     items: [
       '<b>Visitors now walk the whole tour.</b> A break in the fountain park or at the Reef café used to send visitors back in further along the route, so from the Entrance hall and the Jellyfish tower they skipped the Reef gallery, the Touch pool, Cold waters and the Shark tunnel. Now they come back in where they left and carry on to the next exhibit. Nobody takes a break before seeing an exhibit, or late in the day when it would cost them the rest of the tour.',

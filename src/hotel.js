@@ -121,7 +121,10 @@ export function createHotel(game) {
   }
   const nRooms = () => ROOMS + (H.up.deluxe ? DLX_END - ROOMS : 0) + (H.up.luxury ? ALL_ROOMS - DLX_END : 0) + (H.up.penthouse ? 1 : 0);
   const topFloor = () => (H.up.penthouse ? PH_FLOOR : H.up.luxury ? TOP2 : H.up.deluxe ? TOP : FLOORS);
-  const linenTotal = () => LINEN_START + LINEN_STEP * H.up.linen;
+  // always more linen than rooms: a set for every room you own, plus spares, plus the Fine linen upgrades
+  const linenTotal = () => nRooms() + LINEN_START + LINEN_STEP * H.up.linen;
+  // older saves had 12-36 sets for up to 56 rooms: top the closet up to the new total (sets in the bin or washer count)
+  { const have = (H.linen || 0) + (H.dirtyLinen || 0); if (have < linenTotal()) H.linen = (H.linen || 0) + linenTotal() - have; }
 
   // ---------- scene ----------
   const scene = new THREE.Scene();
@@ -745,8 +748,9 @@ export function createHotel(game) {
   }
   // clean a room: take fresh linen, go up, make the room, come down, drop the dirty linen in the bin
   function nextDirty(fancy = false) {
-    const i = rooms.findIndex((r, j) => r.s === 'dirty' && !roomBy[j] && (!fancy || tierOf(j) !== 'std'));
-    return i;
+    const ok = (r, j) => r.s === 'dirty' && !roomBy[j] && (!fancy || tierOf(j) !== 'std');
+    const rush = rooms.findIndex((r, j) => r.rush && ok(r, j)); // a room you picked on the board goes first
+    return rush >= 0 ? rush : rooms.findIndex(ok);
   }
   function* cleanRoom_(w, i, dur) {
     const room = rooms[i];
@@ -757,7 +761,7 @@ export function createHotel(game) {
     yield* goUp(w, floorOf(i));
     room.s = 'cleaning'; roomProg[i] = 0;
     yield* work(w, dur * (isPH(i) ? PH_CLEAN : isSuite(i) ? SUITE_CLEAN : isDeluxe(i) ? DELUXE_CLEAN : 1) * (w !== player && H.staff.hk ? 0.8 : 1), p => { roomProg[i] = p; });
-    room.s = 'clean'; roomBy[i] = null;
+    room.s = 'clean'; roomBy[i] = null; room.rush = false;
     stats.cleaned++;
     yield* goDown(w, floorOf(i));
     yield* walk(w, V(BIN.x, BIN.z + 0.7));
@@ -988,8 +992,9 @@ export function createHotel(game) {
     const r = rooms[i];
     if (r.s !== 'dirty' || roomBy[i]) { toast(r.s === 'dirty' ? 'Someone is already on it' : `Room ${roomName(i)} is ${STATE_NAME[r.s].toLowerCase()}`); return; }
     if (H.linen <= 0) { toast('No clean linen: load the washer'); return; }
-    roomBy[i] = player; // claim it now so maids leave it
-    if (!addJob(`Cleaning room ${roomName(i)}`, function* () { roomBy[i] = null; if (r.s === 'dirty') yield* cleanRoom_(player, i, CLEAN_YOU); })) roomBy[i] = null;
+    if (!H.staff.maid) { toast('Hire a maid to clean rooms'); return; }
+    r.rush = true; // the maids do this room next
+    toast(`Room ${roomName(i)} is next for the maids`);
     renderPanel();
   }
   function washJob() {
@@ -1092,7 +1097,7 @@ export function createHotel(game) {
       S.cash -= u.price;
       H.up[u.id]++;
       const tier = { deluxe: 'dlx', luxury: 'suite', penthouse: 'ph' }[u.id];
-      if (tier) for (let i = TIER_RANGE[tier][0]; i < TIER_RANGE[tier][1]; i++) if (rooms[i].s === 'locked') rooms[i].s = 'clean';
+      if (tier) for (let i = TIER_RANGE[tier][0]; i < TIER_RANGE[tier][1]; i++) if (rooms[i].s === 'locked') { rooms[i].s = 'clean'; H.linen++; } // new rooms come with their linen
       drawUpgrades(); drawLinen();
       if (u.id === 'linen') H.linen += LINEN_STEP;
       drawLinen();

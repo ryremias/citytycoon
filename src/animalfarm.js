@@ -768,12 +768,16 @@ export function createAnimalFarm(game) {
     if (dt > 0) {
       restockT -= dt;
       if (restockT <= 0) { restockT = 2; restock(); }
+      // closing time: from 8 pm nobody starts a new job (a vet still treats a sick animal); they finish up and go back to their posts
+      const openNow = game.dayInfo?.()?.doors ?? true;
       for (const a of team.vet) if (!busy(a)) vetJob(a);
-      for (const a of team.keeper) if (!busy(a)) feedJob(a);
-      for (const a of team.collector) if (!busy(a)) collectJob(a) || collectJob(a, 1);
-      for (const a of team.miller) if (!busy(a)) millJob(a);
-      for (const a of team.butcher) if (!busy(a)) butcherJob(a) || meatJob(a);
-      for (const a of team.manager) if (!busy(a)) feedJob(a) || collectJob(a, 6);
+      if (openNow) {
+        for (const a of team.keeper) if (!busy(a)) feedJob(a);
+        for (const a of team.collector) if (!busy(a)) collectJob(a) || collectJob(a, 1);
+        for (const a of team.miller) if (!busy(a)) millJob(a);
+        for (const a of team.butcher) if (!busy(a)) butcherJob(a) || meatJob(a);
+        for (const a of team.manager) if (!busy(a)) feedJob(a) || collectJob(a, 6);
+      }
     }
     petTick(dt);
     for (const a of actors) updActor(a, dt);

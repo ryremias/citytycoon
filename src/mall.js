@@ -78,6 +78,7 @@ export const ML_STAFF = [
   { id: 'manager', name: 'Mall manager', role: 'Draws 10% more shoppers', cost: [8000], wage: 120, boss: true },
 ];
 const GATE = ['janitor', 'security', 'service'];
+const DECOR_UPS = ['greenery', 'fountain', 'banners', 'lights']; // the decoration upgrades
 const COOK = { cost: [900, 1400], wage: 30 }, CASHIER = { cost: 500, wage: 22 };
 const UPS = {
   esc2: [40000, 'Second escalator', 'More shoppers go up to Floor 2, and one escalator still runs when the other breaks'],
@@ -85,6 +86,10 @@ const UPS = {
   directory: [20000, 'Directory screens', 'Shoppers visit one more shop'],
   loyalty: [50000, 'Mall loyalty app', 'Every tenant sells 10% more'],
   decor: [25000, 'Holiday decorations', 'Lets you run a holiday sale every 10 days'],
+  greenery: [15000, 'Atrium greenery', 'Palms in planters on Floor 1 and plant pots along the rail: 4% more shoppers, a higher rating'],
+  fountain: [30000, 'Atrium fountains', 'Two fountains on Floor 1: 4% more shoppers, a higher rating', 'greenery'],
+  banners: [22000, 'Hanging art and banners', 'Colourful banners and mobiles over the atrium: 4% more shoppers, a higher rating', 'greenery'],
+  lights: [35000, 'Pendant lights and rail lights', 'Warm lights under Floor 2 and along the rail: 4% more shoppers, a higher rating', 'banners'],
   prize: [12000, 'Arcade prize counter', 'Players stay for more games'],
   station2: [15000, 'Second sushi chef station', 'Room for a second sushi chef'],
   seats: [8000, 'More sushi seats', '8 seats round the belt become 12'],
@@ -350,6 +355,30 @@ export function createMall(game) {
   props.slide = new THREE.Group(); k.S.box(props.slide, 1.4, 2.6, 1.2, 0xef4444, PLAY.x - 5.0, H2, -4.2); const sl = k.S.box(props.slide, 2.8, 0.12, 0.8, 0xfacc15, PLAY.x - 3.2, H2 + 1.3, -4.2); sl.rotation.z = -0.75;
   props.pit = new THREE.Group(); k.S.box(props.pit, 3, 0.7, 1.6, 0x3b82f6, PLAY.x - 0.2, H2, -3.9); for (let i = 0; i < 14; i++) k.S.ball(props.pit, 0.16, SHIRTS[i % SHIRTS.length], PLAY.x - 1.5 + (i % 7) * 0.42, H2 + 0.78, -4.3 + Math.floor(i / 7) * 0.7);
   props.climb = new THREE.Group(); k.S.box(props.climb, 2.4, 4.4, 0.3, 0x0ea5e9, PLAY.x + 3.4, H2, ZW - 0.1); for (let i = 0; i < 9; i++) k.S.ball(props.climb, 0.13, SHIRTS[i], PLAY.x + 2.6 + (i % 3) * 0.8, H2 + 0.8 + Math.floor(i / 3) * 1.2, ZW + 0.1);
+  // decorations
+  props.greenery = new THREE.Group();
+  for (let x = -34; x <= 40; x += 8.5) if (x < ESC.x0 - 1 || x > ESC.x1 + 1) {
+    k.S.box(props.greenery, 1.2, 0.8, 1.2, 0x78716c, x, 0, 6.8); k.S.cyl(props.greenery, 0.12, 0.16, 2.2, 0x854d0e, x, 0.8, 6.8, 6);
+    for (let j = 0; j < 5; j++) { const a = j * 1.26, l = k.S.box(props.greenery, 1.6, 0.08, 0.4, 0x16a34a, x + Math.cos(a) * 0.6, 3.0, 6.8 + Math.sin(a) * 0.6, { edges: false }); l.rotation.y = -a; l.rotation.z = 0.35; }
+  }
+  for (let x = -38; x <= 40; x += 6) { k.S.cyl(props.greenery, 0.35, 0.28, 0.6, 0xc2410c, x, H2, RAIL - 0.5, 8); k.S.ball(props.greenery, 0.45, 0x22c55e, x, H2 + 0.9, RAIL - 0.5, { edges: false }); }
+  props.fountain = new THREE.Group();
+  for (const fx of [-21, 8]) {
+    k.S.cyl(props.fountain, 2.0, 2.1, 0.5, 0xd6d3d1, fx, 0, 4.6, 20); k.S.cyl(props.fountain, 1.75, 1.75, 0.06, 0x38bdf8, fx, 0.46, 4.6, 20, { edges: false });
+    k.S.cyl(props.fountain, 0.25, 0.35, 1.4, 0xd6d3d1, fx, 0.4, 4.6, 10); k.S.cyl(props.fountain, 0.9, 0.9, 0.12, 0xd6d3d1, fx, 1.8, 4.6, 14); k.S.ball(props.fountain, 0.35, 0x93c5fd, fx, 2.2, 4.6, { edges: false });
+  }
+  props.banners = new THREE.Group();
+  for (let x = -36; x <= 38; x += 7) {
+    const col = SHIRTS[Math.abs(x) % SHIRTS.length];
+    k.S.box(props.banners, 0.04, 3.2, 1.4, col, x, 2 * H2 - 4.4, 2.5, { edges: false });
+    k.S.cyl(props.banners, 0.02, 0.02, 1.2, 0x334155, x, 2 * H2 - 1.2, 2.5, 4, { edges: false });
+  }
+  props.lights = new THREE.Group();
+  for (let x = -38; x <= 40; x += 4) {
+    k.S.cyl(props.lights, 0.02, 0.02, 1.2, 0x334155, x, H2 - 2.0, 0.5, 4, { edges: false });
+    k.S.ball(props.lights, 0.3, 0xfde68a, x, H2 - 2.2, 0.5, { edges: false, emissive: 0xf59e0b });
+    k.S.ball(props.lights, 0.12, 0xfef3c7, x + 2, H2 + 1.2, RAIL, { edges: false, emissive: 0xfbbf24 });
+  }
   props.party = new THREE.Group(); k.sign(props.party, 'PARTY ROOM', 2.4, 0.6, PLAY.x + 5.6, H2 + 4.6, ZW + 0.1, { bg: '#db2777', fg: '#ffffff' }); for (let i = 0; i < 5; i++) k.S.ball(props.party, 0.25, SHIRTS[i], PLAY.x + 4.8 + i * 0.4, H2 + 3.6 + (i % 2) * 0.3, ZW + 0.2);
   for (const p of Object.values(props)) world.add(p);
   addHit(PLAY.w, 5, 3.4, PLAY.x, H2, -3.3, { type: 'play', x: PLAY.x, z: -2.2, lvl: 1 });
@@ -641,7 +670,7 @@ export function createMall(game) {
   let spawnAcc = 0;
   function arrivals(dt) {
     const d = draws(); if (!d) return;
-    const rate = (0.04 + 0.03 * d) * (0.7 + 0.12 * A.stars) * (A.staff.manager ? 1.1 : 1) * (saleOn() ? 1.5 : 1) * (game.transit?.()?.boost?.('mall') ?? 1) * (isUnl('parking') ? 1.05 : 1);
+    const rate = (0.04 + 0.03 * d) * (1 + 0.04 * DECOR_UPS.filter(u => A.up[u]).length) * (0.7 + 0.12 * A.stars) * (A.staff.manager ? 1.1 : 1) * (saleOn() ? 1.5 : 1) * (game.transit?.()?.boost?.('mall') ?? 1) * (isUnl('parking') ? 1.05 : 1);
     spawnAcc += dt * rate;
     while (spawnAcc >= 1) {
       spawnAcc -= 1;
@@ -817,7 +846,7 @@ export function createMall(game) {
     for (const m of machines) { m.g.visible = !!A.machines[m.id]; m.pad.visible = !A.machines[m.id]; }
     prize.visible = !!A.up.prize; tokenDesk.visible = true;
     stools.forEach((g, i) => { g.visible = i < nSeats(); });
-    for (const p of ['slide', 'pit', 'climb', 'party']) props[p].visible = !!A.up[p];
+    for (const p of ['slide', 'pit', 'climb', 'party', ...DECOR_UPS]) props[p].visible = !!A.up[p];
   }
 
   // ---------- views ----------
@@ -902,7 +931,7 @@ export function createMall(game) {
     $('mlstaff').querySelectorAll('[data-mlhire]').forEach(b => b.onclick = () => toast(hire(b.dataset.mlhire)));
     const ups = Object.entries(UPS);
     $('mlups').innerHTML = ups.map(([id, [price, name, sub, after]]) => row(name, sub, A.up[id] ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>'
-      : after && !A.up[after] ? '<span class="lockd">Needs more seats first</span>' : id === 'gold' && !whCold() ? '<span class="lockd">Needs the Warehouse cold room</span>' : btn(`data-mlup2="${id}"`, price))).join('')
+      : after && !A.up[after] ? `<span class="lockd">Needs ${after === 'seats' ? 'more seats' : UPS[after][1].toLowerCase()} first</span>` : id === 'gold' && !whCold() ? '<span class="lockd">Needs the Warehouse cold room</span>' : btn(`data-mlup2="${id}"`, price))).join('')
       + (A.up.decor ? row('Holiday sale', saleOn() ? 'On today!' : A.saleDay > S.day ? 'Tomorrow' : `Shoppers +50% and sales +30% for a day, every 10 days`,
         S.day - A.lastSale >= 10 ? '<button class="hire" data-mlsale="1">Run tomorrow</button>' : `<span class="lockd">In ${10 - (S.day - A.lastSale)} days</span>`) : '');
     $('mlups').querySelectorAll('[data-mlup2]').forEach(b => b.onclick = () => upgrade(b.dataset.mlup2));
@@ -931,7 +960,7 @@ export function createMall(game) {
     const openShops = [...SHOPS, ...HALLS].filter(shopOpen).length;
     const lost = s.gaveFood + s.gaveSushi + s.noSeat;
     const target = 2.2 + 0.18 * openShops + (arcadeOpen() ? 0.15 : 0) + (sushiOpen() ? 0.15 : 0) + (playOpen() ? 0.1 : 0) + 0.04 * counters.filter(counterOpen).length
-      + (A.up.sky ? 0.2 : 0) + (A.staff.manager ? 0.15 : 0) - Math.min(0.8, lost / Math.max(10, s.parties) * 2) - (s.stolen > 200 ? 0.2 : 0);
+      + (A.up.sky ? 0.2 : 0) + 0.1 * DECOR_UPS.filter(u => A.up[u]).length + (A.staff.manager ? 0.15 : 0) - Math.min(0.8, lost / Math.max(10, s.parties) * 2) - (s.stolen > 200 ? 0.2 : 0);
     if (s.parties) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     // the leasing agent signs the next tenant if there's plenty of cash
     let leased = '';
@@ -1002,6 +1031,8 @@ export function createMall(game) {
   }
   const peek = () => stats;
   return { title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => shoppers.length + kids.length, crewReady,
+    // the Food Warehouse's trucks bring sushi fish
+    fishLeft: () => A.fish, fishOrder: () => ({ n: FISH.n, cost: fishCost() }), warehouseDrop: ({ fish = 0 } = {}) => { A.fish += fish; stats.fish += 0; if (active) renderPanel(); },
     _t: { A, shoppers, counters, tables, stats: () => stats, sign, buyMachine, buyCounter, counterHire, counterUp, buyKiosk, upgrade, buyFish, setView, plates: () => plates, kids, machines, esc: () => escBroken, runSale },
     zoom: 2.2, get fit() { return VIEWS[view].fit; }, get center() { return VIEWS[view].center; }, get pan() { const c = VIEWS[view]; return { x: [c.panX[0], c.panX[1] + 12], z: [c.center.z - 4, c.center.z + 4] }; }, cam: CAM_DIR.clone().multiplyScalar(300), limits: { minZoom: 0.5, maxZoom: 5 } };
 }

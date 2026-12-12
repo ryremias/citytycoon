@@ -32,7 +32,6 @@ export const KIOSKS = {
   busstation: { name: 'Bus Station', cost: 12000, sells: ['buses', 'postcards', 'keychains', 'mugs'], every: 4.5 },
   hotel:      { name: 'Hotel lobby', cost: 15000, sells: ['robes', 'postcards', 'mugs', 'honey'], every: 5 },
   theater:    { name: 'Movie Theater', cost: 18000, sells: ['posters', 'postcards', 'keychains', 'hotsauce'], every: 4.5 },
-  luxury:     { name: 'Steakhouse', cost: 25000, sells: ['knives', 'hotsauce', 'oil', 'honey'], every: 6 },
   stadium:    { name: 'Stadium', cost: 35000, sells: ['jerseys', 'postcards', 'keychains', 'hotsauce'], every: 4 },
   mall:       { name: 'Shopping Mall', cost: 40000, sells: ['postcards', 'keychains', 'mugs', 'plush'], every: 3.5 },
   zoo:        { name: 'Zoo', cost: 30000, sells: ['plush', 'postcards', 'keychains', 'mugs'], every: 4 },
@@ -79,6 +78,13 @@ export function createGiftShop(game) {
   A.stars ??= 2.5;
   for (const s of GS_STAFF) A.staff[s.id] ??= 0;
   for (const id of KKEYS) A.kiosks[id] = { own: 0, clerk: 0, stock: {}, ...(A.kiosks[id] || {}) };
+  // the Steakhouse no longer has a kiosk: refund one bought in an older save, and its clerk, and send its stock back
+  if (A.kiosks.luxury) {
+    const k0 = A.kiosks.luxury;
+    if (k0.own) S.cash += 25000 + (k0.clerk ? CLERK_COST : 0);
+    for (const [p, n] of Object.entries(k0.stock || {})) A.back[p] = (A.back[p] || 0) + n;
+    delete A.kiosks.luxury;
+  }
   const isOpen = id => id === 'giftshop' || !!game.isUnlocked?.(id);
   const unlockedP = () => PKEYS.filter(p => isOpen(PRODUCTS[p].by));
   // until the Industrial Factory opens, goods come from out of town and cost 50% more

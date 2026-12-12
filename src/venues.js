@@ -38,7 +38,7 @@ export const VENUES = [
   { id: 'giftshop', name: 'Gift Shop', level: 8, at: [-24, -8], pad: [9, 8], rot: 45, color: '#ec4899',
     adds: 'Stock shelves and ring up souvenirs. Every venue you own unlocks a souvenir of its own.',
     req: { money: 20000, rep: 3.5, goal: 'Install EV chargers at the Parking Garage', own: 'garageEV' },
-    connects: 'Branch kiosks sell in the Aquarium, Theater, Hotel, Bus Station and Steakhouse. Animal Farm wool makes plush lambs cheaper.' },
+    connects: 'Branch kiosks sell in the Aquarium, Theater, Hotel and Bus Station. Animal Farm wool makes plush lambs cheaper.' },
   { id: 'luxury', name: 'Steakhouse', level: 10, at: [-24, 9], pad: [11, 11], rot: 225, color: '#9b51e0',
     adds: 'A black-and-gold steakhouse: three courses, filet mignon and beef Wellington, an island bar and room for 90 diners.',
     req: { money: 80000, rep: 3.5, goal: 'Open the IMAX screen at the Movie Theater', own: 'thImax' },

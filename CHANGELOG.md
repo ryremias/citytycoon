@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.21.6: No more aquarium exhibit fees (2026-12-12)
+
+- **Aquarium: exhibits no longer charge a fee.** Walking through an exhibit used to cost visitors $4, plus $1 for each species and seat upgrade in it. Now the entry ticket covers everything. A fully built Aquarium earns roughly half as much per visitor as before.
+
 ## v0.21.5: The Entrance hall is the aquarium's hub (2026-12-12)
 
 - **The Jellyfish tower, Deep ocean hall and Show arena now open onto the Entrance hall** instead of the fountain park. From the Entrance hall you can walk to any of them, or to the Reef café.

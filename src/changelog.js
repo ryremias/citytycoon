@@ -2,6 +2,12 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.6', date: '2026-12-12', title: 'No more aquarium exhibit fees',
+    items: [
+      '<b>Aquarium: exhibits no longer charge a fee.</b> Walking through an exhibit used to cost visitors $4, plus $1 for each species and seat upgrade in it. Now the entry ticket covers everything. A fully built Aquarium earns roughly half as much per visitor as before.',
+    ],
+  },
+  {
     v: '0.21.5', date: '2026-12-12', title: 'The Entrance hall is the aquarium\'s hub',
     items: [
       '<b>The Jellyfish tower, Deep ocean hall and Show arena now open onto the Entrance hall</b> instead of the fountain park. From the Entrance hall you can walk to any of them, or to the Reef café.',

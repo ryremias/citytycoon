@@ -20,7 +20,7 @@ const LINES = {
     note: `${s.checkins || 0} check-ins, ${s.checkouts || 0} check-outs. Rooms are billed at night, so most of the Hotel's money shows up at the end of the day.` }),
   busstation: s => ({ in: [['Tickets', (s.tickets || 0) - (s.snacks || 0)], ['Snacks', s.snacks], ['Tips', s.tips]], out: [], note: `${s.sold || 0} tickets sold, ${s.riders || 0} riders sent to your venues` }),
   parking: s => ({ in: [['Parking fees', s.fees], ['Fines', s.fines], ['Valet tips', s.tips]], out: [], note: `${s.cars || 0} cars parked` }),
-  aquarium: s => ({ in: [['Entry tickets', (s.tickets || 0) - (s.exFees || 0)], ['Exhibit fees', s.exFees], ['Gift shop and photos', s.merch], ['Shows', s.showMoney]], out: [['Fish and supplies', s.spent]], note: `${s.sold || 0} entries, ${s.visitors || 0} finished the tour` }),
+  aquarium: s => ({ in: [['Entry tickets', (s.tickets || 0) - (s.exFees || 0)], ...(s.exFees ? [['Exhibit fees', s.exFees]] : []), ['Gift shop and photos', s.merch], ['Shows', s.showMoney]], out: [['Fish and supplies', s.spent]], note: `${s.sold || 0} entries, ${s.visitors || 0} finished the tour` }),
   theater: s => ({ in: [['Tickets', s.tickets], ['Snacks and drinks', s.snacks], ['Fines', s.fines]], out: [], note: `${s.people || 0} moviegoers` }),
   warehouse: s => ({ in: [['Surplus sold wholesale', s.surplus]], out: [['Stock for the restaurants', s.spent]], note: `${s.intake || 0} taken in from the farms, ${s.deliveries || 0} deliveries` }),
   hospital: s => ({ in: [['Walk-ins', s.walk], ['Standard visits', s.std], ['Emergencies', s.er], ['Surgery', s.surg], ['Air-lifts', s.air], ['Prescriptions', s.rx]], out: [], note: `${s.seen || 0} patients seen${s.left ? `, ${s.left} left before being seen` : ''}` }),

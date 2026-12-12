@@ -21,7 +21,6 @@ const ROOM_FULL = 20; // an exhibit holds 20 before people move on
 const HUB_PICK = [['reef', 30], ['jelly', 20], ['deep', 20], ['show', 20], ['cafe', 10]];
 const MAX_VIS = 600; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
 const TICKET = 12;    // the entry ticket at the desk (before extra exhibits raise it)
-const EX_FEE = 4;     // and every exhibit a visitor walks through charges its own fee: $4, +$1 for each species in it and each seat upgrade
 const DAY = 150;                      // seconds in a city day: a failing species has one day
 const STOCK0 = 12, STOCK_MAX = 20, STOCK_BIG = 40;
 const FISH_ORDER = { n: 10, price: 300 };
@@ -1406,7 +1405,6 @@ export function createAquarium(game) {
   // $6 to start; +$2 for every exhibit after the first, +$1 for every 3 species, +$1 per seating upgrade (and $1 for the statue)
   const ticketPrice = () => TICKET + 2 * Math.max(0, EXHIBITS.filter(b => owned(b.id)).length - 1)
     + Math.floor(EXHIBITS.reduce((n, b) => n + ownedSp(b.id).length, 0) / 3) + seatLevels() + (hasHall('statue') ? 1 : 0);
-  const exFee = id => EX_FEE + ownedSp(id).length + (A.seats[id] || 0);
   function sell(v) {
     if (!v || v.ticket) return;
     for (const l of lines) { const qi = l.indexOf(v); if (qi >= 0) l.splice(qi, 1); }
@@ -1852,7 +1850,6 @@ export function createAquarium(game) {
     if (id === 'gift' || id === 'lobby' || !owned(id)) { yield* walkCurve(v, u0, 1, owned(id) || id === 'gift' ? 1 : 1.6); return; }
     v.rooms++; v.seen += healthy(id).length; v.water += A.tank[id].water;
     A.seen[id] = (A.seen[id] || 0) + 1;
-    if (id !== 'show') { const fee = exFee(id); S.cash += fee; stats.tickets += fee; stats.exFees = (stats.exFees || 0) + fee; } // the exhibit's own fee
     if (inRoom(id) > 14) v.crowd++;
     yield* walkCurve(v, u0, Math.max(u0, 0.5), ROOM_PACE);
     if (id === 'show' && (showOn > 0 || (showReady || nextShow < 18) && performers().length)) {
@@ -2005,7 +2002,7 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">Then every exhibit they walk through charges its own fee: ${money(EX_FEE)}, +$1 for each species in it and each seat upgrade. Today: ${money(stats.exFees || 0)} in exhibit fees.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
+      h = `<h4>Entrance hall</h4><div class="rsub">Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">The ticket covers every exhibit.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
         <h4 style="margin-top:8px">Decorate the hall</h4>${HALL_DECOR.map(d => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${hasHall(d.id) ? '<span class="hired">Done</span>' : btn(`data-hdecor="${d.id}"`, d.price)}</div>`).join('')}${hallDraw() > 1.001 ? `<div class="rsub">Decorations draw ${Math.round((hallDraw() - 1) * 100)}% more visitors${stats.photos ? ` &middot; photos today ${money(stats.photos)}` : ''}</div>` : ''}`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;
@@ -2070,7 +2067,7 @@ export function createAquarium(game) {
     if (!active || !$('aqp')) return;
     const inside = visitors().filter(v => v.ticket).length;
     $('aqstars').innerHTML = `<span class="hstar">${stars(A.stars)}</span> ${A.stars.toFixed(1)} Aquarium rating`;
-    $('aqsum').textContent = `Ticket ${money(ticketPrice())} (grows as the collection does) · ${inside} visitors inside, ${inLine()} in line · today ${stats.sold || 0} entries, ${money(stats.tickets + stats.merch + stats.showMoney)} taken (exhibit fees ${money(stats.exFees || 0)})`;
+    $('aqsum').textContent = `Ticket ${money(ticketPrice())} (grows as the collection does) · ${inside} visitors inside, ${inLine()} in line · today ${stats.sold || 0} entries, ${money(stats.tickets + stats.merch + stats.showMoney)} taken`;
     if ($('aqwho')) {
       const own = TANKS.filter(owned), cov = r => own.filter(id => A.wing[id][r]).length, part = (r, name) => (cov(r) === own.length && own.length ? `${name}s` : cov(r) ? `!${name}s in ${cov(r)} of ${own.length} wings` : '');
       const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : A.up.kiosk ? 'Kiosk, slowly' : ''], ['Feed tanks', part('aquarist', 'Aquarist')], ['Clean tanks', own.length && own.every(id => A.wing[id].diver || (!byId[id].big && A.wing[id].aquarist)) ? 'Aquarists and divers' : '!Some tanks have nobody'], ['Treat sick animals', part('vet', 'Vet')],

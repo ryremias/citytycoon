@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { BOX, ROUTES, toWorld, paintCampus } from './campusmap.js';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { BOX, ROUTES, toWorld } from './campusmap.js';
+import { buildCampus, foot, BLD_H } from './campusterrain.js';
 
 // The University: the illustrated campus map is the venue. Students live in the dorms, take classes in the schools,
 // eat at the Commons and pay tuition and rent every day. Each term (10 days) a class graduates on the Lawn and new
@@ -122,43 +124,46 @@ export function createUniversity(game) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c4a0, 1.9));
   const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(10, 30, 16); scene.add(sun);
   const mapG = new THREE.Group(); mapG.rotation.y = Math.PI / 4; scene.add(mapG); // the campus's north faces the top of the screen
-  const groundMat = new THREE.MeshBasicMaterial({ color: 0xbfdca6 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 55).rotateX(-Math.PI / 2), groundMat);
-  ground.position.y = -0.02; mapG.add(ground);
   const price = id => {
     const b = UNI_B[id];
     if (!b) return SPORT[id === 'football' ? 'cfootball' : id === 'basketball' ? 'cbasket' : ''] ? kmoney(SPORT_COST) : null;
     if (b.dorm) return A.floors[id] ? null : kmoney(b.floorCost[0]);
     return built(id) ? null : kmoney(b.cost);
   };
-  let painting = false, paintAgain = false;
+  // the campus in 3D, rebuilt whenever something is bought; a name tag over every building
+  let terrain = null;
+  const css = (html, cls) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; return new CSS2DObject(el); };
+  const TAG_NAME = { football: 'Football stadium', basketball: 'Basketball arena', transit: 'City Transit stop', pond: 'The giant pond' };
+  const tags = Object.fromEntries(Object.keys(BOX).map(id => { const f = foot(id), t = css('', 'aqtag'); t.position.set(f.x, (BLD_H[id] || 1) + 0.9, f.z); mapG.add(t); return [id, t]; }));
   function repaint() {
-    if (painting) { paintAgain = true; return; }
-    painting = true;
     const look = {
       built: id => id === 'football' ? sportOpen('cfootball') : id === 'basketball' ? sportOpen('cbasket') : id === 'transit' ? !!game.transit?.()?.hasStation?.('university') : built(id),
       floors: id => A.floors[id] || 0, price: id => id === 'transit' ? null : price(id), has: id => !!A.pond[id],
       donors: !!S.cfootball?.donors,
       venueSub: id => { const k = id === 'football' ? 'cfootball' : 'cbasket'; return sportOpen(k) ? 'its own venue · click to go in' : `its own venue · ${money(SPORT_COST)}`; },
     };
-    paintCampus(look).then(c => {
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      groundMat.map?.dispose(); groundMat.map = tex; groundMat.color.set(0xffffff); groundMat.needsUpdate = true;
-    }).catch(() => {}).finally(() => { painting = false; if (paintAgain) { paintAgain = false; repaint(); } });
+    if (terrain) { mapG.remove(terrain); terrain.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
+    terrain = buildCampus(look); mapG.add(terrain);
+    for (const [id, t] of Object.entries(tags)) {
+      const name = UNI_B[id]?.name || TAG_NAME[id] || id, p = look.price(id), sport = id === 'football' || id === 'basketball';
+      if (id === 'transit' && !look.built(id)) { t.visible = false; continue; }
+      const html = `<b>${sport ? '★ ' : ''}${name}</b>${sport ? `<i>${look.venueSub(id)}</i>` : p ? `<i>${p}</i>` : ''}`;
+      t.visible = true; if (t.element.dataset.h !== html) { t.element.innerHTML = html; t.element.dataset.h = html; }
+    }
   }
   // a clickable box over every building
   const hits = [];
   const boxGeo = {};
   for (const [id, [x0, y0, x1, y1]] of Object.entries(BOX)) {
-    const [a, b] = W(x0, y0), [c, d] = W(x1, y1);
-    const geo = new THREE.PlaneGeometry(c - a, d - b).rotateX(-Math.PI / 2); geo.translate((a + c) / 2, 0, (b + d) / 2);
+    const f = foot(id, 0.15), h = Math.max(0.5, (BLD_H[id] || 1) * (id === 'fresh' || id === 'upper' ? 1.05 : 1.08));
+    const geo = new THREE.BoxGeometry(f.w, h, f.d); geo.translate(f.x, h / 2, f.z);
     boxGeo[id] = geo;
-    const m = new THREE.Mesh(geo, HIT_MAT); m.position.y = 0.05; m.userData.act = { id }; mapG.add(m); hits.push(m);
+    const m = new THREE.Mesh(geo, HIT_MAT); m.userData.act = { id }; mapG.add(m); hits.push(m);
   }
   const glow = new THREE.Mesh(boxGeo.welcome, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
-  glow.position.y = 0.06; glow.visible = false; mapG.add(glow);
+  glow.visible = false; mapG.add(glow);
   const pick = new THREE.Mesh(boxGeo.welcome, new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.2, depthWrite: false }));
-  pick.position.y = 0.07; pick.visible = false; mapG.add(pick);
+  pick.visible = false; mapG.add(pick);
 
   // ---------- students and staff: dots walking the paths ----------
   // the path network: every route point is a node, joined to the next one along its route

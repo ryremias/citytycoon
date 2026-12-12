@@ -2,6 +2,14 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.23: The Zoo and the University, rebuilt in 3D (2026-12-12)
+
+- **The Zoo is now built from the same low-poly 3D pieces as the rest of the city**, in place of the flat painted map. Each habitat is a set of raised plots in its colour, with sand paths between them, wooden fences, ponds and rivers, and its own trees and rocks: acacias on the Savanna, jungle in the Rainforest, icebergs in Polar, peaks and pines in Mountain Forest, red rocks in the Outback and cacti in the Desert.
+- **Real animal models** walk around every exhibit, all 50 species, facing the way they walk. Babies are smaller, and sick animals lie down.
+- **Name tags** float over each exhibit (with its price if you can buy it), and each habitat has a banner, grey with its permit price until you open it.
+- **The University campus is also 3D now:** every building is a model on its own footprint, from the domed Rotunda with its columns to the glass Business tower, the Engineering workshop with its wind turbine and the Observatory on its hill. Buildings you haven't bought are grey, and dorm floors you haven't built are bare scaffolding.
+- The Zoo's gate panel now gives the right ticket price ($20, +$1 per exhibit).
+
 ## v0.22: The University, plus college football and basketball (2026-12-12)
 
 - **New venue: the University (level 18).** Its main screen is the painted campus map. Hire an admissions officer, a professor and a groundskeeper, and the first class enrolls straight away. Students pay tuition and dorm rent every day and eat at the Campus Commons.

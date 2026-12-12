@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
 import { bakeStatic } from './bake.js';
-import { SEC, SEC_IDS, EX, EXHIBITS, exById, toWorld, cells, pens, blob, graph, inPoly, paintMap, clipTo } from './zoomap.js';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { SEC, SEC_IDS, EX, EXHIBITS, exById, toWorld, cells, pens, blob, graph, inPoly, clipTo } from './zoomap.js';
+import { buildZooTerrain } from './zooterrain.js';
+import { critterGeo, CRITTER_MAT, EX_SPECIES } from './critters.js';
 
 // The Zoo: the illustrated map is the venue. Six habitats and the Entrance Plaza, seen from above. Visitors are dots
 // on the paths and staff are bigger dots; click the Entrance Plaza to go down into it, where people look like people.
@@ -79,18 +82,20 @@ export function createZoo(game) {
   const k = makeKit(false);
   const mapG = new THREE.Group(); mapG.rotation.y = Math.PI / 4; scene.add(mapG); // map north faces the top of the screen
   const hits = [];
-  // the ground: the painted map
-  const groundMat = new THREE.MeshBasicMaterial({ color: 0xe9dcc0 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 55).rotateX(-Math.PI / 2), groundMat);
-  ground.position.set(0, -0.02, 1.5); mapG.add(ground);
-  let painting = false, paintAgain = false;
+  // the grounds, built from low-poly pieces: rebuilt when a habitat or exhibit is bought
+  let terrain = null;
+  const css = (html, cls) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; return new CSS2DObject(el); };
+  const tags = EX.map(e => { if (e.sec === 'plaza') return null; const t = css('', 'aqtag'); const [x, z] = W(e.x, e.y + 30); t.position.set(x, 0.4, z); mapG.add(t); return t; });
+  const banners = Object.fromEntries(Object.entries(SEC).map(([id, sc]) => { const t = css('', 'aqtag zban'); const [x, z] = W(sc.at[0], sc.at[1]); t.position.set(x, 1.2, z); mapG.add(t); return [id, t]; }));
+  const kfmt = n => n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${n}`;
+  function setTag(t, html) { t.visible = !!html; if (html && t.element.dataset.h !== html) { t.element.innerHTML = html; t.element.dataset.h = html; } }
   function repaint() {
-    if (painting) { paintAgain = true; return; }
-    painting = true;
-    paintMap({ owned, open: secOpen, plaza: { train: A.plaza.train } }).then(c => {
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      groundMat.map?.dispose(); groundMat.map = tex; groundMat.color.set(0xffffff); groundMat.needsUpdate = true;
-    }).catch(() => {}).finally(() => { painting = false; if (paintAgain) { paintAgain = false; repaint(); } });
+    if (terrain) { mapG.remove(terrain); terrain.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
+    terrain = buildZooTerrain({ owned, open: secOpen, train: A.plaza.train }); mapG.add(terrain);
+    EX.forEach((e, i) => { if (!tags[i]) return; const own = owned(e.id), open = secOpen(e.sec);
+      setTag(tags[i], !open ? '' : own ? `<b>${e.name}</b>` : `<b>${e.name}</b><i>${kfmt(e.price)}</i>`); });
+    for (const [id, sc] of Object.entries(SEC)) { const locked = id !== 'plaza' && !secOpen(id);
+      setTag(banners[id], `<b style="background:${locked ? '#6b7280' : sc.ban};color:#fff;font-size:13px;letter-spacing:.5px">${locked ? '&#128274; ' : ''}${sc.short}</b>${locked ? `<i>${kfmt(sc.permit)} permit</i>` : ''}`); }
   }
   // a clickable shape over every cell; the hover glow uses the same shapes
   const rim = blob.map(p => [800 + (p[0] - 800) * 1.025, 520 + (p[1] - 520) * 1.025]); // the painted edge wobbles a little past the outline
@@ -99,11 +104,11 @@ export function createZoo(game) {
     const sh = new THREE.Shape(poly.map(p => { const [x, z] = W(p[0], p[1]); return new THREE.Vector2(x, -z); }));
     return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
   });
-  EX.forEach((e, i) => { const m = new THREE.Mesh(cellGeo[i], HIT_MAT); m.position.y = 0.05; m.userData.act = { i }; mapG.add(m); hits.push(m); });
+  EX.forEach((e, i) => { const m = new THREE.Mesh(cellGeo[i], HIT_MAT); m.position.y = 0.16; m.userData.act = { i }; mapG.add(m); hits.push(m); });
   const glow = new THREE.Mesh(cellGeo[0], new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
-  glow.position.y = 0.06; glow.visible = false; mapG.add(glow);
+  glow.position.y = 0.17; glow.visible = false; mapG.add(glow);
   const pick = new THREE.Mesh(cellGeo[0], new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
-  pick.position.y = 0.07; pick.visible = false; mapG.add(pick);
+  pick.position.y = 0.18; pick.visible = false; mapG.add(pick);
 
   // billboards face the camera: the same turn for every sprite, worked out once
   const faceQ = (() => { const d = new THREE.Object3D(); d.lookAt(CAM); return mapG.quaternion.clone().invert().multiply(d.quaternion); })();
@@ -129,35 +134,36 @@ export function createZoo(game) {
   }
   let animals = [];
   const animalG = new THREE.Group(); mapG.add(animalG);
-  const herd = new Map(); // emoji -> instanced mesh
+  const herd = new Map(); // species -> instanced mesh
   function rebuildAnimals() {
     animals = [];
     for (const e of ownedEx()) {
-      const i = IDX[e.id], x = A.ex[e.id], size = e.star ? 3.1 : 2.5;
-      for (let n = 0; n < 3; n++) animals.push({ i, emo: e.emo, size, at: inPen(i), to: inPen(i), wait: Math.random() * 3 });
-      if (x.two && e.two) for (let n = 0; n < 2; n++) animals.push({ i, emo: e.two[0], size: size * 0.9, at: inPen(i), to: inPen(i), wait: Math.random() * 3 });
-      if (x.baby > 0) animals.push({ i, emo: e.emo, size: size * 0.55, at: inPen(i), to: inPen(i), wait: 0, baby: 1 });
+      const i = IDX[e.id], x = A.ex[e.id], size = e.star ? 1.9 : 1.6, [sp, sp2] = EX_SPECIES[e.id] || ['zebra'];
+      for (let n = 0; n < 3; n++) animals.push({ i, emo: sp, size, at: inPen(i), to: inPen(i), wait: Math.random() * 3, yaw: Math.random() * 6.3 });
+      if (x.two && sp2) for (let n = 0; n < 2; n++) animals.push({ i, emo: sp2, size, at: inPen(i), to: inPen(i), wait: Math.random() * 3, yaw: Math.random() * 6.3 });
+      if (x.baby > 0) animals.push({ i, emo: sp, size: size * 0.55, at: inPen(i), to: inPen(i), wait: 0, baby: 1, yaw: 0 });
     }
     for (const m of herd.values()) { animalG.remove(m); m.dispose(); }
     herd.clear();
     const count = {};
     for (const a of animals) count[a.emo] = (count[a.emo] || 0) + 1;
-    for (const [emo, n] of Object.entries(count)) { const m = new THREE.InstancedMesh(QUAD, emojiMat(emo), n); m.frustumCulled = false; m.userData.n = 0; herd.set(emo, m); animalG.add(m); }
+    for (const [emo, n] of Object.entries(count)) { const m = new THREE.InstancedMesh(critterGeo(emo), CRITTER_MAT, n); m.castShadow = true; m.frustumCulled = false; m.userData.n = 0; herd.set(emo, m); animalG.add(m); }
     drawAnimals(0);
   }
-  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion();
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 1.3);
   function drawAnimals(dt) {
     for (const m of herd.values()) m.userData.n = 0;
     for (const a of animals) {
       if (dt) {
         if (a.wait > 0) a.wait -= dt;
         else { const dx = a.to[0] - a.at[0], dz = a.to[1] - a.at[1], d = Math.hypot(dx, dz), s = 0.7 * dt;
-          if (d <= s) { a.at = a.to; a.to = inPen(a.i); a.wait = 1.5 + Math.random() * 4; } else { a.at = [a.at[0] + dx / d * s, a.at[1] + dz / d * s]; a.flip = dx < 0; } }
+          if (d <= s) { a.at = a.to; a.to = inPen(a.i); a.wait = 1.5 + Math.random() * 4; } else { a.at = [a.at[0] + dx / d * s, a.at[1] + dz / d * s]; a.yaw = Math.atan2(dx, dz); } }
       }
       const m = herd.get(a.emo), sick = A.ex[EX[a.i].id]?.sick;
-      _p.set(a.at[0], a.size * 0.42 + (a.wait <= 0 && !sick ? Math.abs(Math.sin(clockT * 6 + a.i)) * 0.15 : 0), a.at[1]);
-      _s.set(a.flip ? -a.size : a.size, a.size, a.size).multiplyScalar(sick ? 0.85 : 1);
-      m.setMatrixAt(m.userData.n++, _m.compose(_p, faceQ, _s));
+      _p.set(a.at[0], 0.14 + (a.wait <= 0 && !sick ? Math.abs(Math.sin(clockT * 8 + a.i)) * 0.06 : 0), a.at[1]);
+      _s.setScalar(a.size * (sick ? 0.85 : 1)); _q.setFromAxisAngle(_up, a.yaw + (sick ? 0 : 0));
+      if (sick) _q.multiply(_tilt);
+      m.setMatrixAt(m.userData.n++, _m.compose(_p, _q, _s));
     }
     for (const m of herd.values()) { m.count = m.userData.n; m.instanceMatrix.needsUpdate = true; }
   }

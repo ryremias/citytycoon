@@ -1121,7 +1121,7 @@ export function createTheater(game) {
       const phase = game.dayInfo?.()?.phase;
       if (game.dayInfo?.()?.doors) {
         H.opening = Math.max(0, H.opening - dt); newRelease = Math.max(0, newRelease - dt);
-        const rate = (0.06 + 0.045 * screens() + (isOpen('grand') ? 0.05 : 0)) * draw() * (0.6 + 0.15 * S.rep) * (0.55 + 0.15 * H.stars)
+        const rate = (game.university?.()?.perk?.('english') ? 1.1 : 1) * (0.06 + 0.045 * screens() + (isOpen('grand') ? 0.05 : 0)) * draw() * (0.6 + 0.15 * S.rep) * (0.55 + 0.15 * H.stars)
           * (H.opening > 0 ? 1.6 : 1) * (newRelease > 0 ? 1.3 : 1) * (S.city?.festival > 0 ? 1.3 : 1) * (game.transit?.()?.boost?.('theater') ?? 1);
         spawnT -= dt;
         if (spawnT <= 0 && rate > 0) { spawnT = (1 / rate) * (0.6 + Math.random() * 0.8); if (boxQ.length < 10 && crewReady()) spawnGroup(); }

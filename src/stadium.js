@@ -98,6 +98,7 @@ export function createStadium(game) {
     let p = 0.35 - 0.08 * T.league;
     for (const s of ST_STAFF) if (s.win) p += s.win * A.staff[s.id];
     p += (A.field - 70) / 300;
+    if (S.cfootball?.open) p += 0.05; // the college football stadium shares its training facilities
     return Math.max(0.05, Math.min(0.9, p));
   }
   // any free day in the next week can be booked: home games take every other day
@@ -105,7 +106,7 @@ export function createStadium(game) {
   function demand(id) {
     const lights = (A.up.lights ? 1.15 : 1) * (game.transit?.()?.boost?.('stadium') ?? 1); // a transit station brings more fans
     if (id === 'game') { const r = T.results.slice(-5), form = r.length ? winsIn(r) / r.length : 0.5; return Math.round(L().draw * (0.75 + 0.5 * form) * lights); }
-    return Math.round(EVENTS[id].draw * lights * (0.9 + 0.2 * (A.stars - 2.5) / 2.5));
+    return Math.round(EVENTS[id].draw * lights * (['band', 'rising', 'pop', 'superstar'].includes(id) && game.university?.()?.perk?.('arts') ? 1.1 : 1) * (0.9 + 0.2 * (A.stars - 2.5) / 2.5));
   }
 
   // ---------- scene ----------

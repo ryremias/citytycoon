@@ -2,8 +2,8 @@
 // with a Total tab. It keeps a running ledger: every change to your cash is booked to the venue that caused it.
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const NAMES = { restaurant: 'Cantina', trattoria: 'Trattoria', luxury: 'Steakhouse', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel',
-  busstation: 'Bus Station', parking: 'Parking Garage', aquarium: 'Aquarium', theater: 'Movie Theater', giftshop: 'Gift Shop', warehouse: 'Food Warehouse', hospital: 'Hospital', factory: 'Industrial Factory', stadium: 'Stadium', mall: 'Shopping Mall', tram: 'City Transit', zoo: 'Zoo', city: 'City Hall and the map' };
-const IDS = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'factory', 'stadium', 'mall', 'zoo', 'tram'];
+  busstation: 'Bus Station', parking: 'Parking Garage', aquarium: 'Aquarium', theater: 'Movie Theater', giftshop: 'Gift Shop', warehouse: 'Food Warehouse', hospital: 'Hospital', factory: 'Industrial Factory', stadium: 'Stadium', mall: 'Shopping Mall', tram: 'City Transit', zoo: 'Zoo', university: 'University', cfootball: 'Football Stadium', cbasket: 'Basketball Arena', city: 'City Hall and the map' };
+const IDS = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'factory', 'stadium', 'mall', 'zoo', 'tram', 'university', 'cfootball', 'cbasket'];
 
 // what each venue's own day counter says about its money: [label, amount] rows (counts go in the note)
 const restLines = s => ({
@@ -28,6 +28,9 @@ const LINES = {
   stadium: s => ({ in: [['Tickets', s.tickets], ['Club seats', s.club], ['Suites', s.suites], ['Food', s.food], ['Jerseys', s.store], ['Jumbotron ads', s.ads]], out: [['Booking fees', s.fees], ['Snacks', s.snacks]], note: `${s.fans || 0} fans${s.name ? ` · ${s.name}` : ''}` }),
   mall: s => ({ in: [['Shop rent', s.rent], ['Share of shop sales', s.share], ['Food court', s.food], ['Sushi bar', s.sushi], ['Arcade', s.arcade], ['Playground and parties', (s.play || 0) + (s.party || 0)], ['Kiosks', s.kiosk]], out: [['Food court ingredients', s.foodCost], ['Fish', s.fish], ['Repairs', s.repairs]], note: `${s.people || 0} shoppers, ${s.meals || 0} meals${s.stolen ? `, $${Math.round(s.stolen)} lost to shoplifting` : ''}` }),
   tram: s => ({ in: [['Tram fares', s.tramF], ['Metro fares', s.metroF], ['Newsstand and coffee', s.shop], ['Night service', s.night]], out: [['Repairs', s.repairs]], note: `${s.riders || 0} riders${s.gaveUp ? `, ${s.gaveUp} gave up waiting` : ''}` }),
+  university: s => ({ in: [['Tuition', s.tuition], ['Dorm rent', s.rent], ['Dining hall', s.meals], ['Campus store', s.store], ['Events', s.extras]], out: [['Dining hall food', s.food], ['Building upkeep', s.upkeep]], note: `${s.enrolled || 0} enrolled, ${s.graduated || 0} graduated${s.dropped ? `, ${s.dropped} dropped out` : ''}` }),
+  cfootball: s => ({ in: [['City fan tickets', s.tickets], ['Student tickets', s.studentT], ['Donor suites', s.donors], ['Donations', s.gift], ['Food', s.food], ['Team store', s.store], ['Video board ads', s.ads], ['TV rights', s.tv], ['Game-day parking', s.parking]], out: [['Booking fees', s.fees], ['Snacks', s.snacks]], note: `${(s.fans || 0).toLocaleString('en-US')} fans${s.name ? ` · ${s.name}` : ''}${s.result ? ` · ${s.result}` : ''}` }),
+  cbasket: s => ({ in: [['City fan tickets', s.tickets], ['Student tickets', s.studentT], ['Donor suites', s.donors], ['Donations', s.gift], ['Food', s.food], ['Team store', s.store], ['Video board ads', s.ads], ['TV rights', s.tv], ['Game-day parking', s.parking]], out: [['Booking fees', s.fees], ['Snacks', s.snacks]], note: `${(s.fans || 0).toLocaleString('en-US')} fans${s.name ? ` · ${s.name}` : ''}${s.result ? ` · ${s.result}` : ''}` }),
   zoo: s => ({ in: [['Tickets', s.tickets], ['Food court', s.food], ['Carts and strollers', (s.carts || 0) + (s.strollers || 0)], ['Carousel', s.carousel], ['Zoo train', s.train]], out: [['Feed', s.spent]], note: `${s.visitors || 0} visitors${s.bus ? `, ${s.bus} by bus` : ''}` }),
   giftshop: s => ({ in: [['Shop sales', (s.sales || 0) - (s.wrap || 0)], ['Gift wrapping', s.wrap], ['Kiosk sales', s.kiosk]], out: [['Stock orders', s.spent]], note: `${s.orders || 0} orders at the tills` }),
 };
@@ -52,7 +55,7 @@ export function createMoney(game, api) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && open) { e.stopImmediatePropagation(); hide(); } }, true);
 
   const owned = () => IDS.filter(id => api.get(id));
-  const wagesOf = id => Math.round((api.get(id)?.wages?.() || 0) * (S.city.taxBreak ? 0.85 : 1));
+  const wagesOf = id => Math.round((api.get(id)?.wages?.() || 0) * (S.city.taxBreak ? 0.85 : 1) * (game.university?.()?.perk?.('math') ? 0.95 : 1));
   const frac = () => { const d = game.dayInfo?.(); return d && (d.phase === 'open' || d.phase === 'closing') ? d.frac : 0; };
   // where the day is heading: today's takings so far, stretched over the whole day, less tonight's wages
   const expect = id => { const f = frac(), b = book(id); return f > 0.08 ? Math.round((b.in - b.out) / Math.min(1, f) - wagesOf(id)) : null; };

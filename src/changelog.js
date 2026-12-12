@@ -2,6 +2,18 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.22', date: '2026-12-12', title: 'The University, plus college football and basketball',
+    items: [
+      '<b>New venue: the University (level 18).</b> Its main screen is the painted campus map. Hire an admissions officer, a professor and a groundskeeper, and the first class enrolls straight away. Students pay tuition and dorm rent every day and eat at the Campus Commons.',
+      '<b>Grow the campus building by building:</b> the Math, Science and Engineering buildings, the Business, Medical and Arts &amp; Music schools, the Space Observatory, two libraries, the Health Center, Rec Center, Aquatics Center, Campus Store, parking and the Rotunda. Dorms are built floor by floor. Classroom seats, dorm beds and professors decide how many students you can take, and new students enroll at the start of each 10-day term.',
+      '<b>Graduation milestones.</b> Once 75 students have graduated in a subject (40 in Astronomy), a perk switches on for good: Engineering speeds up the Factory, Medicine the Hospital, Science keeps zoo and aquarium animals healthier, Math cuts wages 5%, English brings the Theater more moviegoers, Arts &amp; Music grows Stadium concerts, and Business makes new venue permits 10% cheaper.',
+      '<b>Two new venues opened from the campus map, $1,000,000 each:</b> the College Football Stadium (the City U Owls, at home every 3 days) and the College Basketball Arena (the City U Hawks, at home every 2 days, with concerts and showcases in between). Each has its own crew, coaches, upgrades, rating and day card. Students fill a cheap student section; city fans pay full price.',
+      '<b>Donor suites.</b> After a team\'s first win its donor suites open. After every home game there is a 10% chance a donor gives a big one-day donation, 5% more for each win in a row, at most once a week per team.',
+      '<b>The football stadium helps the City Stars:</b> while it is open, the Stadium\'s home team wins 5% more often.',
+      '<b>City Transit</b> can now build a station at the University.',
+    ],
+  },
+  {
     v: '0.21.8', date: '2026-12-12', title: 'Zoo tickets grow with the zoo',
     items: [
       '<b>Zoo: the ticket now grows as you build.</b> It starts at $20 and goes up $1 for every exhibit you own, so a zoo with all 40 exhibits charges $60 instead of a flat $30.',

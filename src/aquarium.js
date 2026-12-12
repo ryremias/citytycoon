@@ -1527,7 +1527,7 @@ export function createAquarium(game) {
   const tappers = () => ents.filter(v => v.tapper && !v.tapper.by);
   // who treats a sick animal: that wing's Vet if it has one, otherwise you (medicine from the back-room cabinet)
   const sickWho = id => (A.wing[SP[id].ex]?.vet ? 'its Vet is on the way' : 'with no Vet in that wing it takes a long while to get better');
-  function makeSick(id) { if (!A.sp[id] || A.sp[id].sick) return; A.sp[id].sick = 0.01; stats.sick++; toast(`The ${SP[id].name.toLowerCase()} in ${byId[SP[id].ex].name} is sick: ${sickWho(id)}`); }
+  function makeSick(id) { if (!A.sp[id] || A.sp[id].sick) return; if (game.university?.()?.perk?.('science') && Math.random() < 0.25) return; A.sp[id].sick = 0.01; stats.sick++; toast(`The ${SP[id].name.toLowerCase()} in ${byId[SP[id].ex].name} is sick: ${sickWho(id)}`); }
 
   // ---------- staff ----------
   const crew = Object.fromEntries([...AQ_STAFF, ...WING_STAFF].map(s => [s.id, []]));

@@ -1899,7 +1899,7 @@ export function createRestaurant(game, T = CANTINA) {
     const thWages = game.theater?.()?.wages() || 0;
     const gsWages = game.giftshop?.()?.wages() || 0;
     const extras = (game.extras?.() || []).map(([id, v]) => ({ id, v, w: v.wages() || 0 })); // newer venues: one generic hook
-    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + luxWages + busWages + garageWages + aqWages + thWages + gsWages + extras.reduce((a, e) => a + e.w, 0)) * (S.city.taxBreak ? 0.85 : 1));
+    const wages = Math.round((STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0) + farmWages + afWages + hotelWages + trattWages + luxWages + busWages + garageWages + aqWages + thWages + gsWages + extras.reduce((a, e) => a + e.w, 0)) * (S.city.taxBreak ? 0.85 : 1) * (game.university?.()?.perk?.('math') ? 0.95 : 1));
     const hs = game.hotel?.()?.nightly(); // bills tonight's rooms
     const ts = game.trattoria?.()?.nightly(); // the hotel restaurant's day
     const ls = game.luxury?.()?.nightly(); // the Steakhouse's day
@@ -1918,7 +1918,7 @@ export function createRestaurant(game, T = CANTINA) {
     const fs = game.farm?.()?.takeDayStats();
     const afs = game.animalfarm?.()?.takeDayStats();
     // every venue's day on its own line: what it took in, what it spent, its wages, and what it left you
-    const tax = S.city.taxBreak ? 0.85 : 1, W = n => Math.round(n * tax);
+    const tax = (S.city.taxBreak ? 0.85 : 1) * (game.university?.()?.perk?.('math') ? 0.95 : 1), W = n => Math.round(n * tax);
     const ownWages = STAFF.reduce((a, s) => a + s.wage * R.staff[s.id], 0);
     const L = [];
     const add = (id, name, rev, cost, wage, stars, starsWas, lines, flag = '') => L.push({ id, name, rev: Math.round(rev), cost: Math.round(cost), wages: W(wage), net: Math.round(rev - cost - W(wage)), stars, starsWas, lines: lines.filter(Boolean), flag });

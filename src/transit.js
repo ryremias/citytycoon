@@ -10,7 +10,7 @@ import { C, makeKit } from './kit.js';
 export const STATIONS = [
   { id: 'aquarium', name: 'Aquarium' }, { id: 'theater', name: 'Movie Theater' }, { id: 'stadium', name: 'Stadium' },
   { id: 'zoo', name: 'Zoo' }, { id: 'mall', name: 'Shopping Mall' },
-  { id: 'university', name: 'University', soon: true }, { id: 'airport', name: 'Airport', soon: true },
+  { id: 'university', name: 'University' }, { id: 'airport', name: 'Airport', soon: true },
   { id: 'cruise', name: 'Harbor', soon: true }, { id: 'themepark', name: 'Theme Park', soon: true },
 ];
 export const TR_STAFF = [
@@ -616,7 +616,7 @@ export function createTransit(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'City Transit', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, closeOut, boost,
+  return { title: 'City Transit', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, closeOut, boost, hasStation: id => !!A.st[id],
     busy: () => riders.length,
     _t: { A, stats: () => stats, riders: () => riders, queue, lines, upgrade, buildStation, buyVehicle, repair, rate },
     zoom: 1.7, fit: [46, 30], center: V(0, -1.5) };

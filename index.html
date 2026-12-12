@@ -108,7 +108,7 @@
   .mltables i { width: 14px; height: 14px; border-radius: 3px; background: #86efac; }
   .mltables i.taken { background: #fbbf24; } .mltables i.dirty { background: #a8a29e; }
   #mlnav { display: flex; gap: 4px; margin-top: 6px; } #mlnav button { flex: 1; }
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp, #trp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp, #trp, #up, #cfp, #cbp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -614,6 +614,43 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="stups"></div></section>
   </aside>
   <div id="sttoast" class="toast" hidden></div>
+</div>
+<div id="uniui" hidden>
+  <aside id="up">
+    <section class="rcard frost"><div class="rtop"><b>University</b><span id="uday"></span></div><div class="rsub" id="usum"></div><div class="rsub" id="ustars"></div>
+      <div class="rsub">Students pay tuition and dorm rent every day. Classroom seats, dorm beds and professors set how many you can take; new students enroll at the start of each 10-day term.</div></section>
+    <section class="rcard frost"><h4>Building</h4><div id="usel"><div class="rsub">Click a building on the campus map.</div></div></section>
+    <section class="rcard frost"><h4>Buildings</h4><div id="ubld"></div></section>
+    <section class="rcard frost"><h4>Students</h4><div id="ustu"></div></section>
+    <section class="rcard frost"><h4>Graduates</h4><div id="ugrads"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="ustaff"></div></section>
+    <section class="rcard frost"><h4>College sports</h4><div id="usports"></div></section>
+  </aside>
+  <div id="utoast" class="toast" hidden></div>
+</div>
+<div id="cfui" hidden>
+  <aside id="cfp">
+    <section class="rcard frost"><div class="rtop"><b>College Football Stadium</b><span id="cfday"></span></div><div class="rsub" id="cfsum"></div><div class="rsub" id="cfstars"></div>
+      <div class="rsub">The City U Owls play at home every 3 days. Students fill the cheap student section; city fans pay full price, and more come when the team wins.</div></section>
+    <section class="rcard frost"><h4>The team</h4><div id="cfteam"></div></section>
+    <section class="rcard frost"><h4>Schedule</h4><div id="cfevents"></div></section>
+    <section class="rcard frost"><h4>Concessions</h4><div id="cffood"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="cfstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="cfups"></div></section>
+  </aside>
+  <div id="cftoast" class="toast" hidden></div>
+</div>
+<div id="cbui" hidden>
+  <aside id="cbp">
+    <section class="rcard frost"><div class="rtop"><b>College Basketball Arena</b><span id="cbday"></span></div><div class="rsub" id="cbsum"></div><div class="rsub" id="cbstars"></div>
+      <div class="rsub">The City U Hawks play at home every 2 days. Book concerts and showcases on the days between games.</div></section>
+    <section class="rcard frost"><h4>The team</h4><div id="cbteam"></div></section>
+    <section class="rcard frost"><h4>Events · the next 7 days</h4><div id="cbevents"></div></section>
+    <section class="rcard frost"><h4>Concessions</h4><div id="cbfood"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="cbstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="cbups"></div></section>
+  </aside>
+  <div id="cbtoast" class="toast" hidden></div>
 </div>
 <div id="trui" hidden>
   <aside id="trp">

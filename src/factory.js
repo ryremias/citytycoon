@@ -58,7 +58,7 @@ export function createFactory(game) {
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
   const dockCap = () => DOCK_CAP[A.up.dock ? 1 : 0];
   const crateValue = l => Math.round(l.price * (A.up.qc ? 1.15 : 1));
-  const speed = () => (A.up.belts ? 1.3 : 1) * (A.staff.manager ? 1.1 : 1);
+  const speed = () => (A.up.belts ? 1.3 : 1) * (A.staff.manager ? 1.1 : 1) * (game.university?.()?.perk?.('engineering') ? 1.1 : 1);
   const matCost = () => Math.round(MAT_PACK * MAT_COST * (A.staff.buyer ? 0.85 : 1));
 
   const scene = new THREE.Scene();

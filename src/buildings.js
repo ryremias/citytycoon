@@ -753,6 +753,41 @@ export const BUILDERS = {
     return g;
   },
 
+  // the college football stadium: a red-and-white bowl with a field, press box and light towers (opened from the University)
+  cfootball(k) {
+    const g = new THREE.Group();
+    const sz = 0.62;
+    const ring = (rOut, rIn, h, color, y) => {
+      const s = new THREE.Shape(); s.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+      const hole = new THREE.Path(); hole.absarc(0, 0, rIn, 0, Math.PI * 2, true); s.holes.push(hole);
+      const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 18 });
+      geo.rotateX(-Math.PI / 2); geo.scale(1, 1, sz);
+      return k.mesh(g, geo, color, 0, y, 0);
+    };
+    ring(7.4, 5.2, 1.8, 0x991b1b, 0);
+    ring(7.4, 6.2, 1.2, C.paper, 1.8);
+    const field = k.cyl(g, 5.2, 5.2, 0.14, 0x5cb85c, 0, 0, 0, 20); field.scale.z = sz;
+    for (let i = 0; i < 5; i++) k.box(g, 1.4, 0.02, 4.4, i % 2 ? 0x6cc46c : 0x52a852, -2.8 + i * 1.4, 0.15, 0, { edges: false }).castShadow = false;
+    for (const x of [-3.9, 3.9]) { k.cyl(g, 0.05, 0.05, 1.2, C.gold, x, 0.15, -0.5, 4); k.cyl(g, 0.05, 0.05, 1.2, C.gold, x, 0.15, 0.5, 4); k.box(g, 0.06, 0.06, 1.1, C.gold, x, 0.9, 0); }
+    k.box(g, 4.2, 1.2, 1.0, C.ink, 0, 3.0, -4.4); k.box(g, 3.8, 0.4, 0.05, 0xfde68a, 0, 3.5, -3.88, { edges: false });
+    for (const [x, z] of [[-6.6, -4.6], [6.6, -4.6], [-6.6, 4.6], [6.6, 4.6]]) { k.cyl(g, 0.12, 0.16, 6.5, C.steel, x, 0, z, 6); k.box(g, 1.2, 0.6, 0.3, C.paper, x, 6.5, z); }
+    k.box(g, 4.6, 2.2, 1.2, 0x7f1d1d, 0, 0, 5.4);
+    k.sign(g, 'CITY U FOOTBALL', 4.2, 0.7, 0, 2.4, 6.05, { bg: '#7f1d1d', fg: '#fde68a' });
+    return g;
+  },
+  // the college basketball arena: an orange ribbed dome with a glass entrance
+  cbasket(k) {
+    const g = new THREE.Group();
+    k.cyl(g, 5.2, 5.4, 2.4, 0xfed7aa, 0, 0, 0, 24);
+    k.cyl(g, 5.25, 5.25, 0.5, 0xc2410c, 0, 2.4, 0, 24);
+    const d = k.dome(g, 5.0, 0xea580c, 0, 2.9, 0, 20); d.scale.y = 0.5;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; k.box(g, 0.18, 0.4, 0.18, C.paper, Math.cos(a) * 4.9, 2.9, Math.sin(a) * 4.9); }
+    k.box(g, 3.6, 2.0, 1.4, C.glass, 0, 0, 5.2);
+    k.box(g, 4.0, 0.3, 1.8, C.paper, 0, 2.0, 5.2);
+    k.sign(g, 'CITY U ARENA', 3.6, 0.7, 0, 2.6, 6.15, { bg: '#c2410c', fg: '#fffdf7' });
+    return g;
+  },
+
   farm(k) {
     const g = new THREE.Group();
     fence(k, g, 29, 23, C.paper, 0.8, 1.6);

@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.22: The University, plus college football and basketball (2026-12-12)
+
+- **New venue: the University (level 18).** Its main screen is the painted campus map. Hire an admissions officer, a professor and a groundskeeper, and the first class enrolls straight away. Students pay tuition and dorm rent every day and eat at the Campus Commons.
+- **Grow the campus building by building:** the Math, Science and Engineering buildings, the Business, Medical and Arts &amp; Music schools, the Space Observatory, two libraries, the Health Center, Rec Center, Aquatics Center, Campus Store, parking and the Rotunda. Dorms are built floor by floor. Classroom seats, dorm beds and professors decide how many students you can take, and new students enroll at the start of each 10-day term.
+- **Graduation milestones.** Once 75 students have graduated in a subject (40 in Astronomy), a perk switches on for good: Engineering speeds up the Factory, Medicine the Hospital, Science keeps zoo and aquarium animals healthier, Math cuts wages 5%, English brings the Theater more moviegoers, Arts &amp; Music grows Stadium concerts, and Business makes new venue permits 10% cheaper.
+- **Two new venues opened from the campus map, $1,000,000 each:** the College Football Stadium (the City U Owls, at home every 3 days) and the College Basketball Arena (the City U Hawks, at home every 2 days, with concerts and showcases in between). Each has its own crew, coaches, upgrades, rating and day card. Students fill a cheap student section; city fans pay full price.
+- **Donor suites.** After a team's first win its donor suites open. After every home game there is a 10% chance a donor gives a big one-day donation, 5% more for each win in a row, at most once a week per team.
+- **The football stadium helps the City Stars:** while it is open, the Stadium's home team wins 5% more often.
+- **City Transit** can now build a station at the University.
+
 ## v0.21.8: Zoo tickets grow with the zoo (2026-12-12)
 
 - **Zoo: the ticket now grows as you build.** It starts at $20 and goes up $1 for every exhibit you own, so a zoo with all 40 exhibits charges $60 instead of a flat $30.

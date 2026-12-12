@@ -556,7 +556,7 @@ export function createZoo(game) {
       x.food = Math.max(0, x.food - dt * 0.010); x.clean = Math.max(0, x.clean - dt * 0.007);
       if (x.sick) { x.sick += dt; if (x.sick > heal && !staff.some(a => a.task?.ex === IDX[e.id])) { x.sick = 0; x.bad = 0; } continue; }
       if (x.food < 0.2 || x.clean < 0.2) x.bad += dt; else x.bad = Math.max(0, x.bad - dt);
-      if (x.bad > 25 || Math.random() < dt * 0.00004) { x.sick = 1; x.bad = 0; stats.sickN++; if (active) toast(`The ${e.name.toLowerCase()} are sick: ${A.staff.vet ? 'a vet is on the way' : 'hire a vet'}`); }
+      if ((x.bad > 25 || Math.random() < dt * 0.00004) && !(game.university?.()?.perk?.('science') && Math.random() < 0.25)) { x.sick = 1; x.bad = 0; stats.sickN++; if (active) toast(`The ${e.name.toLowerCase()} are sick: ${A.staff.vet ? 'a vet is on the way' : 'hire a vet'}`); }
     }
     const jan = staff.filter(a => a.id === 'janitor').length;
     A.litter = Math.max(0, A.litter - dt * 0.35 * jan);

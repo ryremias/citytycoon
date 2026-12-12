@@ -92,16 +92,16 @@ Each teaches a subject, has classroom seats and needs professors.
 
 | Subject | Milestone (first pass) | Perk |
 |---|---|---|
-| Engineering | 100 graduates | Factory lines run 10% faster |
-| Science | 100 graduates | Zoo and Aquarium animals get sick 25% less often |
-| Medicine | 100 graduates | Hospital treatments 15% faster |
-| Business | 100 graduates | Managers at every venue work 10% faster |
-| Math | 100 graduates | Every venue's daily wages 5% lower |
-| English | 100 graduates | Theater draws 10% more moviegoers |
-| Arts & Music | 100 graduates | Stadium concerts draw 10% bigger crowds |
-| Astronomy | 50 graduates | Observatory nights sell twice as many tickets |
+| Engineering | 75 graduates | Factory lines run 10% faster |
+| Science | 75 graduates | Zoo and Aquarium animals get sick 25% less often |
+| Medicine | 75 graduates | Hospital treatments 15% faster |
+| Business | 75 graduates | New venue permits cost 10% less |
+| Math | 75 graduates | Every venue's daily wages 5% lower |
+| English | 75 graduates | Theater draws 10% more moviegoers |
+| Arts & Music | 75 graduates | Stadium concerts draw 10% bigger crowds |
+| Astronomy | 40 graduates | Observatory nights sell twice as many tickets |
 
-The University panel shows each milestone's progress (for example "Engineering: 64 / 100 graduates").
+The University panel shows each milestone's progress (for example "Engineering: 64 / 75 graduates").
 
 ### Aquatics center
 - Swim meets (small ticket sales) and students use the pool (happier students). Needs a lifeguard.

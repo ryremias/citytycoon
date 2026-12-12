@@ -386,7 +386,7 @@ export function createHospital(game) {
       p.mesh.visible = false; team.forEach(a => { a.mesh.visible = false; });
       r.s = 'occ'; r.t = 0;
     } else if (r.s === 'occ') {
-      r.t += dt * (A.staff.senior ? 1.25 : 1);
+      r.t += dt * (A.staff.senior ? 1.25 : 1) * (game.university?.()?.perk?.('medicine') ? 1.15 : 1);
       const { p, team } = r.task;
       if (r.t < KINDS[p.kind].time) return;
       // done: they come back out; the patient pays and heads for the pharmacy or the door

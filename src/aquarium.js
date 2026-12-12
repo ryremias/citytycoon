@@ -13,6 +13,10 @@ import { branchKiosk } from './kiosk.js';
 // then fill them from the collection book. Species get sick from neglect, and die only when
 // the condition you bought them under stops being true.
 const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
+// visitors stroll through an exhibit a little slower than they walk between them: slow enough to look, quick enough
+// that a whole tour fits in a day
+const ROOM_PACE = 1.5;
+const MAX_VIS = 600; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
 const TICKET = 12;    // the entry ticket at the desk (before extra exhibits raise it)
 const EX_FEE = 4;     // and every exhibit a visitor walks through charges its own fee: $4, +$1 for each species in it and each seat upgrade
 const DAY = 150;                      // seconds in a city day: a failing species has one day
@@ -58,7 +62,7 @@ const SPECIES = {
     { id: 'star', name: 'Starfish', price: 800, draw: 0.8 },
     { id: 'hermit', name: 'Hermit crab', price: 1200, draw: 1 },
     { id: 'horseshoe', name: 'Horseshoe crab', price: 2000, draw: 1.3, cond: 'Aquarium rated 3.5★ or more', buy: A => A.stars >= 3.5, live: A => A.stars >= 3, liveText: 'Aquarium rating 3★ or more' },
-    { id: 'lobster', name: 'Blue lobster', price: 3000, draw: 1.8, cond: 'Turns up in a fish delivery (1 truck in 4)', buy: A => !!A.lobsterReady },
+    { id: 'lobster', name: 'Blue lobster', price: 3000, draw: 1.8, cond: 'Touch pool water above 70% for 2 days', buy: A => A.days.touch?.w70 >= 2 || !!A.lobsterReady },
     { id: 'ray', name: 'Stingray', price: 5000, draw: 2.2, cond: 'A Security guard hired and the Zoo unlocked', zoo: true, buy: A => A.staff.security > 0 },
   ],
   jelly: [
@@ -1358,6 +1362,7 @@ export function createAquarium(game) {
   const desks = [null, null, null];
   let deskProg = 0, kioskT = 0, serving = 0;
   const deskBusy = () => desks.some(Boolean);
+  const deskMax = () => 8 + 6 * Math.max(1, Math.min(3, crew.clerk.length)) + (A.up.kiosk ? 4 : 0); // how long a line people will join
   function* deskShift(w) {
     const s = desks.indexOf(null);
     if (s < 0 || desks.includes(w)) return;
@@ -1419,7 +1424,6 @@ export function createAquarium(game) {
       if (w.bucket) w.bucket.visible = false;
     }
     if (truck) { truck.phase = 'out'; truck.t = 0; }
-    if (owned('touch') && !A.sp.lobster && !A.lobsterReady && Math.random() < 0.25) { A.lobsterReady = true; toast('A rare blue lobster came in with the fish! Buy it in the Touch pool book'); renderPanel(); }
     unloadBy = null;
   }
   const stockMax = () => (A.up.freezer ? STOCK_BIG : STOCK_MAX);
@@ -1688,6 +1692,7 @@ export function createAquarium(game) {
   const cafeOpen = () => cafeQ.length < 8 && cafeStaffed(); // no diners until the café has its staff
   // a visitor stops at the cafe on their way round the park: order, wait at the pass, eat, leave
   function* visitCafe(v, from) {
+    v.ate = true; // one café stop a visit, whether or not they get served
     yield* walkRoom(v, ...ROOMS[from.id].doors.P);
     place(v, 'map', [from.x, from.z]);
     yield* walk(v, ...doorPt(from), 1.2);
@@ -1732,8 +1737,8 @@ export function createAquarium(game) {
   }
   // the Hotel concierge and the Bus Station send people over: they arrive at the plaza a moment later
   function sendGuests(n, from) {
-    if (!daytime() || closing() || visitors().length >= 50) return;
-    for (let i = 0; i < Math.min(n, 4); i++) setTimeout(() => { if (visitors().length < 50) spawnVisitor(n > 2); }, 1500 + i * 450);
+    if (!daytime() || closing() || visitors().length >= MAX_VIS) return;
+    for (let i = 0; i < Math.min(n, 4); i++) setTimeout(() => { if (visitors().length < MAX_VIS) spawnVisitor(n > 2); }, 1500 + i * 450);
     stats[from === 'hotel' ? 'fromHotel' : 'fromBus'] = (stats[from === 'hotel' ? 'fromHotel' : 'fromBus'] || 0) + n;
   }
   // both also advertise the Aquarium around the city: more people come on their own
@@ -1744,7 +1749,15 @@ export function createAquarium(game) {
     yield* walk(v, byId.lobby.x, byId.lobby.z, 1.2);
     place(v, 'lobby', ROOMS.lobby.doors.L);
     yield* walkCurve(v, 0, 0.2);
-    // queue for a ticket
+    // queue for a ticket, unless the line is hopelessly long: then they come back another day (no harm to the rating)
+    if (deskQ.length >= deskMax()) {
+      stats.full = (stats.full || 0) + 1;
+      popup(v, 'Line too long', 'bad');
+      yield* walkRoom(v, ...ROOMS.lobby.doors.L);
+      place(v, 'map', [byId.lobby.x, byId.lobby.z]);
+      yield* walk(v, P.x, P.z, 1.2); yield* walk(v, ...ARRIVE, 1.2);
+      removeEnt(v); return;
+    }
     deskQ.push(v);
     let patience = (22 + Math.random() * 10) * (hasHall('arch') ? 1.3 : 1);
     yield () => {
@@ -1770,29 +1783,31 @@ export function createAquarium(game) {
       if (closing()) { popup(v, 'Closing time', 'bad'); break; } // the doors are closing: head straight out
       const here = TOUR[i];
       // maybe slip out into the fountain park for a sit, and come back in further along
-      const ahead = TOUR.slice(i + 1).filter(b => b.park);
+      // no break before they have seen anything, nor late in the day when the break would cost them the rest of the tour
+      const late = (game.dayInfo?.()?.frac ?? 0) > 0.6;
+      const ahead = i > 0 && !late ? TOUR.slice(i + 1).filter(b => b.park) : [];
       // hungry? stop at the Reef cafe in the middle of the park, then carry on further along
+      // Either way they come back in through the door they left by and carry on with the next exhibit, so a
+      // break in the park never skips part of the tour.
+      const backIn = function* () {
+        yield* walk(v, ...doorPt(here), 1.2); yield* walk(v, here.x, here.z, 1.2);
+        place(v, here.id, ROOMS[here.id].doors.P);
+      };
       if (here.park && ahead.length && i < TOUR.length - 2 && !v.ate && cafeOpen() && Math.random() < (cafeDecor() >= 2 ? 0.5 : 0.4) + (A.staff.ctruck ? 0.08 : 0)) {
-        const to = ahead[0];
         yield* visitCafe(v, here);
-        yield* walk(v, ...doorPt(to), 1.2); yield* walk(v, to.x, to.z, 1.2);
-        i = TOUR.indexOf(to);
-        place(v, to.id, ROOMS[to.id].doors.P);
-        yield* visitRoom(v, to.id, true);
+        yield* backIn();
         continue;
       }
-      if (here.park && ahead.length && i < TOUR.length - 2 && Math.random() < 0.22) {
-        const to = ahead[0], seat = freeSeat(parkSeats, A.seats.park || 0);
+      if (here.park && ahead.length && i < TOUR.length - 2 && !v.parkSat && Math.random() < 0.22) {
+        const seat = freeSeat(parkSeats, A.seats.park || 0);
         if (seat) {
+          v.parkSat = true;
           yield* walkRoom(v, ...ROOMS[here.id].doors.P);
           place(v, 'map', [here.x, here.z]);
           yield* walk(v, ...doorPt(here), 1.2);
           yield* sit(v, seat, 6 + Math.random() * 6, closing);
           v.sat++;
-          yield* walk(v, ...doorPt(to), 1.2); yield* walk(v, to.x, to.z, 1.2);
-          i = TOUR.indexOf(to);
-          place(v, to.id, ROOMS[to.id].doors.P);
-          yield* visitRoom(v, to.id, true);
+          yield* backIn();
           continue;
         }
       }
@@ -1823,15 +1838,15 @@ export function createAquarium(game) {
     A.seen[id] = (A.seen[id] || 0) + 1;
     if (id !== 'show') { const fee = exFee(id); S.cash += fee; stats.tickets += fee; stats.exFees = (stats.exFees || 0) + fee; } // the exhibit's own fee
     if (inRoom(id) > 14) v.crowd++;
-    yield* walkCurve(v, u0, Math.max(u0, 0.5), 0.55);
+    yield* walkCurve(v, u0, Math.max(u0, 0.5), ROOM_PACE);
     if (id === 'show' && (showOn > 0 || (showReady || nextShow < 18) && performers().length)) {
       const seat = freeSeat(SEATS.show.spots, A.seats.show || 0);
       if (seat) { const seq = showSeq; v.showSeat = true; yield* sit(v, seat, 40, () => (showSeq > seq && showOn <= 0) || closing()); v.showSeat = false; v.sat++; v.seen += 2; }
-    } else if (Math.random() < 0.55) {
+    } else if (Math.random() < 0.4) {
       const seat = freeSeat(SEATS[id]?.spots || [], A.seats[id] || 0);
-      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 3 + Math.random() * 3 + healthy(id).length, closing); v.sat++; yield* walk(v, back.x, back.z); }
+      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 2 + Math.random() * 2 + healthy(id).length * 0.6, closing); v.sat++; yield* walk(v, back.x, back.z); }
     }
-    yield* walkCurve(v, Math.max(u0, 0.5), 1, 0.55);
+    yield* walkCurve(v, Math.max(u0, 0.5), 1, ROOM_PACE);
   }
   function finishVisit(v) {
     const h = THREE.MathUtils.clamp(0.3 + Math.min(0.35, v.seen * 0.035) + (v.rooms ? (v.water / v.rooms - 0.6) * 0.35 : -0.1) + Math.min(0.12, v.sat * 0.04)
@@ -2095,8 +2110,8 @@ export function createAquarium(game) {
       spawnT -= dt;
       A.buzz = Math.max(0, A.buzz - dt); A.opening = Math.max(0, A.opening - dt);
       const rate = (A.opening > 0 ? 1.6 : 1) * promo() * hallDraw() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1) * (game.transit?.()?.boost?.('aquarium') ?? 1);
-      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < 46 && crewReady() && !closing()) spawnVisitor(); }
-      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < 40 && !closing()) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
+      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < MAX_VIS && crewReady() && !closing()) spawnVisitor(); }
+      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < MAX_VIS && !closing()) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk
       if (A.up.kiosk && !deskBusy() && deskQ[0]?.atFront) { kioskT += dt; if (kioskT >= 3.5) { kioskT = 0; sell(deskQ[0]); } } else kioskT = 0;
       // shows
@@ -2212,7 +2227,7 @@ export function createAquarium(game) {
     const avgH = s.happyN ? s.happy / s.happyN : 0.5;
     const sickNow = Object.values(A.sp).filter(o => o.sick).length;
     const nSp = Object.keys(A.sp).length;
-    const target = THREE.MathUtils.clamp(0.9 + avgH * 3.4 + Math.min(0.7, nSp * 0.04) - sickNow * 0.15 - s.lost * 0.04 - s.died.length * 0.3 - s.tappers * 0.05, 1, 5);
+    const target = THREE.MathUtils.clamp(0.9 + avgH * 3.4 + Math.min(0.7, nSp * 0.04) - sickNow * 0.15 - Math.min(0.8, s.lost * 0.04) - s.died.length * 0.3 - s.tappers * 0.05, 1, 5);
     if (s.happyN || nSp) A.stars = THREE.MathUtils.clamp(A.stars + (target - A.stars) * 0.4, 1, 5);
     A.best = Math.max(A.best || 0, s.tickets + s.merch + s.showMoney);
     const out = { ...s, died: s.died.slice(), stars: A.stars, starsWas };
@@ -2229,7 +2244,7 @@ export function createAquarium(game) {
       if (A.stock <= 0 && hungry) return { text: 'Fish freezer empty and tanks are hungry: order fish', bad: true };
       const ill = Object.keys(A.sp).find(id => A.sp[id].sick);
       if (ill) return { text: `Sick ${SP[ill].name.toLowerCase()} in ${byId[SP[ill].ex].name}: ${sickBy[ill] ? 'being treated' : A.wing[SP[ill].ex]?.vet ? 'the Vet is on it' : 'hire a Vet for that wing'}`, bad: !sickBy[ill] };
-      if (deskQ.length >= 6) return { text: `${deskQ.length} visitors stuck at the ticket desk`, bad: deskQ.length >= 9 };
+      if (deskQ.length >= 6 || stats.full) return { text: `${deskQ.length} in line at the ticket desk${stats.full ? `, ${stats.full} turned back today` : ''}: hire another ticket clerk`, bad: deskQ.length >= 9 || stats.full > 10 };
       if (hungry >= 2) return { text: `${hungry} tanks are hungry`, bad: false };
       if (A.stock <= 2) return { text: `Only ${A.stock} fish buckets left`, bad: false };
       return null;

@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.21.2: Aquarium visitors see the whole aquarium (2026-12-12)
+
+- **Visitors now walk the whole tour.** A break in the fountain park or at the Reef café used to send visitors back in further along the route, so from the Entrance hall and the Jellyfish tower they skipped the Reef gallery, the Touch pool, Cold waters and the Shark tunnel. Now they come back in where they left and carry on to the next exhibit. Nobody takes a break before seeing an exhibit, or late in the day when it would cost them the rest of the tour.
+- Visitors stroll through each exhibit a little faster and sit on benches a little less, so a whole tour fits in a day. On a test save, visitors through the Shark tunnel went from 0 to 21 a day, and through Cold waters from 1 to 47.
+- **No cap on Aquarium visitors.** It used to stop letting people in at about 46. Now the ticket desk is the limit: if the line is very long, newcomers turn back without hurting your rating, and an alert tells you to hire another ticket clerk. Visitors who give up in line still count against the rating, but at most 0.8 stars a day.
+- **Blue lobster: a new condition.** It now arrives once the Touch pool water has stayed above 70% for 2 days, instead of turning up at random in a fish delivery (which almost never happened once a Farm trucker brought the fish).
+
 ## v0.21.1: Faster desserts at the Steakhouse, a smoother zoo plaza (2026-12-11)
 
 - **Steakhouse: desserts wait at the pastry station.** Finished lava cakes, cheesecakes and crème brûlées sit on a shelf at the pastry station (room for 4) and waiters pick them up there, so they no longer take up space on the server line.

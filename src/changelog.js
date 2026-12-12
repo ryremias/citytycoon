@@ -2,6 +2,15 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.21.2', date: '2026-12-12', title: 'Aquarium visitors see the whole aquarium',
+    items: [
+      '<b>Visitors now walk the whole tour.</b> A break in the fountain park or at the Reef café used to send visitors back in further along the route, so from the Entrance hall and the Jellyfish tower they skipped the Reef gallery, the Touch pool, Cold waters and the Shark tunnel. Now they come back in where they left and carry on to the next exhibit. Nobody takes a break before seeing an exhibit, or late in the day when it would cost them the rest of the tour.',
+      'Visitors stroll through each exhibit a little faster and sit on benches a little less, so a whole tour fits in a day. On a test save, visitors through the Shark tunnel went from 0 to 21 a day, and through Cold waters from 1 to 47.',
+      '<b>No cap on Aquarium visitors.</b> It used to stop letting people in at about 46. Now the ticket desk is the limit: if the line is very long, newcomers turn back without hurting your rating, and an alert tells you to hire another ticket clerk. Visitors who give up in line still count against the rating, but at most 0.8 stars a day.',
+      '<b>Blue lobster: a new condition.</b> It now arrives once the Touch pool water has stayed above 70% for 2 days, instead of turning up at random in a fish delivery (which almost never happened once a Farm trucker brought the fish).',
+    ],
+  },
+  {
     v: '0.21.1', date: '2026-12-11', title: 'Faster desserts at the Steakhouse, a smoother zoo plaza',
     items: [
       '<b>Steakhouse: desserts wait at the pastry station.</b> Finished lava cakes, cheesecakes and crème brûlées sit on a shelf at the pastry station (room for 4) and waiters pick them up there, so they no longer take up space on the server line.',

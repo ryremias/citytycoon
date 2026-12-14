@@ -2,6 +2,27 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.25', date: '2026-12-14', title: 'Completed venues, horses, suites and new cross-venue unlocks',
+    items: [
+      '<b>Goals moved to a tab at the top.</b> Click <b>Goals</b> next to the clock to open the list, and click a goal to go straight to its venue.',
+      'The green money popups under the cash button are gone. The venue bar now scrolls, so every venue can be reached.',
+      '<b>Completed venues:</b> once you\'ve bought every upgrade and hired every worker at a venue, it gets a gold star and a faint gold glow on the city map, and a ★ in the Money screen and City Hall.',
+      '<b>City Hall decorations you buy:</b> a new Decor tab has two decorations per venue. The first unlocks when you own the venue, and the second (a gold trophy) when the venue is complete. Each one costs more than the last, and the hall gets grander as you add them.',
+      '<b>The Gift Shop is now the General Store.</b>',
+      '<b>Online reservations at the Hotel</b> (with the General Store): only the guests who booked a room come, so nobody is turned away when the rooms are full.',
+      '<b>Online ticketing at the Aquarium and Movie Theater</b> (with the Airport): 80% of visitors bought tickets online and walk straight past the ticket line.',
+      '<b>Horse training at the Animal Farm</b> (with the Stadium): build a riding ring and stable ($60,000) at the west end and hire a Horse trainer. Riders pay $30 a lesson, and you can book a <b>Horse show</b> at the Stadium: no fee, and the farm is paid $4,000 per show. Two more horses cost $30,000.',
+      'The Animal Farm yard is roomier: the pens are spread further apart.',
+      'A third Animal keeper can be hired once you have the Zoo.',
+      '<b>Zoo animals that need other venues:</b> emperor penguins need the Aquarium\'s Cold waters, gorillas the Hospital\'s operating room, snakes the Hospital pharmacy, the insect house the University\'s Science building, and giant pandas and Komodo dragons the Airport.',
+      '<b>Suites at the college venues:</b> both the football stadium and the basketball arena can build Luxury suites, sold every home game. Donor suites are now an upgrade you can build after the team\'s first win. Saves where they had already opened keep them.',
+      'Both college venues have a <b>Back to the University campus</b> button. Their locked labels on the city map now say "With the University", not "With the Hotel".',
+      'Zoo and University staff now show as little people in uniform instead of big dots. Visitors and students are still dots.',
+      'The Aquarium\'s day-end card now breaks down its wages: hall staff, and the aquarists, divers, vets and water chemists in each exhibit.',
+      '<b>Prices:</b> everything at the Steakhouse costs much more (decorations $20,000 / $45,000 / $90,000, the never-ending line $300,000, staff and tables about 4 times as much). Staff and upgrades at the later venues now cost more to match their higher permit prices, and everything at the college stadiums costs about 5 times as much.',
+    ],
+  },
+  {
     v: '0.24', date: '2026-12-14', title: 'The Airport',
     items: [
       '<b>New venue: the Airport (level 19).</b> Its main screen is the whole airport from above: the runway, the control tower, the three terminals, check-in and security, and baggage claim. Click any of them, or use the buttons on its card, to see that section close up with real people.',

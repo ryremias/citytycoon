@@ -7,25 +7,41 @@ You run the city's airport. Flights land on a timetable and bring tourists into 
 check in, drop bags, clear security, shop and eat airside, then board. The airport earns from tickets and
 airside shops, and every arriving tourist spends money at your other venues.
 
-## The view (like the Hotel: one big hall, people as real models)
-A side-on cut of the terminal, left to right:
-1. **Kerb and check-in hall:** taxis, buses and the Hotel shuttle drop people off; check-in desks with queues.
-2. **Security:** scanner lanes with belts and walk-through arches.
-3. **Airside concourse:** shops, a café and a bar, seating, and the departure boards.
-4. **Gates:** gate doors on the back wall with a plane parked outside the windows; people board through the jet bridge.
-5. **Arrivals:** a baggage carousel on the ground floor where arriving tourists collect bags and head out to the city.
+## The views
+The main screen is an overview of the whole airport from above: the terminal building, the three
+concourses, the runway with planes landing and taking off, the car park and the road in. Click a section to
+see it close up, with people as real models (like the Aquarium's rooms):
 
-Planes taxi, take off and land outside the windows. Flights on the board: "SKY 214 to Lisbon, Boarding, Gate 2".
+1. **Security:** the queue before security snaking through rope lines; bags go through the X-ray belt while
+   people step through the body scanner, and an officer pulls aside some bags for a hand check.
+2. **Regional terminal:** 2 gates, seating, a snack stand, small prop planes outside the windows.
+3. **Domestic terminal:** 4 gates, more seating, shops and a café, narrow-body jets outside.
+4. **International terminal:** 8 gates, duty-free, a bar and the business lounge, wide-body jets outside.
+5. **Baggage claim:** arriving passengers wait round the rotating carousels while bags come up the belt and
+   go round until their owner picks them up, then head out to the city.
+
+**Flight board in every terminal.** Each terminal has a big board on its wall listing its gates:
+gates you haven't unlocked show as locked; each unlocked gate shows its flight and the plane's status
+(Landing, Unloading, Cleaning, Boarding, Departed, Delayed) and how many passengers are getting off and how
+many are boarding (for example "Gate 3 · SKY 214 · Boarding · 96 off / 112 on").
 
 ## Flights
-- **Gates:** you start with 2 and can build up to 6. Each gate handles one flight at a time.
-- **Routes:** buy routes to new cities, from short hops to long-haul. Each route has a flight every few hours.
+- **Gates:** each terminal is bought separately and its gates unlocked one by one. Each gate handles one
+  flight at a time.
 
-  | Route | Cost | Plane | Seats | Fare |
-  |---|---|---|---|---|
-  | Regional | included | Small prop | 40 | $60 |
-  | Domestic | $80,000 | Narrow-body | 120 | $90 |
-  | International | $200,000 | Wide-body (needs a long runway) | 250 | $150 |
+  | Terminal | Gates | Terminal cost | Each extra gate |
+  |---|---|---|---|
+  | Regional | 2 | included (1 gate open) | $40,000 |
+  | Domestic | 4 | $250,000 (1 gate open) | $70,000 |
+  | International | 8 | $600,000, needs the long runway (2 gates open) | $120,000 |
+
+- **Planes by terminal:** buy routes to new cities, from short hops to long-haul. Each route has a flight every few hours.
+
+  | Terminal | Plane | Seats | Fare |
+  |---|---|---|---|
+  | Regional | Small prop | 40 | $60 |
+  | Domestic | Narrow-body | 120 | $90 |
+  | International | Wide-body | 250 | $150 |
 
 - **Turnaround:** when a plane lands, arrivals get off, the baggage crew unloads, the cleaners and fuel truck
   work, then departing passengers board. A slow turnaround delays the flight.
@@ -58,7 +74,7 @@ Each arriving flight sends its tourists into the city:
 | Manager | Same as every other venue |
 
 ## Upgrades
-- More gates (3 to 6), more security lanes, more check-in desks.
+- More security lanes (1 to 4), each with its X-ray belt and scanner; more baggage carousels (1 to 3).
 - Long runway: needed for international flights.
 - Online check-in, self-service bag drop.
 - Airside shops: duty-free, café, sports bar, bookshop.
@@ -71,7 +87,8 @@ About $8,000 a day at the start, rising to $30,000-35,000 fully built, plus the 
 venues.
 
 ## Open questions
-1. View: the side-on terminal hall with real people (like the Hotel), or a top-down map of the whole airport
-   with runways and planes (like the Stadium)?
-2. Routes: should you pick named destinations, or just buy generic regional, domestic and international routes?
-3. Should tourists only add visitors to other venues, or should some venues get a "tourist" bonus price?
+1. Where should check-in and bag drop happen: at desks in the Security view before the queue, or skip
+   check-in (passengers arrive already checked in) to keep it simpler?
+2. Is an overview of the whole airport the right main screen, with the five sections clickable?
+3. Routes: should you pick named destinations, or just buy generic regional, domestic and international routes?
+4. Should tourists only add visitors to other venues, or should some venues get a "tourist" bonus price?

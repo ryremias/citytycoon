@@ -2,6 +2,17 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.26: Cross-venue perks are now upgrades you buy (2026-12-14)
+
+- Perks that used to switch on by themselves when another venue opened now have to be bought. Opening the other venue still unlocks the option; each one shows "Needs …" until then.
+- **Hotel:** Online reservations ($40,000, Upgrades, needs the General Store).
+- **Aquarium:** Online ticketing ($60,000, Upgrades, needs the Airport).
+- **Movie Theater:** under Partner deals in the snacks tab: Online ticketing ($60,000, needs the Airport), a Food Warehouse deal ($15,000, snack stock 15% off) and a Farm supply deal ($6,000, snack stock 10% off).
+- **Food Warehouse deals** (15% off food) are also bought at the Stadium ($25,000), the college football stadium ($120,000), the basketball arena ($90,000), the University ($60,000, Commons food) and the Mall ($40,000, food court and sushi fish).
+- **General Store:** a Factory supply deal ($40,000, needs the Industrial Factory) removes the 50% out-of-town mark-up.
+- **Hospital:** a Vet training program ($45,000) makes sick animals at the Aquarium, Animal Farm and Zoo heal twice as fast.
+- If you already had any of these for free, buy them again in the venue's Upgrades or Partner deals to switch them back on.
+
 ## v0.25: Completed venues, horses, suites and new cross-venue unlocks (2026-12-14)
 
 - **Goals moved to a tab at the top.** Click **Goals** next to the clock to open the list, and click a goal to go straight to its venue.

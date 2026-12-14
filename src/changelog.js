@@ -2,6 +2,19 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.26', date: '2026-12-14', title: 'Cross-venue perks are now upgrades you buy',
+    items: [
+      'Perks that used to switch on by themselves when another venue opened now have to be bought. Opening the other venue still unlocks the option; each one shows "Needs …" until then.',
+      '<b>Hotel:</b> Online reservations ($40,000, Upgrades, needs the General Store).',
+      '<b>Aquarium:</b> Online ticketing ($60,000, Upgrades, needs the Airport).',
+      '<b>Movie Theater:</b> under Partner deals in the snacks tab: Online ticketing ($60,000, needs the Airport), a Food Warehouse deal ($15,000, snack stock 15% off) and a Farm supply deal ($6,000, snack stock 10% off).',
+      '<b>Food Warehouse deals</b> (15% off food) are also bought at the Stadium ($25,000), the college football stadium ($120,000), the basketball arena ($90,000), the University ($60,000, Commons food) and the Mall ($40,000, food court and sushi fish).',
+      '<b>General Store:</b> a Factory supply deal ($40,000, needs the Industrial Factory) removes the 50% out-of-town mark-up.',
+      '<b>Hospital:</b> a Vet training program ($45,000) makes sick animals at the Aquarium, Animal Farm and Zoo heal twice as fast.',
+      'If you already had any of these for free, buy them again in the venue\'s Upgrades or Partner deals to switch them back on.',
+    ],
+  },
+  {
     v: '0.25', date: '2026-12-14', title: 'Completed venues, horses, suites and new cross-venue unlocks',
     items: [
       '<b>Goals moved to a tab at the top.</b> Click <b>Goals</b> next to the clock to open the list, and click a goal to go straight to its venue.',

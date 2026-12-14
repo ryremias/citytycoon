@@ -8,7 +8,7 @@ import { buildZooTerrain } from './zooterrain.js';
 import { critterGeo, CRITTER_MAT, EX_SPECIES } from './critters.js';
 
 // The Zoo: the illustrated map is the venue. Six habitats and the Entrance Plaza, seen from above. Visitors are dots
-// on the paths and staff are bigger dots; click the Entrance Plaza to go down into it, where people look like people.
+// on the paths and staff are little people; click the Entrance Plaza to go down into it, where people look like people.
 // Visitors pay at the gate ($20, +$1 per exhibit), tour a few exhibits (the stars draw the most), and spend on food, carts, the carousel
 // and the zoo train. Two keepers per habitat feed and clean the exhibits; vets treat sick animals (twice as fast with
 // the Hospital). Feed comes from the Food Warehouse when its delivery driver is hired, or you buy it here.
@@ -403,11 +403,16 @@ export function createZoo(game) {
   const staff = [];
   const POST = { clerk: n => [P.booths[n % 2][0], P.booths[n % 2][1] - 0.4], cook: () => [P.food[0] - 0.6, P.food[1] - 2.7], cashier: () => [P.food[0] + 0.9, P.food[1] - 2.7], vendor: () => [P.balloons[0], P.balloons[1] - 1.0], operator: () => [P.carousel[0] + 2.6, P.carousel[1]], driver: () => null };
   function spawnStaff(id, sec) {
-    const g = new THREE.Group();
-    const col = TOKEN[id];
-    k.S.cyl(g, 0.62, 0.62, 0.22, 0xffffff, 0, 0, 0, 14, { edges: false });
-    k.S.cyl(g, 0.46, 0.5, 0.9, col, 0, 0.2, 0, 12, { edges: false });
-    k.S.ball(g, 0.34, id === 'vet' ? 0xdc2626 : id === 'manager' ? 0xfacc15 : 0xffffff, 0, 1.25, 0, { edges: false });
+    // on the map too, staff are little people in their uniform (visitors stay dots)
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const col = TOKEN[id], shirt = id === 'vet' ? 0xf8fafc : col;
+    k.S.box(body, 0.22, 0.8, 0.26, 0x334155, -0.14, 0, 0, { edges: false }); k.S.box(body, 0.22, 0.8, 0.26, 0x334155, 0.14, 0, 0, { edges: false });
+    k.S.box(body, 0.64, 0.82, 0.38, shirt, 0, 0.8, 0, { edges: false });
+    k.S.ball(body, 0.31, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.92, 0, { edges: false });
+    k.S.box(body, 0.62, 0.14, 0.62, id === 'vet' ? 0xdc2626 : id === 'manager' ? 0xfacc15 : id === 'keeper' ? 0x854d0e : col, 0, 2.18, 0, { edges: false });
+    if (id === 'keeper') k.S.box(body, 0.3, 0.36, 0.3, 0xd9c27a, 0.42, 0.9, 0.1, { edges: false }); // a feed bucket
+    if (id === 'janitor') k.S.cyl(body, 0.05, 0.05, 1.6, 0x78350f, 0.45, 0.1, 0.15, 6, { edges: false }); // a broom
+    g.userData.body = body; g.scale.setScalar(0.95);
     mapG.add(g);
     const n = staff.filter(a => a.id === id).length;
     const post = POST[id]?.(n);
@@ -667,7 +672,7 @@ export function createZoo(game) {
     });
     $('zstaff').innerHTML = rows.slice(0, 2).join('') + keepers.join('') + rows.slice(2).join('')
       + (!crewReady() ? `<div class="rsub"><b>Opening crew:</b> hire ${crewLeft().join(', ')}. The gates open once they're on.</div>` : '')
-      + '<div class="rsub">On the map, staff are the big dots: green keepers, white vets (red cap), yellow janitors, purple guides.</div>';
+      + '<div class="rsub">On the map, visitors are dots and staff are little people: green keepers with a feed bucket, vets in white with a red cap, yellow janitors with a broom, purple guides.</div>';
     $('zstaff').querySelectorAll('[data-zhire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.zhire); if (m) toast(m); });
     // exhibits, habitat by habitat
     $('zex').innerHTML = SEC_IDS.map(sec => {
@@ -848,7 +853,7 @@ export function createZoo(game) {
         _p.set(v.x + v.off[0], 0.33, v.z + v.off[1]); dots.setMatrixAt(n, _m.makeTranslation(_p)); dots.setColorAt(n, _c.setHex(DOT_COLS[v.col % DOT_COLS.length])); n++;
       }
       dots.count = n; dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
-      for (const a of staff) { a.mesh.position.set(a.x, a.id === 'driver' ? 0.5 : 0, a.z); a.mesh.visible = a.id !== 'driver' || !!A.plaza.train; }
+      for (const a of staff) { a.mesh.position.set(a.x, a.id === 'driver' ? 0.5 : 0, a.z); a.mesh.visible = a.id !== 'driver' || !!A.plaza.train; if (a.dir != null && !a.post) a.mesh.rotation.y = a.dir; a.mesh.userData.body.position.y = a.path.length ? Math.abs(Math.sin(clockT * 9 + a.x)) * 0.14 : 0; }
       return;
     }
     // down in the plaza: everyone in it as a person, nobody as a dot

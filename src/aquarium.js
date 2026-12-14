@@ -2228,7 +2228,14 @@ export function createAquarium(game) {
   }
   function enter() { active = true; show(cur); }
   function leave() { active = false; if (toastEl) toastEl.hidden = true; game.save(); }
-  const wages = () => AQ_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0) + TANKS.reduce((a, id) => a + WING_STAFF.reduce((x, w) => x + (A.wing[id][w.id] ? w.wage : 0), 0), 0);
+  // who is on the payroll: the hall staff, then each exhibit's own aquarist, diver, vet and water chemist
+  function wageParts() {
+    const hallN = AQ_STAFF.reduce((a, s) => a + A.staff[s.id], 0), hall = AQ_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
+    let wingN = 0, wing = 0, tanks = 0;
+    for (const id of TANKS) { let any = 0; for (const w of WING_STAFF) if (A.wing[id][w.id]) { wingN++; wing += w.wage; any = 1; } tanks += any; }
+    return { hallN, hall, wingN, wing, tanks };
+  }
+  const wages = () => { const p = wageParts(); return p.hall + p.wing; };
   function nightly() {
     const s = stats, starsWas = A.stars;
     for (const id of TANKS) {
@@ -2255,7 +2262,7 @@ export function createAquarium(game) {
     ...ex.flatMap(b => WING_STAFF.map(w => !!A.wing[b.id]?.[w.id])), ...ex.map(b => SEAT_COST[A.seats[b.id] || 0] == null),
     PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id])]; };
   return { buys, peek: () => stats, closeOut, busy: () => visitors().length,
-    scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
+    scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, wageParts, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {
       if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true };
       if (!daytime()) return null;

@@ -9,7 +9,7 @@ import { makeKit } from './kit.js';
 const KINDS = {
   cfootball: {
     title: 'College Football Stadium', short: 'football stadium', team: 'City U Owls', p: 'cf', every: 3, per: 10,
-    ticket: 13, student: 5, food: 6, donor: 1500, nDonor: 10, gift: [50000, 100000], tv: 8000, ads: 2000,
+    ticket: 13, student: 5, food: 6, donor: 1500, nDonor: 10, suite: 900, nSuite: 10, gift: [50000, 100000], tv: 8000, ads: 2000,
     seats: { student: 120, lower: 160, upper: 220 }, colors: [0x7f1d1d, 0x991b1b], up2: [0x1e3a8a, 0x1d4ed8], ground: 0x9fcf86,
     ring: { field: [30, 16, 2], loIn: [34, 20, 4], loOut: [48, 34, 12], upIn: [52, 38, 14], upOut: [62, 48, 18], conIn: [62, 48, 18], conOut: [70, 56, 22] },
     coaches: [['coach', 'Head coach', 75000, 160, 0.10], ['ocoord', 'Offensive coordinator', 45000, 100, 0.06], ['dcoord', 'Defensive coordinator', 45000, 100, 0.06], ['trainer', 'Trainer', 30000, 70, 0.05]],
@@ -17,7 +17,7 @@ const KINDS = {
   },
   cbasket: {
     title: 'College Basketball Arena', short: 'basketball arena', team: 'City U Hawks', p: 'cb', every: 2, per: 8,
-    ticket: 15, student: 5, food: 6, donor: 1200, nDonor: 8, gift: [40000, 80000], tv: 5000, ads: 1500,
+    ticket: 15, student: 5, food: 6, donor: 1200, nDonor: 8, suite: 700, nSuite: 8, gift: [40000, 80000], tv: 5000, ads: 1500,
     seats: { student: 80, lower: 140, upper: 160 }, colors: [0xea580c, 0xc2410c], up2: [0x1e3a8a, 0x1d4ed8], ground: 0xa8c49a,
     ring: { field: [16, 9, 0.6], loIn: [20, 13, 3], loOut: [32, 25, 9], upIn: [35, 28, 11], upOut: [44, 37, 15], conIn: [44, 37, 15], conOut: [52, 45, 19] },
     coaches: [['coach', 'Head coach', 60000, 140, 0.12], ['assistant', 'Assistant coach', 35000, 80, 0.07], ['trainer', 'Trainer', 30000, 70, 0.05]],
@@ -34,6 +34,8 @@ const UPS = {
   lights: { name: 'Lights', cost: 400000, sub: 'Night games: 15% bigger crowds' },
   store: { name: 'Team store', cost: 350000, sub: 'Fans buy jerseys ($30 a group, more on a winning streak)' },
   tv: { name: 'TV rights', cost: 1500000, sub: 'A TV fee every home game', needs: 'board' },
+  suites: { name: 'Luxury suites', cost: 900000, sub: 'Private boxes over the near sideline, sold to city fans every home game' },
+  donor: { name: 'Donor suites', cost: 1200000, sub: 'Big donors pay to sit here every home game, and may give a large donation after a game', win: true },
 };
 const SNACK_PACK = 100, SNACK_COST = 250;
 const WEEK = 7;
@@ -76,6 +78,8 @@ export function createCollege(game, id) {
   A.stars ??= 2.5;
   A.team ??= { results: [], wins: 0, losses: 0, streak: 0 };
   A.g0 ??= S.day + 1;
+  if (A.donors) { A.up.donor = 1; A.won = 1; }
+  if (A.team.wins) A.won = 1;
   for (const s of STAFF) A.staff[s.id] ??= 0;
   const GATE = ['taker', 'vendor', 'janitor'];
   const crewReady = () => GATE.every(x => A.staff[x] > 0);
@@ -84,7 +88,7 @@ export function createCollege(game, id) {
   const frac = () => game.dayInfo?.()?.frac ?? 0;
   const studentSeats = () => Math.round(K.seats.student * (A.up.students ? 1.5 : 1));
   const cityCap = () => K.seats.lower + (A.up.upper ? K.seats.upper : 0);
-  const capacity = () => studentSeats() + cityCap() + (A.donors ? K.nDonor : 0);
+  const capacity = () => studentSeats() + cityCap() + (A.donors ? K.nDonor : 0) + (A.up.suites ? K.nSuite : 0);
   const isGame = d => d >= A.g0 && (d - A.g0) % K.every === 0;
   const eventOn = d => isGame(d) ? 'game' : A.sched[d] || null;
   const evDef = e => e === 'game' ? { name: `Home game: ${K.team}`, icon: id === 'cfootball' ? '🏈' : '🏀', ticket: K.ticket, food: 0.6 } : K.events[e];
@@ -150,14 +154,16 @@ export function createCollege(game, id) {
     for (const [x, z] of [[-W2 + 3, -H2 + 3], [W2 - 3, -H2 + 3], [-W2 + 3, H2 - 3], [W2 - 3, H2 - 3]]) { k.S.cyl(world, 0.35, 0.5, 12, 0x6b7280, x, 0, z, 8); box(world, 3.2, 1.4, 0.6, 0x374151, x, 12, z); }
     k.sign(world, `★ ${K.title.toUpperCase()} ★`, 18, 1.4, 0, 1.6, H2 + 0.7, { bg: id === 'cfootball' ? '#7f1d1d' : '#c2410c', fg: '#fde68a' });
   })();
-  const studG = new THREE.Group(), upperG = new THREE.Group(), donorG = new THREE.Group(), boardG = new THREE.Group(), storeG = new THREE.Group();
-  world.add(studG, upperG, donorG, boardG, storeG);
+  const studG = new THREE.Group(), upperG = new THREE.Group(), donorG = new THREE.Group(), boardG = new THREE.Group(), storeG = new THREE.Group(), suiteG = new THREE.Group();
+  world.add(studG, upperG, donorG, boardG, storeG, suiteG);
   // student section: gold seats over the near sideline
   { const [, z] = ringPoint(Math.PI / 2, R.loIn, R.loOut, 0.5); for (let i = 0; i < 3; i++) box(studG, R.loIn[0] * 0.55, 0.9 + i * 0.9, 1.2, i % 2 ? 0xfacc15 : 0xeab308, 0, 0, z - 2 + i * 1.6); }
   bowl(R.upIn, R.upOut, 4.2, 7.4, 3, K.up2, upperG);
   ringMesh(R.loOut, R.upIn, 0, 3.4, 0xcbd5e1, upperG);
   // donor suites along the far sideline, in gold
   { const n = K.nDonor, z = -(R.loOut[1] / 2) - 0.6; for (let i = 0; i < n; i++) { box(donorG, 2.0, 1.6, 1.6, 0xfacc15, (i - (n - 1) / 2) * 2.2, 3.4, z); box(donorG, 1.7, 0.6, 0.08, 0x92400e, (i - (n - 1) / 2) * 2.2, 4.0, z + 0.82); } k.sign(donorG, 'DONOR SUITES', 6, 0.7, 0, 5.4, z, { bg: '#a16207', fg: '#ffffff' }); }
+  // luxury suites: a row of glass boxes over the near sideline, behind the student section
+  { const n = K.nSuite, z = (R.loOut[1] / 2) + 0.6; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 2.2; box(suiteG, 2.0, 1.6, 1.6, 0x4338ca, x, 3.4, z); box(suiteG, 1.7, 0.7, 0.08, 0x93c5fd, x, 4.0, z - 0.82); } k.sign(suiteG, 'LUXURY SUITES', 6, 0.7, 0, 5.4, z, { bg: '#312e81', fg: '#ffffff' }); }
   // the video board at the far end
   const boardCanvas = document.createElement('canvas'); boardCanvas.width = 512; boardCanvas.height = 200;
   const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace;
@@ -178,7 +184,7 @@ export function createCollege(game, id) {
     boardTex.needsUpdate = true;
   }
   box(storeG, 5, 2.6, 3, 0x7c3aed, 9, 0, H2 + 2.5, { edges: true }); k.sign(storeG, 'TEAM STORE', 4, 0.6, 9, 2.0, H2 + 4.05, { bg: '#4c1d95', fg: '#ffffff' });
-  function drawUps() { studG.visible = !!A.up.students; upperG.visible = !!A.up.upper; donorG.visible = !!A.donors; boardG.visible = !!A.up.board; storeG.visible = !!A.up.store; }
+  function drawUps() { studG.visible = !!A.up.students; upperG.visible = !!A.up.upper; donorG.visible = !!A.donors; boardG.visible = !!A.up.board; storeG.visible = !!A.up.store; suiteG.visible = !!A.up.suites; }
 
   // gates: A at the front, B on the left, C on the right
   const GATES = [
@@ -223,6 +229,7 @@ export function createCollege(game, id) {
     rows(R.loIn, R.loOut, 0.4, 3.2, 4, K.seats.lower, 'lower', Math.PI * 0.72, Math.PI * 2.28);
     rows(R.upIn, R.upOut, 4.2, 7.4, 3, K.seats.upper, 'upper');
     for (let i = 0; i < K.nDonor; i++) seats.push({ x: (i - (K.nDonor - 1) / 2) * 2.2, z: -(R.loOut[1] / 2) - 0.6, y: 3.6, a: -Math.PI / 2, kind: 'donor' });
+    for (let i = 0; i < K.nSuite; i++) seats.push({ x: (i - (K.nSuite - 1) / 2) * 2.2, z: (R.loOut[1] / 2) + 0.6, y: 3.6, a: Math.PI / 2, kind: 'suite' });
   })();
   const seatFree = seats.map(() => true);
   let studentsLeft = 0, studSeatsUsed = 0;
@@ -237,7 +244,7 @@ export function createCollege(game, id) {
   const conAt = a => ringPoint(a, R.conIn, R.conOut, 0.5);
   const angOf = v => Math.atan2(v.z, v.x);
   let fans = [], phase = 'idle', today = null, ev = null;
-  const freshStats = () => ({ events: 0, fans: 0, students: 0, tickets: 0, studentT: 0, donors: 0, gift: 0, food: 0, store: 0, ads: 0, tv: 0, fees: 0, snacks: 0, lostFood: 0, gaveUp: 0, incidents: 0, parking: 0, result: '', name: '' });
+  const freshStats = () => ({ events: 0, fans: 0, students: 0, tickets: 0, studentT: 0, donors: 0, suites: 0, gift: 0, food: 0, store: 0, ads: 0, tv: 0, fees: 0, snacks: 0, lostFood: 0, gaveUp: 0, incidents: 0, parking: 0, result: '', name: '' });
   let stats = freshStats();
   function newFan(gi, kind) {
     const g = GATES[gi], p = g.spawn();
@@ -294,9 +301,9 @@ export function createCollege(game, id) {
         if (si < 0) { f.st = 'leave'; f.path = [g.spawn()]; continue; }
         f.seat = si;
         const kind = seats[si].kind;
-        const pr = kind === 'student' ? K.student * K.per : kind === 'donor' ? K.donor : (ev.ticket) * K.per;
-        S.cash += pr; stats.fans += kind === 'donor' ? 4 : K.per;
-        if (kind === 'student') { stats.studentT += pr; stats.students += K.per; } else if (kind === 'donor') stats.donors += pr; else stats.tickets += pr;
+        const pr = kind === 'student' ? K.student * K.per : kind === 'donor' ? K.donor : kind === 'suite' ? K.suite : (ev.ticket) * K.per;
+        S.cash += pr; stats.fans += kind === 'donor' || kind === 'suite' ? 4 : K.per;
+        if (kind === 'student') { stats.studentT += pr; stats.students += K.per; } else if (kind === 'donor') stats.donors += pr; else if (kind === 'suite') stats.suites += pr; else stats.tickets += pr;
         f.st = 'enter'; f.path = [g.in.clone()];
       }
       if (!g.q.length) g.acc = Math.min(g.acc, 1);
@@ -316,7 +323,7 @@ export function createCollege(game, id) {
     }
     phase = 'gates'; stats.events++; stats.name = ev.name;
     const d = demand(today);
-    spawn = [...Array(Math.min(d.stud, studentSeats())).fill('student'), ...Array(Math.min(d.city, cityCap())).fill('lower'), ...(A.donors && today === 'game' ? Array(K.nDonor).fill('donor') : [])];
+    spawn = [...Array(Math.min(d.stud, studentSeats())).fill('student'), ...Array(Math.min(d.city, cityCap())).fill('lower'), ...(A.donors && today === 'game' ? Array(K.nDonor).fill('donor') : []), ...(A.up.suites && today === 'game' ? Array(K.nSuite).fill('suite') : [])];
     for (let i = spawn.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [spawn[i], spawn[j]] = [spawn[j], spawn[i]]; }
     spawnAcc = 0; studSeatsUsed = 0;
     if (A.litter > 40) stats.dirty = true;
@@ -332,7 +339,7 @@ export function createCollege(game, id) {
     T.results.push(r); if (r === 'W') { T.wins++; T.streak++; } else { T.losses++; T.streak = 0; }
     if (T.results.length > 30) T.results.splice(0, T.results.length - 30);
     stats.result = forfeit ? `Forfeit: the ${K.team} lost` : r === 'W' ? `${K.team} win ${score[0]}-${score[1]}!` : `${K.team} lose ${score[0]}-${score[1]}`;
-    if (r === 'W' && !A.donors) { A.donors = 1; drawUps(); toast('First win! Donor suites are open: donors pay to sit there every home game'); stats.donorsOpen = 1; game.university?.()?.repaint?.(); }
+    if (r === 'W' && !A.won) { A.won = 1; toast('First win! You can now build Donor suites (Upgrades)'); stats.donorsOpen = 1; }
     // a donor may give a big donation after a home game: 10%, +5% for every win in a row, once a week at most
     if (A.donors && !forfeit && (A.lastGift == null || S.day - A.lastGift >= 7)) {
       const chance = 0.10 + 0.05 * Math.max(0, T.streak - 1);
@@ -452,6 +459,7 @@ export function createCollege(game, id) {
   ring.visible = false; scene.add(ring);
   function hover(hit) { const a = hit?.userData.act; ring.visible = !!a && a.type === 'gate'; if (a) ring.position.set(a.x, 0.1, a.z); }
   let toastT = 0;
+  { const b = $('uni'); if (b) b.onclick = () => game.goVenue?.('university'); }
   function toast(msg) { const el = $('toast'); if (!el || !active) return; el.textContent = msg; el.hidden = false; toastT = 2.8; }
   const nextGame = () => { for (let d = S.day; d < S.day + 10; d++) if (isGame(d) && (d > S.day || phase === 'idle')) return d - S.day; return K.every; };
 
@@ -468,8 +476,8 @@ export function createCollege(game, id) {
   }
   function buySnacks() { const c = snackCost(); if (S.cash < c) return `Snacks cost ${money(c)}`; S.cash -= c; A.snacks += SNACK_PACK; stats.snacks += c; game.refresh(); renderPanel(); return `${SNACK_PACK} snacks bought for ${money(c)}`; }
   function upgrade(u) {
-    const U = UPS[u]; if (!U || A.up[u] || S.cash < U.cost || !crewReady() || (U.needs && !A.up[U.needs])) return;
-    S.cash -= U.cost; A.up[u] = 1; drawUps(); toast(`${U.name} built`); game.refresh(); game.save(); renderPanel();
+    const U = UPS[u]; if (!U || A.up[u] || S.cash < U.cost || !crewReady() || (U.needs && !A.up[U.needs]) || (U.win && !A.won)) return;
+    S.cash -= U.cost; A.up[u] = 1; if (u === 'donor') A.donors = 1; drawUps(); game.university?.()?.repaint?.(); toast(`${U.name} built`); game.refresh(); game.save(); renderPanel();
   }
   const lockReason = s => (!crewReady() && !GATE.includes(s.id) ? 'Hire the opening crew first' : '');
   function hire(sid) {
@@ -526,8 +534,8 @@ export function createCollege(game, id) {
     $('staff').innerHTML = group('Game-day crew', ['job', 'boss']) + group('Coaches: raise the win chance', ['team']) + (!crewReady() ? `<div class="rsub"><b>Opening crew:</b> ${crewLeft().join(', ')}. Games are forfeited without them.</div>` : '');
     $('staff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
     $('ups').innerHTML = Object.entries(UPS).map(([u, U]) => {
-      const lock = !crewReady() ? 'Crew first' : U.needs && !A.up[U.needs] ? `${UPS[U.needs].name} first` : '';
-      return `<div class="srow"><div class="grow"><b>${U.name}</b><div class="sub">${U.sub}</div></div>${A.up[u] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">${lock}</span>` : btn(`data-up="${u}"`, U.cost)}</div>`;
+      const lock = !crewReady() ? 'Crew first' : U.needs && !A.up[U.needs] ? `${UPS[U.needs].name} first` : U.win && !A.won ? 'Needs a first win' : '';
+      return `<div class="srow"><div class="grow"><b>${U.name}</b><div class="sub">${U.sub}${u === 'suites' ? ` &middot; ${K.nSuite} suites at ${money(K.suite)} a game` : u === 'donor' ? ` &middot; ${K.nDonor} suites at ${money(K.donor)} a game, donations ${money(K.gift[0])}–${money(K.gift[1])}` : ''}</div></div>${A.up[u] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">${lock}</span>` : btn(`data-up="${u}"`, U.cost)}</div>`;
     }).join('') + `<div class="rsub">${(capacity() * K.per).toLocaleString('en-US')} seats now (${(studentSeats() * K.per).toLocaleString('en-US')} for students). Each dot is a group of ${K.per} fans.</div>`;
     $('ups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => upgrade(b.dataset.up));
     lastCash = S.cash;
@@ -539,7 +547,7 @@ export function createCollege(game, id) {
     $('day').textContent = `Day ${S.day}`;
     $('stars').innerHTML = `${'&#9733;'.repeat(Math.round(A.stars))}${'&#9734;'.repeat(5 - Math.round(A.stars))} Rating ${A.stars.toFixed(1)} &middot; full stands, short lines and wins raise it`;
     const inLine = GATES.reduce((a, g) => a + g.q.length, 0), seated = fans.filter(f => f.st === 'seat').length;
-    const take = stats.tickets + stats.studentT + stats.donors + stats.food + stats.store + stats.ads + stats.tv + stats.gift;
+    const take = stats.tickets + stats.studentT + stats.donors + stats.suites + stats.food + stats.store + stats.ads + stats.tv + stats.gift;
     $('sum').innerHTML = !crewReady() ? `<b style="color:var(--coral)">Hire your opening crew: ${crewLeft().join(', ')}</b>`
       : `${today ? `${evDef(today).icon} <b>${evDef(today).name}</b> &middot; ` : ''}${PHASE_TEXT[phase]}${phase === 'gates' || phase === 'live' ? ` &middot; ${seated} groups seated, ${inLine} at the gates` : ''}${take ? ` &middot; ${money(take)} today` : ''}`;
     panelT -= 0.3;
@@ -579,14 +587,15 @@ export function createCollege(game, id) {
     A.litter = Math.max(0, A.litter - 30 * A.staff.janitor);
     for (const d of Object.keys(A.sched)) if (+d <= S.day) delete A.sched[d];
     stats = freshStats();
-    const rev = s.tickets + s.studentT + s.donors + s.food + s.store + s.ads + s.tv + s.gift;
+    const rev = s.tickets + s.studentT + s.donors + s.suites + s.food + s.store + s.ads + s.tv + s.gift;
     return { rev, cost: s.fees + s.snacks, stars: A.stars, starsWas,
       flag: s.gaveUp > 10 ? 'Long lines at the gates: hire another ticket taker' : s.lostFood > 15 ? 'Fans gave up on food: more concession workers or snacks' : s.dirty ? 'The stands were dirty: another janitor' : '',
       lines: s.events || s.name ? [
         `${s.name}: ${s.result || ''}`,
         s.fans && `${s.fans.toLocaleString('en-US')} fans (${s.students.toLocaleString('en-US')} students) · tickets ${money(s.tickets + s.studentT)}, food ${money(s.food)}${s.store ? `, jerseys ${money(s.store)}` : ''}${s.donors ? `, donor suites ${money(s.donors)}` : ''}${s.ads + s.tv ? `, ads and TV ${money(s.ads + s.tv)}` : ''}`,
         s.gift && `<b>A donor gave ${money(s.gift)}!</b>`,
-        s.donorsOpen && 'First win: the donor suites are open',
+        s.donorsOpen && 'First win: Donor suites can now be built (Upgrades)',
+        s.suites && `Luxury suites ${money(s.suites)}`,
         (s.gaveUp || s.lostFood) && `${s.gaveUp ? `${s.gaveUp} groups gave up at the gates` : ''}${s.gaveUp && s.lostFood ? ' · ' : ''}${s.lostFood ? `${s.lostFood} groups went without food` : ''}`,
         s.incidents && 'A scuffle in the stands',
       ] : [`No game today: the ${K.team} play in ${nextGame()} day${nextGame() === 1 ? '' : 's'}`] };

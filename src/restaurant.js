@@ -1979,6 +1979,7 @@ export function createRestaurant(game, T = CANTINA) {
       (as.cafe || as.shows) && `${as.cafe ? `Reef café ${as.cafeN} orders ${money(as.cafe)}` : ''}${as.cafe && as.shows ? ' &middot; ' : ''}${as.shows ? `${n1(as.shows, 'show')} ${money(as.showMoney)}` : ''}`,
       (as.fromHotel || as.fromBus) && `Sent here: ${as.fromHotel || 0} from the Hotel, ${as.fromBus || 0} by bus and shuttle`,
       as.spent && `Fish and feed ${money(as.spent)}${as.farmFeed ? ` &middot; ${as.farmFeed} buckets from the Animal Farm's mill at $12` : ''}`,
+      (() => { const w = game.aquarium?.()?.wageParts?.(); return w && (w.hallN || w.wingN) && `Wages ${money(w.hall + w.wing)}: ${w.hallN} hall staff ${money(w.hall)}${w.wingN ? ` &middot; ${w.wingN} exhibit staff in ${w.tanks} ${w.tanks === 1 ? 'exhibit' : 'exhibits'} ${money(w.wing)}` : ''}`; })(),
       as.lost && `<span class="neg">${as.lost} gave up in line</span>`,
       as.died?.length && `<span class="neg">Lost: ${as.died.join(', ')}</span>`,
     ], as.lost > 5 ? 'Long ticket line: hire a clerk' : '');

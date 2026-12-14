@@ -171,14 +171,18 @@ export function createUniversity(game) {
   const nodeAt = p => { let i = nodes.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 4); if (i < 0) { i = nodes.length; nodes.push(p); adj.push([]); } return i; };
   for (const r of ROUTES) for (let i = 1; i < r.length; i++) { const a = nodeAt(r[i - 1]), b = nodeAt(r[i]); adj[a].push(b); adj[b].push(a); }
   const wn = nodes.map(p => W(p[0], p[1]));
-  const MAXD = 260;
+  const MAXD = 260, _c0 = new THREE.Color();
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 6, 4), new THREE.MeshLambertMaterial(), MAXD);
   dots.count = 0; dots.frustumCulled = false; mapG.add(dots);
   { const c = new THREE.Color(); for (let n = 0; n < MAXD; n++) dots.setColorAt(n, c.setHex(DOT_COLS[n % DOT_COLS.length])); }
-  const staffDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.36, 8, 6), new THREE.MeshLambertMaterial(), 60);
-  staffDots.count = 0; staffDots.frustumCulled = false; mapG.add(staffDots);
-  const staffRings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.38, 0.09, 4, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }), 60);
-  staffRings.count = 0; staffRings.frustumCulled = false; mapG.add(staffRings);
+  // staff are little people in their uniform colour (students stay dots): legs, a shirt, a head and a cap, one instanced mesh each
+  const MAXS = 60;
+  const part = (geo, col) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(col == null ? {} : { color: col }), MAXS); m.count = 0; m.frustumCulled = false; m.castShadow = true; mapG.add(m); return m; };
+  const sLegs = part(new THREE.BoxGeometry(0.3, 0.46, 0.16).translate(0, 0.23, 0), 0x334155);
+  const sShirt = part(new THREE.BoxGeometry(0.38, 0.46, 0.22).translate(0, 0.68, 0));
+  const sHead = part(new THREE.SphereGeometry(0.17, 8, 6).translate(0, 1.08, 0));
+  const sCap = part(new THREE.BoxGeometry(0.36, 0.07, 0.36).translate(0, 1.25, 0));
+  { const skin = [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d]; for (let n = 0; n < MAXS; n++) sHead.setColorAt(n, _c0.setHex(skin[n % 4])); }
   const walkers = [];
   function newWalker() { const a = (Math.random() * nodes.length) | 0, b = adj[a][(Math.random() * adj[a].length) | 0]; return { a, b, t: Math.random(), prev: -1, sp: 2.2 + Math.random() * 1.4, jit: [(Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7], lawn: Math.random() < 0.18 }; }
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _c = new THREE.Color();
@@ -206,13 +210,18 @@ export function createUniversity(game) {
     dots.count = k; dots.instanceMatrix.needsUpdate = true;
     // staff stand at their buildings; professors at the schools, groundskeepers walk the Lawn
     let m = 0;
-    const put = (x, z, col) => { if (m >= 60) return; staffDots.setMatrixAt(m, _m.makeTranslation(_p.set(x, 0.38, z))); staffRings.setMatrixAt(m, _m.makeTranslation(_p.set(x, 0.38, z))); staffDots.setColorAt(m, _c.setHex(col)); m++; };
+    const put = (x, z, col, rot = 0, bob = 0) => {
+      if (m >= MAXS) return;
+      _m.makeRotationY(rot).setPosition(x, bob, z);
+      for (const p of [sLegs, sShirt, sHead, sCap]) p.setMatrixAt(m, _m);
+      sShirt.setColorAt(m, _c.setHex(col)); sCap.setColorAt(m, _c.setHex(col === 0xfacc15 ? 0x1f2937 : col)); m++;
+    };
     const sch = schools();
     for (let i = 0; i < A.staff.prof; i++) { const id = sch[i % Math.max(1, sch.length)] || 'english', [x, z] = center(id, (Math.floor(i / sch.length) - 1) * 0.9, 0.8); put(x, z, STAFF_COL.prof); }
-    for (let i = 0; i < A.staff.grounds; i++) { const [x, z] = W(800 + Math.sin(clockT * 0.15 + i * 2) * 70, 440 + Math.cos(clockT * 0.11 + i) * 160); put(x, z, STAFF_COL.grounds); }
+    for (let i = 0; i < A.staff.grounds; i++) { const [x, z] = W(800 + Math.sin(clockT * 0.15 + i * 2) * 70, 440 + Math.cos(clockT * 0.11 + i) * 160); const [nx, nz] = W(800 + Math.sin((clockT + 0.2) * 0.15 + i * 2) * 70, 440 + Math.cos((clockT + 0.2) * 0.11 + i) * 160); put(x, z, STAFF_COL.grounds, Math.atan2(nx - x, nz - z), Math.abs(Math.sin(clockT * 8 + i)) * 0.06); }
     for (let i = 0; i < A.staff.ra; i++) { const [x, z] = center(i ? 'upper' : 'fresh', 0, 0.9); put(x, z, STAFF_COL.ra); }
     for (const [id, b] of Object.entries(STAFF_SPOT)) if (b) for (let i = 0; i < A.staff[id]; i++) { const [x, z] = center(b, (i - (A.staff[id] - 1) / 2) * 0.9, 0.9); put(x, z, STAFF_COL[id]); }
-    staffDots.count = staffRings.count = m; staffDots.instanceMatrix.needsUpdate = staffRings.instanceMatrix.needsUpdate = true; if (staffDots.instanceColor) staffDots.instanceColor.needsUpdate = true;
+    for (const p of [sLegs, sShirt, sHead, sCap]) { p.count = m; p.instanceMatrix.needsUpdate = true; if (p.instanceColor) p.instanceColor.needsUpdate = true; }
   }
 
   // ---------- the day: tuition, rent, meals, and the term calendar ----------

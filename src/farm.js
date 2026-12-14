@@ -647,6 +647,13 @@ export function createFarm(game) {
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   // where the truck is: on the way there, or how long until it is back in the yard
   const etaText = (t, idle) => (t <= 0 ? idle : t > TRIP / 2 ? `Arrives in ${Math.ceil(t - TRIP / 2)}s` : `Back in ${Math.ceil(t)}s`);
+  // every upgrade, with its next price (null once it is bought)
+  const upRows = () => [
+    ['plots', 'More fields', PLOT_COST[F.plots] ?? null, `${plotCount()} fields${F.plots < 3 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}${F.plots === 2 ? ', the south fields' : ''}` : ''}`, F.plots === 2 && !wh()],
+    ['sprinkler', 'Sprinklers', F.sprinkler ? null : SPRINKLER_COST, F.sprinkler ? 'Fields never dry out' : 'Fields never need watering'],
+    ['hayride', 'Hayride', F.hayride ? null : HAYRIDE_COST, F.hayride ? `A tractor pulls riders around the south fields at ${money(RIDE_PRICE)} a ride` : `A tractor pulls two hay wagons of riders around the south fields. Riders pay ${money(RIDE_PRICE)}. Needs a Hayride driver`, !wh()],
+    ['barnUp', 'Bigger barn and cold room', BARN_COST[F.barnUp] ?? null, `Holds ${barnCap()}, market pays +${Math.round(BARN_PRICE * 100 * F.barnUp)}%${F.barnUp < 2 ? ` &middot; next: holds ${BARN_SIZE[F.barnUp + 1]}, market +${Math.round(BARN_PRICE * 100 * (F.barnUp + 1))}%` : ''}`],
+  ];
   function renderPanel() {
     if (!$('fseeds')) return;
     const plan = sel?.f.plan;
@@ -684,12 +691,7 @@ export function createFarm(game) {
     }).join('');
     $('fstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
 
-    const ups = [
-      ['plots', 'More fields', PLOT_COST[F.plots] ?? null, `${plotCount()} fields${F.plots < 3 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}${F.plots === 2 ? ', the south fields' : ''}` : ''}`, F.plots === 2 && !wh()],
-      ['sprinkler', 'Sprinklers', F.sprinkler ? null : SPRINKLER_COST, F.sprinkler ? 'Fields never dry out' : 'Fields never need watering'],
-      ['hayride', 'Hayride', F.hayride ? null : HAYRIDE_COST, F.hayride ? `A tractor pulls riders around the south fields at ${money(RIDE_PRICE)} a ride` : `A tractor pulls two hay wagons of riders around the south fields. Riders pay ${money(RIDE_PRICE)}. Needs a Hayride driver`, !wh()],
-      ['barnUp', 'Bigger barn and cold room', BARN_COST[F.barnUp] ?? null, `Holds ${barnCap()}, market pays +${Math.round(BARN_PRICE * 100 * F.barnUp)}%${F.barnUp < 2 ? ` &middot; next: holds ${BARN_SIZE[F.barnUp + 1]}, market +${Math.round(BARN_PRICE * 100 * (F.barnUp + 1))}%` : ''}`],
-    ];
+    const ups = upRows();
     $('fups').innerHTML = ups.map(([id, name, price, sub, locked]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : locked ? '<span class="lockd">Needs the Food Warehouse</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
     $('fups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {

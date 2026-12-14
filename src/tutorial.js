@@ -51,8 +51,8 @@ export function createTutorial(game, h) {
       () => S.day >= 2, { point: { el: '#cash' } }),
     tip('reppill', 'City reputation', `The average star rating of your venues. Permits need enough of it.`,
       () => S.day >= 2 && seen.has('cashpill'), { point: { el: '#rep' } }),
-    tip('goals', 'Goals', `What to do next. Click a goal to go straight to its venue.`,
-      () => S.day >= 2 && seen.has('reppill'), { point: { el: '#goals' } }),
+    tip('goals', 'Goals', `What to do next. Open Goals in the top bar, then click a goal to go straight to where it's done.`,
+      () => S.day >= 2 && seen.has('reppill'), { point: { el: '#goalbtn' } }),
     tip('map', 'The city', `Click a building to go inside. <b>City Hall</b> sells permits for new venues.`,
       () => !here && game.mode?.() === 'city', { point: { venue: 'cityhall' } }),
     tip('hallicon', 'Your money', `Click your cash up here any time to see where the money comes from and where it goes, venue by venue.`,
@@ -156,7 +156,7 @@ export function createTutorial(game, h) {
   const listed = ['farm', 'hotel', 'busstation', 'parking', 'aquarium'];
   const later = () => h.venues.filter(v => v.level && !v.unlocked && !listed.includes(v.id))
     .sort((a, b) => a.req.money - b.req.money)
-    .map(v => [`Open the ${v.name} (${fmt(v.req.money)})`, () => v.unlocked, () => (h.goalMet(v) ? 'goal met' : h.goalText(v)), v.id]);
+    .map(v => [`Open the ${v.name} (${fmt(v.req.money)})`, () => v.unlocked, () => (h.goalMet(v) ? 'Goal met: buy the permit at City Hall' : `First: ${v.req.goal}`), () => h.goalAt?.(v) || 'cityhall']);
   const placeName = id => (id === 'restaurant' ? 'Cantina' : venue(id)?.name || id);
   const goalsEl = document.getElementById('goals');
   let lastHtml = '', doneCount = -1;
@@ -164,19 +164,20 @@ export function createTutorial(game, h) {
     const all = [...GOALS, ...later()];
     const left = all.filter(([, done]) => { try { return !done(); } catch { return true; } });
     const done = all.length - left.length;
-    if (doneCount >= 0 && done > doneCount) { goalsEl.classList.remove('pop'); void goalsEl.offsetWidth; goalsEl.classList.add('pop'); }
+    if (doneCount >= 0 && done > doneCount) { const gb = document.getElementById('goalbtn'); gb?.classList.remove('pop'); void gb?.offsetWidth; gb?.classList.add('pop'); }
     doneCount = done;
-    const rows = left.slice(0, 3).map(([text, , prog, at], i) => {
-      // where to go: the venue itself once it's open, City Hall while it still needs a permit
+    const rows = left.slice(0, 5).map(([text, , prog, at0], i) => {
+      // where to go: the place the goal is done, or City Hall while it still needs a permit
+      const at = typeof at0 === 'function' ? at0() : at0;
       const go = opened(at) || at === 'restaurant' || at === 'cityhall' ? at : 'cityhall';
       return `<li class="${i ? '' : 'now'}" data-go="${go}" title="Go to ${placeName(go)}"><span>${text}</span><em class="gat">&#10148; ${placeName(go)}</em>${prog ? `<b>${prog()}</b>` : ''}</li>`;
     }).join('');
-    const html = `<button class="ghead" id="gtoggle"><b>Goals</b><span>${done} of ${all.length} done ${S.tut.goalsOpen ? '&#9662;' : '&#9656;'}</span></button>${S.tut.goalsOpen ? `<ol>${rows || '<li class="now"><span>Every goal is done. The city is yours!</span></li>'}</ol>` : ''}`;
+    const gc = document.getElementById('gcount'); if (gc) gc.textContent = `${done} / ${all.length}`;
+    const html = `<div class="ahead">Goals <span>${done} of ${all.length} done</span></div><ol>${rows || '<li class="now"><span>Every goal is done. The city is yours!</span></li>'}</ol>`;
     if (html === lastHtml) return;
     lastHtml = html;
     goalsEl.innerHTML = html;
-    goalsEl.querySelector('#gtoggle').onclick = () => { S.tut.goalsOpen = !S.tut.goalsOpen; game.save(); renderGoals(); };
-    goalsEl.querySelectorAll('[data-go]').forEach(li => li.onclick = () => { if (!S.busy && here !== li.dataset.go) game.goVenue(li.dataset.go); });
+    goalsEl.querySelectorAll('[data-go]').forEach(li => li.onclick = () => { goalsEl.hidden = true; if (!S.busy && here !== li.dataset.go) game.goVenue(li.dataset.go); });
   }
 
   let checkT = 1;

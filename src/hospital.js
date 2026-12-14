@@ -536,6 +536,13 @@ export function createHospital(game) {
       <div class="rsub">Free now: ${free2 || 'nobody yet'}. Patients without a chair give up sooner.</div>`;
     if ($('hpwait').dataset.h !== w) { $('hpwait').innerHTML = w; $('hpwait').dataset.h = w; }
   }
+  // every upgrade, with its next price (null once it is bought)
+  const upRows = () => [
+    ['er', 'More ER rooms', ROOM_COST[A.er] ?? null, `${ROOMS[A.er]} rooms${A.er < 2 ? ` &middot; next: ${ROOMS[A.er + 1]}, and one more doctor` : ''}`],
+    ['chairs', 'Waiting chairs', CHAIR_COST[A.chairs] ?? null, `${nChairs()} seats${A.chairs < 3 ? ` &middot; next: ${CHAIRS[A.chairs + 1]}` : ''}. Seated patients wait longer before leaving`],
+    ['triage', 'Triage station', TRIAGE_COST[A.triage] ?? null, A.triage ? `Triage ${A.triage * 30}% faster${A.triage < 2 ? ' &middot; next: 60%' : ''}` : 'Triage 30% faster: walk-ins and standard visits are seen sooner'],
+    ...Object.entries(UPS).map(([id, [price, name, sub]]) => [id, name, A.up[id] ? null : price, sub]),
+  ];
   function renderPanel() {
     if (!$('hpstaff')) return;
     $('hpstaff').innerHTML = HP_STAFF.map(s => {
@@ -544,12 +551,7 @@ export function createHospital(game) {
         ${n >= max ? `<span class="hired">${max > 1 ? 'Full team' : 'Hired'}</span>` : lock ? `<span class="lockd">${lock}</span>` : btn(`data-hphire="${s.id}"`, price)}</div>`;
     }).join('') + (!crewReady() ? `<div class="rsub"><b>Opening crew:</b> hire ${crewLeft().join(', ')}. The doors open once they're on.</div>` : '');
     $('hpstaff').querySelectorAll('[data-hphire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hphire); if (m) toast(m); });
-    const ups = [
-      ['er', 'More ER rooms', ROOM_COST[A.er] ?? null, `${ROOMS[A.er]} rooms${A.er < 2 ? ` &middot; next: ${ROOMS[A.er + 1]}, and one more doctor` : ''}`],
-      ['chairs', 'Waiting chairs', CHAIR_COST[A.chairs] ?? null, `${nChairs()} seats${A.chairs < 3 ? ` &middot; next: ${CHAIRS[A.chairs + 1]}` : ''}. Seated patients wait longer before leaving`],
-      ['triage', 'Triage station', TRIAGE_COST[A.triage] ?? null, A.triage ? `Triage ${A.triage * 30}% faster${A.triage < 2 ? ' &middot; next: 60%' : ''}` : 'Triage 30% faster: walk-ins and standard visits are seen sooner'],
-      ...Object.entries(UPS).map(([id, [price, name, sub]]) => [id, name, A.up[id] ? null : price, sub]),
-    ];
+    const ups = upRows();
     $('hpups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-hpup="${id}"`, price)}</div>`).join('')
       + '<div class="rsub"><b>Vets train here:</b> sick animals at the Aquarium and Animal Farm heal twice as fast while the hospital is open.</div>';

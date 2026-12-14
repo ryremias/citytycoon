@@ -391,6 +391,12 @@ export function createWarehouse(game) {
   const keyName = key => key.startsWith('m:') ? MEATS[key.slice(2)].name.toLowerCase() : NAME[key] || key;
   const storeText = () => Object.entries(A.store).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([key, n]) => `${n} ${keyName(key)}`).join(', ');
   const lockReason = s => (!crewReady() && !GATE.includes(s.id) ? 'Hire a forklift driver first' : s.id === 'manager' && !WH_STAFF.every(x => x.id === 'manager' || A.staff[x.id] > 0) ? 'Hire everyone else first' : '');
+  // every upgrade, with its next price (null once it is bought)
+  const upRows = () => [
+    ['size', 'Bigger racks', CAP_COST[A.size] ?? null, `Holds ${cap()}${A.size < 2 ? ` &middot; next: ${CAP[A.size + 1]}` : ''}`],
+    ['cold', 'Cold room', A.up.cold ? null : COLD_COST, 'Farm-fresh dishes earn 10% more in every restaurant'],
+    ['truck2', 'Second delivery truck', A.up.truck2 ? null : TRUCK2_COST, 'Two deliveries on the road at once'],
+  ];
   function renderPanel() {
     if (!$('whstore')) return;
     const meats = Object.keys(MEATS).map(m => `${MEATS[m].short} ${have('m:' + m)}`).join(' &middot; ');
@@ -423,11 +429,7 @@ export function createWarehouse(game) {
     }).join('') + (!crewReady() ? '<div class="rsub"><b>Opening crew:</b> hire a forklift driver. The warehouse takes in food once they are on.</div>' : '');
     $('whstaff').querySelectorAll('[data-whhire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.whhire); if (m) toast(m); });
 
-    const ups = [
-      ['size', 'Bigger racks', CAP_COST[A.size] ?? null, `Holds ${cap()}${A.size < 2 ? ` &middot; next: ${CAP[A.size + 1]}` : ''}`],
-      ['cold', 'Cold room', A.up.cold ? null : COLD_COST, 'Farm-fresh dishes earn 10% more in every restaurant'],
-      ['truck2', 'Second delivery truck', A.up.truck2 ? null : TRUCK2_COST, 'Two deliveries on the road at once'],
-    ];
+    const ups = upRows();
     $('whups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire a forklift driver first</span>' : btn(`data-whup="${id}"`, price)}</div>`).join('')
       + `<div class="rsub"><b>Also unlocked by the warehouse:</b> 6 more fields, 2 more farmhands and the Hayride at the Farm; turkeys, meat cuts and a second butcher at the Animal Farm.</div>`;

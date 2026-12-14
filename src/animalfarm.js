@@ -607,6 +607,14 @@ export function createAnimalFarm(game) {
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   const perDay = id => Math.round(150 / (ANIMALS[id].every * (A.up.parlor && ANIMALS[id].parlor ? 0.65 : 1)) * penSize() * (ANIMALS[id].double ? 2 : 1) * ANIMALS[id].price * priceMul());
+  // every upgrade, with its next price (null once it is bought)
+  const upRows = () => [
+    ['size', 'Bigger pens', PEN_COST[A.size] ?? null, `${penSize()} animals a pen${A.size < 2 ? ` &middot; next: ${PEN_SIZE[A.size + 1]}` : ''}`],
+    ['silo', 'Feed silo', A.up.silo ? null : SILO_COST, `The shed holds ${feedCap()} feed${A.up.silo ? '' : ` &middot; next: ${FEED_CAP[1]}`}`],
+    ['parlor', 'Milking and shearing barn', A.up.parlor ? null : PARLOR_COST, 'Cows and sheep make milk and wool a third faster'],
+    ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
+    ...(annexOn() ? [['petting', 'Petting zoo', A.petting ? null : PET_COST, `Families pay ${money(PET_PRICE)} to pet the lambs, goats and hens. Needs a Petting zoo attendant`, !game.isUnlocked?.('zoo') && 'Needs the Zoo']] : []),
+  ];
   function renderPanel() {
     if (!$('afpens')) return;
     $('afpens').innerHTML = pens.filter(p => !ANIMALS[p.id].needWh || annexOn()).map(p => {
@@ -639,13 +647,7 @@ export function createAnimalFarm(game) {
     }).join('') + (!crewReady() ? `<div class="rsub"><b>Opening crew:</b> hire a keeper and a collector. The animals start working once both are on.</div>` : '');
     $('afstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
 
-    const ups = [
-      ['size', 'Bigger pens', PEN_COST[A.size] ?? null, `${penSize()} animals a pen${A.size < 2 ? ` &middot; next: ${PEN_SIZE[A.size + 1]}` : ''}`],
-      ['silo', 'Feed silo', A.up.silo ? null : SILO_COST, `The shed holds ${feedCap()} feed${A.up.silo ? '' : ` &middot; next: ${FEED_CAP[1]}`}`],
-      ['parlor', 'Milking and shearing barn', A.up.parlor ? null : PARLOR_COST, 'Cows and sheep make milk and wool a third faster'],
-      ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
-      ...(annexOn() ? [['petting', 'Petting zoo', A.petting ? null : PET_COST, `Families pay ${money(PET_PRICE)} to pet the lambs, goats and hens. Needs a Petting zoo attendant`, !game.isUnlocked?.('zoo') && 'Needs the Zoo']] : []),
-    ];
+    const ups = upRows();
     $('afups').innerHTML = ups.map(([id, name, price, sub, lock]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : lock ? `<span class="lockd">${lock}</span>` : btn(`data-up="${id}"`, price)}</div>`).join('');
     $('afups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => upgrade(b.dataset.up));

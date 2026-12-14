@@ -688,16 +688,9 @@ function refreshHUD() {
   sk.classList.toggle('active', !!restaurant?.skipping());
 }
 document.getElementById('skipbtn').onclick = () => { restaurant?.skipToClose(); refreshHUD(); };
-// Money earned at a venue you're not in floats up under the cash counter.
+// Money earned at a venue you're not in: the cash counter updates.
 function income(amount, from) {
-  const box = document.getElementById('income');
-  const chip = document.createElement('div');
-  chip.className = 'inc';
-  chip.textContent = `+${money(amount)} · ${from}`;
-  box.appendChild(chip);
-  while (box.children.length > 4) box.firstChild.remove();
-  setTimeout(() => chip.remove(), 2200);
-  refreshHUD();
+  refreshHUD(); // (the running income chips under the cash counter are gone: the Money screen has the totals)
 }
 let flashT = null;
 function flash(msg) {
@@ -748,6 +741,9 @@ const OWN = {
   fcLine3: () => !!state.factory?.up?.line3,
   zooTrain: () => !!state.zoo?.plaza?.train,
 };
+// where each permit goal is done: the goals list sends you there
+const OWN_AT = { cantinaDish: 'restaurant', farmSprinkler: 'farm', hotelLounge: 'hotel', aqTouch: 'aquarium', busHall: 'busstation', garageEV: 'parking', gsWindow: 'giftshop', thImax: 'theater', luxAging: 'luxury',
+  whCold: 'warehouse', hpOR: 'hospital', aqShark: 'aquarium', hotelPenthouse: 'hotel', thVip: 'theater', zooPolar: 'zoo', zooMountain: 'zoo', hpHeli: 'hospital', zooRain: 'zoo', fcLine3: 'factory', zooTrain: 'zoo' };
 const have = v => TRACK[v.req.track]();
 const fmtGoal = (v, n) => (v.req.cash ? money(n) : v.req.stars ? `${n.toFixed(1)}★` : Math.floor(n).toLocaleString('en-US'));
 const goalMet = v => v.req.own ? !!OWN[v.req.own]?.() : (v.req.track ? have(v) >= v.req.need : v.req.meals ? state.meals >= v.req.meals : false) && (!v.req.manager || state.staff?.manager > 0);
@@ -756,6 +752,7 @@ const afterOk = v => !v.req?.after || !!VENUES.find(x => x.id === v.req.after)?.
 // University Business graduates: new venue permits cost 10% less once their milestone is reached
 const PERMIT_BASE = new Map(VENUES.filter(v => v.req).map(v => [v.id, v.req.money]));
 function permitDiscount() { const f = extra.university?.perk?.('business') ? 0.9 : 1; for (const v of VENUES) if (v.req && PERMIT_BASE.has(v.id)) v.req.money = Math.round(PERMIT_BASE.get(v.id) * f / 1000) * 1000; }
+const goalAt = v => (v.req?.own && !goalMet(v) ? OWN_AT[v.req.own] : 'cityhall') || 'cityhall';
 const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v) && afterOk(v);
 
 function openPanel(v) {
@@ -1211,6 +1208,16 @@ document.getElementById('bellbtn').onclick = e => {
   box.style.top = `${r.bottom + 8}px`; box.style.left = `${Math.max(8, Math.min(innerWidth - 300, r.left))}px`;
 };
 document.addEventListener('pointerdown', e => { const box = document.getElementById('alerts'); if (!box.hidden && !box.contains(e.target) && !e.target.closest('#bellbtn')) box.hidden = true; });
+// Goals open from the top bar, like the notifications
+document.getElementById('goalbtn').onclick = e => {
+  e.stopPropagation();
+  const box = document.getElementById('goals');
+  tut?.renderGoals?.();
+  box.hidden = !box.hidden;
+  const r = document.getElementById('goalbtn').getBoundingClientRect();
+  box.style.top = `${r.bottom + 8}px`; box.style.left = `${Math.max(8, Math.min(innerWidth - 330, r.left))}px`;
+};
+document.addEventListener('pointerdown', e => { const box = document.getElementById('goals'); if (!box.hidden && !box.contains(e.target) && !e.target.closest('#goalbtn')) box.hidden = true; });
 // venue side panels: the live status cards stay on top, everything else (staff, upgrades, menu...) sits behind tabs
 // so the panel is one short card instead of a long scroll
 const panelTabs = [];
@@ -1379,7 +1386,7 @@ function safely(v, dt) {
   if (state.unlocked.includes('giftshop')) giftshop = createGiftShop(game);
   for (const id of Object.keys(EXTRA)) if (state.unlocked.includes(id) || (EXTRA[id].sub && state[id]?.open)) ext(id);
   permitDiscount();
-  tut = createTutorial(game, { venues: VENUES, canUnlock, goalMet, goalText, bankCap, trattCost: TRATT_COST, afCost: AF_COST });
+  tut = createTutorial(game, { venues: VENUES, canUnlock, goalMet, goalText, goalAt, bankCap, trattCost: TRATT_COST, afCost: AF_COST });
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

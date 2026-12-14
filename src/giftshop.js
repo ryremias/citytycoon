@@ -603,6 +603,12 @@ export function createGiftShop(game) {
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = cash0(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   const onShelves = p => A.shelves.filter(s => s.p === p).reduce((a, s) => a + s.n, 0);
+  // every upgrade, with its next price (null once it is bought)
+  const upRows = () => [
+    ['size', 'More shelves', SHELF_COST[A.size] ?? null, `${SHELF_N[A.size]} shelves${A.size < 2 ? ` &middot; next: ${SHELF_N[A.size + 1]}` : ''}`],
+    ['lanes', 'Checkout lane', LANE_COST[A.lanes - 2] ?? null, `${A.lanes} lanes${A.lanes < 4 ? ` &middot; next: ${A.lanes + 1} (and room for another cashier)` : ''}`],
+    ...Object.entries(UPS).map(([id, [cost, name, sub]]) => [id, name, A.up[id] ? null : cost, sub]),
+  ];
   function renderPanel() {
     if (!$('gsprod')) return;
     const U = unlockedP(), locked = PKEYS.filter(p => !U.includes(p));
@@ -633,11 +639,7 @@ export function createGiftShop(game) {
     }).join('') + (!crewReady() ? `<div class="rsub"><b>Opening crew:</b> hire a cashier and a stocker. The doors open once both are on.</div>` : '');
     $('gsstaff').querySelectorAll('[data-ghire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.ghire); if (m) toast(m); });
 
-    const ups = [
-      ['size', 'More shelves', SHELF_COST[A.size] ?? null, `${SHELF_N[A.size]} shelves${A.size < 2 ? ` &middot; next: ${SHELF_N[A.size + 1]}` : ''}`],
-      ['lanes', 'Checkout lane', LANE_COST[A.lanes - 2] ?? null, `${A.lanes} lanes${A.lanes < 4 ? ` &middot; next: ${A.lanes + 1} (and room for another cashier)` : ''}`],
-      ...Object.entries(UPS).map(([id, [cost, name, sub]]) => [id, name, A.up[id] ? null : cost, sub]),
-    ];
+    const ups = upRows();
     $('gsups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-gup="${id}"`, price)}</div>`).join('');
     $('gsups').querySelectorAll('[data-gup]').forEach(b => b.onclick = () => upgrade(b.dataset.gup));

@@ -26,13 +26,13 @@ const CROP_FOR = { corn: 'restaurant', beans: 'restaurant', tomatoes: 'restauran
 const DESTS = { restaurant: 'Cantina', trattoria: 'Trattoria', luxury: 'Steakhouse' };
 const destName = d => DESTS[d] || (d === 'mall' ? 'Shopping Mall' : d);
 export const WH_STAFF = [
-  { id: 'forklift', name: 'Forklift driver', role: 'Unloads the farm trucks and stacks the racks. Opens the warehouse', cost: [900, 1600], wage: 30, kind: 'job' },
-  { id: 'driver', name: 'Delivery driver', role: 'Drives a delivery on their own whenever a restaurant runs low, or the Shopping Mall\'s sushi bar runs out of fish (otherwise you click Deliver)', cost: [2500], wage: 45, kind: 'job' },
-  { id: 'manager', name: 'Manager', role: 'Lends a hand unloading when the dock backs up', cost: [5000], wage: 90, kind: 'boss' },
+  { id: 'forklift', name: 'Forklift driver', role: 'Unloads the farm trucks and stacks the racks. Opens the warehouse', cost: [2200, 4000], wage: 30, kind: 'job' },
+  { id: 'driver', name: 'Delivery driver', role: 'Drives a delivery on their own whenever a restaurant runs low, or the Shopping Mall\'s sushi bar runs out of fish (otherwise you click Deliver)', cost: [6200], wage: 45, kind: 'job' },
+  { id: 'manager', name: 'Manager', role: 'Lends a hand unloading when the dock backs up', cost: [12000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['forklift'];
-const CAP = [200, 500, 1000], CAP_COST = [6000, 15000];
-const COLD_COST = 8000, TRUCK2_COST = 10000;
+const CAP = [200, 500, 1000], CAP_COST = [15000, 38000];
+const COLD_COST = 20000, TRUCK2_COST = 25000;
 const LOAD = 12, TRIP = 16, DELIVER_STOCK = 10, FRESH_CAP = 60, MEAT_ROOM = 30, MEAT_LOAD = 20;
 // the hall: x -14..14, z -10..9; the farm dock on the left wall, the delivery dock on the right
 const XW = -14, XE = 14, ZB = -10, ZF = 9;

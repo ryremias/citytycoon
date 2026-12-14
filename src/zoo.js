@@ -15,27 +15,27 @@ import { critterGeo, CRITTER_MAT, EX_SPECIES } from './critters.js';
 const TICKET = 20; // the gate price before exhibits: +$1 for every exhibit you own
 const FEED = { meat: { name: 'Meat', price: 3 }, plants: { name: 'Hay and greens', price: 1 }, fish: { name: 'Fish', price: 2.5 } };
 const FEED_PACK = 50, FEED_USE = 3, FEED_USE_TWO = 2;
-const EX_UPS = { deck: [6000, 'Viewing deck', 'Visitors see more: +20% draw and happier visitors'], enrich: [10000, 'Enrichment', 'Toys and puzzles: +2% visitors to the whole zoo, and the animals may have babies'], hab: [15000, null, '+25% draw'] };
+const EX_UPS = { deck: [9000, 'Viewing deck', 'Visitors see more: +20% draw and happier visitors'], enrich: [15000, 'Enrichment', 'Toys and puzzles: +2% visitors to the whole zoo, and the animals may have babies'], hab: [23000, null, '+25% draw'] };
 const PLAZA = {
-  food: [40000, 'Food court', 'Burgers and fries, $14 a visitor. Needs a cook and a cashier'],
-  carts: [15000, 'Balloon and snack carts', 'Balloons $5, face paint $6, snacks $4. Needs a cart vendor'],
-  strollers: [8000, 'Stroller rental', 'Families rent a stroller for $6 at the snack cart. Needs the carts'],
-  carousel: [30000, 'Carousel', 'Rides are $4. Needs a carousel operator'],
-  train: [60000, 'Zoo train', 'A loop round the plaza, $5 a ride. Needs a train driver'],
+  food: [60000, 'Food court', 'Burgers and fries, $14 a visitor. Needs a cook and a cashier'],
+  carts: [22000, 'Balloon and snack carts', 'Balloons $5, face paint $6, snacks $4. Needs a cart vendor'],
+  strollers: [12000, 'Stroller rental', 'Families rent a stroller for $6 at the snack cart. Needs the carts'],
+  carousel: [45000, 'Carousel', 'Rides are $4. Needs a carousel operator'],
+  train: [90000, 'Zoo train', 'A loop round the plaza, $5 a ride. Needs a train driver'],
 };
 export const ZOO_STAFF = [
-  { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the gate ($20, +$1 per exhibit). Opening crew', cost: [800], wage: 25, kind: 'job' },
-  { id: 'janitor', name: 'Janitor', role: 'Keeps the paths clean. Opening crew', cost: [600, 1200, 1800], wage: 20, kind: 'job' },
-  { id: 'vet', name: 'Vet', role: 'Treats sick animals (twice as fast with the Hospital open)', cost: [4000, 7000], wage: 90, kind: 'job' },
-  { id: 'cook', name: 'Food court cook', role: 'Cooks at the food court', cost: [1500], wage: 30, kind: 'job' },
-  { id: 'cashier', name: 'Food court cashier', role: 'Rings up the food court', cost: [800], wage: 20, kind: 'job' },
-  { id: 'vendor', name: 'Cart vendor', role: 'Runs the balloon, face-paint and snack carts, and the strollers', cost: [800], wage: 20, kind: 'job' },
-  { id: 'operator', name: 'Carousel operator', role: 'Runs the carousel', cost: [1200], wage: 25, kind: 'job' },
-  { id: 'driver', name: 'Train driver', role: 'Drives the zoo train round the plaza', cost: [2000], wage: 35, kind: 'job' },
-  { id: 'guide', name: 'Tour guide', role: 'Leads groups round the habitats: happier visitors who spend more', cost: [3000, 5000], wage: 50, kind: 'job' },
-  { id: 'manager', name: 'Manager', role: 'Keepers and vets work 20% faster', cost: [9000], wage: 140, kind: 'boss' },
+  { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the gate ($20, +$1 per exhibit). Opening crew', cost: [1200], wage: 25, kind: 'job' },
+  { id: 'janitor', name: 'Janitor', role: 'Keeps the paths clean. Opening crew', cost: [900, 1800, 2700], wage: 20, kind: 'job' },
+  { id: 'vet', name: 'Vet', role: 'Treats sick animals (twice as fast with the Hospital open)', cost: [6000, 10000], wage: 90, kind: 'job' },
+  { id: 'cook', name: 'Food court cook', role: 'Cooks at the food court', cost: [2200], wage: 30, kind: 'job' },
+  { id: 'cashier', name: 'Food court cashier', role: 'Rings up the food court', cost: [1200], wage: 20, kind: 'job' },
+  { id: 'vendor', name: 'Cart vendor', role: 'Runs the balloon, face-paint and snack carts, and the strollers', cost: [1200], wage: 20, kind: 'job' },
+  { id: 'operator', name: 'Carousel operator', role: 'Runs the carousel', cost: [1800], wage: 25, kind: 'job' },
+  { id: 'driver', name: 'Train driver', role: 'Drives the zoo train round the plaza', cost: [3000], wage: 35, kind: 'job' },
+  { id: 'guide', name: 'Tour guide', role: 'Leads groups round the habitats: happier visitors who spend more', cost: [4500, 7500], wage: 50, kind: 'job' },
+  { id: 'manager', name: 'Manager', role: 'Keepers and vets work 20% faster', cost: [14000], wage: 140, kind: 'boss' },
 ];
-const KEEPER_COST = [1500, 2500], KEEPER_WAGE = 35;
+const KEEPER_COST = [2200, 3800], KEEPER_WAGE = 35;
 const NEEDS = { cook: 'food', cashier: 'food', vendor: 'carts', operator: 'carousel', driver: 'train' };
 const DOT_COLS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0xf97316, 0x0ea5e9, 0xfacc15];
 const TOKEN = { clerk: 0x0ea5e9, keeper: 0x15803d, janitor: 0xeab308, vet: 0xf8fafc, cook: 0xf97316, cashier: 0xfb923c, vendor: 0xec4899, operator: 0xa855f7, driver: 0xdc2626, guide: 0x7c3aed, manager: 0x111827 };

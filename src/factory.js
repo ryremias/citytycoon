@@ -14,21 +14,21 @@ export const LINES = [
   { id: 'appliances', name: 'Appliances', mat: 5, every: 12, price: 110, color: 0xf8fafc },
 ];
 export const FC_STAFF = [
-  { id: 'worker', name: 'Line worker', role: 'Runs one production line each. Opens the factory', cost: [1200, 2500, 4000], wage: 40, kind: 'job' },
-  { id: 'shipper', name: 'Shipper', role: 'Loads the truck and sends it out on their own once there are 10 crates (otherwise you click Ship)', cost: [2500], wage: 45, kind: 'job' },
-  { id: 'buyer', name: 'Purchasing agent', role: 'Reorders materials on their own before they run out, 15% cheaper', cost: [3000], wage: 40, kind: 'job' },
-  { id: 'mechanic', name: 'Mechanic', role: 'Repairs worn machines on their own, for free', cost: [3500], wage: 50, kind: 'job' },
-  { id: 'manager', name: 'Manager', role: 'Keeps the floor moving: every line runs 10% faster', cost: [6000], wage: 90, kind: 'boss' },
+  { id: 'worker', name: 'Line worker', role: 'Runs one production line each. Opens the factory', cost: [3000, 6200, 10000], wage: 40, kind: 'job' },
+  { id: 'shipper', name: 'Shipper', role: 'Loads the truck and sends it out on their own once there are 10 crates (otherwise you click Ship)', cost: [6200], wage: 45, kind: 'job' },
+  { id: 'buyer', name: 'Purchasing agent', role: 'Reorders materials on their own before they run out, 15% cheaper', cost: [7500], wage: 40, kind: 'job' },
+  { id: 'mechanic', name: 'Mechanic', role: 'Repairs worn machines on their own, for free', cost: [8800], wage: 50, kind: 'job' },
+  { id: 'manager', name: 'Manager', role: 'Keeps the floor moving: every line runs 10% faster', cost: [15000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['worker'];
 const MAT_PACK = 50, MAT_COST = 5, REPAIR_COST = 150, WEAR = 1.5;
 const DOCK_CAP = [40, 100], TRUCK_LOAD = 20, TRIP = 14;
 const UPS = {
-  line2: { name: 'Line 2: Bicycles', cost: 20000, sub: 'A second production line, making bicycles ($60 a crate)' },
-  line3: { name: 'Line 3: Appliances', cost: 45000, sub: 'A third production line, making appliances ($110 a crate)' },
-  belts: { name: 'Faster belts', cost: 25000, sub: 'Every line runs 30% faster' },
-  qc: { name: 'Quality control lab', cost: 30000, sub: 'Every crate sells for 15% more' },
-  dock: { name: 'Bigger shipping dock', cost: 10000, sub: `Holds ${DOCK_CAP[1]} crates instead of ${DOCK_CAP[0]}` },
+  line2: { name: 'Line 2: Bicycles', cost: 50000, sub: 'A second production line, making bicycles ($60 a crate)' },
+  line3: { name: 'Line 3: Appliances', cost: 112000, sub: 'A third production line, making appliances ($110 a crate)' },
+  belts: { name: 'Faster belts', cost: 62000, sub: 'Every line runs 30% faster' },
+  qc: { name: 'Quality control lab', cost: 75000, sub: 'Every crate sells for 15% more' },
+  dock: { name: 'Bigger shipping dock', cost: 25000, sub: `Holds ${DOCK_CAP[1]} crates instead of ${DOCK_CAP[0]}` },
 };
 // the hall: x -14..14, z -10..9; three lines run left to right, materials come in on the left, crates go out on the right
 const XW = -14, XE = 14, ZB = -10, ZF = 9;

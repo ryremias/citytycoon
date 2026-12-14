@@ -21,86 +21,86 @@ const PLAY = { x: 6, w: 13.2 }, ENTRY_X = -40;
 
 // tenants: fit-out, daily rent, share of sales, draw (how many shoppers it pulls), average spend per shopper
 export const SHOPS = [
-  { id: 'threads', name: 'Everyday Threads', lvl: 0, fit: 15000, rent: 180, share: 0.05, draw: 2, spend: 35, col: '#3b82f6', look: 'clothes' },
-  { id: 'maison', name: 'Maison Lumière', lvl: 0, fit: 80000, rent: 800, share: 0.09, draw: 3, spend: 220, col: '#111827', fg: '#f5d77a', look: 'lux', stars: 4 },
-  { id: 'sports', name: 'Big Field Sports', lvl: 0, fit: 35000, rent: 350, share: 0.06, draw: 2, spend: 70, col: '#15803d', look: 'sports' },
-  { id: 'pal', name: 'Stuff-a-Pal Workshop', lvl: 0, fit: 25000, rent: 260, share: 0.07, draw: 3, spend: 45, col: '#f472b6', look: 'bears' },
-  { id: 'pixel', name: 'Pixel Grove', lvl: 0, fit: 60000, rent: 600, share: 0.06, draw: 4, spend: 300, col: '#e5e7eb', fg: '#111827', look: 'tech' },
-  { id: 'outlet', name: 'Factory Outlet', lvl: 1, fit: 30000, rent: 340, share: 0.06, draw: 3, spend: 60, col: '#f59e0b', look: 'boxes', needs: 'factory', needName: 'the Factory' },
-  { id: 'pets', name: 'Wild Things Pet Shop', lvl: 1, fit: 35000, rent: 380, share: 0.07, draw: 3, spend: 50, col: '#65a30d', look: 'pets', needs: 'zoo', needName: 'the Zoo' },
-  { id: 'books', name: 'Campus Books', lvl: 1, fit: 30000, rent: 320, share: 0.06, draw: 2, spend: 30, col: '#7c2d12', look: 'books', needs: 'university', needName: 'the University' },
-  { id: 'sail', name: 'Sea & Sail Outfitters', lvl: 1, fit: 45000, rent: 480, share: 0.07, draw: 3, spend: 120, col: '#0e7490', look: 'clothes', needs: 'cruise', needName: 'the Harbor' },
-  { id: 'thrill', name: 'Thrill Zone Merch', lvl: 1, fit: 50000, rent: 520, share: 0.07, draw: 4, spend: 40, col: '#dc2626', look: 'boxes', needs: 'themepark', needName: 'the Theme Park' },
+  { id: 'threads', name: 'Everyday Threads', lvl: 0, fit: 30000, rent: 180, share: 0.05, draw: 2, spend: 35, col: '#3b82f6', look: 'clothes' },
+  { id: 'maison', name: 'Maison Lumière', lvl: 0, fit: 160000, rent: 800, share: 0.09, draw: 3, spend: 220, col: '#111827', fg: '#f5d77a', look: 'lux', stars: 4 },
+  { id: 'sports', name: 'Big Field Sports', lvl: 0, fit: 70000, rent: 350, share: 0.06, draw: 2, spend: 70, col: '#15803d', look: 'sports' },
+  { id: 'pal', name: 'Stuff-a-Pal Workshop', lvl: 0, fit: 50000, rent: 260, share: 0.07, draw: 3, spend: 45, col: '#f472b6', look: 'bears' },
+  { id: 'pixel', name: 'Pixel Grove', lvl: 0, fit: 120000, rent: 600, share: 0.06, draw: 4, spend: 300, col: '#e5e7eb', fg: '#111827', look: 'tech' },
+  { id: 'outlet', name: 'Factory Outlet', lvl: 1, fit: 60000, rent: 340, share: 0.06, draw: 3, spend: 60, col: '#f59e0b', look: 'boxes', needs: 'factory', needName: 'the Factory' },
+  { id: 'pets', name: 'Wild Things Pet Shop', lvl: 1, fit: 70000, rent: 380, share: 0.07, draw: 3, spend: 50, col: '#65a30d', look: 'pets', needs: 'zoo', needName: 'the Zoo' },
+  { id: 'books', name: 'Campus Books', lvl: 1, fit: 60000, rent: 320, share: 0.06, draw: 2, spend: 30, col: '#7c2d12', look: 'books', needs: 'university', needName: 'the University' },
+  { id: 'sail', name: 'Sea & Sail Outfitters', lvl: 1, fit: 90000, rent: 480, share: 0.07, draw: 3, spend: 120, col: '#0e7490', look: 'clothes', needs: 'cruise', needName: 'the Harbor' },
+  { id: 'thrill', name: 'Thrill Zone Merch', lvl: 1, fit: 100000, rent: 520, share: 0.07, draw: 4, spend: 40, col: '#dc2626', look: 'boxes', needs: 'themepark', needName: 'the Theme Park' },
 ];
 SHOPS.forEach((s, i) => { s.x = UNIT_X[i % 5]; });
 const HALLS = [
-  { id: 'hallG', name: "Halloway's ground floor", lvl: 0, fit: 150000, rent: 1400, share: 0.08, draw: 5, spend: 90 },
-  { id: 'hallU', name: "Halloway's upper floor", lvl: 1, fit: 120000, rent: 1100, share: 0.08, draw: 4, spend: 90, after: 'hallG' },
+  { id: 'hallG', name: "Halloway's ground floor", lvl: 0, fit: 300000, rent: 1400, share: 0.08, draw: 5, spend: 90 },
+  { id: 'hallU', name: "Halloway's upper floor", lvl: 1, fit: 240000, rent: 1100, share: 0.08, draw: 4, spend: 90, after: 'hallG' },
 ];
 HALLS.forEach(h => { h.x = HALL.x; });
 const MACHINES = [
-  { id: 'claw', name: 'Claw machine', cost: 3000, play: 2, col: 0xf472b6 },
-  { id: 'race', name: 'Racing cabinets', cost: 8000, play: 3, col: 0xef4444 },
-  { id: 'hockey', name: 'Air hockey', cost: 6000, play: 3, col: 0x22c55e },
-  { id: 'dance', name: 'Dance game', cost: 10000, play: 4, col: 0xa855f7 },
-  { id: 'vr', name: 'VR booth', cost: 25000, play: 8, col: 0x0ea5e9 },
+  { id: 'claw', name: 'Claw machine', cost: 6000, play: 2, col: 0xf472b6 },
+  { id: 'race', name: 'Racing cabinets', cost: 16000, play: 3, col: 0xef4444 },
+  { id: 'hockey', name: 'Air hockey', cost: 12000, play: 3, col: 0x22c55e },
+  { id: 'dance', name: 'Dance game', cost: 20000, play: 4, col: 0xa855f7 },
+  { id: 'vr', name: 'VR booth', cost: 50000, play: 8, col: 0x0ea5e9 },
 ];
 MACHINES.forEach((m, i) => { m.x = ARCADE.x - 3.6 + i * 1.8; });
 export const COUNTERS = [
-  { id: 'dragon', name: 'Golden Dragon', food: 'Chinese', price: 11, fit: 30000, col: '#dc2626', fg: '#fde047' },
-  { id: 'southern', name: 'Southern Fried', food: 'Southern chicken', price: 12, fit: 30000, col: '#b45309' },
-  { id: 'spice', name: 'Spice Route', food: 'Indian', price: 13, fit: 35000, col: '#ea580c' },
-  { id: 'olive', name: "Olive & Za'atar", food: 'Mediterranean', price: 12, fit: 30000, col: '#4d7c0f' },
-  { id: 'burger', name: 'Big Stack Burgers', food: 'Burgers', price: 10, fit: 25000, col: '#facc15', fg: '#7f1d1d' },
-  { id: 'scoops', name: 'Polar Scoops', food: 'Ice cream', price: 6, fit: 15000, col: '#7dd3fc', fg: '#1e3a8a' },
-  { id: 'chippy', name: 'The Chippy', food: 'Fish and chips', price: 13, fit: 35000, col: '#1e3a8a' },
+  { id: 'dragon', name: 'Golden Dragon', food: 'Chinese', price: 11, fit: 60000, col: '#dc2626', fg: '#fde047' },
+  { id: 'southern', name: 'Southern Fried', food: 'Southern chicken', price: 12, fit: 60000, col: '#b45309' },
+  { id: 'spice', name: 'Spice Route', food: 'Indian', price: 13, fit: 70000, col: '#ea580c' },
+  { id: 'olive', name: "Olive & Za'atar", food: 'Mediterranean', price: 12, fit: 60000, col: '#4d7c0f' },
+  { id: 'burger', name: 'Big Stack Burgers', food: 'Burgers', price: 10, fit: 50000, col: '#facc15', fg: '#7f1d1d' },
+  { id: 'scoops', name: 'Polar Scoops', food: 'Ice cream', price: 6, fit: 30000, col: '#7dd3fc', fg: '#1e3a8a' },
+  { id: 'chippy', name: 'The Chippy', food: 'Fish and chips', price: 13, fit: 70000, col: '#1e3a8a' },
 ];
 COUNTERS.forEach((c, i) => { c.x = FX - 30 + i * 7; });
 const KIOSKS = {
-  tea: { name: 'Bubble tea kiosk', cost: 15000, price: 6, lvl: 1, x: 21, z: -4.2, col: 0x8b5cf6, sign: 'BUBBLE TEA', clerk: 'teaclerk' },
-  pretzel: { name: 'Pretzel Twist', cost: 10000, price: 5, lvl: 'food', x: FX + 19, z: -3.6, col: 0xb45309, sign: 'PRETZELS', clerk: 'pretzelclerk' },
-  cookie: { name: 'Cookie Jar', cost: 8000, price: 4, lvl: 'food', x: FX + 25, z: -3.6, col: 0x92400e, sign: 'COOKIES', clerk: 'cookieclerk' },
+  tea: { name: 'Bubble tea kiosk', cost: 30000, price: 6, lvl: 1, x: 21, z: -4.2, col: 0x8b5cf6, sign: 'BUBBLE TEA', clerk: 'teaclerk' },
+  pretzel: { name: 'Pretzel Twist', cost: 20000, price: 5, lvl: 'food', x: FX + 19, z: -3.6, col: 0xb45309, sign: 'PRETZELS', clerk: 'pretzelclerk' },
+  cookie: { name: 'Cookie Jar', cost: 16000, price: 4, lvl: 'food', x: FX + 25, z: -3.6, col: 0x92400e, sign: 'COOKIES', clerk: 'cookieclerk' },
 };
 export const ML_STAFF = [
-  { id: 'janitor', name: 'Janitor', role: 'Keeps the floors clean and wipes food court tables. Opening crew', cost: [500, 800, 1200, 1600], wage: 20 },
-  { id: 'security', name: 'Security guard', role: 'Stops shoplifting: one guard covers about 25 shoppers. Opening crew', cost: [800, 1200, 1600], wage: 30 },
-  { id: 'service', name: 'Customer service', role: 'The info desk: shoppers visit one more shop. Opening crew', cost: [700], wage: 25 },
-  { id: 'maint', name: 'Maintenance tech', role: 'Fixes the escalators when they break down', cost: [2000], wage: 35 },
-  { id: 'leasing', name: 'Leasing agent', role: 'Signs the next tenant on their own each night, if you have twice the fit-out in cash', cost: [4000], wage: 60 },
-  { id: 'attendant', name: 'Arcade attendant', role: 'Runs the token counter. Needed to open the Arcade', cost: [600], wage: 25 },
-  { id: 'tech', name: 'Arcade technician', role: 'Fixes broken arcade machines for free', cost: [1500], wage: 40 },
-  { id: 'chef', name: 'Sushi chef', role: 'Keeps the belt full of plates. The first opens the sushi bar', cost: [1200, 2000], wage: 45 },
-  { id: 'server', name: 'Sushi server', role: 'Clears plates and runs the till: diners eat faster', cost: [600], wage: 22 },
-  { id: 'playatt', name: 'Playground attendant', role: 'Watches 4 kids each. Needed to open the playground', cost: [600, 900, 1200], wage: 25 },
-  { id: 'teaclerk', name: 'Bubble tea clerk', role: 'Runs the bubble tea kiosk', cost: [400], wage: 18, needs: 'tea' },
-  { id: 'pretzelclerk', name: 'Pretzel clerk', role: 'Runs the pretzel kiosk', cost: [400], wage: 18, needs: 'pretzel' },
-  { id: 'cookieclerk', name: 'Cookie clerk', role: 'Runs the cookie kiosk', cost: [400], wage: 18, needs: 'cookie' },
-  { id: 'manager', name: 'Mall manager', role: 'Draws 10% more shoppers', cost: [8000], wage: 120, boss: true },
+  { id: 'janitor', name: 'Janitor', role: 'Keeps the floors clean and wipes food court tables. Opening crew', cost: [1000, 1600, 2400, 3200], wage: 20 },
+  { id: 'security', name: 'Security guard', role: 'Stops shoplifting: one guard covers about 25 shoppers. Opening crew', cost: [1600, 2400, 3200], wage: 30 },
+  { id: 'service', name: 'Customer service', role: 'The info desk: shoppers visit one more shop. Opening crew', cost: [1400], wage: 25 },
+  { id: 'maint', name: 'Maintenance tech', role: 'Fixes the escalators when they break down', cost: [4000], wage: 35 },
+  { id: 'leasing', name: 'Leasing agent', role: 'Signs the next tenant on their own each night, if you have twice the fit-out in cash', cost: [8000], wage: 60 },
+  { id: 'attendant', name: 'Arcade attendant', role: 'Runs the token counter. Needed to open the Arcade', cost: [1200], wage: 25 },
+  { id: 'tech', name: 'Arcade technician', role: 'Fixes broken arcade machines for free', cost: [3000], wage: 40 },
+  { id: 'chef', name: 'Sushi chef', role: 'Keeps the belt full of plates. The first opens the sushi bar', cost: [2400, 4000], wage: 45 },
+  { id: 'server', name: 'Sushi server', role: 'Clears plates and runs the till: diners eat faster', cost: [1200], wage: 22 },
+  { id: 'playatt', name: 'Playground attendant', role: 'Watches 4 kids each. Needed to open the playground', cost: [1200, 1800, 2400], wage: 25 },
+  { id: 'teaclerk', name: 'Bubble tea clerk', role: 'Runs the bubble tea kiosk', cost: [800], wage: 18, needs: 'tea' },
+  { id: 'pretzelclerk', name: 'Pretzel clerk', role: 'Runs the pretzel kiosk', cost: [800], wage: 18, needs: 'pretzel' },
+  { id: 'cookieclerk', name: 'Cookie clerk', role: 'Runs the cookie kiosk', cost: [800], wage: 18, needs: 'cookie' },
+  { id: 'manager', name: 'Mall manager', role: 'Draws 10% more shoppers', cost: [16000], wage: 120, boss: true },
 ];
 const GATE = ['janitor', 'security', 'service'];
 const DECOR_UPS = ['greenery', 'fountain', 'banners', 'lights']; // the decoration upgrades
-const COOK = { cost: [900, 1400], wage: 30 }, CASHIER = { cost: 500, wage: 22 };
+const COOK = { cost: [1800, 2800], wage: 30 }, CASHIER = { cost: 1000, wage: 22 };
 const UPS = {
-  esc2: [40000, 'Second escalator', 'More shoppers go up to Floor 2, and one escalator still runs when the other breaks'],
-  sky: [30000, 'Skylights', 'Daylight over the atrium: a higher rating'],
-  directory: [20000, 'Directory screens', 'Shoppers visit one more shop'],
-  loyalty: [50000, 'Mall loyalty app', 'Every tenant sells 10% more'],
-  decor: [25000, 'Holiday decorations', 'Lets you run a holiday sale every 10 days'],
-  greenery: [15000, 'Atrium greenery', 'Palms in planters on Floor 1 and plant pots along the rail: 4% more shoppers, a higher rating'],
-  fountain: [30000, 'Atrium fountains', 'Two fountains on Floor 1: 4% more shoppers, a higher rating', 'greenery'],
-  banners: [22000, 'Hanging art and banners', 'Colourful banners and mobiles over the atrium: 4% more shoppers, a higher rating', 'greenery'],
-  lights: [35000, 'Pendant lights and rail lights', 'Warm lights under Floor 2 and along the rail: 4% more shoppers, a higher rating', 'banners'],
-  prize: [12000, 'Arcade prize counter', 'Players stay for more games'],
-  station2: [15000, 'Second sushi chef station', 'Room for a second sushi chef'],
-  seats: [8000, 'More sushi seats', '8 seats round the belt become 12'],
-  booth: [25000, 'Sushi booth row', '6 more seats: 18 in all (needs more seats first)', 'seats'],
-  gold: [20000, 'Gold plates', 'Premium $12 plates on the belt (needs the Food Warehouse cold room)'],
-  slide: [10000, 'Slide tower', '2 more kids at the playground'],
-  pit: [12000, 'Ball pit', '2 more kids'],
-  climb: [15000, 'Climbing wall', '2 more kids'],
-  party: [30000, 'Party room', 'A birthday party most days: $250 each'],
+  esc2: [80000, 'Second escalator', 'More shoppers go up to Floor 2, and one escalator still runs when the other breaks'],
+  sky: [60000, 'Skylights', 'Daylight over the atrium: a higher rating'],
+  directory: [40000, 'Directory screens', 'Shoppers visit one more shop'],
+  loyalty: [100000, 'Mall loyalty app', 'Every tenant sells 10% more'],
+  decor: [50000, 'Holiday decorations', 'Lets you run a holiday sale every 10 days'],
+  greenery: [30000, 'Atrium greenery', 'Palms in planters on Floor 1 and plant pots along the rail: 4% more shoppers, a higher rating'],
+  fountain: [60000, 'Atrium fountains', 'Two fountains on Floor 1: 4% more shoppers, a higher rating', 'greenery'],
+  banners: [44000, 'Hanging art and banners', 'Colourful banners and mobiles over the atrium: 4% more shoppers, a higher rating', 'greenery'],
+  lights: [70000, 'Pendant lights and rail lights', 'Warm lights under Floor 2 and along the rail: 4% more shoppers, a higher rating', 'banners'],
+  prize: [24000, 'Arcade prize counter', 'Players stay for more games'],
+  station2: [30000, 'Second sushi chef station', 'Room for a second sushi chef'],
+  seats: [16000, 'More sushi seats', '8 seats round the belt become 12'],
+  booth: [50000, 'Sushi booth row', '6 more seats: 18 in all (needs more seats first)', 'seats'],
+  gold: [40000, 'Gold plates', 'Premium $12 plates on the belt (needs the Food Warehouse cold room)'],
+  slide: [20000, 'Slide tower', '2 more kids at the playground'],
+  pit: [24000, 'Ball pit', '2 more kids'],
+  climb: [30000, 'Climbing wall', '2 more kids'],
+  party: [60000, 'Party room', 'A birthday party most days: $250 each'],
 };
-const TABLES = [10, 20, 30, 40], TABLE_COST = [15000, 30000, 50000];
+const TABLES = [10, 20, 30, 40], TABLE_COST = [30000, 60000, 100000];
 const PLATES = [['green', 3, 0x22c55e], ['blue', 5, 0x3b82f6], ['red', 8, 0xef4444], ['gold', 12, 0xfacc15]];
 const FISH = { n: 50, price: 150 };
 const SEAT_POS = []; for (let i = 0; i < 9; i++) { SEAT_POS.push([SUSHI.x - 4 + i, -0.9, Math.PI]); SEAT_POS.push([SUSHI.x - 4 + i, -4.95, 0]); }
@@ -115,9 +115,9 @@ function label(html, cls) { const el = document.createElement('div'); el.classNa
 const CAM_DIR = new THREE.Vector3(0, 0.55, 1).normalize();
 const aim = (x, y, z) => V(x, 0, z - y * CAM_DIR.z / CAM_DIR.y);
 const VIEWS = {
-  f1: { name: 'Floor 1', center: aim(-8, 4.8, -1), fit: [56, 12], panX: [-26, 30] },
-  f2: { name: 'Floor 2', center: aim(-8, H2 + 4.8, -3), fit: [56, 12], panX: [-26, 30] },
-  food: { name: 'Food court', center: aim(FX - 4, 4.4, 1), fit: [62, 14], panX: [FX - 14, FX + 14] },
+  f1: { name: 'Floor 1', center: aim(-8, 4.8, -1), fit: [100, 0], panX: [-26, 30] },
+  f2: { name: 'Floor 2', center: aim(-8, H2 + 4.8, -3), fit: [100, 0], panX: [-26, 30] },
+  food: { name: 'Food court', center: aim(FX - 4, 4.4, 1), fit: [100, 0], panX: [FX - 14, FX + 14] },
 };
 
 export function createMall(game) {
@@ -804,7 +804,7 @@ export function createMall(game) {
     return `${role === 'cook' ? 'Cook' : 'Cashier'} hired for ${c.name}`;
   }
   function counterUp(id, u) {
-    const f = A.fc[id], price = u === 'combo' ? 6000 : 8000;
+    const f = A.fc[id], price = u === 'combo' ? 12000 : 16000;
     if (!f.own || f[u] || S.cash < price) return;
     S.cash -= price; f[u] = 1; world.remove(counterG[id].g); counterG[id] = null; drawCounters(); game.refresh(); game.save(); renderPanel();
   }
@@ -898,7 +898,7 @@ export function createMall(game) {
     return `<h4>Food court counters</h4>${counters.map(c => { const f = A.fc[c.id];
         if (!f.own) return row(c.name, `${c.food} &middot; $${c.price} a meal`, !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-mlfc="${c.id}"`, c.fit));
         const need = [!f.cashier && btn(`data-mlfch="${c.id}:cashier"`, CASHIER.cost, `Cashier ${money(CASHIER.cost)}`), f.cook < 2 && btn(`data-mlfch="${c.id}:cook"`, COOK.cost[f.cook], `${f.cook ? '2nd cook' : 'Cook'} ${money(COOK.cost[f.cook])}`),
-          !f.combo && btn(`data-mlfcu="${c.id}:combo"`, 6000, 'Combos $6,000'), !f.kitchen && btn(`data-mlfcu="${c.id}:kitchen"`, 8000, 'Kitchen $8,000')].filter(Boolean).join(' ');
+          !f.combo && btn(`data-mlfcu="${c.id}:combo"`, 12000, 'Combos $12,000'), !f.kitchen && btn(`data-mlfcu="${c.id}:kitchen"`, 16000, 'Kitchen $16,000')].filter(Boolean).join(' ');
         return `<div class="srow"><div class="grow"><b>${c.name}</b><div class="sub">${c.food} &middot; $${c.price + (f.combo ? 3 : 0)} &middot; ${counterOpen(c) ? `${c.q.length} in line` : '<span style="color:var(--coral)">needs a cashier and a cook</span>'} &middot; cashier ${f.cashier ? '&#10003;' : '&ndash;'}, cooks ${f.cook}</div><div class="mlbtns">${need}</div></div></div>`; }).join('')}
       <h4>Kiosks</h4>${['pretzel', 'cookie'].map(id => row(KIOSKS[id].name, `$${KIOSKS[id].price} each${A.kiosks[id] && !A.staff[KIOSKS[id].clerk] ? ' &middot; hire its clerk (Staff)' : ''}`, A.kiosks[id] ? '<span class="hired">Open</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-mlkiosk="${id}"`, KIOSKS[id].cost))).join('')}
       <h4>Seating · ${nTables()} tables</h4>

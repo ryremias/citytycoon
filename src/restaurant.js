@@ -356,6 +356,7 @@ export function createRestaurant(game, T = CANTINA) {
   const [X0, X1] = T.room || [-12, 12], RW = X1 - X0, RCX = (X0 + X1) / 2;
   const PASS_SIZE_T = T.pass?.size || PASS_SIZE, PASS_X_T = T.pass?.x || PASS_X;
   const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost, T.cartCost, T.pass);
+  if (T.upCost) for (const u of UPGRADES) if (T.upCost[u.id]) u.cost = T.upCost[u.id]; // a pricier venue sets its own prices
   const S = game.state;
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
   R.staff ||= {};

@@ -15,11 +15,11 @@ const SHOW = 26, BOARD = 10, EXIT_T = 4, LATE_IN = 12; // LATE_IN: seconds into 
 const ROOMS = [
   { id: 's1', name: 'Screen 1', seats: 40, cost: 0, x: -5.5 },
   { id: 's2', name: 'Screen 2', seats: 40, cost: 0, x: -0.5 },
-  { id: 's3', name: 'Screen 3', seats: 60, cost: 8000, x: 4.5 },
-  { id: 'kids', name: 'Kids Room', seats: 50, cost: 12000, x: 9.5, needs: 3, sub: 'Bean bags: family films earn 30% more here' },
-  { id: 'imax', name: 'IMAX', seats: 80, cost: 25000, x: 14.5, needs: 4, sub: '+$6 a ticket: action and sci-fi earn 40% more here' },
-  { id: 'vip', name: 'VIP Lounge', seats: 24, cost: 35000, x: 19.5, needs: 'imax', sub: 'Recliners and seat-side service: $30 tickets' },
-  { id: 'grand', name: 'Grand Hall', seats: 200, cost: 60000, x: -15.5, needs: 'grand', sub: 'Plays your biggest film at +$4, and hosts premieres' },
+  { id: 's3', name: 'Screen 3', seats: 60, cost: 16000, x: 4.5 },
+  { id: 'kids', name: 'Kids Room', seats: 50, cost: 24000, x: 9.5, needs: 3, sub: 'Bean bags: family films earn 30% more here' },
+  { id: 'imax', name: 'IMAX', seats: 80, cost: 50000, x: 14.5, needs: 4, sub: '+$6 a ticket: action and sci-fi earn 40% more here' },
+  { id: 'vip', name: 'VIP Lounge', seats: 24, cost: 70000, x: 19.5, needs: 'imax', sub: 'Recliners and seat-side service: $30 tickets' },
+  { id: 'grand', name: 'Grand Hall', seats: 200, cost: 120000, x: -15.5, needs: 'grand', sub: 'Plays your biggest film at +$4, and hosts premieres' },
 ];
 const GENRES = {
   action: { name: 'Action', col: '#e5484d', snacks: ['popcorn', 'soda'] },
@@ -48,39 +48,39 @@ const MENU = [
   { id: 'popcorn', name: 'Popcorn', price: 6, at: 'popcorn', t: 1.6 },
   { id: 'soda', name: 'Soda', price: 4, at: 'soda', t: 1.0 },
   { id: 'candy', name: 'Candy', price: 3, at: null, t: 0 },
-  { id: 'nachos', name: 'Nachos', price: 6, at: 'warmer', t: 1.6, cost: 1500 },
-  { id: 'hotdog', name: 'Hot dog', price: 6, at: 'grill', t: 2.0, cost: 2000 },
-  { id: 'combo', name: 'Kids combo', price: 9, at: 'popcorn', t: 2.0, cost: 1000, needs: 'kids' },
-  { id: 'wine', name: 'Wine and dessert', price: 14, at: null, t: 0, cost: 1500, needs: 'vip' },
+  { id: 'nachos', name: 'Nachos', price: 6, at: 'warmer', t: 1.6, cost: 3000 },
+  { id: 'hotdog', name: 'Hot dog', price: 6, at: 'grill', t: 2.0, cost: 4000 },
+  { id: 'combo', name: 'Kids combo', price: 9, at: 'popcorn', t: 2.0, cost: 2000, needs: 'kids' },
+  { id: 'wine', name: 'Wine and dessert', price: 14, at: null, t: 0, cost: 3000, needs: 'vip' },
 ];
 const DECOR = [
-  { name: 'Neon marquee and film posters', price: 2500, sub: 'Guests wait 25% longer in the snack line' },
-  { name: 'Candy wall and popcorn smell', price: 4000, sub: 'More guests add a second snack' },
-  { name: 'Retro soda bar', price: 6000, sub: 'Every snack order is $2 more' },
+  { name: 'Neon marquee and film posters', price: 5000, sub: 'Guests wait 25% longer in the snack line' },
+  { name: 'Candy wall and popcorn smell', price: 8000, sub: 'More guests add a second snack' },
+  { name: 'Retro soda bar', price: 12000, sub: 'Every snack order is $2 more' },
 ];
 const ROOM_UPS = [
-  { id: 'seats', name: 'Seats', max: 3, price: [1500, 3000, 5000], sub: '+10% seats and calmer guests per level' },
-  { id: 'sound', name: 'Sound', max: 3, price: [2000, 4000, 7000], sub: '+$1 a ticket and better reviews per level' },
-  { id: 'clean', name: 'Cleaning station', max: 1, price: [1500], sub: 'Janitors clean this room 40% faster' },
+  { id: 'seats', name: 'Seats', max: 3, price: [3000, 6000, 10000], sub: '+10% seats and calmer guests per level' },
+  { id: 'sound', name: 'Sound', max: 3, price: [4000, 8000, 14000], sub: '+$1 a ticket and better reviews per level' },
+  { id: 'clean', name: 'Cleaning station', max: 1, price: [3000], sub: 'Janitors clean this room 40% faster' },
 ];
 const PREP = [
-  { id: 'carpet', name: 'Red carpet and rope line', price: 1500, sub: 'Needed for any premiere' },
-  { id: 'lights', name: 'Spotlights and photo wall', price: 2500, sub: '15% more premiere guests' },
-  { id: 'press', name: 'Press pen', price: 2000, sub: 'Premiere reviews count double' },
+  { id: 'carpet', name: 'Red carpet and rope line', price: 3000, sub: 'Needed for any premiere' },
+  { id: 'lights', name: 'Spotlights and photo wall', price: 5000, sub: '15% more premiere guests' },
+  { id: 'press', name: 'Press pen', price: 4000, sub: 'Premiere reviews count double' },
 ];
 const STARS_TIER = [0, 3000, 6000, 10000];   // star appearances: 0 to 3 stars on the carpet
 const CATER = 1200, FINE = 20, STOCK_MAX = 120, CRATE = 10, CRATES = 4;
 const STAFF = [
-  { id: 'clerk', name: 'Box office clerk', role: 'Sells tickets at the box office', cost: [800], wage: 25 },
-  { id: 'usher', name: 'Usher', role: 'Checks tickets at the podium and shows guests in', cost: [700], wage: 20 },
-  { id: 'janitor', name: 'Janitor', role: 'Cleans each screen before its next show. A show cannot start in a dirty room', cost: [700, 1100, 1600], wage: 20 },
-  { id: 'security', name: 'Security guard', role: 'Walks out unruly fans, stops people sneaking in, holds the rope line at premieres', cost: [1500, 2200], wage: 30 },
-  { id: 'cashier', name: 'Concession cashier', role: 'Takes snack orders at the till', cost: [800], wage: 25 },
-  { id: 'cook', name: 'Concession cook', role: 'Makes popcorn, nachos and hot dogs: one per machine', cost: [900, 1300, 1800], wage: 25 },
-  { id: 'stock', name: 'Stock clerk', role: 'Carries snack deliveries into the stockroom', cost: [700], wage: 20 },
-  { id: 'proj', name: 'Projectionist', role: 'Starts every show on time. Without one, shows start 10 seconds late', cost: [1500], wage: 35 },
-  { id: 'coord', name: 'Event coordinator', role: 'Escorts stars down the red carpet on premiere nights', cost: [2500], wage: 50, needs: 'grand' },
-  { id: 'manager', name: 'Theater manager', role: 'Fills in wherever needed: tickets, the podium, the till, cleaning, crates and stars', cost: [6000], wage: 100, needs: 'all' },
+  { id: 'clerk', name: 'Box office clerk', role: 'Sells tickets at the box office', cost: [1600], wage: 25 },
+  { id: 'usher', name: 'Usher', role: 'Checks tickets at the podium and shows guests in', cost: [1400], wage: 20 },
+  { id: 'janitor', name: 'Janitor', role: 'Cleans each screen before its next show. A show cannot start in a dirty room', cost: [1400, 2200, 3200], wage: 20 },
+  { id: 'security', name: 'Security guard', role: 'Walks out unruly fans, stops people sneaking in, holds the rope line at premieres', cost: [3000, 4400], wage: 30 },
+  { id: 'cashier', name: 'Concession cashier', role: 'Takes snack orders at the till', cost: [1600], wage: 25 },
+  { id: 'cook', name: 'Concession cook', role: 'Makes popcorn, nachos and hot dogs: one per machine', cost: [1800, 2600, 3600], wage: 25 },
+  { id: 'stock', name: 'Stock clerk', role: 'Carries snack deliveries into the stockroom', cost: [1400], wage: 20 },
+  { id: 'proj', name: 'Projectionist', role: 'Starts every show on time. Without one, shows start 10 seconds late', cost: [3000], wage: 35 },
+  { id: 'coord', name: 'Event coordinator', role: 'Escorts stars down the red carpet on premiere nights', cost: [5000], wage: 50, needs: 'grand' },
+  { id: 'manager', name: 'Theater manager', role: 'Fills in wherever needed: tickets, the podium, the till, cleaning, crates and stars', cost: [12000], wage: 100, needs: 'all' },
 ];
 const MGR_NEEDS = ['clerk', 'usher', 'janitor', 'security', 'cashier', 'cook', 'proj'];
 

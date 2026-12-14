@@ -12,7 +12,7 @@ const KINDS = {
     ticket: 13, student: 5, food: 6, donor: 1500, nDonor: 10, gift: [50000, 100000], tv: 8000, ads: 2000,
     seats: { student: 120, lower: 160, upper: 220 }, colors: [0x7f1d1d, 0x991b1b], up2: [0x1e3a8a, 0x1d4ed8], ground: 0x9fcf86,
     ring: { field: [30, 16, 2], loIn: [34, 20, 4], loOut: [48, 34, 12], upIn: [52, 38, 14], upOut: [62, 48, 18], conIn: [62, 48, 18], conOut: [70, 56, 22] },
-    coaches: [['coach', 'Head coach', 15000, 160, 0.10], ['ocoord', 'Offensive coordinator', 9000, 100, 0.06], ['dcoord', 'Defensive coordinator', 9000, 100, 0.06], ['trainer', 'Trainer', 6000, 70, 0.05]],
+    coaches: [['coach', 'Head coach', 75000, 160, 0.10], ['ocoord', 'Offensive coordinator', 45000, 100, 0.06], ['dcoord', 'Defensive coordinator', 45000, 100, 0.06], ['trainer', 'Trainer', 30000, 70, 0.05]],
     events: {},
   },
   cbasket: {
@@ -20,7 +20,7 @@ const KINDS = {
     ticket: 15, student: 5, food: 6, donor: 1200, nDonor: 8, gift: [40000, 80000], tv: 5000, ads: 1500,
     seats: { student: 80, lower: 140, upper: 160 }, colors: [0xea580c, 0xc2410c], up2: [0x1e3a8a, 0x1d4ed8], ground: 0xa8c49a,
     ring: { field: [16, 9, 0.6], loIn: [20, 13, 3], loOut: [32, 25, 9], upIn: [35, 28, 11], upOut: [44, 37, 15], conIn: [44, 37, 15], conOut: [52, 45, 19] },
-    coaches: [['coach', 'Head coach', 12000, 140, 0.12], ['assistant', 'Assistant coach', 7000, 80, 0.07], ['trainer', 'Trainer', 6000, 70, 0.05]],
+    coaches: [['coach', 'Head coach', 60000, 140, 0.12], ['assistant', 'Assistant coach', 35000, 80, 0.07], ['trainer', 'Trainer', 30000, 70, 0.05]],
     events: {
       concert: { name: 'Concert', icon: '🎤', fee: 4000, ticket: 6, draw: 0.5, food: 0.5 },
       showcase: { name: 'High-school showcase', icon: '🏀', fee: 1500, ticket: 5, draw: 0.5, food: 0.7 },
@@ -28,12 +28,12 @@ const KINDS = {
   },
 };
 const UPS = {
-  upper: { name: 'Upper deck', cost: 250000, sub: 'Many more seats for city fans' },
-  students: { name: 'Bigger student section', cost: 120000, sub: 'Half again as many student seats' },
-  board: { name: 'Video board', cost: 90000, sub: 'Ads every game, and happier fans' },
-  lights: { name: 'Lights', cost: 80000, sub: 'Night games: 15% bigger crowds' },
-  store: { name: 'Team store', cost: 70000, sub: 'Fans buy jerseys ($30 a group, more on a winning streak)' },
-  tv: { name: 'TV rights', cost: 300000, sub: 'A TV fee every home game', needs: 'board' },
+  upper: { name: 'Upper deck', cost: 1250000, sub: 'Many more seats for city fans' },
+  students: { name: 'Bigger student section', cost: 600000, sub: 'Half again as many student seats' },
+  board: { name: 'Video board', cost: 450000, sub: 'Ads every game, and happier fans' },
+  lights: { name: 'Lights', cost: 400000, sub: 'Night games: 15% bigger crowds' },
+  store: { name: 'Team store', cost: 350000, sub: 'Fans buy jerseys ($30 a group, more on a winning streak)' },
+  tv: { name: 'TV rights', cost: 1500000, sub: 'A TV fee every home game', needs: 'board' },
 };
 const SNACK_PACK = 100, SNACK_COST = 250;
 const WEEK = 7;
@@ -57,13 +57,13 @@ function ringPoint(a, inner, outer, t) { const d = lerp3(inner, outer, t); const
 export const collegeStaff = id => {
   const K = KINDS[id];
   return [
-    { id: 'taker', name: 'Ticket taker', role: 'Scans fans in at a gate. Opening crew', cost: [2000, 3000, 4000], wage: 30, kind: 'job' },
-    { id: 'vendor', name: 'Concession worker', role: 'Runs a food stand. Opening crew', cost: [2000, 3000, 4000, 5000], wage: 30, kind: 'job' },
-    { id: 'janitor', name: 'Janitor', role: 'Cleans the stands after the crowds. Opening crew', cost: [1500, 2500], wage: 25, kind: 'job' },
-    { id: 'usher', name: 'Usher', role: 'Gets fans to their seats 15% faster', cost: [2500, 3500, 4500], wage: 30, kind: 'job' },
-    { id: 'security', name: 'Security', role: 'Keeps the peace: each covers 1,200 fans', cost: [3000, 4000, 5000], wage: 40, kind: 'job' },
+    { id: 'taker', name: 'Ticket taker', role: 'Scans fans in at a gate. Opening crew', cost: [10000, 15000, 20000], wage: 30, kind: 'job' },
+    { id: 'vendor', name: 'Concession worker', role: 'Runs a food stand. Opening crew', cost: [10000, 15000, 20000, 25000], wage: 30, kind: 'job' },
+    { id: 'janitor', name: 'Janitor', role: 'Cleans the stands after the crowds. Opening crew', cost: [7500, 12000], wage: 25, kind: 'job' },
+    { id: 'usher', name: 'Usher', role: 'Gets fans to their seats 15% faster', cost: [12000, 18000, 22000], wage: 30, kind: 'job' },
+    { id: 'security', name: 'Security', role: 'Keeps the peace: each covers 1,200 fans', cost: [15000, 20000, 25000], wage: 40, kind: 'job' },
     ...K.coaches.map(([cid, name, cost, wage, win]) => ({ id: cid, name, role: `The ${K.team} win ${Math.round(win * 100)}% more often`, cost: [cost], wage, kind: 'team', win })),
-    { id: 'manager', name: 'Athletic director', role: Object.keys(K.events).length ? 'Orders snacks and books events on free days' : 'Orders snacks before every game', cost: [20000], wage: 180, kind: 'boss' },
+    { id: 'manager', name: 'Athletic director', role: Object.keys(K.events).length ? 'Orders snacks and books events on free days' : 'Orders snacks before every game', cost: [100000], wage: 180, kind: 'boss' },
   ];
 };
 

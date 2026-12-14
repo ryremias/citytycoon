@@ -14,28 +14,28 @@ export const STATIONS = [
   { id: 'cruise', name: 'Harbor', soon: true }, { id: 'themepark', name: 'Theme Park', soon: true },
 ];
 export const TR_STAFF = [
-  { id: 'driver', name: 'Tram driver', role: 'Drives one tram. The first one opens the station', cost: [800, 1500, 2500], wage: 35, kind: 'job' },
-  { id: 'attendant', name: 'Station attendant', role: 'Works a ticket gate. The first one opens the station', cost: [600, 1200, 2000], wage: 25, kind: 'job' },
-  { id: 'operator', name: 'Train operator', role: 'Drives one metro train', cost: [1500, 2500, 4000], wage: 50, kind: 'job' },
-  { id: 'mech', name: 'Maintenance crew', role: 'Repairs worn trams and trains on their own, for free', cost: [3000, 5000], wage: 50, kind: 'job' },
-  { id: 'inspector', name: 'Fare inspector', role: 'Without one, about 1 rider in 8 slips through without paying', cost: [2500], wage: 40, kind: 'support' },
-  { id: 'dispatcher', name: 'Dispatcher', role: 'Support: at rush hour the trams and trains run closer together', cost: [4000], wage: 60, kind: 'support' },
-  { id: 'manager', name: 'Manager', role: 'Keeps the station moving: gates 10% faster, a better rating', cost: [7000], wage: 100, kind: 'boss' },
+  { id: 'driver', name: 'Tram driver', role: 'Drives one tram. The first one opens the station', cost: [1200, 2200, 3800], wage: 35, kind: 'job' },
+  { id: 'attendant', name: 'Station attendant', role: 'Works a ticket gate. The first one opens the station', cost: [900, 1800, 3000], wage: 25, kind: 'job' },
+  { id: 'operator', name: 'Train operator', role: 'Drives one metro train', cost: [2200, 3800, 6000], wage: 50, kind: 'job' },
+  { id: 'mech', name: 'Maintenance crew', role: 'Repairs worn trams and trains on their own, for free', cost: [4500, 7500], wage: 50, kind: 'job' },
+  { id: 'inspector', name: 'Fare inspector', role: 'Without one, about 1 rider in 8 slips through without paying', cost: [3800], wage: 40, kind: 'support' },
+  { id: 'dispatcher', name: 'Dispatcher', role: 'Support: at rush hour the trams and trains run closer together', cost: [6000], wage: 60, kind: 'support' },
+  { id: 'manager', name: 'Manager', role: 'Keeps the station moving: gates 10% faster, a better rating', cost: [10000], wage: 100, kind: 'boss' },
 ];
 const GATE = ['driver', 'attendant'];
 const FARE = { tram: 5, metro: 8 };
-const TRAM_COST = [15000, 25000], TRAIN_COST = [40000, 60000], REPAIR = 400, WEAR = 3;
-const STOP_COST = [25000, 35000, 50000, 70000, 95000], METRO_STOP = 60000;
+const TRAM_COST = [22000, 38000], TRAIN_COST = [60000, 90000], REPAIR = 400, WEAR = 3;
+const STOP_COST = [38000, 52000, 75000, 105000, 142000], METRO_STOP = 90000;
 const BOOST = { 1: 0.1, 2: 0.2 }; // extra visitors at a venue with a tram stop / a metro station
 const UPS = {
-  metro: { name: 'Metro line', cost: 120000, sub: 'Dig the metro: the underground platform opens with one train. Metro riders pay $8, and stations can be upgraded to metro stations' },
-  tap: { name: 'Tap-to-ride cards', cost: 20000, sub: 'The gates work twice as fast, so the line moves' },
-  long: { name: 'Longer platforms', cost: 25000, sub: 'More riders fit on each platform, and every tram and train carries more' },
-  express: { name: 'Express metro', cost: 50000, needs: 'metro', sub: 'More riders choose the metro, and 15% more riders overall' },
-  doors: { name: 'Platform screen doors', cost: 35000, needs: 'metro', sub: 'Faster boarding at both platforms, and a better rating' },
-  night: { name: 'Night service', cost: 30000, sub: 'Trains run after closing: 15% extra fares at the end of each day' },
-  news: { name: 'Newsstand', cost: 8000, sub: 'A newsstand by the gates: about 1 rider in 4 buys a paper ($3)' },
-  coffee: { name: 'Coffee cart', cost: 12000, sub: 'A coffee cart on the plaza: about 1 rider in 3 buys a coffee ($4)' },
+  metro: { name: 'Metro line', cost: 180000, sub: 'Dig the metro: the underground platform opens with one train. Metro riders pay $8, and stations can be upgraded to metro stations' },
+  tap: { name: 'Tap-to-ride cards', cost: 30000, sub: 'The gates work twice as fast, so the line moves' },
+  long: { name: 'Longer platforms', cost: 38000, sub: 'More riders fit on each platform, and every tram and train carries more' },
+  express: { name: 'Express metro', cost: 75000, needs: 'metro', sub: 'More riders choose the metro, and 15% more riders overall' },
+  doors: { name: 'Platform screen doors', cost: 52000, needs: 'metro', sub: 'Faster boarding at both platforms, and a better rating' },
+  night: { name: 'Night service', cost: 45000, sub: 'Trains run after closing: 15% extra fares at the end of each day' },
+  news: { name: 'Newsstand', cost: 12000, sub: 'A newsstand by the gates: about 1 rider in 4 buys a paper ($3)' },
+  coffee: { name: 'Coffee cart', cost: 18000, sub: 'A coffee cart on the plaza: about 1 rider in 3 buys a coffee ($4)' },
 };
 // the layout: street in front (z > 4), the plaza and gates in the middle, the metro pit behind (z < -2, floor at y = -4)
 const ROAD_Z = 10, TRAM_PLAT_Z = 6.9, GATE_Z = 1.4, GATE_X = [-2.4, 0, 2.4];

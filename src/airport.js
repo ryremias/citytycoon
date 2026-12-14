@@ -15,59 +15,59 @@ const DAY_LEN = 150;
 const OVX = -170, SECX = 0, BAGX = 380;
 export const TERMS = {
   reg: { name: 'Regional terminal', short: 'Regional', x: 72, gates: 2, cost: 0, seats: 40, ticket: 30, cycle: 38, plane: 'prop', group: 3, w: 30 },
-  dom: { name: 'Domestic terminal', short: 'Domestic', x: 150, gates: 4, cost: 250000, seats: 120, ticket: 8, cycle: 72, plane: 'narrow', group: 14, w: 46 },
-  int: { name: 'International terminal', short: 'International', x: 258, gates: 8, cost: 600000, seats: 250, ticket: 7, cycle: 140, plane: 'wide', group: 28, w: 84, needs: 'runway', demand: 0.75 },
+  dom: { name: 'Domestic terminal', short: 'Domestic', x: 150, gates: 4, cost: 375000, seats: 120, ticket: 8, cycle: 72, plane: 'narrow', group: 14, w: 46 },
+  int: { name: 'International terminal', short: 'International', x: 258, gates: 8, cost: 900000, seats: 250, ticket: 7, cycle: 140, plane: 'wide', group: 28, w: 84, needs: 'runway', demand: 0.75 },
 };
 // every gate flies to its own city; a terminal comes with its first gates open
 export const GATES = [
   { id: 'R1', term: 'reg', dest: 'Norfolk', code: 'ORF', cost: 0 },
-  { id: 'R2', term: 'reg', dest: 'Richmond', code: 'RIC', cost: 40000 },
+  { id: 'R2', term: 'reg', dest: 'Richmond', code: 'RIC', cost: 60000 },
   { id: 'D1', term: 'dom', dest: 'Los Angeles', code: 'LAX', cost: 0 },
-  { id: 'D2', term: 'dom', dest: 'New York City', code: 'JFK', cost: 70000, busy: 1.15 },
-  { id: 'D3', term: 'dom', dest: 'Dallas', code: 'DFW', cost: 70000 },
-  { id: 'D4', term: 'dom', dest: 'Miami', code: 'MIA', cost: 70000 },
+  { id: 'D2', term: 'dom', dest: 'New York City', code: 'JFK', cost: 105000, busy: 1.15 },
+  { id: 'D3', term: 'dom', dest: 'Dallas', code: 'DFW', cost: 105000 },
+  { id: 'D4', term: 'dom', dest: 'Miami', code: 'MIA', cost: 105000 },
   { id: 'I1', term: 'int', dest: 'London', code: 'LHR', cost: 0, busy: 1.15 },
   { id: 'I2', term: 'int', dest: 'Paris', code: 'CDG', cost: 0 },
-  { id: 'I3', term: 'int', dest: 'Rome', code: 'FCO', cost: 120000 },
-  { id: 'I4', term: 'int', dest: 'Tokyo', code: 'HND', cost: 120000, long: 1 },
-  { id: 'I5', term: 'int', dest: 'Hong Kong', code: 'HKG', cost: 120000, long: 1 },
-  { id: 'I6', term: 'int', dest: 'Sydney', code: 'SYD', cost: 120000, long: 1, fare: 1.5 },
-  { id: 'I7', term: 'int', dest: 'Rio de Janeiro', code: 'GIG', cost: 120000 },
-  { id: 'I8', term: 'int', dest: 'Cape Town', code: 'CPT', cost: 120000 },
+  { id: 'I3', term: 'int', dest: 'Rome', code: 'FCO', cost: 180000 },
+  { id: 'I4', term: 'int', dest: 'Tokyo', code: 'HND', cost: 180000, long: 1 },
+  { id: 'I5', term: 'int', dest: 'Hong Kong', code: 'HKG', cost: 180000, long: 1 },
+  { id: 'I6', term: 'int', dest: 'Sydney', code: 'SYD', cost: 180000, long: 1, fare: 1.5 },
+  { id: 'I7', term: 'int', dest: 'Rio de Janeiro', code: 'GIG', cost: 180000 },
+  { id: 'I8', term: 'int', dest: 'Cape Town', code: 'CPT', cost: 180000 },
 ];
 const AIRLINES = ['SKY', 'BLU', 'AER', 'NOR', 'SUN'];
 GATES.forEach((g, i) => { g.flight = `${AIRLINES[i % 5]} ${100 + ((i * 37) % 800)}`; const T = TERMS[g.term], k = GATES.filter(x => x.term === g.term).indexOf(g); g.k = k; g.gx = T.x - T.w / 2 + (k + 0.5) * (T.w / T.gates); });
 // airside shops: price per shopper and the share of passengers who stop
 export const SHOPS = {
-  snack: { name: 'Snack stand', term: 'reg', cost: 15000, spend: 7, p: 0.35, col: 0xf97316 },
-  cafe: { name: 'Café', term: 'dom', cost: 30000, spend: 9, p: 0.4, col: 0x92400e },
-  news: { name: 'Newsstand', term: 'dom', cost: 20000, spend: 8, p: 0.3, col: 0x1d4ed8 },
-  duty: { name: 'Duty-free', term: 'int', cost: 90000, spend: 40, p: 0.3, col: 0x7c3aed },
-  bar: { name: 'Sports bar', term: 'int', cost: 50000, spend: 18, p: 0.3, col: 0x15803d },
-  lounge: { name: 'Business lounge', term: 'int', cost: 120000, spend: 60, p: 0.15, col: 0x111827 },
+  snack: { name: 'Snack stand', term: 'reg', cost: 22000, spend: 7, p: 0.35, col: 0xf97316 },
+  cafe: { name: 'Café', term: 'dom', cost: 45000, spend: 9, p: 0.4, col: 0x92400e },
+  news: { name: 'Newsstand', term: 'dom', cost: 30000, spend: 8, p: 0.3, col: 0x1d4ed8 },
+  duty: { name: 'Duty-free', term: 'int', cost: 135000, spend: 40, p: 0.3, col: 0x7c3aed },
+  bar: { name: 'Sports bar', term: 'int', cost: 75000, spend: 18, p: 0.3, col: 0x15803d },
+  lounge: { name: 'Business lounge', term: 'int', cost: 180000, spend: 60, p: 0.15, col: 0x111827 },
 };
 export const AP_STAFF = [
-  { id: 'checkin', name: 'Check-in agent', role: 'Staffs a check-in desk. Opening crew', cost: [1500, 2500, 3500, 5000], wage: 40 },
-  { id: 'security', name: 'Security officer', role: 'Runs one security lane (X-ray and scanner). Opening crew', cost: [2000, 3000, 4000, 5000], wage: 45 },
-  { id: 'gateagent', name: 'Gate agent', role: 'Boards one flight at a time. Opening crew', cost: [1500, 2500, 3500, 4500, 5500, 6500], wage: 40 },
-  { id: 'baggage', name: 'Baggage handler', role: 'Unloads bags onto the carousels and loads departing bags: faster bags, fewer lost', cost: [1500, 2500, 3500, 4500], wage: 35 },
-  { id: 'ground', name: 'Ground crew', role: 'Cleans and refuels planes between flights: quicker turnarounds', cost: [2000, 3000, 4000, 5000], wage: 40 },
-  { id: 'atc', name: 'Air traffic controller', role: 'Planes come and go 15% more often, and fewer delays', cost: [15000], wage: 150 },
-  { id: 'retail', name: 'Shop staff', role: 'Runs one airside shop or the lounge', cost: [800, 800, 900, 900, 1000, 1000], wage: 25 },
-  { id: 'manager', name: 'Airport manager', role: 'Fuller flights (+5%) and a better rating', cost: [20000], wage: 200, boss: true },
+  { id: 'checkin', name: 'Check-in agent', role: 'Staffs a check-in desk. Opening crew', cost: [2200, 3800, 5200, 7500], wage: 40 },
+  { id: 'security', name: 'Security officer', role: 'Runs one security lane (X-ray and scanner). Opening crew', cost: [3000, 4500, 6000, 7500], wage: 45 },
+  { id: 'gateagent', name: 'Gate agent', role: 'Boards one flight at a time. Opening crew', cost: [2200, 3800, 5200, 6800, 8200, 9800], wage: 40 },
+  { id: 'baggage', name: 'Baggage handler', role: 'Unloads bags onto the carousels and loads departing bags: faster bags, fewer lost', cost: [2200, 3800, 5200, 6800], wage: 35 },
+  { id: 'ground', name: 'Ground crew', role: 'Cleans and refuels planes between flights: quicker turnarounds', cost: [3000, 4500, 6000, 7500], wage: 40 },
+  { id: 'atc', name: 'Air traffic controller', role: 'Planes come and go 15% more often, and fewer delays', cost: [22000], wage: 150 },
+  { id: 'retail', name: 'Shop staff', role: 'Runs one airside shop or the lounge', cost: [1200, 1200, 1400, 1400, 1500, 1500], wage: 25 },
+  { id: 'manager', name: 'Airport manager', role: 'Fuller flights (+5%) and a better rating', cost: [30000], wage: 200, boss: true },
 ];
 const GATE_CREW = ['checkin', 'security', 'gateagent'];
 const UPS = {
-  lane2: [30000, 'Second security lane', 'Another X-ray belt and scanner (needs a second officer)'],
-  lane3: [45000, 'Third security lane', 'Needs a third officer', 'lane2'],
-  lane4: [60000, 'Fourth security lane', 'Needs a fourth officer', 'lane3'],
-  online: [40000, 'Online check-in', 'Half of passengers skip the check-in line'],
-  selfbag: [30000, 'Self-service bag drop', 'Check-in takes half the time'],
-  car2: [25000, 'Second baggage carousel', 'Two flights can collect bags at once'],
-  car3: [40000, 'Third baggage carousel', 'Three flights at once', 'car2'],
-  runway: [300000, 'Long runway', 'Needed for the International terminal'],
-  tower: [80000, 'Control tower upgrade', 'Weather delays half as often, and shorter'],
-  shuttle: [50000, 'Hotel shuttle', 'More arriving tourists stay at your Hotel'],
+  lane2: [45000, 'Second security lane', 'Another X-ray belt and scanner (needs a second officer)'],
+  lane3: [68000, 'Third security lane', 'Needs a third officer', 'lane2'],
+  lane4: [90000, 'Fourth security lane', 'Needs a fourth officer', 'lane3'],
+  online: [60000, 'Online check-in', 'Half of passengers skip the check-in line'],
+  selfbag: [45000, 'Self-service bag drop', 'Check-in takes half the time'],
+  car2: [38000, 'Second baggage carousel', 'Two flights can collect bags at once'],
+  car3: [60000, 'Third baggage carousel', 'Three flights at once', 'car2'],
+  runway: [450000, 'Long runway', 'Needed for the International terminal'],
+  tower: [120000, 'Control tower upgrade', 'Weather delays half as often, and shorter'],
+  shuttle: [75000, 'Hotel shuttle', 'More arriving tourists stay at your Hotel'],
 };
 const SHIRTS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0x64748b, 0xf97316, 0xfde047];
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');

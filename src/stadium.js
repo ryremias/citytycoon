@@ -23,27 +23,27 @@ export const EVENTS = {
 };
 const GAME = { name: 'Home game', icon: '⚽', fee: 0, food: 0.6 };
 export const ST_STAFF = [
-  { id: 'taker', name: 'Ticket taker', role: 'Scans fans in at a gate (Gate A, then B and C). Opening crew', cost: [1500, 2500, 3500], wage: 30, kind: 'job' },
-  { id: 'vendor', name: 'Concession worker', role: 'Runs a food stand on the concourse. Opening crew', cost: [1500, 2500, 3500, 4500], wage: 30, kind: 'job' },
-  { id: 'janitor', name: 'Janitor', role: 'Cleans the stands after the crowds. Opening crew', cost: [1200, 2200], wage: 25, kind: 'job' },
-  { id: 'usher', name: 'Usher', role: 'Gets fans through the gates and to their seats 15% faster', cost: [2000, 3000, 4000], wage: 30, kind: 'job' },
-  { id: 'security', name: 'Security', role: 'Keeps the peace: each one covers 120 fans', cost: [2500, 3500, 4500], wage: 40, kind: 'job' },
-  { id: 'coach', name: 'Head coach', role: 'The City Stars win 10% more often', cost: [15000], wage: 150, kind: 'team', win: 0.10 },
-  { id: 'ocoord', name: 'Offensive coordinator', role: 'The City Stars win 6% more often', cost: [8000], wage: 90, kind: 'team', win: 0.06 },
-  { id: 'dcoord', name: 'Defensive coordinator', role: 'The City Stars win 6% more often', cost: [8000], wage: 90, kind: 'team', win: 0.06 },
-  { id: 'analyst', name: 'Sports analyst', role: 'Studies the other team: 4% more wins each', cost: [5000, 7000], wage: 60, kind: 'team', win: 0.04 },
-  { id: 'scout', name: 'Scout', role: 'Brings in better players: 5% more wins', cost: [6000], wage: 70, kind: 'team', win: 0.05 },
-  { id: 'grounds', name: 'Groundskeeper', role: 'Keeps the field in shape (4% more wins) and fixes it fast after monster trucks', cost: [4000], wage: 50, kind: 'team', win: 0.04 },
-  { id: 'manager', name: 'Event manager', role: 'Books events on their own whenever a day is free and you can afford it', cost: [8000], wage: 120, kind: 'boss' },
+  { id: 'taker', name: 'Ticket taker', role: 'Scans fans in at a gate (Gate A, then B and C). Opening crew', cost: [2200, 3800, 5200], wage: 30, kind: 'job' },
+  { id: 'vendor', name: 'Concession worker', role: 'Runs a food stand on the concourse. Opening crew', cost: [2200, 3800, 5200, 6800], wage: 30, kind: 'job' },
+  { id: 'janitor', name: 'Janitor', role: 'Cleans the stands after the crowds. Opening crew', cost: [1800, 3300], wage: 25, kind: 'job' },
+  { id: 'usher', name: 'Usher', role: 'Gets fans through the gates and to their seats 15% faster', cost: [3000, 4500, 6000], wage: 30, kind: 'job' },
+  { id: 'security', name: 'Security', role: 'Keeps the peace: each one covers 120 fans', cost: [3800, 5200, 6800], wage: 40, kind: 'job' },
+  { id: 'coach', name: 'Head coach', role: 'The City Stars win 10% more often', cost: [22000], wage: 150, kind: 'team', win: 0.10 },
+  { id: 'ocoord', name: 'Offensive coordinator', role: 'The City Stars win 6% more often', cost: [12000], wage: 90, kind: 'team', win: 0.06 },
+  { id: 'dcoord', name: 'Defensive coordinator', role: 'The City Stars win 6% more often', cost: [12000], wage: 90, kind: 'team', win: 0.06 },
+  { id: 'analyst', name: 'Sports analyst', role: 'Studies the other team: 4% more wins each', cost: [7500, 10000], wage: 60, kind: 'team', win: 0.04 },
+  { id: 'scout', name: 'Scout', role: 'Brings in better players: 5% more wins', cost: [9000], wage: 70, kind: 'team', win: 0.05 },
+  { id: 'grounds', name: 'Groundskeeper', role: 'Keeps the field in shape (4% more wins) and fixes it fast after monster trucks', cost: [6000], wage: 50, kind: 'team', win: 0.04 },
+  { id: 'manager', name: 'Event manager', role: 'Books events on their own whenever a day is free and you can afford it', cost: [12000], wage: 120, kind: 'boss' },
 ];
 const GATE = ['taker', 'vendor', 'janitor'];
 const UPS = {
-  upper: { name: 'Upper deck', cost: 60000, sub: '150 more seats. The Minor league needs it' },
-  club: { name: 'Club seats', cost: 80000, sub: '30 seats at double the ticket price. The Major league needs them', needs: 'upper' },
-  suites: { name: 'Luxury suites', cost: 120000, sub: '10 suites, $300 each per event' },
-  jumbo: { name: 'Jumbotron', cost: 25000, sub: '$600 of ads every event, and happier fans' },
-  lights: { name: 'Stadium lights', cost: 40000, sub: 'Night events: 15% bigger crowds' },
-  store: { name: 'Team store', cost: 30000, sub: 'Fans buy jerseys ($25, more as the team climbs)' },
+  upper: { name: 'Upper deck', cost: 90000, sub: '150 more seats. The Minor league needs it' },
+  club: { name: 'Club seats', cost: 120000, sub: '30 seats at double the ticket price. The Major league needs them', needs: 'upper' },
+  suites: { name: 'Luxury suites', cost: 180000, sub: '10 suites, $300 each per event' },
+  jumbo: { name: 'Jumbotron', cost: 38000, sub: '$600 of ads every event, and happier fans' },
+  lights: { name: 'Stadium lights', cost: 60000, sub: 'Night events: 15% bigger crowds' },
+  store: { name: 'Team store', cost: 45000, sub: 'Fans buy jerseys ($25, more as the team climbs)' },
 };
 const SEATS = { lower: 120, upper: 150, club: 30 }, SUITE = 300, ADS = 600;
 const SNACK_PACK = 100, SNACK_COST = 250, SNACK_PRICE = 8;

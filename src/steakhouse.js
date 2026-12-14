@@ -163,6 +163,13 @@ function urn(k, g, x, z) {
   for (const [dx, dz] of [[0, 0], [0.2, 0.15], [-0.2, 0.1], [0.05, -0.2]]) k.S.cone(g, 0.22, 1.1, 0x14532d, x + dx, 0.95, z + dz, 6);
 }
 
+// Everything at the Steakhouse costs about four times the Cantina-era prices it was first given
+const PX = 4, px = n => (n ? Math.round(n * PX / 500) * 500 : 0);
+for (const s of STAFF) s.cost = s.cost.map(px);
+for (const list of [BOOTH_COST, TABLE_COST, LONG_COST]) list.forEach((c, i) => { list[i] = px(c); });
+for (const d of [...Object.values(DISHES), ...Object.values(ADDONS)]) if (d.cost) d.cost = px(d.cost);
+for (const u of EXTRA_UPGRADES) u.cost = u.cost.map(px);
+
 export const STEAKHOUSE = {
   ...CANTINA,
   id: 'luxury', title: 'Steakhouse', ownsDay: false, bar: true, farm: false, meat: 'chops',
@@ -178,11 +185,12 @@ export const STEAKHOUSE = {
   room: ROOM, fit: [56, 42], cloth: true, chairColors: [RED], boothColors: [RED], courses: true, dessert: true, winePrice: 14,
   decorNames: ['Red velvet drapes', 'Gold sconces and portraits', 'Crystal chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
-  lineCost: 40000, // the guest pager system
+  lineCost: 300000, // the guest pager system
+  upCost: { decor: [20000, 45000, 90000], rack: [6000], machine: [15000], wait: [8000, 300000] }, // a fine-dining room costs fine-dining money
   // a 12-plate server line, filled from the kitchen door end, and the pastry station keeps its own plates for waiters to fetch
-  pass: { size: [4, 6, 8, 10, 12], cost: [170, 380, 3000, 6000], x: Array.from({ length: 12 }, (_, i) => 1.2 - i * 1.15) },
+  pass: { size: [4, 6, 8, 10, 12], cost: [4000, 8000, 15000, 25000], x: Array.from({ length: 12 }, (_, i) => 1.2 - i * 1.15) },
   pickupShelf: { station: 'pastry', n: 4 },
-  cartCost: [9000, 14000], // two serving carts
+  cartCost: [30000, 50000], // two serving carts
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,
   openSign: 'STEAKHOUSE', openBg: '#8b1a1a', menuTitle: 'MENU', menuZ: 3,

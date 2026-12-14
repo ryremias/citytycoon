@@ -18,26 +18,26 @@ const KINDS = {
   air:  { name: 'Air-lift', pay: 900, time: 14, short: 'Air-lift' },
 };
 export const HP_STAFF = [
-  { id: 'receptionist', name: 'Receptionist', role: 'Checks patients in at the desk. Opening crew', cost: [600], wage: 25, kind: 'job' },
-  { id: 'nurse', name: 'Nurse', role: 'Triages patients, and goes in with standard visits and surgery. Opening crew', cost: [900, 1500], wage: 35, kind: 'job' },
-  { id: 'doctor', name: 'Doctor', role: 'Treats patients in the ER rooms. Opening crew; each ER-room upgrade unlocks one more, and a 4th comes with all 8 rooms and a Senior physician', cost: [2000, 3500, 5000, 7000], wage: 70, kind: 'job' },
-  { id: 'janitor', name: 'Janitor', role: 'Cleans a room after every patient. Opening crew', cost: [500], wage: 20, kind: 'job' },
-  { id: 'paramedic', name: 'Paramedic', role: 'Brings emergencies in by ambulance (and from the helipad)', cost: [3000], wage: 45, kind: 'job' },
-  { id: 'surgeon', name: 'Surgeon', role: 'Operates in the operating room: some standard patients need surgery', cost: [8000], wage: 140, kind: 'job' },
-  { id: 'pharmacist', name: 'Pharmacist', role: 'Like the Hotel concierge, with prescriptions: most patients buy one on the way out (+$15–30)', cost: [2500], wage: 40, kind: 'job' },
-  { id: 'senior', name: 'Senior physician', role: 'Oversees the ER: every treatment is 25% quicker and standard visits pay $20 more. Needs 3 doctors', cost: [12000], wage: 160, kind: 'job' },
-  { id: 'manager', name: 'Manager', role: 'Check-in and triage go 15% faster', cost: [5000], wage: 90, kind: 'boss' },
+  { id: 'receptionist', name: 'Receptionist', role: 'Checks patients in at the desk. Opening crew', cost: [1800], wage: 25, kind: 'job' },
+  { id: 'nurse', name: 'Nurse', role: 'Triages patients, and goes in with standard visits and surgery. Opening crew', cost: [2700, 4500], wage: 35, kind: 'job' },
+  { id: 'doctor', name: 'Doctor', role: 'Treats patients in the ER rooms. Opening crew; each ER-room upgrade unlocks one more, and a 4th comes with all 8 rooms and a Senior physician', cost: [6000, 10000, 15000, 21000], wage: 70, kind: 'job' },
+  { id: 'janitor', name: 'Janitor', role: 'Cleans a room after every patient. Opening crew', cost: [1500], wage: 20, kind: 'job' },
+  { id: 'paramedic', name: 'Paramedic', role: 'Brings emergencies in by ambulance (and from the helipad)', cost: [9000], wage: 45, kind: 'job' },
+  { id: 'surgeon', name: 'Surgeon', role: 'Operates in the operating room: some standard patients need surgery', cost: [24000], wage: 140, kind: 'job' },
+  { id: 'pharmacist', name: 'Pharmacist', role: 'Like the Hotel concierge, with prescriptions: most patients buy one on the way out (+$15–30)', cost: [7500], wage: 40, kind: 'job' },
+  { id: 'senior', name: 'Senior physician', role: 'Oversees the ER: every treatment is 25% quicker and standard visits pay $20 more. Needs 3 doctors', cost: [36000], wage: 160, kind: 'job' },
+  { id: 'manager', name: 'Manager', role: 'Check-in and triage go 15% faster', cost: [15000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['receptionist', 'nurse', 'doctor', 'janitor'];
-const ROOMS = [4, 6, 8], ROOM_COST = [4000, 10000];
-const CHAIRS = [6, 10, 14, 18], CHAIR_COST = [2000, 4000, 7000];
-const TRIAGE_COST = [6000, 13000];
+const ROOMS = [4, 6, 8], ROOM_COST = [12000, 30000];
+const CHAIRS = [6, 10, 14, 18], CHAIR_COST = [6000, 12000, 21000];
+const TRIAGE_COST = [18000, 39000];
 const UPS = {
-  bay: [7000, 'Ambulance bay', 'Emergencies arrive by ambulance ($250 each). Needed for a paramedic'],
-  pharm: [6000, 'Pharmacy', 'A window by the exit. Needed for a pharmacist'],
-  xray: [9000, 'X-ray room', 'Standard visits pay +$40'],
-  or: [17000, 'Operating room', 'Surgery ($600). Needed for a surgeon'],
-  heli: [33000, 'Helipad', 'Air-lifted emergencies ($900), a few a day. Needs a paramedic'],
+  bay: [21000, 'Ambulance bay', 'Emergencies arrive by ambulance ($250 each). Needed for a paramedic'],
+  pharm: [18000, 'Pharmacy', 'A window by the exit. Needed for a pharmacist'],
+  xray: [27000, 'X-ray room', 'Standard visits pay +$40'],
+  or: [51000, 'Operating room', 'Surgery ($600). Needed for a surgeon'],
+  heli: [99000, 'Helipad', 'Air-lifted emergencies ($900), a few a day. Needs a paramedic'],
 };
 const CHECKIN = 1.6, TRIAGE = 5, CLEAN = 3.5, PATIENCE_SEAT = 100, PATIENCE_STAND = 45, ER_PATIENCE = 25, AIR_PATIENCE = 35;
 

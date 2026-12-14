@@ -178,7 +178,7 @@ export function createTheater(game) {
   scene.add(sun);
   const k = makeKit(false);
   const world = new THREE.Group(); scene.add(world);
-  // the Gift Shop's branch kiosk, once bought
+  // the General Store's branch kiosk, once bought
   const gkiosk = branchKiosk(game, 'theater', { x: 8, z: 8 }); world.add(gkiosk.g);
   let hits = [];
   const addHit = (w, h, d, x, y, z, act, parent = world) => {
@@ -404,7 +404,10 @@ export function createTheater(game) {
     yield* walk(g, V(ENTRY.x + (g.from === 'hotel' ? -1 : 1), STREET_Z - 1));
     yield* walk(g, ENTRY);
     // the box office
-    const ok = yield* queueAt(g, boxQ, BOXQ, 8, 40);
+    // online ticketing (with the Airport): 8 in 10 groups bought ahead and skip the box office
+    const online = game.isUnlocked?.('airport') && Math.random() < 0.8;
+    if (online) { ticket(g); stats.online = (stats.online || 0) + 1; }
+    const ok = online || (yield* queueAt(g, boxQ, BOXQ, 8, 40));
     if (!ok || !g.room) { yield* walkAway(g, ok ? 'Nothing they want to see' : 'Gave up at the box office'); return; }
     const rid = g.room.id;
     // snacks
@@ -472,6 +475,12 @@ export function createTheater(game) {
       boxProg = 0;
       if (boxQ[0] !== g) return;
       boxQ.shift();
+      ticket(g);
+    })();
+  }
+  // pick the show and take the money: at the box office, or online (with the Airport)
+  function ticket(g) {
+    {
       const c = choose(g);
       if (!c) { g.room = null; return; }
       const s = R[c.r.id];
@@ -484,7 +493,7 @@ export function createTheater(game) {
       S.cash += p; stats.tickets += p;
       popup(g.mesh.position, `+${money(p)}`, 'good');
       game.refresh();
-    })();
+    }
   }
   function* shift(w, kind) {
     const lock = { box: () => boxBy, pod: () => podBy, till: () => tillBy }[kind];
@@ -1087,7 +1096,7 @@ export function createTheater(game) {
     $('thday').textContent = `Day ${S.day}`;
     $('thstars').innerHTML = `${stars(H.stars)} Theater rating ${H.stars.toFixed(1)} &middot; short lines, clean rooms, shows on time and the films people want raise it`;
     const inside = ents.filter(e => e.guest).length;
-    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
+    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office${game.isUnlocked?.('airport') ? ` (${stats.online || 0} groups bought online today)` : ''} &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
     if ($('thwho')) { const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : ''], ['Check tickets', crew.usher.length ? 'Usher' : ''], ['Take snack orders', crew.cashier.length ? 'Cashier' : ''],
       ['Clean screens', crew.janitor.length ? 'Janitors' : ''], ['Carry snack crates', crew.stock.length ? 'Stock clerk' : ''], ['Start shows on time', crew.proj.length ? 'Projectionist' : '!Nobody: shows start late'],
       ['Order snacks', 'Automatic'], ['Buy new films', H.filmAuto.on ? `Automatic, below ${H.filmAuto.below}★` : '!Only when you buy']]); if ($('thwho').dataset.h !== h) { $('thwho').innerHTML = h; $('thwho').dataset.h = h; } }

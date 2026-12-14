@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { makeKit, textMaterial } from './kit.js';
 
-// A Gift Shop branch kiosk, built inside the venue that hosts it: a small cart with a striped awning, a sign and
-// souvenirs on the counter. It shows once the kiosk is bought at the Gift Shop, and its clerk stands behind it once hired.
+// A General Store branch kiosk, built inside the venue that hosts it: a small cart with a striped awning, a sign and
+// souvenirs on the counter. It shows once the kiosk is bought at the General Store, and its clerk stands behind it once hired.
 const kit = makeKit();
 const STRIPE = [0xf472b6, 0xfffdf7];
 const GOODS = [0x60a5fa, 0xf59e0b, 0x22c55e, 0xdc2626, 0xa855f7];

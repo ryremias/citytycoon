@@ -92,7 +92,7 @@ export function createCityHall(game, api) {
       ${hotel ? `<section class="rcard frost"><h4>Job board &middot; Hotel</h4>${hotel.jobs().map(s => jobRow(s, 'data-hhire')).join('')}</section>` : ''}
       ${tratt ? `<section class="rcard frost"><h4>Job board &middot; Trattoria</h4>${trattList.map(s => jobRow(s, 'data-thire')).join('')}</section>` : ''}
       ${lux ? `<section class="rcard frost"><h4>Job board &middot; Steakhouse</h4>${lux.jobs().map(s => jobRow(s, 'data-lhire')).join('')}</section>` : ''}
-      ${api.giftshop?.() ? `<section class="rcard frost"><h4>Job board &middot; Gift Shop</h4>${api.giftshop().jobs().map(s => jobRow(s, 'data-ghire')).join('')}</section>` : ''}
+      ${api.giftshop?.() ? `<section class="rcard frost"><h4>Job board &middot; General Store</h4>${api.giftshop().jobs().map(s => jobRow(s, 'data-ghire')).join('')}</section>` : ''}
       <section class="rcard frost"><h4>Other venues</h4><div class="sub">Workers for the ${farm ? '' : 'Farm, '}${hotel ? '' : 'Hotel, '}${tratt ? '' : 'Trattoria, '}Arcade and the rest show up here once those venues are playable.</div></section>`;
   }
 

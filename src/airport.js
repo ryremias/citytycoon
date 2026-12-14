@@ -712,7 +712,7 @@ export function createAirport(game) {
     if (view === 'bag') return `<h4>Baggage claim</h4><div class="rsub">${arrivals.length} arriving passengers in the building &middot; ${nCar()} carousel${nCar() > 1 ? 's' : ''}${A.staff.baggage ? '' : ' &middot; <span style="color:var(--coral)">no baggage handlers: bags are slow and some get lost</span>'}<br>Today ${stats.tourists} tourists left for the city, paying ${money(stats.touristExtra)} extra at your venues (tourist price)${stats.lost ? ` &middot; <span style="color:var(--coral)">${stats.lost} lost bags</span>` : ''}</div>
       ${['car2', 'car3', 'shuttle'].map(upRow).join('')}`;
     const T = TERMS[view];
-    return `<h4>${T.name}</h4>${termOpen(view) ? '' : termRow(view)}${gateRows(view)}<h4>Shops</h4>${shopRows(view)}${view === 'int' ? `<div class="rsub"><b>Gift kiosk:</b> ${S.giftshop?.kiosks?.airport?.own ? 'open, selling souvenirs for the Gift Shop.' : 'buy it at the Gift Shop to sell souvenirs here.'}</div>${['runway'].map(upRow).join('')}` : ''}`;
+    return `<h4>${T.name}</h4>${termOpen(view) ? '' : termRow(view)}${gateRows(view)}<h4>Shops</h4>${shopRows(view)}${view === 'int' ? `<div class="rsub"><b>Gift kiosk:</b> ${S.giftshop?.kiosks?.airport?.own ? 'open, selling souvenirs for the General Store.' : 'buy it at the General Store to sell souvenirs here.'}</div>${['runway'].map(upRow).join('')}` : ''}`;
   }
   function upRow(id) {
     const [price, name, sub, after] = UPS[id];

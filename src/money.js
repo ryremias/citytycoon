@@ -2,7 +2,7 @@
 // with a Total tab. It keeps a running ledger: every change to your cash is booked to the venue that caused it.
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const NAMES = { restaurant: 'Cantina', trattoria: 'Trattoria', luxury: 'Steakhouse', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel',
-  busstation: 'Bus Station', parking: 'Parking Garage', aquarium: 'Aquarium', theater: 'Movie Theater', giftshop: 'Gift Shop', warehouse: 'Food Warehouse', hospital: 'Hospital', factory: 'Industrial Factory', stadium: 'Stadium', mall: 'Shopping Mall', tram: 'City Transit', zoo: 'Zoo', university: 'University', cfootball: 'Football Stadium', cbasket: 'Basketball Arena', airport: 'Airport', city: 'City Hall and the map' };
+  busstation: 'Bus Station', parking: 'Parking Garage', aquarium: 'Aquarium', theater: 'Movie Theater', giftshop: 'General Store', warehouse: 'Food Warehouse', hospital: 'Hospital', factory: 'Industrial Factory', stadium: 'Stadium', mall: 'Shopping Mall', tram: 'City Transit', zoo: 'Zoo', university: 'University', cfootball: 'Football Stadium', cbasket: 'Basketball Arena', airport: 'Airport', city: 'City Hall and the map' };
 const IDS = ['restaurant', 'trattoria', 'luxury', 'farm', 'animalfarm', 'hotel', 'busstation', 'parking', 'aquarium', 'theater', 'giftshop', 'warehouse', 'hospital', 'factory', 'stadium', 'mall', 'zoo', 'tram', 'university', 'cfootball', 'cbasket', 'airport'];
 
 // what each venue's own day counter says about its money: [label, amount] rows (counts go in the note)

@@ -5,7 +5,7 @@ import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
-// The Gift Shop: shoppers walk in, browse the shelves, pick souvenirs, queue at a checkout lane and pay.
+// The General Store: shoppers walk in, browse the shelves, pick souvenirs, queue at a checkout lane and pay.
 // Stockers carry boxes from the stockroom to the shelves; the van brings orders in and takes stock out to the
 // branch kiosks. Every venue you own unlocks a souvenir of its own.
 export const PRODUCTS = {
@@ -25,8 +25,8 @@ export const PRODUCTS = {
   knives:    { name: 'Steak knife sets', short: 'Knives', by: 'luxury', cost: 25, price: 85, color: 0x1f2937, shape: 'box' },
 };
 const PKEYS = Object.keys(PRODUCTS);
-const VENUE_NAME = { giftshop: 'Gift Shop', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', mall: 'Shopping Mall', airport: 'Airport', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
-// branch kiosks in other venues: each sells its host's own souvenir and three more; the takings go to the Gift Shop
+const VENUE_NAME = { giftshop: 'General Store', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', mall: 'Shopping Mall', airport: 'Airport', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
+// branch kiosks in other venues: each sells its host's own souvenir and three more; the takings go to the General Store
 export const KIOSKS = {
   aquarium:   { name: 'Aquarium', cost: 12000, sells: ['sharks', 'postcards', 'keychains', 'mugs'], every: 4 },
   busstation: { name: 'Bus Station', cost: 12000, sells: ['buses', 'postcards', 'keychains', 'mugs'], every: 4.5 },
@@ -146,7 +146,7 @@ export function createGiftShop(game) {
       for (const dx of [-1.75, 1.75]) k.S.box(world, 0.1, 2.5, 1.2, 0x334155, x + dx, 0, ZB + 1.0);
     }
     // the shop sign over the front, the door mat
-    k.sign(world, 'GIFT SHOP', 4.4, 0.9, -1, 1.2, ZF + 0.2, { bg: '#ec4899', fg: '#ffffff' });
+    k.sign(world, 'GENERAL STORE', 4.4, 0.9, -1, 1.2, ZF + 0.2, { bg: '#ec4899', fg: '#ffffff' });
     k.S.box(world, 1.8, 0.03, 1.2, 0x9d174d, -1, 0, ZF - 0.5, { edges: false }).castShadow = false;
     // the loading dock and its door
     k.S.box(world, 2.4, 0.3, 3.0, 0x9ca3af, XW - 1.3, 0, DOCK_DOOR.z);
@@ -628,7 +628,7 @@ export function createGiftShop(game) {
       const n = kioskTotal(id);
       return `<div class="srow"><div class="grow"><b>${K.name} kiosk</b><div class="sub">${n} / ${KIOSK_CAP} in stock${n === 0 ? ' <span class="neg">empty</span>' : ''} &middot; sold today ${cash0(stats.byKiosk[id] || 0)}${kk.clerk ? ` &middot; clerk ${cash0(CLERK_WAGE)}/day` : ''}</div></div>
         ${kk.clerk ? '<span class="hired">Open</span>' : btn(`data-clerk="${id}"`, CLERK_COST, `Clerk &middot; ${cash0(CLERK_COST)}`)}</div>`;
-    }).join('') + `<div class="rsub">Each kiosk sells while its venue's day runs, once it has a clerk. Stockers load the van with boxes for kiosks running low. The takings come to the Gift Shop.</div>`;
+    }).join('') + `<div class="rsub">Each kiosk sells while its venue's day runs, once it has a clerk. Stockers load the van with boxes for kiosks running low. The takings come to the General Store.</div>`;
     $('gskiosk').querySelectorAll('[data-kiosk]').forEach(b => b.onclick = () => buyKiosk(b.dataset.kiosk));
     $('gskiosk').querySelectorAll('[data-clerk]').forEach(b => b.onclick = () => hireClerk(b.dataset.clerk));
 
@@ -676,7 +676,7 @@ export function createGiftShop(game) {
     S.cash -= price; A.staff[id]++;
     spawnStaff(id);
     game.refresh(); game.save(); renderPanel();
-    return s.id === 'manager' ? 'Manager hired: they open a spare lane when the lines get long' : `${s.name} hired for the Gift Shop`;
+    return s.id === 'manager' ? 'Manager hired: they open a spare lane when the lines get long' : `${s.name} hired for the General Store`;
   }
   const jobs = () => GS_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
   const clerks = () => KKEYS.filter(id => A.kiosks[id].clerk).length;
@@ -734,7 +734,7 @@ export function createGiftShop(game) {
     if (!fresh.length) return;
     A.seen.push(...fresh);
     syncShelves();
-    const msg = `New at the Gift Shop: ${fresh.map(p => PRODUCTS[p].name).join(', ')}. Order some in the Products tab.`;
+    const msg = `New at the General Store: ${fresh.map(p => PRODUCTS[p].name).join(', ')}. Order some in the Products tab.`;
     toast(msg); game.flash?.(msg);
     game.save();
   }
@@ -770,7 +770,7 @@ export function createGiftShop(game) {
       a.mesh.userData.load.visible = !!a.carry;
     }
     bgT -= dt;
-    if (bgT <= 0) { bgT = 10; if (bgCash >= 1 && !active) game.income?.(Math.round(bgCash), 'Gift Shop'); bgCash = 0; }
+    if (bgT <= 0) { bgT = 10; if (bgCash >= 1 && !active) game.income?.(Math.round(bgCash), 'General Store'); bgCash = 0; }
     if (!active) return;
     shelves.forEach(shelfTag);
     { const html = van.state !== 'dock' ? `<div class="sn">Van out${van.load ? ': kiosk run' : ''}</div>` : A.orders.length ? '<div class="sn">Orders waiting</div>' : ''; vanTag.visible = !!html; if (vanTag.element.dataset.h !== html) { vanTag.element.innerHTML = html; vanTag.element.dataset.h = html; } }

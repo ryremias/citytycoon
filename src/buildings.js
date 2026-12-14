@@ -316,7 +316,7 @@ export const BUILDERS = {
     k.box(g, 0.9, 1.8, 0.15, C.wood, -0.6, 0, 0.95);
     for (const x of [-2.0, 0.8]) k.box(g, 0.9, 0.9, 0.15, C.glass, x, 0.8, 0.95);
     stripedAwning(k, g, -0.6, 2.0, 1.35, 4.0, [C.pink, C.paper, C.pink, C.paper, C.pink]);
-    k.sign(g, 'GIFTS', 1.8, 0.55, -0.6, 2.45, 1.1, { bg: '#ed93b1', fg: '#2f3b4a' });
+    k.sign(g, 'GENERAL STORE', 1.8, 0.55, -0.6, 2.45, 1.1, { bg: '#ed93b1', fg: '#2f3b4a' });
     k.box(g, 1.2, 0.7, 0.8, C.gold, 2.7, 0.2, 2.4);
     const bc = [C.red, C.blue, C.gold, C.purple, C.green];
     bc.forEach((c, i) => {

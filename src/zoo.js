@@ -634,11 +634,21 @@ export function createZoo(game) {
     if (NEEDS[s.id] && !A.plaza[NEEDS[s.id]]) return `Needs the ${PLAZA[NEEDS[s.id]][1].toLowerCase()}`;
     return '';
   }
+  // some animals only come once another venue can look after them or fly them in
+  const GATED = {
+    penguins: ["the Aquarium's Cold waters", () => !!S.aquarium?.ex?.cold],
+    gorillas: ["the Hospital's operating room", () => !!S.hospital?.up?.or],
+    snakes: ["the Hospital's pharmacy (antivenom)", () => !!S.hospital?.up?.pharm],
+    insects: ["the University's Science building", () => !!S.university?.b?.science],
+    pandas: ['the Airport', () => !!game.isUnlocked?.('airport')],
+    komodo: ['the Airport', () => !!game.isUnlocked?.('airport')],
+  };
+  const gateLock = id => (GATED[id] && !GATED[id][1]() ? `Needs ${GATED[id][0]}` : '');
   const keeperLock = sec => !A.sec[sec] ? 'Needs the permit' : sec !== 'savanna' && !crewReady() ? 'Hire the opening crew first' : A.keepers[sec] >= 1 && !crewReady() ? 'Hire the opening crew first' : '';
   function exRow(e) {
     const x = A.ex[e.id];
     if (!x) return `<div class="srow"><div class="grow"><b>${e.emo} ${e.name}</b>${e.star ? ' <span class="cnt">&#9733; star</span>' : ''}<div class="sub">Eats ${FEED[e.feed].name.toLowerCase()}</div></div>
-      ${!secOpen(e.sec) ? '<span class="lockd">Needs the permit</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-zbuy="${e.id}"`, e.price)}</div>`;
+      ${!secOpen(e.sec) ? '<span class="lockd">Needs the permit</span>' : gateLock(e.id) ? `<span class="lockd">${gateLock(e.id)}</span>` : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-zbuy="${e.id}"`, e.price)}</div>`;
     const st = x.sick ? '<span style="color:var(--coral)">Sick</span>' : x.baby > 0 ? 'A baby!' : '';
     return `<div class="srow zex" data-zsel="${IDX[e.id]}"><div class="grow"><b>${e.emo} ${e.name}</b> ${st}<div class="sub">Food ${bar(x.food, '#22c55e')} Clean ${bar(x.clean, '#0ea5e9')}</div></div><span class="cnt">${Math.round(draw(e))} draw</span></div>`;
   }
@@ -672,7 +682,7 @@ export function createZoo(game) {
     // the plaza
     $('zplaza').innerHTML = Object.entries(PLAZA).map(([id, [price, name, sub]]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${A.plaza[id] ? `<span class="hired">${plazaOn(id) ? 'Open' : 'Built'}</span>` : !crewReady() ? '<span class="lockd">Opening crew first</span>' : id === 'strollers' && !A.plaza.carts ? '<span class="lockd">Needs the carts</span>' : btn(`data-zplaza="${id}"`, price)}</div>`).join('')
-      + `<div class="rsub"><b>Gift kiosk:</b> ${S.giftshop?.kiosks?.zoo?.own ? 'open, selling zoo plushies for the Gift Shop.' : 'buy it at the Gift Shop to sell zoo plushies here.'}</div>`;
+      + `<div class="rsub"><b>Gift kiosk:</b> ${S.giftshop?.kiosks?.zoo?.own ? 'open, selling zoo plushies for the General Store.' : 'buy it at the General Store to sell zoo plushies here.'}</div>`;
     $('zplaza').querySelectorAll('[data-zplaza]').forEach(b => b.onclick = () => buyPlaza(b.dataset.zplaza));
     // feed
     const wh = !!S.warehouse?.staff?.driver && game.warehouse?.()?.crewReady?.();
@@ -693,12 +703,12 @@ export function createZoo(game) {
       const key = { food: 'food', balloons: 'carts', snacks: 'carts', gate: null, fountain: null, kiosk: null }[e.id];
       h += e.id === 'gate' ? `<div class="rsub">Tickets are ${money(ticket())} ($20, +$1 for each of your ${ownedEx().length} exhibits).${enrichBoost() > 1 ? ` Enrichment: +${Math.round((enrichBoost() - 1) * 100)}% visitors.` : ''} ${A.staff.clerk ? `${stats.visitors} visitors today.` : 'Hire a ticket clerk to open the gates.'}</div>`
         : e.id === 'fountain' ? `<div class="rsub">The heart of the plaza. ${visitors.filter(v => !v.gone && inPlaza(v.x, v.z)).length} people in the plaza right now.</div>`
-        : e.id === 'kiosk' ? `<div class="rsub">${S.giftshop?.kiosks?.zoo?.own ? 'The Gift Shop\'s zoo kiosk: its takings go to the Gift Shop.' : 'Buy the zoo kiosk at the Gift Shop.'}</div>`
+        : e.id === 'kiosk' ? `<div class="rsub">${S.giftshop?.kiosks?.zoo?.own ? 'The General Store\'s zoo kiosk: its takings go to the General Store.' : 'Buy the zoo kiosk at the General Store.'}</div>`
         : `<div class="rsub">${PLAZA[key][2]}. ${A.plaza[key] ? (plazaOn(key) ? 'Open.' : 'Built: hire its staff (Staff tab).') : ''}</div>${!A.plaza[key] && crewReady() ? `<div class="srow"><div class="grow"><b>Build the ${PLAZA[key][1].toLowerCase()}</b></div>${btn(`data-zplaza="${key}"`, PLAZA[key][0])}</div>` : ''}`;
     } else if (!secOpen(e.sec)) {
       h += `<div class="rsub">The ${s.short} habitat needs its permit first.</div><div class="srow"><div class="grow"><b>${s.short} permit</b></div>${crewReady() ? btn(`data-zpermit="${e.sec}"`, s.permit) : '<span class="lockd">Opening crew first</span>'}</div>`;
     } else if (!x) {
-      h += `<div class="rsub">${e.star ? '&#9733; A star animal: draws far more visitors. ' : ''}Eats ${FEED[e.feed].name.toLowerCase()}.</div><div class="srow"><div class="grow"><b>Buy the ${e.two ? e.name.split(' & ')[0].toLowerCase() : e.name.toLowerCase()}</b></div>${crewReady() ? btn(`data-zbuy="${e.id}"`, e.price) : '<span class="lockd">Opening crew first</span>'}</div>`;
+      h += `<div class="rsub">${e.star ? '&#9733; A star animal: draws far more visitors. ' : ''}Eats ${FEED[e.feed].name.toLowerCase()}.</div><div class="srow"><div class="grow"><b>Buy the ${e.two ? e.name.split(' & ')[0].toLowerCase() : e.name.toLowerCase()}</b></div>${gateLock(e.id) ? `<span class="lockd">${gateLock(e.id)}</span>` : crewReady() ? btn(`data-zbuy="${e.id}"`, e.price) : '<span class="lockd">Opening crew first</span>'}</div>`;
     } else {
       const here = visitors.filter(v => v.state === 'view' && v.stop?.ex === sel).length;
       h += `<div class="rsub">Food ${bar(x.food, '#22c55e')} Clean ${bar(x.clean, '#0ea5e9')}</div>
@@ -725,7 +735,7 @@ export function createZoo(game) {
   }
   function buyEx(id) {
     const e = exById[id];
-    if (owned(id) || !secOpen(e.sec) || S.cash < e.price || !crewReady()) return;
+    if (owned(id) || !secOpen(e.sec) || gateLock(id) || S.cash < e.price || !crewReady()) return;
     S.cash -= e.price; A.ex[id] = fresh(); repaint(); rebuildAnimals();
     done(`The ${e.two ? e.name.split(' & ')[0].toLowerCase() : e.name.toLowerCase()} have arrived${A.keepers[e.sec] ? '' : `: hire a ${SEC[e.sec].short} keeper to look after them`}`);
   }

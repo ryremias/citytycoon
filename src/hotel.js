@@ -140,7 +140,7 @@ export function createHotel(game) {
   const k = makeKit(false);
   const world = new THREE.Group();
   scene.add(world);
-  // the Gift Shop's branch kiosk, once bought
+  // the General Store's branch kiosk, once bought
   const gkiosk = branchKiosk(game, 'hotel', { x: -6, z: 3.5, rot: Math.PI / 4 }); world.add(gkiosk.g);
   let hits = [];
   const addHit = (w, h, d, x, y, z, act) => {
@@ -560,7 +560,7 @@ export function createHotel(game) {
       const seated = i >= QUEUE && H.up.waiting;
       step(g.mesh, slotPos(i), g.speed * g.dt);
       g.waitingRoom = !g.out && roomFor(g) < 0;
-      g.patience -= g.dt * g.drain * (seated ? 0.6 : 1) * (g.waitingRoom ? 0.7 : 1) * lobbyDrain() * (H.staff.doorman ? 0.9 : 1) / (g.out ? 90 : 42);
+      g.patience -= g.dt * g.drain * (seated ? 0.6 : 1) * (g.waitingRoom ? (online() ? 0.25 : 0.7) : 1) * lobbyDrain() * (H.staff.doorman ? 0.9 : 1) / (g.out ? 90 : 42);
       if (!g.out && g.patience <= 0) return true;
       g.patience = Math.max(0, g.patience);
       return false;
@@ -667,8 +667,12 @@ export function createHotel(game) {
   }
   // check-outs: everyone due out today comes down sometime in the morning
   let outPlan = [], plannedDay = -1, dayClock = 0;
+  // online reservations (with the General Store): exactly as many guests come as there are rooms free today
+  const online = () => !!game.isUnlocked?.('giftshop');
+  let booked = Infinity, arrived = 0;
   function planCheckouts() {
     plannedDay = S.day; dayClock = 0;
+    arrived = 0; booked = rooms.filter((r, i) => i < nRooms() && r.s !== 'occ').length;
     outPlan = rooms.map((r, i) => (r.s === 'due' ? { i, at: 3 + Math.random() * (CHECKOUT_BY - 3) } : null)).filter(Boolean);
   }
   function arrivalGap() {
@@ -1182,7 +1186,7 @@ export function createHotel(game) {
     const bill = rooms.reduce((a, r, i) => a + (r.s === 'occ' || r.s === 'due' ? rateOf(i) : 0), 0);
     $('hnight').textContent = `Tonight's room bill: ${money(bill)} (${money(RATE)} a night${H.up.deluxe ? `, deluxe ${money(DELUXE_RATE)}` : ' per room'}${H.up.luxury ? `, suites ${money(SUITE_RATE)}` : ''}${H.up.penthouse ? `, penthouse ${money(PH_RATE)}` : ''})`;
     const waitIn = queue.filter(g => !g.out).length, waitOut = queue.filter(g => g.out).length, noRoom = queue.filter(g => g.waitingRoom).length;
-    $('hline').textContent = (game.dayInfo?.()?.phase === 'closing' ? 'Done for today: no new arrivals. The city day ends as soon as the restaurants serve their last tables (it runs fast now) · ' : '') + (running0() && dayClock < CHECKIN_FROM ? `Check-out time · check-in opens in ${Math.ceil(CHECKIN_FROM - dayClock)}s · ` : '') + `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line${noRoom ? `, ${noRoom} waiting for a clean room` : ''}` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '') + (orders.length ? ` · ${orders.length} room-service order${orders.length > 1 ? 's' : ''}` : '');
+    $('hline').textContent = (game.dayInfo?.()?.phase === 'closing' ? 'Done for today: no new arrivals. The city day ends as soon as the restaurants serve their last tables (it runs fast now) · ' : '') + (running0() && dayClock < CHECKIN_FROM ? `Check-out time · check-in opens in ${Math.ceil(CHECKIN_FROM - dayClock)}s · ` : '') + `${waitIn} checking in, ${waitOut} checking out, ${queue.length} of ${queueCap()} in line${noRoom ? `, ${noRoom} waiting for a clean room` : ''}` + (lift.calls.length ? ` · ${lift.calls.length} waiting upstairs` : '') + (orders.length ? ` · ${orders.length} room-service order${orders.length > 1 ? 's' : ''}` : '') + (online() && booked < Infinity ? ` · Online reservations: ${Math.min(arrived, booked)} of ${booked} booked guests here` : '');
     if ($('hwho')) { const h = whoRows([['Check guests in and out', receps.length ? 'Receptionists' : ''], ['Clean rooms', maids.length ? 'Maids' : ''], ['Load the washer', laundry.length ? 'Laundry attendant' : ''],
       ['Walk out troublemakers', guards.length ? 'Security guard' : ''], ['Carry bags up', bellhops.length ? 'Bellhops' : '!Guests carry their own']]); if ($('hwho').dataset.h !== h) { $('hwho').innerHTML = h; $('hwho').dataset.h = h; } }
     $('hyou').textContent = H.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : (crewReady() ? '' : `Hire your opening crew first: ${crewLeft()}. Guests check in once they are on.`);
@@ -1273,7 +1277,7 @@ export function createHotel(game) {
         // nobody arrives before check-in opens, and arrivals slow down while the lobby is already packed
         const packed = queue.filter(x => !x.out).length >= Math.max(4, queueCap() - 1) && !rooms.some((r, i) => i < nRooms() && r.s === 'clean');
         if (dayClock < CHECKIN_FROM) spawnT = Math.max(spawnT, 0.5);
-        else if (spawnT <= 0) { if (packed || !crewReady()) spawnT = 5; else { spawnT = arrivalGap(); if (busGuests > 0) busGuests--; spawnGuest(); } }
+        else if (spawnT <= 0) { if (packed || !crewReady()) spawnT = 5; else if (online() && (arrived >= booked || lineOrder().length >= queueCap())) spawnT = 2; else { spawnT = arrivalGap(); if (busGuests > 0) busGuests--; arrived++; spawnGuest(); } }
         if (H.up.skyview) {
           skyT -= dt;
           if (skyT <= 0) { skyT = (150 / (9 + 1.5 * S.rep + 2 * H.stars)) * (0.6 + Math.random() * 0.8) * (S.city?.festival > 0 ? 0.6 : 1); spawnVisitor(); }

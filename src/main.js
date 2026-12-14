@@ -156,7 +156,7 @@ let tut = null, restaurant = null, farm = null, hotel = null, trattoria = null, 
 const EXTRA = { warehouse: { make: createWarehouse, ui: 'whui', hello: 'Food Warehouse unlocked! Hire a forklift driver to start taking in the farms\' extra.' },
   mall: { make: createMall, ui: 'mlui', hello: 'Shopping Mall unlocked! Hire a janitor, a security guard and a customer service desk, then lease your first shops.' },
   stadium: { make: createStadium, ui: 'stui', hello: 'Stadium unlocked! Hire a ticket taker, a concession worker and a janitor. The City Stars play their first home game tomorrow.' },
-  factory: { make: createFactory, ui: 'fcui', hello: 'Industrial Factory unlocked! Hire a line worker to start making toys. The Gift Shop now buys its goods at the normal price.' },
+  factory: { make: createFactory, ui: 'fcui', hello: 'Industrial Factory unlocked! Hire a line worker to start making toys. The General Store now buys its goods at the normal price.' },
   hospital: { make: createHospital, ui: 'hpui', hello: 'Hospital unlocked! Hire a receptionist, a nurse, a doctor and a janitor to open the doors.' },
   tram: { make: createTransit, ui: 'trui', hello: 'City Transit unlocked! Hire a tram driver and a station attendant to open Central Station, then build stations at your big attractions.' },
   zoo: { make: createZoo, ui: 'zooui', hello: 'Zoo unlocked! Hire a ticket clerk, a Savanna keeper and a janitor to open the gates.' },
@@ -834,7 +834,7 @@ function unlockVenue(v) {
   closePanel();
   refreshHUD();
   save();
-  flash(EXTRA[v.id] ? EXTRA[v.id].hello : v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : v.id === 'aquarium' ? 'Aquarium unlocked! Feed the reef tank and sell your first tickets.' : v.id === 'theater' ? 'Grand Movie Theater unlocked! Sell tickets, keep the screens clean and pick the films.' : v.id === 'giftshop' ? 'Gift Shop unlocked! Hire a cashier and a stocker to open the doors.' : v.id === 'luxury' ? 'Steakhouse unlocked! Hire a waiter, a maître d\', a grill chef and a busser to open.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
+  flash(EXTRA[v.id] ? EXTRA[v.id].hello : v.id === 'farm' ? 'Farm unlocked! Visit it to plant your first crops.' : v.id === 'hotel' ? 'Hotel unlocked! Visit the lobby to check in your first guests.' : v.id === 'busstation' ? 'Bus Station unlocked! Sell tickets and send coach riders to your Hotel.' : v.id === 'parking' ? 'Parking Garage unlocked! Keep the cars moving and set your parking fee.' : v.id === 'aquarium' ? 'Aquarium unlocked! Feed the reef tank and sell your first tickets.' : v.id === 'theater' ? 'Grand Movie Theater unlocked! Sell tickets, keep the screens clean and pick the films.' : v.id === 'giftshop' ? 'General Store unlocked! Hire a cashier and a stocker to open the doors.' : v.id === 'luxury' ? 'Steakhouse unlocked! Hire a waiter, a maître d\', a grill chef and a busser to open.' : `${v.name} unlocked! It becomes playable in a later prototype.`);
 }
 const SURROUNDED = new Set(['restaurant', 'trattoria', 'luxury', 'hotel', 'busstation', 'parking', 'giftshop', 'theater', 'cityhall', 'warehouse', 'hospital', 'factory', 'stadium', 'mall']);
 let afAsk = 0;

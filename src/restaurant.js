@@ -411,7 +411,7 @@ export function createRestaurant(game, T = CANTINA) {
   const k = makeKit(false);
   const room = new THREE.Group();
   scene.add(room);
-  // the Gift Shop's branch kiosk, in venues that host one (the Steakhouse)
+  // the General Store's branch kiosk, in venues that host one (the Steakhouse)
   const gkiosk = T.kiosk ? branchKiosk(game, T.id, T.kiosk) : null;
   if (gkiosk) scene.add(gkiosk.g);
   let hits = [];
@@ -1987,7 +1987,7 @@ export function createRestaurant(game, T = CANTINA) {
       ths.premiere && `Premiere: ${ths.premiere.film}, ${ths.premiere.guests} guests, ${ths.premiere.score.toFixed(1)}&#9733;`,
       ths.upset && `<span class="neg">${ths.upset} left upset</span>`,
     ]);
-    if (gss) add('giftshop', 'Gift Shop', gss.sales + gss.kiosk, gss.spent, gsWages, gss.stars, gss.starsWas, [
+    if (gss) add('giftshop', 'General Store', gss.sales + gss.kiosk, gss.spent, gsWages, gss.stars, gss.starsWas, [
       `${n1(gss.orders, 'shopper')} paid ${money(gss.sales)}${gss.wrap ? ` (gift wrap ${money(gss.wrap)})` : ''}${gss.kiosk ? ` &middot; kiosks ${gss.kioskN} sold ${money(gss.kiosk)}` : ''}`,
       gss.top && `Best sellers: ${gss.top}`,
       gss.spent && `Stock ordered ${money(gss.spent)}`,

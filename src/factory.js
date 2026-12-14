@@ -5,7 +5,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
 // The Industrial Factory: production lines turn materials into crates of goods, and the shipping truck sells them
-// out of town. Machines wear down as they run, so they need repairs. While it is locked, the Gift Shop buys its goods
+// out of town. Machines wear down as they run, so they need repairs. While it is locked, the General Store buys its goods
 // from out of town for more (see giftshop.js).
 export const NO_FACTORY_MARKUP = 1.5;
 export const LINES = [
@@ -398,7 +398,7 @@ export function createFactory(game) {
       const lock = !crewReady() ? 'Hire a line worker first' : id === 'line3' && !A.up.line2 ? 'Build line 2 first' : '';
       return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>
         ${A.up[id] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">${lock}</span>` : btn(`data-fcup="${id}"`, u.cost)}</div>`;
-    }).join('') + '<div class="rsub"><b>Also:</b> with the factory open, the Gift Shop buys its goods at the normal price instead of 50% more from out of town.</div>';
+    }).join('') + '<div class="rsub"><b>Also:</b> with the factory open, the General Store buys its goods at the normal price instead of 50% more from out of town.</div>';
     $('fcups').querySelectorAll('[data-fcup]').forEach(b => b.onclick = () => upgrade(b.dataset.fcup));
     lastCash = S.cash;
   }

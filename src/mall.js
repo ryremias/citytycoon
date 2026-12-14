@@ -892,7 +892,7 @@ export function createMall(game) {
         <div class="rsub">Each Floor 2 shop sells 25% more while its venue is open, and 20% more with the playground open.</div>
         <h4>Kids playground</h4><div class="rsub">${playOpen() ? `${kids.length}/${kidCap()} kids &middot; $6 a child &middot; today ${money(stats.play + stats.party)}` : 'Hire a playground attendant (Staff) to open it.'}</div>
         <h4>Kiosks</h4>${row(KIOSKS.tea.name, `$${KIOSKS.tea.price} a cup${A.kiosks.tea && !A.staff.teaclerk ? ' &middot; hire its clerk (Staff)' : ''}`, A.kiosks.tea ? '<span class="hired">Open</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn('data-mlkiosk="tea"', KIOSKS.tea.cost))}
-        <div class="rsub"><b>Gift kiosk:</b> ${S.giftshop?.kiosks?.mall?.own ? 'open, selling souvenirs for the Gift Shop.' : 'buy it at the Gift Shop to sell souvenirs here.'}</div>`;
+        <div class="rsub"><b>Gift kiosk:</b> ${S.giftshop?.kiosks?.mall?.own ? 'open, selling souvenirs for the General Store.' : 'buy it at the General Store to sell souvenirs here.'}</div>`;
     }
     const tb = { free: 0, taken: 0, dirty: 0 }; for (const t of tables) tb[t.s]++;
     return `<h4>Food court counters</h4>${counters.map(c => { const f = A.fc[c.id];

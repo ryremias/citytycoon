@@ -145,7 +145,7 @@ export function createBusStation(game) {
   k.S.box(kiosk, 2.5, 0.12, 1.0, C.red, 0, 2.4, -0.3);
   k.sign(kiosk, 'SNACKS', 1.8, 0.4, 0, 2.75, -0.3, { bg: '#dc2626', fg: '#ffffff' });
   kiosk.position.set(9.8, 0, -4.2); kiosk.rotation.y = -Math.PI / 2;
-  // the Gift Shop's branch kiosk, once bought
+  // the General Store's branch kiosk, once bought
   const gkiosk = branchKiosk(game, 'busstation', { x: -6.5, z: 0.5 }); world.add(gkiosk.g);
   const clock = new THREE.Group(); world.add(clock);
   k.S.cyl(clock, 0.7, 0.7, 0.12, C.white, 0, 0, 0, 20).rotation.x = Math.PI / 2;

@@ -42,7 +42,7 @@ const CUTS_CAP = 60, CUTS_PER = 3, BUTCHER = new THREE.Vector3(-17.5, 0, 6.2), B
 const X_W = -21.8; // the yard's west fence
 const SICK_EVERY = 700, HEAL_ALONE = 90;          // seconds: odds of falling sick, getting better on its own
 export const AF_STAFF = [
-  { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs', cost: [400, 900], wage: 25, kind: 'job' },
+  { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs. A third comes with the Zoo', cost: [400, 900, 1800], wage: 25, kind: 'job' },
   { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900, 1600], wage: 25, kind: 'job' },
   { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500], wage: 60, kind: 'job' },
   { id: 'miller', name: 'Feed miller', role: 'Grinds pond fish with soybeans (or wheat) from the Farm into fish feed. A Farm trucker hired at the Aquarium takes it there at a big discount', cost: [3000], wage: 35, kind: 'job', extra: true },
@@ -318,7 +318,7 @@ export function createAnimalFarm(game) {
   // saves where the Animal Farm was a permit: it was already running, so its opening crew comes free, once
   if (!A.crewGift) { if (A.gift) for (const id of GATE) if (!A.staff[id]) A.staff[id] = 1; A.crewGift = 1; }
   for (const s of AF_STAFF) for (let n = 0; n < A.staff[s.id]; n++) spawnStaff(s.id);
-  const others = () => AF_STAFF.every(s => s.id === 'manager' || s.extra || A.staff[s.id] >= s.cost.length);
+  const others = () => AF_STAFF.every(s => s.id === 'manager' || s.extra || A.staff[s.id] >= s.cost.length || (s.id === 'keeper' && A.staff.keeper >= 2 && !game.isUnlocked?.('zoo')));
   function lockReason(s) {
     if (!crewReady() && !GATE.includes(s.id)) return 'Hire the opening crew first';
     if (s.id === 'miller' && !A.pens.pond.own) return 'Needs the Fish pond';
@@ -327,6 +327,7 @@ export function createAnimalFarm(game) {
     if (s.id === 'butcher' && !annexOn() && !A.pens.cattle.own) return 'Needs the Beef cattle';
     if (s.id === 'butcher' && !annexOn() && !game.isUnlocked?.('luxury')) return 'Needs the Steakhouse';
     if (s.id === 'petting' && !A.petting) return 'Build the petting zoo first';
+    if (s.id === 'keeper' && A.staff.keeper >= 2 && !game.isUnlocked?.('zoo')) return 'Needs the Zoo';
     if (s.id === 'manager' && !others()) return 'Hire everyone else first';
     return '';
   }

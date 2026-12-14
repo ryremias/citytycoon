@@ -10,7 +10,7 @@ import { C, makeKit } from './kit.js';
 export const STATIONS = [
   { id: 'aquarium', name: 'Aquarium' }, { id: 'theater', name: 'Movie Theater' }, { id: 'stadium', name: 'Stadium' },
   { id: 'zoo', name: 'Zoo' }, { id: 'mall', name: 'Shopping Mall' },
-  { id: 'university', name: 'University' }, { id: 'airport', name: 'Airport', soon: true },
+  { id: 'university', name: 'University' }, { id: 'airport', name: 'Airport' },
   { id: 'cruise', name: 'Harbor', soon: true }, { id: 'themepark', name: 'Theme Park', soon: true },
 ];
 export const TR_STAFF = [

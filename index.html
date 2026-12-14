@@ -108,7 +108,7 @@
   .mltables i { width: 14px; height: 14px; border-radius: 3px; background: #86efac; }
   .mltables i.taken { background: #fbbf24; } .mltables i.dirty { background: #a8a29e; }
   #mlnav { display: flex; gap: 4px; margin-top: 6px; } #mlnav button { flex: 1; }
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp, #trp, #up, #cfp, #cbp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp, #trp, #up, #cfp, #cbp, #airp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -399,6 +399,11 @@
   #hall .checks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
   #hall .checks span { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #eef0f3; color: var(--muted); }
   #hall .checks span.ok { background: var(--jade-soft); color: var(--jade-dark); }
+  .apboard { pointer-events: none; }
+  .apb { background: #0b1220; color: #fde68a; border: 3px solid #334155; border-radius: 6px; padding: 4px 6px; font: 600 11px/1.35 ui-monospace, Menlo, monospace; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .apbh { color: #fff; font-weight: 800; letter-spacing: .08em; margin-bottom: 2px; }
+  .apb table { border-collapse: collapse; } .apb td { padding: 0 6px 0 0; white-space: nowrap; } .apb tr.off td { color: #64748b; } .apb small { color: #94a3b8; }
+  .apb .st.boarding, .apb .st.finalcall { color: #4ade80; } .apb .st.delayed { color: #f87171; } .apb .st.landing, .apb .st.onapproach { color: #7dd3fc; } .apb .st.departed { color: #94a3b8; }
   .ytag { pointer-events: none; font-size: 11px; font-weight: 700; color: #fff; background: var(--coral); padding: 1px 7px; border-radius: 999px; }
   .pop { pointer-events: none; font-weight: 700; font-size: 17px; white-space: nowrap; text-shadow: 0 2px 0 #fff, 0 0 6px #fff; }
   .pop.good { color: var(--jade-dark); } .pop.bad { color: var(--coral); font-size: 14px; }
@@ -594,6 +599,15 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="gsups"></div></section>
   </aside>
   <div id="gstoast" class="toast" hidden></div>
+</div>
+<div id="apui" hidden>
+  <aside id="airp">
+    <section class="rcard frost"><div class="rtop"><b>Airport</b><span id="apday"></span></div><div class="rsub" id="apsum"></div><div class="rsub" id="apstars"></div><div id="apnav"></div></section>
+    <section class="rcard frost"><div id="apview"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="apstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="apups"></div></section>
+  </aside>
+  <div id="aptoast" class="toast" hidden></div>
 </div>
 <div id="mlui" hidden>
   <aside id="mlp">

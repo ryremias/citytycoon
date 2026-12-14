@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.24: The Airport (2026-12-14)
+
+- **New venue: the Airport (level 19).** Its main screen is the whole airport from above: the runway, the control tower, the three terminals, check-in and security, and baggage claim. Click any of them, or use the buttons on its card, to see that section close up with real people.
+- **Check-in &amp; security:** passengers queue at the check-in desks and drop their bags, which ride the belt behind the desks. Then they wind through the rope line to the X-ray lanes and walk through the scanner. Some get pulled aside for a bag check.
+- **Three terminals, each with named routes.** Regional (2 gates): Norfolk and Richmond. Domestic (4 gates, $250,000): Los Angeles, New York City, Dallas and Miami. International (8 gates, $600,000, needs the long runway): London, Paris, Rome, Tokyo, Hong Kong, Sydney, Rio de Janeiro and Cape Town. Each terminal comes with its first gates open, and you buy the rest one by one.
+- **A departures board in every terminal** lists each gate's flight, its status (Scheduled, On approach, Landing, Unloading, Cleaning, Boarding, Final call, Departed or Delayed), and how many passengers are getting off and boarding.
+- **Baggage claim:** arriving passengers wait around the carousels while their bags go round, then head into the city.
+- **Tourists pay the tourist price.** Every arriving passenger is a tourist who pays more at your other venues (20%, or 25% from international flights). Some stay at the Hotel, more with the Hotel shuttle, and the rest visit the Aquarium, Zoo or Theater.
+- **Staff:** check-in agents, security officers and gate agents (the opening crew), baggage handlers, ground crew, an air traffic controller, shop staff and a manager. Passengers who don't get through check-in and security in time miss their flight and lower the rating.
+- **Upgrades:** up to 4 security lanes, online check-in, self-service bag drop, up to 3 baggage carousels, the long runway, a control tower upgrade (fewer weather delays) and the Hotel shuttle. Airside shops: a snack stand, café, newsstand, duty-free, sports bar and the business lounge.
+- City Transit can now build a station at the Airport, and the Gift Shop can open an airport kiosk.
+
 ## v0.23: The Zoo and the University, rebuilt in 3D (2026-12-12)
 
 - **The Zoo is now built from the same low-poly 3D pieces as the rest of the city**, in place of the flat painted map. Each habitat is a set of raised plots in its colour, with sand paths between them, wooden fences, ponds and rivers, and its own trees and rocks: acacias on the Savanna, jungle in the Rainforest, icebergs in Polar, peaks and pines in Mountain Forest, red rocks in the Outback and cacti in the Desert.

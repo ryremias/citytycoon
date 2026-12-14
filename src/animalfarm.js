@@ -23,12 +23,15 @@ export const ANIMALS = {
 };
 const KEYS = Object.keys(ANIMALS);
 // pen centres: two on each side of the middle lane
-const PEN_AT = { chickens: [-10.5, -5.4], cows: [-3.5, -5.4], sheep: [-10.5, 5.4], pigs: [-3.5, 5.4], pond: [2.4, -6.2], cattle: [-17.5, -5.4], turkeys: [-25.3, -5.4] };
+const PEN_AT = { chickens: [-12.1, -6.4], cows: [-4.0, -6.4], sheep: [-12.1, 6.4], pigs: [-4.0, 6.4], pond: [2.4, -7.2], cattle: [-20.1, -6.4], turkeys: [-29.1, -6.4] };
+const ZF = 12.4; // the north and south fences (the yard was 21.6 deep before v0.25)
 // with the Food Warehouse the butcher also cuts meat for the restaurants: pen → kind (see MEATS in warehouse.js)
 const MEAT_OF = { chickens: 'wings', pigs: 'chops', turkeys: 'turkey' };
 const MEAT_EVERY = { chickens: 40, pigs: 45 }, MEAT_CAP = 12; // seconds an animal takes to make one meat unit (turkeys: their own `every`)
-const X_W2 = -28.8; // the west fence once the yard grows for the turkeys and the petting zoo
+const X_W2 = -33.1; // the west fence once the yard grows for the turkeys and the petting zoo
 const PET_COST = 35000, PET_PRICE = 7;
+// horse training (with the Stadium): a riding ring and stable west of the yard; riders pay for a lesson, and trained horses put on Horse shows at the Stadium
+const RING_COST = 60000, MORE_HORSES_COST = 30000, LESSON_PRICE = 30, SHOW_PAY = 4000, H_W = 17; // H_W: how far the horse paddock runs west
 const DIMS = { pond: [1.9, 2.5] }; // half width / depth of the smaller pond
 const HW = 3.1, HD = 3.3;                         // half width / depth of a pen
 const PEN_SIZE = [3, 5, 8], PEN_COST = [3500, 9000]; // animals per pen
@@ -38,8 +41,8 @@ const TROUGH = 12, FULL_FOR = 24;                 // a meal keeps an animal fed 
 const READY_CAP = 16, CARRY = 12, FEED_PRICE = 1, CORN_FEED = 2;
 const CHOW_CAP = 40, MILL = new THREE.Vector3(2.4, 0, 6.2), MILL_STAND = new THREE.Vector3(2.4, 0, 1.2);
 // the butcher shop, in the west end of the yard: each steer's worth of beef makes CUTS_PER prime cuts for the Steakhouse
-const CUTS_CAP = 60, CUTS_PER = 3, BUTCHER = new THREE.Vector3(-17.5, 0, 6.2), BUTCHER_STAND = new THREE.Vector3(-17.5, 0, 1.2);
-const X_W = -21.8; // the yard's west fence
+const CUTS_CAP = 60, CUTS_PER = 3, BUTCHER = new THREE.Vector3(-20.1, 0, 7.2), BUTCHER_STAND = new THREE.Vector3(-20.1, 0, 1.2);
+const X_W = -25.1; // the yard's west fence
 const SICK_EVERY = 700, HEAL_ALONE = 90;          // seconds: odds of falling sick, getting better on its own
 export const AF_STAFF = [
   { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs. A third comes with the Zoo', cost: [400, 900, 1800], wage: 25, kind: 'job' },
@@ -48,6 +51,7 @@ export const AF_STAFF = [
   { id: 'miller', name: 'Feed miller', role: 'Grinds pond fish with soybeans (or wheat) from the Farm into fish feed. A Farm trucker hired at the Aquarium takes it there at a big discount', cost: [3000], wage: 35, kind: 'job', extra: true },
   { id: 'butcher', name: 'Butcher', role: 'Cuts the beef cattle\'s beef into prime cuts for the Steakhouse. With the Food Warehouse, also chicken wings, turkey breasts and pork chops for the restaurants', cost: [3500, 3500], wage: 40, kind: 'job', extra: true },
   { id: 'petting', name: 'Petting zoo attendant', role: 'Sells tickets and looks after the petting zoo. Visitors pay $7', cost: [800], wage: 30, kind: 'job', extra: true },
+  { id: 'trainer', name: 'Horse trainer', role: `Gives riding lessons ($${LESSON_PRICE} a ride) and trains the horses for Horse shows at the Stadium`, cost: [6000], wage: 70, kind: 'job', extra: true },
   { id: 'manager', name: 'Manager', role: 'Fills in on feeding and collecting when the team is stretched', cost: [5000], wage: 90, kind: 'boss' },
 ];
 const GATE = ['keeper', 'collector'];
@@ -83,7 +87,7 @@ export function createAnimalFarm(game) {
   sun.position.set(14, 24, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
   const k = makeKit(false);
@@ -102,13 +106,13 @@ export function createAnimalFarm(game) {
   const extras = new THREE.Group(); world.add(extras); // the silo and shade trees, once bought
   (function buildYard() {
     const W = 15 - X_W + 0.2, CX = (15 + X_W - 0.2) / 2;
-    k.S.box(world, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
-    k.S.box(world, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
+    k.S.box(world, W, 0.6, ZF * 2 + 0.4, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+    k.S.box(world, W + 0.2, 0.4, ZF * 2 + 0.6, 0x6b4a2b, CX, -1.0, 0);
     const post = (x, z) => k.box(world, 0.2, 1.0, 0.2, C.paper, x, 0, z);
-    for (let x = 14.6; x >= X_W; x -= 1.95) { post(x, -10.8); post(x, 10.8); }
-    for (let z = -8.85; z <= 8.85; z += 1.95) { if (Math.abs(z) > 1.6) post(14.8, z); } // the west fence is built by buildAnnex
-    for (const z of [-10.8, 10.8]) k.S.box(world, W - 0.6, 0.12, 0.1, C.paper, CX, 0.7, z, { edges: false });
-    for (const s of [-1, 1]) k.S.box(world, 0.1, 0.12, 9, C.paper, 14.8, 0.7, s * 6.3, { edges: false });
+    for (let x = 14.6; x >= X_W; x -= 1.95) { post(x, -ZF); post(x, ZF); }
+    for (let z = -ZF + 1.55; z <= ZF - 1.55; z += 1.95) { if (Math.abs(z) > 1.6) post(14.8, z); } // the west fence is built by buildAnnex
+    for (const z of [-ZF, ZF]) k.S.box(world, W - 0.6, 0.12, 0.1, C.paper, CX, 0.7, z, { edges: false });
+    for (const s of [-1, 1]) k.S.box(world, 0.1, 0.12, ZF - 1.7, C.paper, 14.8, 0.7, s * (ZF + 1.7) / 2, { edges: false });
     // the lane between the pens, out through the gate to the Farm
     k.S.box(world, 14.5 - X_W, 0.04, 3.2, 0xc8a26b, (14.5 + X_W) / 2 + 0.5, 0, 0, { edges: false }).castShadow = false;
     k.S.box(world, 3.2, 0.04, 16, 0xc8a26b, 6.6, 0, 0, { edges: false }).castShadow = false;
@@ -171,7 +175,7 @@ export function createAnimalFarm(game) {
       const p = new THREE.Group();
       k.S.box(p, 3.4, 2.0, 2.6, C.paper, 0, 0, 0);
       k.S.prism(p, 3.8, 0.9, 3.0, C.redDark, 0, 2.0, 0);
-      p.position.set(-3.5, 0, -9.6);
+      p.position.set(-4.0, 0, -11.1);
       extras.add(p);
     }
   }
@@ -306,11 +310,11 @@ export function createAnimalFarm(game) {
     actors.push(a);
     return a;
   }
-  const team = { keeper: [], collector: [], vet: [], miller: [], butcher: [], petting: [], manager: [] };
-  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], miller: [0xd6d3d1, 0x78716c], butcher: [0xffffff, 0x7f1d1d], petting: [0xf472b6, C.gold], manager: [C.paper, 0x6b3f1f] };
+  const team = { keeper: [], collector: [], vet: [], miller: [], butcher: [], petting: [], trainer: [], manager: [] };
+  const LOOK = { keeper: [0x16a34a, C.gold], collector: [C.blue, C.paper], vet: [C.white, 0x0f766e], miller: [0xd6d3d1, 0x78716c], butcher: [0xffffff, 0x7f1d1d], petting: [0xf472b6, C.gold], trainer: [0x92400e, 0x1f2937], manager: [C.paper, 0x6b3f1f] };
   function spawnStaff(id) {
     const n = team[id].length;
-    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), miller: V(2.4, 1.0), butcher: V(-17.5 - n * 1.2, 1.0), petting: V(-23.1, 10.3), manager: V(3, 0) }[id];
+    const home = { keeper: V(5, -1.0 - n * 0.9), collector: V(5, 1.0 + n * 0.9), vet: V(1.5, 0), miller: V(2.4, 1.0), butcher: V(-20.1 - n * 1.2, 1.0), petting: V(-27.0, 11.9), trainer: V((annexOn() ? X_W2 : X_W) - H_W / 2 + 1.5 + (n ? 1 : 0), -3.6), manager: V(3, 0) }[id];
     const a = makeActor(person(...LOOK[id]), home, id === 'manager' ? 4.2 : 3.6, AF_STAFF.find(s => s.id === id).name, id);
     if (id === 'manager') { const tag = label('Manager', 'ytag mgr'); tag.position.set(0, 2.8, 0); a.mesh.add(tag); }
     team[id].push(a);
@@ -327,6 +331,8 @@ export function createAnimalFarm(game) {
     if (s.id === 'butcher' && !annexOn() && !A.pens.cattle.own) return 'Needs the Beef cattle';
     if (s.id === 'butcher' && !annexOn() && !game.isUnlocked?.('luxury')) return 'Needs the Steakhouse';
     if (s.id === 'petting' && !A.petting) return 'Build the petting zoo first';
+    if (s.id === 'trainer' && !horsesOn()) return 'Needs the Stadium';
+    if (s.id === 'trainer' && !A.horses) return 'Build the riding ring first';
     if (s.id === 'keeper' && A.staff.keeper >= 2 && !game.isUnlocked?.('zoo')) return 'Needs the Zoo';
     if (s.id === 'manager' && !others()) return 'Hire everyone else first';
     return '';
@@ -463,22 +469,22 @@ export function createAnimalFarm(game) {
 
   // ---------- the west end: the turkey pen and the petting zoo (with the Food Warehouse) ----------
   const annex = new THREE.Group(); world.add(annex);
-  const PET = V(-25.3, 5.4), PET_GATE = V(-25.3, 9.4), PET_ROAD = V(-25.3, 14.5);
+  const PET = V(-29.1, 6.4), PET_GATE = V(-29.1, 11.0), PET_ROAD = V(-29.1, 16.1);
   function buildAnnex() {
     annex.clear();
     const post = (x, z) => k.box(annex, 0.2, 1.0, 0.2, C.paper, x, 0, z);
     const on = annexOn(), xw = on ? X_W2 : X_W;
-    for (let z = -8.85; z <= 8.85; z += 1.95) post(xw, z);
-    k.S.box(annex, 0.1, 0.12, 21.6, C.paper, xw, 0.7, 0, { edges: false });
+    for (let z = -ZF + 1.55; z <= ZF - 1.55; z += 1.95) post(xw, z);
+    k.S.box(annex, 0.1, 0.12, ZF * 2, C.paper, xw, 0.7, 0, { edges: false });
     if (on) {
       const W = X_W - X_W2, CX = (X_W + X_W2) / 2;
-      k.S.box(annex, W, 0.6, 22, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
-      k.S.box(annex, W + 0.2, 0.4, 22.2, 0x6b4a2b, CX, -1.0, 0);
-      for (let x = X_W - 1.95; x >= X_W2; x -= 1.95) { post(x, -10.8); if (Math.abs(x - PET_GATE.x) > 1.4) post(x, 10.8); }
-      k.S.box(annex, W, 0.12, 0.1, C.paper, CX, 0.7, -10.8, { edges: false });
-      for (const [a, b] of [[X_W2, PET_GATE.x - 1.3], [PET_GATE.x + 1.3, X_W]]) k.S.box(annex, b - a, 0.12, 0.1, C.paper, (a + b) / 2, 0.7, 10.8, { edges: false });
+      k.S.box(annex, W, 0.6, ZF * 2 + 0.4, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+      k.S.box(annex, W + 0.2, 0.4, ZF * 2 + 0.6, 0x6b4a2b, CX, -1.0, 0);
+      for (let x = X_W - 1.95; x >= X_W2; x -= 1.95) { post(x, -ZF); if (Math.abs(x - PET_GATE.x) > 1.4) post(x, ZF); }
+      k.S.box(annex, W, 0.12, 0.1, C.paper, CX, 0.7, -ZF, { edges: false });
+      for (const [a, b] of [[X_W2, PET_GATE.x - 1.3], [PET_GATE.x + 1.3, X_W]]) k.S.box(annex, b - a, 0.12, 0.1, C.paper, (a + b) / 2, 0.7, ZF, { edges: false });
       k.S.box(annex, W + 0.4, 0.04, 3.2, 0xc8a26b, CX, 0, 0, { edges: false }).castShadow = false; // the lane runs on
-      k.S.box(annex, 2.4, 0.04, 6, 0xc8a26b, PET_GATE.x, 0, 12.6, { edges: false }).castShadow = false; // path in from the road
+      k.S.box(annex, 2.4, 0.04, 6, 0xc8a26b, PET_GATE.x, 0, ZF + 2.0, { edges: false }).castShadow = false; // path in from the road
       if (A.petting) {
         // the petting zoo: a low white fence, a gate and a ticket stand, hay and a water trough
         const hw = 3.0, hd = 3.1;
@@ -521,7 +527,7 @@ export function createAnimalFarm(game) {
     return !v.path.length;
   }
   // the end-of-day sweep: the petting zoo empties out
-  function closeOut() { for (const v of petz.visitors) scene.remove(v.mesh); petz.visitors.length = 0; }
+  function closeOut() { for (const v of petz.visitors) scene.remove(v.mesh); petz.visitors.length = 0; clearRiders(); }
   function petTick(dt) {
     if (!A.petting || !annexOn()) return;
     const on = A.staff.petting > 0 && dt > 0 && game.dayInfo?.()?.doors; // no new visitors after last call
@@ -576,6 +582,7 @@ export function createAnimalFarm(game) {
     if (a.type === 'shed') { toast(`Feed shed: ${Math.floor(A.feed)} / ${feedCap()}. It restocks itself, with the Farm's corn first.`); return; }
     if (a.type === 'mill') { toast(!A.staff.miller ? 'The feed mill needs a Feed miller (Workers): pond fish + soybeans make fish feed for the Aquarium' : `Fish feed: ${chowLeft()} / ${CHOW_CAP} buckets. The Aquarium's Farm trucker collects it`); return; }
     if (a.type === 'butcher') { toast(!A.staff.butcher ? 'The butcher shop needs a Butcher (Workers): beef cattle become prime cuts for the Steakhouse' : `Prime cuts: ${cutsLeft()} / ${CUTS_CAP}. The Steakhouse's Farm trucker collects them`); return; }
+    if (a.type === 'horses') { toast(!A.staff.trainer ? 'The riding ring needs a Horse trainer (Workers)' : `Riding lessons today: ${stats.riders} riders, ${money(stats.riding)}${stats.shows ? ` · Horse show at the Stadium: ${money(stats.showPay)}` : ''}. Book Horse shows at the Stadium.`); return; }
     if (a.type === 'cooler') { toast(`Sold today: ${money(stats.sold)}. Collectors bring products here and buyers pay on the spot.`); return; }
     const p = a.p, an = ANIMALS[p.id];
     if (!p.s.own) { toast(`${an.name}: buy them in the Pens tab for ${money(an.cost)}`); return; }
@@ -602,8 +609,143 @@ export function createAnimalFarm(game) {
   let toastT = 0;
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.4; }
 
+
+  // ---------- horse training (with the Stadium): a riding ring and stable at the far west end ----------
+  const horsesOn = () => !!game.isUnlocked?.('stadium');
+  const westEdge = () => (annexOn() ? X_W2 : X_W);
+  const paddock = new THREE.Group(); world.add(paddock);
+  let RING = V(0, 0), RIDE_GATE = V(0, 0), H_GATE = V(0, 0), H_ROAD = V(0, 0);
+  const RX = 5.6, RZ = 4.6; // the ring's half width and depth
+  const horses = [], riders = { waiting: [], all: [], spawnT: 3, bag: 0, bagT: 10 };
+  function horseMesh(coat) {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    for (const [x, z] of [[-0.24, -0.55], [0.24, -0.55], [-0.24, 0.55], [0.24, 0.55]]) k.S.box(body, 0.13, 0.85, 0.13, 0x3b2312, x, 0, z, { edges: false });
+    k.S.box(body, 0.62, 0.62, 1.5, coat, 0, 0.82, 0);
+    const neck = k.box(body, 0.3, 0.8, 0.34, coat, 0, 1.2, 0.72); neck.rotation.x = 0.55;
+    k.S.box(body, 0.3, 0.32, 0.62, coat, 0, 1.72, 1.02);
+    k.S.box(body, 0.1, 0.62, 0.4, 0x1f140b, 0, 1.4, 0.55, { edges: false }); // mane
+    const tail = k.box(body, 0.12, 0.6, 0.12, 0x1f140b, 0, 0.75, -0.82, { edges: false }); tail.rotation.x = -0.5;
+    k.S.box(body, 0.66, 0.08, 0.6, 0x7f1d1d, 0, 1.44, -0.05, { edges: false }); // saddle
+    g.userData.body = body;
+    return g;
+  }
+  function buildPaddock() {
+    paddock.clear();
+    for (const h of horses) scene.remove(h.mesh);
+    horses.length = 0;
+    if (!horsesOn() || !A.horses) { if (!horsesOn()) return; }
+    const xe = westEdge(), xw = xe - H_W, CX = (xe + xw) / 2;
+    RING = V(CX + 1.5, -3.6); RIDE_GATE = V(RING.x, RING.z + RZ + 0.7); H_GATE = V(CX - 4.5, ZF); H_ROAD = V(CX - 4.5, ZF + 3.7);
+    k.S.box(paddock, H_W, 0.6, ZF * 2 + 0.4, C.grass, CX, -0.6, 0, { edges: false }).castShadow = false;
+    k.S.box(paddock, H_W + 0.2, 0.4, ZF * 2 + 0.6, 0x6b4a2b, CX, -1.0, 0);
+    const post = (x, z) => k.box(paddock, 0.2, 1.0, 0.2, C.paper, x, 0, z);
+    for (let x = xe - 1.95; x >= xw; x -= 1.95) { post(x, -ZF); if (Math.abs(x - H_GATE.x) > 1.4) post(x, ZF); }
+    for (let z = -ZF + 1.55; z <= ZF - 1.55; z += 1.95) post(xw, z);
+    k.S.box(paddock, 0.1, 0.12, ZF * 2, C.paper, xw, 0.7, 0, { edges: false });
+    k.S.box(paddock, H_W, 0.12, 0.1, C.paper, CX, 0.7, -ZF, { edges: false });
+    for (const [a, b] of [[xw, H_GATE.x - 1.3], [H_GATE.x + 1.3, xe]]) k.S.box(paddock, b - a, 0.12, 0.1, C.paper, (a + b) / 2, 0.7, ZF, { edges: false });
+    k.S.box(paddock, H_W + 0.4, 0.04, 3.2, 0xc8a26b, CX, 0, 0.6, { edges: false }).castShadow = false; // the lane runs on into the paddock
+    k.S.box(paddock, 2.4, 0.04, 6, 0xc8a26b, H_GATE.x, 0, ZF + 2.0, { edges: false }).castShadow = false;
+    if (!A.horses) {
+      k.sign(paddock, `HORSE RING · ${money(RING_COST)}`, 3.6, 0.5, RING.x, 1.2, RING.z, { bg: '#fffdf7', fg: '#6b7280' });
+      return;
+    }
+    // the ring: a sand oval inside a white rail, with jumps for training
+    const sand = k.S.cyl(paddock, 1, 1, 0.05, 0xe7c995, RING.x, 0.01, RING.z, 28); sand.scale.set(RX + 0.9, 1, RZ + 0.9); sand.castShadow = false;
+    const inner = k.S.cyl(paddock, 1, 1, 0.06, C.grass, RING.x, 0.02, RING.z, 24); inner.scale.set(RX - 1.4, 1, RZ - 1.4); inner.castShadow = false;
+    for (let i = 0; i < 28; i++) {
+      const a = i / 28 * Math.PI * 2, x = RING.x + Math.cos(a) * (RX + 0.9), z = RING.z + Math.sin(a) * (RZ + 0.9);
+      if (Math.hypot(x - RIDE_GATE.x, z - RIDE_GATE.z) < 1.0) continue;
+      k.box(paddock, 0.14, 0.9, 0.14, 0xffffff, x, 0, z);
+    }
+    for (const [dx, dz, ry] of [[-2.2, 0, 0], [2.2, 0, 0]]) { const j = new THREE.Group(); for (const x of [-0.7, 0.7]) k.S.box(j, 0.12, 0.8, 0.12, C.paper, x, 0, 0); k.S.box(j, 1.5, 0.1, 0.1, 0xef4444, 0, 0.55, 0, { edges: false }); j.position.set(RING.x + dx, 0, RING.z + dz); j.rotation.y = ry + Math.PI / 2; paddock.add(j); }
+    // the stable: a long red barn with stall doors
+    const st = new THREE.Group();
+    k.S.box(st, 8.4, 2.6, 3.0, 0x9f2d20, 0, 0, 0);
+    k.S.prism(st, 8.8, 1.2, 3.4, 0x4b5563, 0, 2.6, 0);
+    for (let i = 0; i < 4; i++) { k.S.box(st, 1.4, 1.6, 0.1, 0xfffdf7, -3.1 + i * 2.07, 0, 1.52, { edges: false }); k.S.box(st, 1.2, 0.08, 0.12, 0xfffdf7, -3.1 + i * 2.07, 0.8, 1.56, { edges: false }); }
+    st.position.set(CX - 1.5, 0, 7.8); paddock.add(st);
+    k.sign(paddock, 'STABLES', 2.2, 0.45, CX - 1.5, 2.1, 9.36, { bg: '#7f1d1d', fg: '#ffffff' });
+    k.sign(paddock, `RIDING LESSONS ${money(LESSON_PRICE)}`, 3.6, 0.5, RIDE_GATE.x + 2.6, 1.6, RIDE_GATE.z + 0.4, { bg: '#92400e', fg: '#ffffff' });
+    k.S.cyl(paddock, 0.5, 0.5, 0.8, C.tan, xw + 1.6, 0, 9.6, 10).rotation.z = Math.PI / 2;
+    k.S.box(paddock, 1.6, 0.5, 0.6, C.wood, xw + 1.6, 0, -10.6);
+    addHit(RX * 2 + 2, 2.4, RZ * 2 + 2, RING.x, 1, RING.z, { type: 'horses', x: RING.x, z: RING.z });
+    const coats = [0x8b5a2b, 0x3b2312, 0xd6c6a8, 0x5c3a1e, 0x1f1f1f];
+    const n = 4 + (A.up.moreHorses ? 2 : 0);
+    for (let i = 0; i < n; i++) { const mesh = horseMesh(coats[i % coats.length]); scene.add(mesh); horses.push({ mesh, ang: i / n * Math.PI * 2, rider: null, lap: 0 }); }
+  }
+  function riderMesh() {
+    const g = new THREE.Group(), kid = Math.random() < 0.4;
+    k.S.box(g, 0.2, 0.7, 0.24, 0x334155, -0.13, 0, 0); k.S.box(g, 0.2, 0.7, 0.24, 0x334155, 0.13, 0, 0);
+    k.S.box(g, 0.58, 0.74, 0.34, PET_SHIRTS[Math.floor(Math.random() * PET_SHIRTS.length)], 0, 0.7, 0);
+    k.S.ball(g, 0.28, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][Math.floor(Math.random() * 4)], 0, 1.72, 0);
+    k.S.box(g, 0.5, 0.2, 0.5, 0x111827, 0, 1.92, 0, { edges: false }); // riding helmet
+    if (kid) g.scale.setScalar(0.7);
+    g.position.set(H_ROAD.x + (Math.random() - 0.5) * 2, 0, H_ROAD.z);
+    scene.add(g);
+    return g;
+  }
+  const ringAt = a => V(RING.x + Math.cos(a) * RX, RING.z + Math.sin(a) * RZ);
+  const GATE_ANG = Math.PI / 2; // the ride gate is at the ring's south side
+  function horseTick(dt) {
+    if (!A.horses || !horsesOn() || !horses.length) return;
+    const open = A.staff.trainer > 0 && dt > 0 && game.dayInfo?.()?.doors;
+    if (open) {
+      riders.spawnT -= dt;
+      if (riders.spawnT <= 0) {
+        const m = (0.55 + 0.07 * (S.rep || 0) + 0.05 * A.stars) * (S.city?.festival > 0 ? 1.2 : 1) * (horses.length > 4 ? 1.4 : 1);
+        riders.spawnT = (2.8 / m) * (0.6 + Math.random() * 0.8);
+        if (riders.waiting.length < 8) {
+          const v = { mesh: riderMesh(), path: [H_GATE.clone(), V(RIDE_GATE.x - 0.8 * riders.waiting.length, RIDE_GATE.z + 0.4)], state: 'in' };
+          riders.waiting.push(v); riders.all.push(v);
+          S.cash += LESSON_PRICE; stats.riding += LESSON_PRICE; stats.riders++; riders.bag += LESSON_PRICE; game.refresh();
+        }
+      }
+    }
+    const step = (dt || 0.016) * 0.42; // about 15 seconds a lap
+    for (const h of horses) {
+      const before = h.ang;
+      h.ang += step * (h.rider ? 1 : 0.7);
+      const p = ringAt(h.ang), q = ringAt(h.ang + 0.05);
+      h.mesh.position.set(p.x, 0, p.z); h.mesh.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+      h.mesh.userData.body.position.y = Math.abs(Math.sin(h.ang * 18)) * (h.rider ? 0.12 : 0.05);
+      // passing the gate: drop a rider off after a lap and a half, or pick the next one up
+      const passed = Math.floor((before - GATE_ANG) / (Math.PI * 2)) !== Math.floor((h.ang - GATE_ANG) / (Math.PI * 2));
+      if (h.rider) h.lap += step;
+      if (!passed) continue;
+      if (h.rider && (h.lap >= Math.PI * 2 || !open)) {
+        const v = h.rider; h.rider = null; scene.attach(v.mesh); v.mesh.position.set(RIDE_GATE.x + 0.6, 0, RIDE_GATE.z + 0.3); v.mesh.rotation.set(0, 0, 0);
+        v.state = 'out'; v.path = [H_GATE.clone(), V(H_ROAD.x + (Math.random() - 0.5) * 2, H_ROAD.z)];
+      }
+      if (!h.rider && riders.waiting.length && A.staff.trainer > 0) {
+        const v = riders.waiting.find(w => !w.path.length);
+        if (v) { riders.waiting.splice(riders.waiting.indexOf(v), 1); h.rider = v; h.lap = 0; v.state = 'ride'; h.mesh.attach(v.mesh); v.mesh.position.set(0, 1.0, -0.1); v.mesh.rotation.set(0, 0, 0); riders.waiting.forEach((w, i) => { if (!w.path.length) w.path = [V(RIDE_GATE.x - 0.8 * i, RIDE_GATE.z + 0.4)]; }); }
+      }
+    }
+    for (const v of [...riders.all]) {
+      if (v.state === 'ride') continue;
+      const done = walkV(v, dt || 0.016 * 3);
+      if (v.state === 'in' && !open && done) { riders.waiting.splice(riders.waiting.indexOf(v), 1); v.state = 'out'; v.path = [H_GATE.clone(), V(H_ROAD.x, H_ROAD.z)]; }
+      else if (v.state === 'out' && done) { scene.remove(v.mesh); riders.all.splice(riders.all.indexOf(v), 1); }
+    }
+    riders.bagT -= dt;
+    if (riders.bagT <= 0) { riders.bagT = 10; if (riders.bag && !active) game.income?.(riders.bag, 'Animal Farm'); riders.bag = 0; }
+  }
+  function clearRiders() {
+    for (const h of horses) if (h.rider) { h.mesh.remove(h.rider.mesh); h.rider = null; }
+    for (const v of riders.all) scene.remove(v.mesh);
+    riders.all.length = 0; riders.waiting.length = 0;
+  }
+  // the Stadium books a Horse show: the trained horses perform and the farm is paid an appearance fee
+  const horseShowReady = () => !!(A.horses && horsesOn() && A.staff.trainer > 0);
+  function horseShow() {
+    if (!horseShowReady()) return 0;
+    S.cash += SHOW_PAY; stats.showPay += SHOW_PAY; stats.shows++; game.income?.(SHOW_PAY, 'Animal Farm'); game.refresh();
+    return SHOW_PAY;
+  }
+
   // ---------- panel ----------
-  const freshStats = () => ({ cuts: 0, cutsSold: 0, chow: 0, chowSold: 0, sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {}, toWh: 0, meat: 0, byMeat: {}, petting: 0, petters: 0 });
+  const freshStats = () => ({ cuts: 0, cutsSold: 0, chow: 0, chowSold: 0, sold: 0, spent: 0, collected: 0, wasted: 0, hungryT: 0, fedT: 0, sickT: 0, sick: 0, treated: 0, corn: 0, byProd: {}, toWh: 0, meat: 0, byMeat: {}, petting: 0, petters: 0, riding: 0, riders: 0, shows: 0, showPay: 0 });
   let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
@@ -614,6 +756,8 @@ export function createAnimalFarm(game) {
     ['silo', 'Feed silo', A.up.silo ? null : SILO_COST, `The shed holds ${feedCap()} feed${A.up.silo ? '' : ` &middot; next: ${FEED_CAP[1]}`}`],
     ['parlor', 'Milking and shearing barn', A.up.parlor ? null : PARLOR_COST, 'Cows and sheep make milk and wool a third faster'],
     ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
+    ...(horsesOn() ? [['horses', 'Riding ring and stable', A.horses ? null : RING_COST, `Riding lessons at ${money(LESSON_PRICE)} a ride, and Horse shows you can book at the Stadium (${money(SHOW_PAY)} to the farm each show). Needs a Horse trainer`],
+      ['moreHorses', 'Two more horses', A.up.moreHorses ? null : MORE_HORSES_COST, 'Six horses in the ring: more riders a day', !A.horses && 'Build the riding ring first']] : []),
     ...(annexOn() ? [['petting', 'Petting zoo', A.petting ? null : PET_COST, `Families pay ${money(PET_PRICE)} to pet the lambs, goats and hens. Needs a Petting zoo attendant`, !game.isUnlocked?.('zoo') && 'Needs the Zoo']] : []),
   ];
   function renderPanel() {
@@ -637,6 +781,7 @@ export function createAnimalFarm(game) {
       <div class="rsub">${!A.pens.cattle.own ? 'Buy the Beef cattle, then hire a Butcher: their beef becomes prime cuts for the Steakhouse.' : !A.staff.butcher ? 'Hire a Butcher to cut the cattle\'s beef into prime cuts for the Steakhouse (until then, collectors sell the beef at the cooler).' : `Each steer's worth of beef makes ${CUTS_PER} prime cuts. ${stats.cutsSold ? `The Steakhouse took ${stats.cutsSold} today.` : 'Hire a Farm trucker at the Steakhouse to take them there at $4 a cut (the supplier charges $8).'}`}</div>
       ${annexOn() ? `<div class="rrow"><span class="grow">Meat to the Food Warehouse today</span><b>${stats.meat}</b></div>
       <div class="rsub">${!A.staff.butcher ? 'Hire a Butcher: they cut chicken wings (Cantina), pork chops (Steakhouse) and, once you buy turkeys, turkey breasts (Trattoria), and send them to the Food Warehouse.' : `Ready for the butcher: ${pens.filter(p => MEAT_OF[p.id] && p.s.own).map(p => `${Math.floor(p.s.meat || 0)} ${ANIMALS[p.id].many}`).join(', ')}. ${Object.entries(stats.byMeat).map(([k2, n]) => `${n} ${MEATS[k2].name.toLowerCase()}`).join(', ') || ''}`}</div>` : ''}
+      ${A.horses ? `<div class="rrow"><span class="grow">Riding lessons today</span><b>${stats.riders} &middot; ${money(stats.riding)}</b></div>${stats.shows ? `<div class="rrow"><span class="grow">Horse show at the Stadium</span><b>${money(stats.showPay)}</b></div>` : ''}${!A.staff.trainer ? '<div class="rsub">Hire a Horse trainer to start lessons and Horse shows.</div>' : ''}` : ''}
       ${A.petting ? `<div class="rrow"><span class="grow">Petting zoo today</span><b>${stats.petters} &middot; ${money(stats.petting)}</b></div>${!A.staff.petting ? '<div class="rsub">Hire a Petting zoo attendant to open it.</div>' : ''}` : ''}
       <div class="rrow"><span class="grow">Sold today</span><b>${money(stats.sold)}</b></div>
       <div class="rsub">${KEYS.filter(id => stats.byProd[id]).map(id => `${stats.byProd[id]} ${ANIMALS[id].prod}`).join(' &middot; ') || 'Nothing yet today'}${stats.toWh ? ` &middot; ${stats.toWh} sent to the Food Warehouse` : ''}${stats.wasted ? ` &middot; <span class="neg">${stats.wasted} wasted</span>` : ''}</div>`;
@@ -663,11 +808,14 @@ export function createAnimalFarm(game) {
     game.refresh(); game.save(); renderPanel();
   }
   function upgrade(id) {
-    const price = id === 'size' ? PEN_COST[A.size] : id === 'petting' ? (A.petting ? null : PET_COST) : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST }[id];
+    const price = id === 'size' ? PEN_COST[A.size] : id === 'petting' ? (A.petting ? null : PET_COST) : id === 'horses' ? (A.horses ? null : RING_COST) : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST, moreHorses: MORE_HORSES_COST }[id];
     if (price == null || S.cash < price || !crewReady()) return;
     if (id === 'petting' && (!annexOn() || !game.isUnlocked?.('zoo'))) return;
+    if ((id === 'horses' || id === 'moreHorses') && !horsesOn()) return;
+    if (id === 'moreHorses' && !A.horses) return;
     S.cash -= price;
-    if (id === 'size') A.size++; else if (id === 'petting') A.petting = 1; else A.up[id] = 1;
+    if (id === 'size') A.size++; else if (id === 'petting') A.petting = 1; else if (id === 'horses') A.horses = 1; else A.up[id] = 1;
+    if (id === 'horses' || id === 'moreHorses') { clearRiders(); buildPaddock(); }
     pens.forEach(syncAnimals); buildExtras(); buildAnnex();
     toast('Upgrade done');
     game.refresh(); game.save(); renderPanel();
@@ -783,6 +931,7 @@ export function createAnimalFarm(game) {
       }
     }
     petTick(dt);
+    horseTick(dt);
     for (const a of actors) updActor(a, dt);
     if (!active) return;
     { const html = (A.staff.butcher && A.pens.cattle.own) || A.cuts ? `<div class="sn">Prime cuts · ${cutsLeft()}/${CUTS_CAP}</div>` : ''; butcherTag.visible = !!html; if (butcherTag.element.dataset.h !== html) { butcherTag.element.innerHTML = html; butcherTag.element.dataset.h = html; } }
@@ -801,9 +950,9 @@ export function createAnimalFarm(game) {
     if (uiT <= 0) { uiT = 0.3; updatePanel(); game.refresh(); }
   }
   pens.forEach(p => { buildPen(p); syncAnimals(p); });
-  buildExtras(); buildAnnex();
-  let annexWas = annexOn();
-  function enter() { if (annexOn() !== annexWas) { annexWas = annexOn(); buildAnnex(); pens.forEach(buildPen); } active = true; renderPanel(); updatePanel(); }
+  buildExtras(); buildAnnex(); buildPaddock();
+  let annexWas = annexOn(), horsesWas = horsesOn();
+  function enter() { if (annexOn() !== annexWas || horsesOn() !== horsesWas) { annexWas = annexOn(); horsesWas = horsesOn(); clearRiders(); buildAnnex(); buildPaddock(); pens.forEach(buildPen); } active = true; renderPanel(); updatePanel(); }
   function leave() { active = false; ring.visible = false; for (const p of pops) scene.remove(p.o); pops.length = 0; game.save(); }
   function alert() {
     if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft().join(' and ')}`, bad: true };
@@ -814,5 +963,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { buys: () => [...upRows().map(r => r[2] == null), ...pens.map(p => !!p.s.own)], peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => petz.visitors.length, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
+  return { buys: () => [...upRows().map(r => r[2] == null), ...pens.map(p => !!p.s.own)], peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => petz.visitors.length + riders.all.length, horseShow, horseShowReady, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { const w = 15 - westEdge() + (horsesOn() ? H_W : 0); return [w + 10, 38]; }, get center() { const w = westEdge() - (horsesOn() ? H_W : 0); return V((15 + w) / 2 - 5, 5); } }; // framed a little west of the middle: the alert list covers the left edge
 }

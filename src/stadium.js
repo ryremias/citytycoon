@@ -20,6 +20,8 @@ export const EVENTS = {
   circus:   { name: 'Circus', icon: '🎪', fee: 3000, ticket: 30, draw: 200, food: 0.85 },
   trucks:   { name: 'Monster trucks', icon: '🚚', fee: 4000, ticket: 35, draw: 220, food: 0.6, field: -40 },
   festival: { name: 'Festival', icon: '🎡', fee: 6000, ticket: 40, draw: 260, food: 1.0, twice: true },
+  // the Animal Farm's trained horses (needs its riding ring and a Horse trainer): no fee, and the farm is paid for the show
+  horses:   { name: 'Horse show', icon: '🐎', fee: 0, ticket: 38, draw: 230, food: 0.7, farm: true },
 };
 const GAME = { name: 'Home game', icon: '⚽', fee: 0, food: 0.6 };
 export const ST_STAFF = [
@@ -249,6 +251,7 @@ export function createStadium(game) {
   const monster = [0, 1].map(i => { const g = new THREE.Group(); k.S.box(g, 2.6, 1.0, 1.6, i ? 0x22c55e : 0xf97316, 0, 1.2, 0); for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) { const w = k.cyl(g, 0.7, 0.7, 0.5, 0x111827, x, 0.7, z, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.7; } props.trucks.add(g); return g; });
   props.festival = new THREE.Group(); for (let i = 0; i < 6; i++) { const x = -9 + (i % 3) * 9, z = i < 3 ? -4 : 4; k.S.box(props.festival, 4, 2, 3, [0xf43f5e, 0x22c55e, 0x3b82f6, 0xf59e0b, 0xa855f7, 0x14b8a6][i], x, 0, z); k.S.cone(props.festival, 2.8, 1.4, 0xfffdf7, x, 2, z, 4); }
   { const w = k.cyl(props.festival, 0.2, 0.2, 7, 0x6b7280, 0, 0, 0, 6); void w; }
+  props.horses = new THREE.Group(); for (let i = 0; i < 6; i++) { const j = new THREE.Group(), x = -12 + i * 4.8, z = i % 2 ? -3 : 3; for (const dx of [-1, 1]) k.S.box(j, 0.2, 1.4, 0.2, 0xfffdf7, dx, 0, 0); for (const y of [0.6, 1.1]) k.S.box(j, 2.2, 0.14, 0.14, i % 2 ? 0x2563eb : 0xef4444, 0, y, 0, { edges: false }); j.position.set(x, 0, z); props.horses.add(j); }
   for (const g of Object.values(props)) { g.visible = false; world.add(g); }
   // players: 7 a side, City Stars in orange, visitors in white
   const players = [];
@@ -359,7 +362,9 @@ export function createStadium(game) {
     if (!crewReady()) { phase = 'cancelled'; stats.name = ev.name; stats.result = 'Cancelled: no opening crew'; if (today === 'game') record('L', true); return; }
     if (today !== 'game') {
       if (S.cash < ev.fee) { phase = 'cancelled'; stats.name = ev.name; stats.result = `Cancelled: not enough cash for the ${money(ev.fee)} fee`; return; }
+      if (ev.farm && !canStage(today)) { phase = 'cancelled'; stats.name = ev.name; stats.result = 'Cancelled: the Animal Farm has no Horse trainer'; return; }
       S.cash -= ev.fee; stats.fees += ev.fee; game.refresh();
+      if (ev.farm) game.animalfarm?.()?.horseShow?.();
     }
     phase = 'gates';
     stats.events++; stats.name = ev.name;
@@ -498,9 +503,11 @@ export function createStadium(game) {
   function toast(msg) { if (!toastEl) return; toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.8; }
 
   // ---------- booking, buying, hiring ----------
+  const canStage = id => !EVENTS[id]?.farm || !!game.animalfarm?.()?.horseShowReady?.();
+  const bookable = () => Object.entries(EVENTS).filter(([id]) => canStage(id));
   function book(d, id) {
     const e = EVENTS[id];
-    if (!e || !canBook(d) || S.cash < e.fee || !crewReady()) return '';
+    if (!e || !canStage(id) || !canBook(d) || S.cash < e.fee || !crewReady()) return '';
     A.sched[d] = id; // the fee is paid on the day of the event
     game.save(); renderPanel();
     return `${e.name} booked for day ${d}`;
@@ -540,7 +547,7 @@ export function createStadium(game) {
     for (let d = S.day + 1; d < S.day + WEEK; d++) {
       if (!canBook(d)) continue;
       const prev = A.sched[d - 1] || A.sched[d + 1];
-      const best = Object.entries(EVENTS).filter(([id, e]) => S.cash >= e.fee + 3000 && id !== prev)
+      const best = bookable().filter(([id, e]) => S.cash >= e.fee + 3000 && id !== prev)
         .map(([id, e]) => [id, Math.min(capacity(), demand(id)) * (e.ticket + SNACK_PRICE * e.food) - e.fee]).sort((a, b) => b[1] - a[1])[0];
       if (best && best[1] > 0) { book(d, best[0]); return; }
     }
@@ -559,11 +566,11 @@ export function createStadium(game) {
       const on = eventOn(d), label = d === S.day ? `Today (day ${d})` : `Day ${d}`;
       if (on) { const e = evDef(on); rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub">${e.icon} ${e.name}${on === 'game' ? '' : ' · booked'}</div></div></div>`); continue; }
       if (!canBook(d)) { rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub">${d === S.day ? 'Too late to book today' : 'Home game day'}</div></div></div>`); continue; }
-      const opts = Object.entries(EVENTS).map(([id, e]) => `<option value="${id}" ${S.cash < e.fee ? 'disabled' : ''}>${e.icon} ${e.name.replace('Concert: ', '')} ($${(e.fee / 1000).toFixed(0)}k)</option>`).join('');
+      const opts = bookable().map(([id, e]) => `<option value="${id}" ${S.cash < e.fee ? 'disabled' : ''}>${e.icon} ${e.name.replace('Concert: ', '')} (${e.fee ? `$${(e.fee / 1000).toFixed(0)}k` : 'no fee'})</option>`).join('');
       rows.push(`<div class="srow"><div class="grow"><b>${label}</b><div class="sub"><select data-stsel="${d}" style="width:100%;max-width:190px">${opts}</select></div></div>${crewReady() ? `<button class="hire" data-stbook="${d}">Book</button>` : '<span class="lockd">Crew first</span>'}</div>`);
     }
     $('stevents').innerHTML = rows.join('') + `<div class="rsub">The City Stars play at home every other day; book the days in between. Each event's fee is paid on its day. ${A.staff.manager ? 'Your event manager books free days on their own.' : 'An Event manager (Staff) books on their own.'}</div>`
-      + `<div class="rsub">${Object.values(EVENTS).map(e => `${e.icon} ${e.name}: ${money(e.ticket)} tickets, about ${Math.min(capacity(), Math.round(e.draw * (A.up.lights ? 1.15 : 1)))} fans`).join(' &middot; ')}</div>`;
+      + `<div class="rsub">${bookable().map(([, e]) => e).map(e => `${e.icon} ${e.name}: ${money(e.ticket)} tickets, about ${Math.min(capacity(), Math.round(e.draw * (A.up.lights ? 1.15 : 1)))} fans`).join(' &middot; ')}</div>`;
     $('stevents').querySelectorAll('[data-stbook]').forEach(b => b.onclick = () => { const d = +b.dataset.stbook, id = $('stevents').querySelector(`[data-stsel="${d}"]`).value; const m = book(d, id); toast(m || `Can't book that: ${S.cash < EVENTS[id].fee ? 'not enough cash' : 'that day is full'}`); });
 
     $('stfood').innerHTML = `<div class="rrow"><span class="grow">Snacks in stock</span><b>${A.snacks}</b></div>

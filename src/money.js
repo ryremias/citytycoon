@@ -15,7 +15,7 @@ const restLines = s => ({
 const LINES = {
   restaurant: restLines, trattoria: restLines, luxury: restLines,
   farm: s => ({ in: [['Market sales', s.sold], ['Hayride', s.hayride]], out: [['Seeds', s.spent]], note: `${s.harvested || 0} crates harvested, ${s.hauled || 0} trucked to the restaurants (they save on ingredients there)` }),
-  animalfarm: s => ({ in: [['Products sold (eggs, milk, wool, cuts, feed)', s.sold], ['Petting zoo', s.petting]], out: [['Feed', s.spent]], note: `${s.collected || 0} collected` }),
+  animalfarm: s => ({ in: [['Products sold (eggs, milk, wool, cuts, feed)', s.sold], ['Petting zoo', s.petting], ['Riding lessons', s.riding], ['Horse shows at the Stadium', s.showPay]], out: [['Feed', s.spent]], note: `${s.collected || 0} collected` }),
   hotel: s => ({ in: [['Room service', s.rs], ['Skyview deck', s.sky], ['Tours', s.tours], ['Tips', s.tips]], out: [],
     note: `${s.checkins || 0} check-ins, ${s.checkouts || 0} check-outs. Rooms are billed at night, so most of the Hotel's money shows up at the end of the day.` }),
   busstation: s => ({ in: [['Tickets', (s.tickets || 0) - (s.snacks || 0)], ['Snacks', s.snacks], ['Tips', s.tips]], out: [], note: `${s.sold || 0} tickets sold, ${s.riders || 0} riders sent to your venues` }),

@@ -15,7 +15,7 @@ import { branchKiosk } from './kiosk.js';
 const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
 // visitors stroll through an exhibit a little slower than they walk between them: slow enough to look, quick enough
 // that a whole tour fits in a day
-const ROOM_PACE = 1.5;
+const ROOM_PACE = 3.2; // brisk enough that a full tour of every exhibit fits in a day
 const ROOM_FULL = 20; // an exhibit holds 20 before people move on
 // where visitors head from the Entrance hall, in percent (exhibits not yet owned drop out)
 const HUB_PICK = [['reef', 30], ['jelly', 20], ['deep', 20], ['show', 20], ['cafe', 10]];
@@ -1276,7 +1276,7 @@ export function createAquarium(game) {
       place(e, toRoom, ROOMS[toRoom].doors.T); e.mesh.visible = true;
       return;
     }
-    yield* walkRoom(e, ...ROOMS[e.room].doors[fwd ? ed.ea : ed.eb], e.visitor ? 1 : 1.8); // staff hurry through
+    yield* walkRoom(e, ...ROOMS[e.room].doors[fwd ? ed.ea : ed.eb], e.visitor && TANKS.includes(e.room) && !owned(e.room) ? 4 : 1.8); // passing through: brisk, and quicker still through a hall you have not opened
     place(e, 'map', pts[0]);
     for (const p of pts.slice(1)) yield* walk(e, p[0], p[1], 2.2); // brisk outside: the map is drawn smaller than the rooms
     place(e, toRoom, ROOMS[toRoom].doors[fwd ? ed.eb : ed.ea]);
@@ -1635,7 +1635,7 @@ export function createAquarium(game) {
   function freeSeat(list, maxLevel) { const f = list.filter(s => !s.by && s.level <= maxLevel); return f.length ? f[(Math.random() * f.length) | 0] : null; }
   function* sit(v, seat, dur, until) {
     seat.by = v; v.sitting = true;
-    yield* walk(v, seat.x, seat.z);
+    yield* walk(v, seat.x, seat.z, v.visitor ? 1.8 : 1);
     v.mesh.position.y = seat.y; v.mesh.rotation.y = seat.rot; sitPose(v.mesh, true);
     if (until) { let t = 0; yield () => (t += v.dt) > dur || until(); } else yield* wait(v, dur);
     sitPose(v.mesh, false); v.mesh.position.y = v.room === 'map' ? MAP_Y : ROOMS[v.room].walkY;
@@ -1771,7 +1771,7 @@ export function createAquarium(game) {
     yield* walk(v, P.x, P.z, 1.2);
     yield* walk(v, byId.lobby.x, byId.lobby.z, 1.2);
     place(v, 'lobby', ROOMS.lobby.doors.L);
-    yield* walkCurve(v, 0, 0.2);
+    yield* walkCurve(v, 0, 0.2, 1.8);
     // online ticketing (with the Airport): 8 in 10 bought their ticket at home and walk straight past the desk
     if (A.up.online && game.isUnlocked?.('airport') && Math.random() < 0.8) { sell(v); stats.online = (stats.online || 0) + 1; }
     // queue for a ticket, unless the line is hopelessly long: then they come back another day (no harm to the rating)
@@ -1824,20 +1824,21 @@ export function createAquarium(game) {
     // through the gift shop.
     const done = new Set();
     let s0 = 1, looping = false;
-    if (start === 'reef' || closing()) yield* walkCurve(v, 0.43, 1);
+    if (start === 'reef' || closing()) yield* walkCurve(v, 0.43, 1, 1.8);
     else { stats.hubShort = (stats.hubShort || 0) + 1; s0 = tidx(start); }
     const todo = () => TOUR.filter((b, k) => k > 0 && b.id !== 'gift' && owned(b.id) && !done.has(b.id));
     for (;;) {
-      if (closing()) { popup(v, 'Closing time', 'bad'); break; } // the doors are closing: head straight out
-      const left = todo(), t = left.find(b => tidx(b.id) > s0 || tidx(b.id) === s0) || left[0];
+      if (closing()) { v.cut = true; popup(v, 'Closing time', 'bad'); break; } // the doors are closing: head straight out
+      const left = todo(), roomy = left.filter(b => inRoom(b.id) <= ROOM_FULL), pool = roomy.length ? roomy : left;
+      const next = left.find(b => tidx(b.id) >= s0) || left[0], t = pool.find(b => tidx(b.id) >= s0) || pool[0];
       if (!t) break;
+      if (t !== next) stats.crowdSkip = (stats.crowdSkip || 0) + 1; // the next one is packed: see another first
       if (tidx(t.id) < s0 && !looping) { looping = true; stats.hubLoop = (stats.hubLoop || 0) + 1; yield* travel(v, 'lobby'); }
       const door = yield* travel(v, t.id);
       done.add(t.id);
-      if (inRoom(t.id) > ROOM_FULL) { stats.crowdSkip = (stats.crowdSkip || 0) + 1; continue; } // 20 in there already: on to the next
       yield* visitRoom(v, t.id, door === 'P');
     }
-    if (!closing()) { yield* travel(v, 'gift'); yield* walkCurve(v, 0, 1); }
+    if (!closing()) { yield* travel(v, 'gift'); yield* walkCurve(v, 0, 1, 1.8); }
     // out through the gift shop and back round to the plaza
     if (unlocked('giftshop')) { const spend = 6 + Math.round(Math.random() * 10 + (lastShow ? 3 : 0)); S.cash += spend; stats.merch += spend; popup(v, `+${money(spend)}`, 'good'); }
     finishVisit(v);
@@ -1858,14 +1859,16 @@ export function createAquarium(game) {
     if (id === 'show' && (showOn > 0 || (showReady || nextShow < 18) && performers().length)) {
       const seat = freeSeat(SEATS.show.spots, A.seats.show || 0);
       if (seat) { const seq = showSeq; v.showSeat = true; yield* sit(v, seat, 40, () => (showSeq > seq && showOn <= 0) || closing()); v.showSeat = false; v.sat++; v.seen += 2; }
-    } else if (Math.random() < 0.4) {
+    } else if (Math.random() < 0.3) {
       const seat = freeSeat(SEATS[id]?.spots || [], A.seats[id] || 0);
-      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 2 + Math.random() * 2 + healthy(id).length * 0.6, closing); v.sat++; yield* walk(v, back.x, back.z); }
+      if (seat) { const back = rec.curve.getPointAt(0.5); yield* sit(v, seat, 1.5 + Math.random() * 1.5 + healthy(id).length * 0.3, closing); v.sat++; yield* walk(v, back.x, back.z, 1.8); }
     }
     yield* walkCurve(v, Math.max(u0, 0.5), 1, ROOM_PACE);
   }
   function finishVisit(v) {
-    const h = THREE.MathUtils.clamp(0.3 + Math.min(0.35, v.seen * 0.035) + (v.rooms ? (v.water / v.rooms - 0.6) * 0.35 : -0.1) + Math.min(0.12, v.sat * 0.04)
+    const nEx = TANKS.filter(owned).length || 1;
+    if (!v.rooms && closing()) { stats.visitors++; return; } // the doors closed before they reached an exhibit: no verdict either way
+    const h = THREE.MathUtils.clamp(0.3 + 0.35 * (v.cut ? 1 : Math.min(1, v.rooms / nEx)) + (v.rooms ? (v.water / v.rooms - 0.6) * 0.35 : -0.1) + Math.min(0.12, v.sat * 0.04)
       + (A.staff.guide ? 0.08 : 0) - v.crowd * 0.03 - Math.max(0, v.waited - 8) * 0.01, 0, 1);
     stats.happy += h; stats.happyN++; stats.visitors++;
     S.rep = THREE.MathUtils.clamp(S.rep + (h - 0.55) * 0.003, 1, 5);

@@ -2,6 +2,16 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.26.1', date: '2026-12-14', title: 'Aquarium rating fixed',
+    items: [
+      'The Aquarium rating could not climb: a visit took so long that almost nobody finished the tour before closing, and the rating counted every visitor sent home part-way as unhappy.',
+      'Visitors now walk through each exhibit more briskly, reach the benches faster and hurry through halls you have not opened yet. A full tour fits in a day for early arrivals.',
+      'When an exhibit is packed (20 inside), visitors see a different one first and come back to it later, instead of walking straight through it for nothing.',
+      'The rating now judges each visitor on the share of your exhibits they saw. Visitors the doors close on are not marked down for running out of time, and anyone who never reached an exhibit does not count.',
+      'On a test save the rating target rose from about 2.9★ to 4.1★, with takings unchanged. Clean water, more species, a guide and fewer crowded rooms push it higher.',
+    ],
+  },
+  {
     v: '0.26', date: '2026-12-14', title: 'Cross-venue perks are now upgrades you buy',
     items: [
       'Perks that used to switch on by themselves when another venue opened now have to be bought. Opening the other venue still unlocks the option; each one shows "Needs …" until then.',

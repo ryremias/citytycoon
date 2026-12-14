@@ -4,6 +4,8 @@ import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
+import { dealRows, buyDeal, has, WH_DEAL } from './deals.js';
+const ML_DEALS = [WH_DEAL(40000, 'Food court ingredients and sushi fish')];
 
 // The Shopping Mall, seen from the front like a doll's house cut open: Floor 1 and Floor 2 are stacked with an open
 // atrium in front of Floor 2's walkway, and Halloway's department store fills both floors at the right-hand end.
@@ -124,6 +126,8 @@ export function createMall(game) {
   const S = game.state;
   S.mall = { staff: {}, up: {}, shops: {}, machines: {}, kiosks: {}, fc: {}, tables: 0, fish: 40, stars: 2.5, lastSale: -99, saleDay: -1, ...(S.mall || {}) };
   const A = S.mall;
+  A.deals ??= {};
+  const whDeal = () => has(game, A.deals, ML_DEALS[0]);
   for (const s of ML_STAFF) A.staff[s.id] ??= 0;
   for (const c of COUNTERS) A.fc[c.id] ??= { own: 0, cook: 0, cashier: 0, combo: 0, kitchen: 0 };
   const crewReady = () => GATE.every(id => A.staff[id] > 0);
@@ -612,7 +616,7 @@ export function createMall(game) {
     c.q.shift();
     const f = A.fc[c.id], price = (c.price + (f.combo ? 3 : 0)) * a.n;
     S.cash += price; stats.food += price; stats.meals += a.n; popup(a.mesh.position, `+$${price}`, 'good');
-    const cost = price * 0.3 * (isUnl('warehouse') ? 0.85 : 1); S.cash -= cost; stats.foodCost += cost;
+    const cost = price * 0.3 * (whDeal() ? 0.85 : 1); S.cash -= cost; stats.foodCost += cost;
     // wait by the pickup end of the counter for the cook
     const job = { a, done: false, n: a.n }; c.wait.push(job);
     walkTo(a, V(c.x + 1.6 + (Math.random() - 0.5), 0, -3.0 + Math.random() * 0.8)); yield 0;
@@ -885,7 +889,7 @@ export function createMall(game) {
         <h4>Arcade</h4>${MACHINES.map(m => row(m.name, `$${m.play} a play${A.machines[m.id] && machines.find(x => x.id === m.id).down ? ' &middot; <span style="color:var(--coral)">broken: click it</span>' : ''}`, A.machines[m.id] ? '<span class="hired">Installed</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-mlmach="${m.id}"`, m.cost))).join('')}
         <div class="rsub">${arcadeOpen() ? `Today ${money(stats.arcade)}` : 'Buy a machine and hire an Arcade attendant (Staff) to open it.'}${A.shops.pal ? ' &middot; Stuff-a-Pal families: +10%' : ''}</div>
         <h4>Sushi Loop</h4><div class="rsub">${sushiOpen() ? `${Math.round(plates)} plates on the belt &middot; ${sushiSeats.filter(Boolean).length}/${nSeats()} seats &middot; today ${money(stats.sushi)}` : 'Hire a sushi chef (Staff) to open the bar.'}</div>
-        ${row('Fish', `${Math.floor(A.fish)} left &middot; 4 plates each${isUnl('warehouse') ? ' &middot; 15% off from the Food Warehouse' : ''}`, btn('data-mlfish="1"', fishCost(), `${FISH.n} for ${money(fishCost())}`))}`;
+        ${row('Fish', `${Math.floor(A.fish)} left &middot; 4 plates each${whDeal() ? ' &middot; 15% off from the Food Warehouse' : ''}`, btn('data-mlfish="1"', fishCost(), `${FISH.n} for ${money(fishCost())}`))}`;
     }
     if (view === 'f2') {
       return `<h4>Floor 2 · shops</h4>${SHOPS.filter(s => s.lvl).map(shopRow).join('')}${shopRow(HALLS[1])}
@@ -906,7 +910,7 @@ export function createMall(game) {
       <div class="rsub">${tb.free} free &middot; ${tb.taken} taken &middot; <span style="${tb.dirty ? 'color:var(--coral)' : ''}">${tb.dirty} to wipe</span>. Janitors wipe the tables: more janitors, faster turnover. Today ${money(stats.food)} from ${stats.meals} meals.</div>
       ${TABLE_COST[A.tables] != null ? row('More tables', `${nTables()} &rarr; ${TABLES[A.tables + 1]}`, btn('data-mlup="tables"', TABLE_COST[A.tables])) : ''}`;
   }
-  const fishCost = () => Math.round(FISH.price * (isUnl('warehouse') ? 0.85 : 1));
+  const fishCost = () => Math.round(FISH.price * (whDeal() ? 0.85 : 1));
   function renderPanel() {
     if (!$('mlstaff')) return;
     $('mlnav').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button class="aqchip ${id === view ? 'on' : ''}" data-mlview="${id}">${v.name}</button>`).join('');
@@ -933,9 +937,11 @@ export function createMall(game) {
     $('mlups').innerHTML = ups.map(([id, [price, name, sub, after]]) => row(name, sub, A.up[id] ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>'
       : after && !A.up[after] ? `<span class="lockd">Needs ${after === 'seats' ? 'more seats' : UPS[after][1].toLowerCase()} first</span>` : id === 'gold' && !whCold() ? '<span class="lockd">Needs the Warehouse cold room</span>' : btn(`data-mlup2="${id}"`, price))).join('')
       + (A.up.decor ? row('Holiday sale', saleOn() ? 'On today!' : A.saleDay > S.day ? 'Tomorrow' : `Shoppers +50% and sales +30% for a day, every 10 days`,
-        S.day - A.lastSale >= 10 ? '<button class="hire" data-mlsale="1">Run tomorrow</button>' : `<span class="lockd">In ${10 - (S.day - A.lastSale)} days</span>`) : '');
+        S.day - A.lastSale >= 10 ? '<button class="hire" data-mlsale="1">Run tomorrow</button>' : `<span class="lockd">In ${10 - (S.day - A.lastSale)} days</span>`) : '')
+      + `<div class="rsub" style="margin-top:8px"><b>Partner deals</b></div>` + dealRows(game, A.deals, ML_DEALS, S.cash);
     $('mlups').querySelectorAll('[data-mlup2]').forEach(b => b.onclick = () => upgrade(b.dataset.mlup2));
     $('mlups').querySelectorAll('[data-mlsale]').forEach(b => b.onclick = () => runSale());
+    $('mlups').querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const m = buyDeal(game, S, A.deals, ML_DEALS, b.dataset.deal); if (m) { toast(m); renderPanel(); } });
     lastCash = S.cash;
   }
   function buyFish() {
@@ -1032,7 +1038,7 @@ export function createMall(game) {
   const peek = () => stats;
   const buys = () => [...SHOPS.filter(x => !['cruise', 'themepark'].includes(x.needs)).map(x => !!A.shops[x.id]), ...HALLS.map(h => !!A.shops[h.id]),
     ...MACHINES.map(m => !!A.machines[m.id]), ...COUNTERS.flatMap(c => { const f = A.fc[c.id] || {}; return [!!f.own, COOK.cost[f.cook || 0] == null, !!f.cashier, !!f.combo, !!f.kitchen]; }),
-    ...Object.keys(KIOSKS).map(id => !!A.kiosks[id]), ...Object.keys(UPS).map(id => !!A.up[id]), TABLE_COST[A.tables] == null];
+    ...Object.keys(KIOSKS).map(id => !!A.kiosks[id]), ...Object.keys(UPS).map(id => !!A.up[id]), TABLE_COST[A.tables] == null, ...ML_DEALS.map(d => !!A.deals[d.id])];
   return { buys, title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => shoppers.length + kids.length, crewReady,
     // the Food Warehouse's trucks bring sushi fish
     fishLeft: () => A.fish, fishOrder: () => ({ n: FISH.n, cost: fishCost() }), warehouseDrop: ({ fish = 0 } = {}) => { A.fish += fish; stats.fish += 0; if (active) renderPanel(); },

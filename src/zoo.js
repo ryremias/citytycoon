@@ -26,7 +26,7 @@ const PLAZA = {
 export const ZOO_STAFF = [
   { id: 'clerk', name: 'Ticket clerk', role: 'Sells tickets at the gate ($20, +$1 per exhibit). Opening crew', cost: [1200], wage: 25, kind: 'job' },
   { id: 'janitor', name: 'Janitor', role: 'Keeps the paths clean. Opening crew', cost: [900, 1800, 2700], wage: 20, kind: 'job' },
-  { id: 'vet', name: 'Vet', role: 'Treats sick animals (twice as fast with the Hospital open)', cost: [6000, 10000], wage: 90, kind: 'job' },
+  { id: 'vet', name: 'Vet', role: 'Treats sick animals (twice as fast with the Hospital\'s Vet training program)', cost: [6000, 10000], wage: 90, kind: 'job' },
   { id: 'cook', name: 'Food court cook', role: 'Cooks at the food court', cost: [2200], wage: 30, kind: 'job' },
   { id: 'cashier', name: 'Food court cashier', role: 'Rings up the food court', cost: [1200], wage: 20, kind: 'job' },
   { id: 'vendor', name: 'Cart vendor', role: 'Runs the balloon, face-paint and snack carts, and the strollers', cost: [1200], wage: 20, kind: 'job' },

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { NO_FACTORY_MARKUP } from './factory.js';
+import { dealRows, buyDeal, has } from './deals.js';
+const GS_DEALS = [{ id: 'factory', name: 'Factory supply deal', price: 40000, sub: 'Goods come from your Industrial Factory instead of out of town: no more 50% mark-up', needs: 'factory', needsName: 'the Industrial Factory' }];
 import { bakeStatic } from './bake.js';
 import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -89,7 +91,8 @@ export function createGiftShop(game) {
   const isOpen = id => id === 'giftshop' || !!game.isUnlocked?.(id);
   const unlockedP = () => PKEYS.filter(p => isOpen(PRODUCTS[p].by));
   // until the Industrial Factory opens, goods come from out of town and cost 50% more
-  const markup = () => (game.isUnlocked?.('factory') ? 1 : NO_FACTORY_MARKUP);
+  A.deals ??= {};
+  const markup = () => (has(game, A.deals, GS_DEALS[0]) ? 1 : NO_FACTORY_MARKUP);
   const costOf = p => (p === 'lambs' && S.animalfarm?.pens?.sheep?.own ? LAMB_WOOL : PRODUCTS[p].cost) * (A.staff.buyer ? 0.8 : 1) * markup();
   const priceMul = () => 0.86 + 0.05 * A.stars + (A.staff.merch ? 0.04 : 0);
   const crewReady = () => GATE.every(id => A.staff[id] > 0);
@@ -617,7 +620,7 @@ export function createGiftShop(game) {
       const room = BACK_CAP - (A.back[p] || 0) - inc;
       return `<div class="srow"><div class="grow"><b>${P.name}</b><div class="sub">Costs ${money(Math.round(c * 100) / 100)}, sells ${money(P.price)} &middot; stockroom ${A.back[p] || 0}${inc ? ` (+${inc} coming)` : ''} &middot; ${shelvesN ? `${onShelves(p)} on ${shelvesN} shelf${shelvesN > 1 ? 'ves' : ''}` : '<span class="neg">no shelf</span>'}${p === 'lambs' && S.animalfarm?.pens?.sheep?.own ? ' &middot; Animal Farm wool' : ''}</div></div>
         ${room <= 0 ? '<span class="hired">Full</span>' : btn(`data-order="${p}"`, Math.min(ORDER, room) * c, `+${Math.min(ORDER, room)} &middot; ${cash0(Math.min(ORDER, room) * c)}`)}</div>`;
-    }).join('') + `<div class="rsub">${A.staff.buyer ? 'Your buyer reorders anything running low, 20% cheaper.' : 'Orders come on the van. A Buyer (Workers) reorders by themselves, 20% cheaper.'} Click a shelf to change what it sells.${markup() > 1 ? ' <b>Goods come from out of town and cost 50% more until you open the Industrial Factory.</b>' : ''}</div>`
+    }).join('') + `<div class="rsub">${A.staff.buyer ? 'Your buyer reorders anything running low, 20% cheaper.' : 'Orders come on the van. A Buyer (Workers) reorders by themselves, 20% cheaper.'} Click a shelf to change what it sells.${markup() > 1 ? ' <b>Goods come from out of town and cost 50% more until you buy the Factory supply deal (Upgrades, needs the Industrial Factory).</b>' : ''}</div>`
       + (locked.length ? `<div class="rsub"><b>Still to unlock:</b> ${locked.map(p => `${PRODUCTS[p].name} (open the ${VENUE_NAME[PRODUCTS[p].by]})`).join(', ')}</div>` : '');
     $('gsprod').querySelectorAll('[data-order]').forEach(b => b.onclick = () => { const n = order(b.dataset.order); if (n) toast(`${n} ${PRODUCTS[b.dataset.order].name.toLowerCase()} ordered: they come on the van`); renderPanel(); });
 
@@ -641,7 +644,9 @@ export function createGiftShop(game) {
 
     const ups = upRows();
     $('gsups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
-      ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-gup="${id}"`, price)}</div>`).join('');
+      ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-gup="${id}"`, price)}</div>`).join('')
+      + `<div class="rsub" style="margin-top:8px"><b>Partner deals</b></div>` + dealRows(game, A.deals, GS_DEALS, S.cash);
+    $('gsups').querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const m = buyDeal(game, S, A.deals, GS_DEALS, b.dataset.deal); if (m) { toast(m); renderPanel(); } });
     $('gsups').querySelectorAll('[data-gup]').forEach(b => b.onclick = () => upgrade(b.dataset.gup));
     lastCash = S.cash;
   }
@@ -796,5 +801,5 @@ export function createGiftShop(game) {
     return null;
   }
   const test = { shoppers, lanes, shelves, van, stats: () => stats, A };
-  return { buys: () => [...upRows().map(r => r[2] == null), ...Object.keys(KIOSKS).map(id => !!(A.kiosks[id]?.own && A.kiosks[id]?.clerk))], peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, closeOut, busy: () => shoppers.length, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
+  return { buys: () => [...upRows().map(r => r[2] == null), ...GS_DEALS.map(d => !!A.deals[d.id]), ...Object.keys(KIOSKS).map(id => !!(A.kiosks[id]?.own && A.kiosks[id]?.clerk))], peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, order, closeOut, busy: () => shoppers.length, unlockedP, _t: test, zoom: 1.9, fit: [36, 26], center: V(-0.5, -0.5) };
 }

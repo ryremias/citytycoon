@@ -38,6 +38,7 @@ const UPS = {
   xray: [27000, 'X-ray room', 'Standard visits pay +$40'],
   or: [51000, 'Operating room', 'Surgery ($600). Needed for a surgeon'],
   heli: [99000, 'Helipad', 'Air-lifted emergencies ($900), a few a day. Needs a paramedic'],
+  vets: [45000, 'Vet training program', 'Vets train here: sick animals at the Aquarium, Animal Farm and Zoo heal twice as fast'],
 };
 const CHECKIN = 1.6, TRIAGE = 5, CLEAN = 3.5, PATIENCE_SEAT = 100, PATIENCE_STAND = 45, ER_PATIENCE = 25, AIR_PATIENCE = 35;
 
@@ -554,7 +555,7 @@ export function createHospital(game) {
     const ups = upRows();
     $('hpups').innerHTML = ups.map(([id, name, price, sub]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
       ${price == null ? '<span class="hired">Done</span>' : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-hpup="${id}"`, price)}</div>`).join('')
-      + '<div class="rsub"><b>Vets train here:</b> sick animals at the Aquarium and Animal Farm heal twice as fast while the hospital is open.</div>';
+      + '<div class="rsub"><b>Vet training program</b> (above): sick animals at the Aquarium, Animal Farm and Zoo heal twice as fast.</div>';
     $('hpups').querySelectorAll('[data-hpup]').forEach(b => b.onclick = () => upgrade(b.dataset.hpup));
     lastCash = S.cash;
   }
@@ -646,7 +647,7 @@ export function createHospital(game) {
     return null;
   }
   // the Aquarium and Animal Farm ask this: vets train here, so sick animals heal twice as fast
-  const healing = () => crewReady();
+  const healing = () => crewReady() && !!A.up.vets;
   const peek = () => stats;
   return { buys: () => upRows().map(r => r[2] == null), title: 'Hospital', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, healing,
     _t: { A, patients, staff, rooms, stats: () => stats }, zoom: 1.9, fit: [38, 26], center: V(2.5, 0) };

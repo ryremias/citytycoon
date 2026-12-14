@@ -108,7 +108,7 @@ export function createHotel(game) {
   const openTier = i => i < ROOMS || (i < DLX_END ? H.up?.deluxe : i < PH ? H.up?.luxury : H.up?.penthouse);
   while (H.rooms.length < N_ROOMS) H.rooms.push({ s: openTier(H.rooms.length) ? 'clean' : 'locked', n: 0, stay: 0, mood: 1, bell: 0 });
   for (const s of HOTEL_STAFF) H.staff[s.id] ??= 0;
-  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen', 'elev2', 'deluxe', 'skyview', 'luxury', 'penthouse', 'minibar']) H.up[id] ??= 0;
+  for (const id of ['waiting', 'lounge', 'cargo', 'cars', 'motors', 'washer', 'linen', 'elev2', 'deluxe', 'skyview', 'luxury', 'penthouse', 'minibar', 'online']) H.up[id] ??= 0;
   for (const r of H.rooms) if (r.s === 'cleaning') r.s = 'dirty'; // nobody is mid-clean after a reload
   const rooms = H.rooms;
   // who is cleaning which room, and how far along: kept out of the save
@@ -668,7 +668,8 @@ export function createHotel(game) {
   // check-outs: everyone due out today comes down sometime in the morning
   let outPlan = [], plannedDay = -1, dayClock = 0;
   // online reservations (with the General Store): exactly as many guests come as there are rooms free today
-  const online = () => !!game.isUnlocked?.('giftshop');
+  const ONLINE_COST = 40000;
+  const online = () => !!H.up.online && !!game.isUnlocked?.('giftshop'); // bought in Upgrades once the General Store is open
   let booked = Infinity, arrived = 0;
   function planCheckouts() {
     plannedDay = S.day; dayClock = 0;
@@ -1133,6 +1134,8 @@ export function createHotel(game) {
       { id: 'minibar', name: 'Minibars', price: u.minibar ? null : MINIBAR_COST, sub: `${money(MINIBAR)} more for every occupied room each night` },
       { id: 'skyview', name: 'Skyview roof deck', price: u.skyview ? null : SKYVIEW_COST, lock: u.skyview || game.isUnlocked?.('parking') ? '' : 'Needs the Parking Garage',
         sub: `Day visitors from all over the city buy ${money(SKY_TICKET)} tickets and ride the guest elevators to the roof` },
+      { id: 'online', name: 'Online reservations', price: u.online ? null : ONLINE_COST, lock: u.online || game.isUnlocked?.('giftshop') ? '' : 'Needs the General Store',
+        sub: 'Guests book ahead online: only as many come as there are rooms free, so nobody is turned away when the hotel is full' },
       { id: 'cargo', name: 'Cargo elevator', price: u.cargo ? null : UPS.cargo, sub: 'Maids and bellhops ride it, leaving the guest car to guests' },
       { id: 'cars', name: 'Bigger elevator car', price: CAR_COST[u.cars] ?? null, sub: `Holds ${carCap()}${u.cars < 2 ? ` &middot; next: ${CAR_CAP[u.cars + 1]}` : ''}` },
       { id: 'motors', name: 'Faster elevator', price: MOTOR_COST[u.motors] ?? null, sub: `${floorT()}s per floor${u.motors < 2 ? ` &middot; next: ${FLOOR_T[u.motors + 1]}s` : ''}` },

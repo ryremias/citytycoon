@@ -4,6 +4,7 @@ import { popText } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
 import { branchKiosk } from './kiosk.js';
+import { dealRows, buyDeal, has, WH_DEAL } from './deals.js';
 
 // ---------- the Grand Movie Theater ----------
 // Guests come in off the street, buy tickets at the box office, maybe stop at the concessions
@@ -68,6 +69,12 @@ const PREP = [
   { id: 'lights', name: 'Spotlights and photo wall', price: 5000, sub: '15% more premiere guests' },
   { id: 'press', name: 'Press pen', price: 4000, sub: 'Premiere reviews count double' },
 ];
+// partner deals: perks other venues make possible, bought here
+const TH_DEALS = [
+  { id: 'online', name: 'Online ticketing', price: 60000, sub: '8 in 10 groups buy their tickets online and walk straight past the box office', needs: 'airport', needsName: 'the Airport' },
+  WH_DEAL(15000, 'Snack stock crates'),
+  { id: 'farm', name: 'Farm supply deal', price: 6000, sub: 'Snack stock costs 10% less: corn and fruit straight from the Farm', needs: 'farm', needsName: 'the Farm' },
+];
 const STARS_TIER = [0, 3000, 6000, 10000];   // star appearances: 0 to 3 stars on the carpet
 const CATER = 1200, FINE = 20, STOCK_MAX = 120, CRATE = 10, CRATES = 4;
 const STAFF = [
@@ -103,6 +110,8 @@ export function createTheater(game) {
   const H = S.theater;
   for (const s of STAFF) H.staff[s.id] ??= 0;
   for (const r of ROOMS) H.up[r.id] ||= { seats: 0, sound: 0, clean: 0 };
+  H.deals ??= {};
+  const deal = id => has(game, H.deals, TH_DEALS.find(d => d.id === id));
   const isOpen = id => !!H.rooms[id];
   const screens = () => ROOMS.filter(r => r.id !== 'grand' && isOpen(r.id)).length;
   const cap = r => Math.round(r.seats * (1 + 0.1 * H.up[r.id].seats));
@@ -405,7 +414,7 @@ export function createTheater(game) {
     yield* walk(g, ENTRY);
     // the box office
     // online ticketing (with the Airport): 8 in 10 groups bought ahead and skip the box office
-    const online = game.isUnlocked?.('airport') && Math.random() < 0.8;
+    const online = deal('online') && Math.random() < 0.8;
     if (online) { ticket(g); stats.online = (stats.online || 0) + 1; }
     const ok = online || (yield* queueAt(g, boxQ, BOXQ, 8, 40));
     if (!ok || !g.room) { yield* walkAway(g, ok ? 'Nothing they want to see' : 'Gave up at the box office'); return; }
@@ -584,7 +593,7 @@ export function createTheater(game) {
     game.refresh(); renderPanel();
     return 'Snack delivery ordered';
   }
-  const stockCost = () => Math.round(CRATES * CRATE * 4 * (game.isUnlocked?.('warehouse') ? 0.85 : 1) * (game.farm?.() ? 0.9 : 1));
+  const stockCost = () => Math.round(CRATES * CRATE * 4 * (deal('wh') ? 0.85 : 1) * (deal('farm') ? 0.9 : 1));
   function dropCrates() {
     if (!crew.stock.length) { H.stock = Math.min(STOCK_MAX, H.stock + CRATES * CRATE); return; } // no stock clerk: the driver brings it straight in
     for (let i = 0; i < CRATES; i++) {
@@ -1039,8 +1048,10 @@ export function createTheater(game) {
     // concessions
     $('thsnacks').innerHTML = `<div class="srow"><div class="grow"><b>Snack stock</b> <span class="cnt">${H.stock} / ${STOCK_MAX}</span><div class="sub">${CRATES} crates of ${CRATE}. Each snack uses 1. ${crateList.length ? `${crateList.length} crates waiting at the loading door` : stockOrdered > 0 ? 'Delivery on its way' : ''}</div></div>${btn('id="thorder"', stockCost(), `Order ${money(stockCost())}`)}</div>` +
       MENU.map(m => { const lk = m.needs && !isOpen(m.needs); return `<div class="srow"><div class="grow"><b>${m.name}</b> <span class="cnt">${money(m.price)}</span><div class="sub">${m.at ? `Made at the ${m.at === 'popcorn' ? 'popcorn machine' : m.at === 'soda' ? 'soda fountain' : m.at}` : m.id === 'wine' ? 'Served at the seats in the VIP Lounge' : 'Handed over at the till'}</div></div>${!m.cost || H.menu[m.id] ? '<span class="hired">On the menu</span>' : lk ? `<span class="lockd">Needs the ${ROOMS.find(r => r.id === m.needs).name}</span>` : btn(`data-menu="${m.id}"`, m.cost)}</div>`; }).join('') +
-      DECOR.map((d, i) => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${H.decor > i ? '<span class="hired">Done</span>' : H.decor === i ? btn(`data-decor="${i}"`, d.price) : '<span class="lockd">Earlier first</span>'}</div>`).join('');
+      DECOR.map((d, i) => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${H.decor > i ? '<span class="hired">Done</span>' : H.decor === i ? btn(`data-decor="${i}"`, d.price) : '<span class="lockd">Earlier first</span>'}</div>`).join('')
+      + `<div class="rsub" style="margin-top:8px"><b>Partner deals</b></div>` + dealRows(game, H.deals, TH_DEALS, S.cash);
     $('thorder').onclick = () => toast(orderStock());
+    $('thsnacks').querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const m = buyDeal(game, S, H.deals, TH_DEALS, b.dataset.deal); if (m) { toast(m); renderPanel(); } });
     $('thsnacks').querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { const m = MENU.find(x => x.id === b.dataset.menu); if (S.cash < m.cost) return; S.cash -= m.cost; H.menu[m.id] = 1; game.refresh(); game.save(); renderPanel(); });
     $('thsnacks').querySelectorAll('[data-decor]').forEach(b => b.onclick = () => { const d = DECOR[+b.dataset.decor]; if (S.cash < d.price) return; S.cash -= d.price; H.decor++; game.refresh(); game.save(); renderPanel(); });
     // premieres
@@ -1096,7 +1107,7 @@ export function createTheater(game) {
     $('thday').textContent = `Day ${S.day}`;
     $('thstars').innerHTML = `${stars(H.stars)} Theater rating ${H.stars.toFixed(1)} &middot; short lines, clean rooms, shows on time and the films people want raise it`;
     const inside = ents.filter(e => e.guest).length;
-    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office${game.isUnlocked?.('airport') ? ` (${stats.online || 0} groups bought online today)` : ''} &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
+    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office${deal('online') ? ` (${stats.online || 0} groups bought online today)` : ''} &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
     if ($('thwho')) { const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : ''], ['Check tickets', crew.usher.length ? 'Usher' : ''], ['Take snack orders', crew.cashier.length ? 'Cashier' : ''],
       ['Clean screens', crew.janitor.length ? 'Janitors' : ''], ['Carry snack crates', crew.stock.length ? 'Stock clerk' : ''], ['Start shows on time', crew.proj.length ? 'Projectionist' : '!Nobody: shows start late'],
       ['Order snacks', 'Automatic'], ['Buy new films', H.filmAuto.on ? `Automatic, below ${H.filmAuto.below}★` : '!Only when you buy']]); if ($('thwho').dataset.h !== h) { $('thwho').innerHTML = h; $('thwho').dataset.h = h; } }
@@ -1219,7 +1230,7 @@ export function createTheater(game) {
   const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
   const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
   const buys = () => [...ROOMS.map(r => !!H.rooms[r.id]), ...ROOMS.flatMap(r => ROOM_UPS.map(u => (H.up[r.id]?.[u.id] || 0) >= u.max)),
-    ...MENU.filter(m => m.cost).map(m => !!H.menu[m.id]), H.decor >= DECOR.length, ...PREP.map(p => !!H.prep[p.id])];
+    ...MENU.filter(m => m.cost).map(m => !!H.menu[m.id]), H.decor >= DECOR.length, ...PREP.map(p => !!H.prep[p.id]), ...TH_DEALS.map(d => !!H.deals[d.id])];
   return { buys, peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, busy: () => ents.filter(e => e.guest).length, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
     _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
 }

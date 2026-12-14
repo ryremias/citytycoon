@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { BOX, ROUTES, toWorld } from './campusmap.js';
 import { buildCampus, foot, BLD_H } from './campusterrain.js';
+import { dealRows, buyDeal, has, WH_DEAL } from './deals.js';
+const U_DEALS = [WH_DEAL(60000, 'Commons food')];
 
 // The University: the illustrated campus map is the venue. Students live in the dorms, take classes in the schools,
 // eat at the Commons and pay tuition and rent every day. Each term (10 days) a class graduates on the Lawn and new
@@ -75,6 +77,7 @@ export function createUniversity(game) {
   S.university = { open: true, staff: {}, b: {}, floors: { fresh: 1, upper: 0 }, stu: {}, grads: {}, pond: {}, stars: 2.5, ...(S.university || {}) };
   const A = S.university;
   for (const s of UNI_STAFF) A.staff[s.id] ??= 0;
+  A.deals ??= {};
   for (const id of B_IDS) if (UNI_B[id].start) A.b[id] = 1;
   for (const k of Object.keys(SUBJECTS)) { A.stu[k] ??= 0; A.grads[k] ??= 0; }
   A.term0 ??= S.day + 1; // the first term starts tomorrow
@@ -271,7 +274,7 @@ export function createUniversity(game) {
     const fb = (A.floors.fresh || 0) * UNI_B.fresh.beds, ub = (A.floors.upper || 0) * UNI_B.upper.beds; // freshman beds fill first
     const rent = (Math.min(n, fb) * UNI_B.fresh.rent + Math.min(Math.max(0, n - fb), ub) * UNI_B.upper.rent) * df;
     const fed = on('commons') ? Math.min(n, A.staff.dining * 160) : 0;
-    const meals = fed * MEALS * MEAL * df, food = fed * MEALS * MEAL_COST * (game.isUnlocked?.('warehouse') ? 0.85 : 1) * df;
+    const meals = fed * MEALS * MEAL * df, food = fed * MEALS * MEAL_COST * (has(game, A.deals, U_DEALS[0]) ? 0.85 : 1) * df;
     const gameDay = ['cfootball', 'cbasket'].some(id => game.college?.(id)?.gameToday?.());
     const store = on('store') ? n * 3 * (gameDay ? 1.6 : 1) * df : 0;
     let ex = 0; for (const [, v] of stats.events) ex += v * df;
@@ -391,6 +394,7 @@ export function createUniversity(game) {
     el.querySelectorAll('[data-ufloor]').forEach(x => x.onclick = e => { e.stopPropagation(); const m = buildFloor(x.dataset.ufloor); if (m) toast(m); renderSel(); });
     el.querySelectorAll('[data-upond]').forEach(x => x.onclick = () => { const m = buyPond(x.dataset.upond); if (m) toast(m); renderSel(); });
     el.querySelectorAll('[data-usport]').forEach(x => x.onclick = () => { const m = openSport(x.dataset.usport); if (m) toast(m); renderSel(); });
+    el.querySelectorAll('[data-udeal]').forEach(x => x.onclick = () => { const m = buyDeal(game, S, A.deals, U_DEALS, x.dataset.udeal); if (m) { toast(m); renderPanel(); } });
     el.querySelectorAll('[data-ugo]').forEach(x => x.onclick = () => game.goVenue?.(x.dataset.ugo));
     el.querySelectorAll('[data-uhire]').forEach(x => x.onclick = () => { const m = hire(x.dataset.uhire); if (m) toast(m); });
     el.querySelectorAll('[data-usel]').forEach(x => x.onclick = () => { sel = x.dataset.usel; if (boxGeo[sel]) { pick.geometry = boxGeo[sel]; pick.visible = true; } renderSel(); openTab('Building'); });
@@ -399,7 +403,8 @@ export function createUniversity(game) {
     if (!$('ubld')) return;
     const areas = [...new Set(B_IDS.map(id => UNI_B[id].area))];
     $('ubld').innerHTML = areas.map(ar => `<div class="rsub" style="margin-top:6px"><b>${ar}</b></div>` + B_IDS.filter(id => UNI_B[id].area === ar).map(bRow).join('')).join('')
-      + `<div class="rsub" style="margin-top:6px"><b>The giant pond</b></div>` + Object.entries(POND).map(([id, p]) => `<div class="srow"><div class="grow"><b>${p[1]}</b><div class="sub">${p[2] || 'Happier students'}</div></div>${A.pond[id] ? '<span class="hired">Done</span>' : btn(`data-upond="${id}"`, p[0])}</div>`).join('');
+      + `<div class="rsub" style="margin-top:6px"><b>The giant pond</b></div>` + Object.entries(POND).map(([id, p]) => `<div class="srow"><div class="grow"><b>${p[1]}</b><div class="sub">${p[2] || 'Happier students'}</div></div>${A.pond[id] ? '<span class="hired">Done</span>' : btn(`data-upond="${id}"`, p[0])}</div>`).join('')
+      + `<div class="rsub" style="margin-top:6px"><b>Partner deals</b></div>` + dealRows(game, A.deals, U_DEALS, S.cash, 'data-udeal');
     const cap = capacity(), lim = cap === beds() ? 'beds' : cap === seats() ? 'classroom seats' : 'professors';
     $('ustu').innerHTML = `<div class="rrow"><span class="grow">Students</span><b>${students()} / ${cap}</b></div>
       <div class="rsub">Beds ${beds()} &middot; classroom seats ${seats()} &middot; professors teach ${A.staff.prof * PER_PROF}. The limit now: <b>${lim}</b>.</div>
@@ -484,7 +489,7 @@ export function createUniversity(game) {
   }
   const wages = () => UNI_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
   const buys = () => [...B_IDS.map(id => UNI_B[id].dorm ? floorCost(id) == null : !!(UNI_B[id].start || built(id))),
-    ...Object.keys(POND).map(id => !!A.pond[id]), ...Object.keys(SPORT).map(id => !!sportOpen(id)), ...UNI_STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)];
+    ...Object.keys(POND).map(id => !!A.pond[id]), ...U_DEALS.map(d => !!A.deals[d.id]), ...Object.keys(SPORT).map(id => !!sportOpen(id)), ...UNI_STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)];
   return { buys, title: 'University', peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages, nightly, alert, crewReady,
     busy: () => 0, perk, students, parkFans, repaint,
     _t: { A, buy, buildFloor, buyPond, openSport, capacity, beds, seats, happiness, appeal, stats: () => stats, graduate, enroll },

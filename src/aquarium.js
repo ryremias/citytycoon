@@ -146,6 +146,7 @@ const UPGRADES = [
   { id: 'chiller', name: 'Chiller', price: 3000, sub: 'Colder water in Cold waters: puffins can live there', needs: 'cold' },
   { id: 'splash', name: 'Splash zone', price: 5000, sub: '$2 more for every seat at a show', needs: 'show' },
   { id: 'screen', name: 'Big screen', price: 6000, sub: '25% more people come to each show', needs: 'show' },
+  { id: 'online', name: 'Online ticketing', price: 60000, sub: '8 in 10 visitors buy their tickets online and walk straight past the ticket line', venue: 'airport', venueName: 'the Airport' },
 ];
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];
@@ -1772,7 +1773,7 @@ export function createAquarium(game) {
     place(v, 'lobby', ROOMS.lobby.doors.L);
     yield* walkCurve(v, 0, 0.2);
     // online ticketing (with the Airport): 8 in 10 bought their ticket at home and walk straight past the desk
-    if (game.isUnlocked?.('airport') && Math.random() < 0.8) { sell(v); stats.online = (stats.online || 0) + 1; }
+    if (A.up.online && game.isUnlocked?.('airport') && Math.random() < 0.8) { sell(v); stats.online = (stats.online || 0) + 1; }
     // queue for a ticket, unless the line is hopelessly long: then they come back another day (no harm to the rating)
     const L = v.ticket ? null : lines.slice(0, nLines()).reduce((a, b) => (b.length < a.length ? b : a)); // the shortest open line
     if (L && L.length >= LINE_MAX) {
@@ -2004,7 +2005,7 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">${game.isUnlocked?.('airport') ? `<b>Online ticketing:</b> 8 in 10 visitors bought online and walk straight in (${stats.online || 0} today). ` : ''}Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">The ticket covers every exhibit.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
+      h = `<h4>Entrance hall</h4><div class="rsub">${A.up.online && game.isUnlocked?.('airport') ? `<b>Online ticketing:</b> 8 in 10 visitors bought online and walk straight in (${stats.online || 0} today). ` : ''}Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">The ticket covers every exhibit.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
         <h4 style="margin-top:8px">Decorate the hall</h4>${HALL_DECOR.map(d => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${hasHall(d.id) ? '<span class="hired">Done</span>' : btn(`data-hdecor="${d.id}"`, d.price)}</div>`).join('')}${hallDraw() > 1.001 ? `<div class="rsub">Decorations draw ${Math.round((hallDraw() - 1) * 100)}% more visitors${stats.photos ? ` &middot; photos today ${money(stats.photos)}` : ''}</div>` : ''}`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;
@@ -2054,11 +2055,12 @@ export function createAquarium(game) {
     }).join('') + `<div class="srow"><div class="grow"><b>Wing staff</b><div class="sub">Each wing hires its own aquarist, diver, vet and water chemist: go into a wing to hire them. ${TANKS.filter(owned).map(id => `${byId[id].name} ${WING_STAFF.filter(w => A.wing[id][w.id]).length}/4`).join(' &middot; ')}</div></div></div>`;
     $('aqstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => toast(hire(b.dataset.hire)));
     $('aqups').innerHTML = UPGRADES.map(u => {
-      const lock = u.needs && !owned(u.needs);
-      return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>${A.up[u.id] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">Needs ${byId[u.needs].name}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`;
+      const lock = u.venue ? !game.isUnlocked?.(u.venue) : u.needs && !owned(u.needs);
+      return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>${A.up[u.id] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">Needs ${u.venue ? u.venueName : byId[u.needs].name}</span>` : btn(`data-up="${u.id}"`, u.price)}</div>`;
     }).join('');
     $('aqups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const u = UPGRADES.find(x => x.id === b.dataset.up);
+      if (A.up[u.id] || (u.venue && !game.isUnlocked?.(u.venue))) return;
       if (S.cash < u.price) { toast(`${u.name} costs ${money(u.price)}`); return; }
       S.cash -= u.price; A.up[u.id] = 1; toast(`${u.name} installed`);
       game.refresh(); game.save(); renderPanel();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeKit } from './kit.js';
+import { dealRows, buyDeal, has, WH_DEAL } from './deals.js';
 
 // The college football stadium and the college basketball arena: two venues of their own, opened from the University
 // (the way the Trattoria opens from the Hotel). Each has a college team that plays at home on a fixed rhythm, a cheap
@@ -464,7 +465,10 @@ export function createCollege(game, id) {
   const nextGame = () => { for (let d = S.day; d < S.day + 10; d++) if (isGame(d) && (d > S.day || phase === 'idle')) return d - S.day; return K.every; };
 
   // ---------- buying, hiring, booking ----------
-  const snackCost = () => Math.round(SNACK_PACK * SNACK_COST / 100 * (game.isUnlocked?.('warehouse') ? 0.85 : 1));
+  A.deals ??= {};
+  const CO_DEALS = [WH_DEAL(id === 'cfootball' ? 120000 : 90000, 'Snacks')];
+  const whDeal = () => has(game, A.deals, CO_DEALS[0]);
+  const snackCost = () => Math.round(SNACK_PACK * SNACK_COST / 100 * (whDeal() ? 0.85 : 1));
   const snacksNeeded = () => { const e = eventOn(S.day); if (!e) return 0; const d = demand(e); return Math.ceil((d.stud + d.city) * (evDef(e).food ?? 0.6) * K.per / 2 * 1.15) + 20; };
   let snackT = 0;
   function autoSnacks(dt) {
@@ -522,8 +526,10 @@ export function createCollege(game, id) {
       $('events').querySelectorAll('[data-book]').forEach(b => b.onclick = () => { const d = +b.dataset.book, e = $('events').querySelector(`[data-sel="${d}"]`).value; toast(book(d, e) || 'Can\'t book that'); });
     }
     $('food').innerHTML = `<div class="rrow"><span class="grow">Snacks in stock</span><b>${A.snacks}</b></div>
-      <div class="srow"><div class="grow"><b>Order ${SNACK_PACK} snacks</b><div class="sub">A group of fans pays ${money(K.food * K.per)}${game.isUnlocked?.('warehouse') ? ' · 15% off through the Food Warehouse' : ''}</div></div>${btn('data-snack', snackCost(), `Buy &middot; ${money(snackCost())}`)}</div>
+      <div class="srow"><div class="grow"><b>Order ${SNACK_PACK} snacks</b><div class="sub">A group of fans pays ${money(K.food * K.per)}${whDeal() ? ' · 15% off through the Food Warehouse' : ''}</div></div>${btn('data-snack', snackCost(), `Buy &middot; ${money(snackCost())}`)}</div>
       <label class="srow" style="cursor:pointer"><input type="checkbox" data-auto ${(A.autoSnack ?? true) ? 'checked' : ''}> <span class="grow"><b>Order snacks automatically</b><div class="sub">On game days the stands are topped up to what the crowd needs</div></span></label>`;
+    $('food').insertAdjacentHTML('beforeend', `<div class="rsub" style="margin-top:8px"><b>Partner deals</b></div>` + dealRows(game, A.deals, CO_DEALS, S.cash));
+    $('food').querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const m = buyDeal(game, S, A.deals, CO_DEALS, b.dataset.deal); if (m) { toast(m); renderPanel(); } });
     $('food').querySelector('[data-auto]')?.addEventListener('change', e => { A.autoSnack = e.target.checked; game.save(); });
     $('food').querySelector('[data-snack]')?.addEventListener('click', () => toast(buySnacks()));
     const group = (title, kinds) => `<div class="rsub" style="margin-top:6px"><b>${title}</b></div>` + STAFF.filter(s => kinds.includes(s.kind)).map(s => {
@@ -608,7 +614,7 @@ export function createCollege(game, id) {
     return null;
   }
   const summary = () => `${K.team} ${T.wins}-${T.losses} · ${A.stars.toFixed(1)}★ · next game ${nextGame() ? `in ${nextGame()} day${nextGame() === 1 ? '' : 's'}` : 'today'}`;
-  return { buys: () => [...Object.keys(UPS).map(id => !!A.up[id]), ...STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)], title: K.title, peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages: () => STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0), nightly, alert, closeOut, busy: () => fans.length, crewReady,
+  return { buys: () => [...Object.keys(UPS).map(id => !!A.up[id]), ...CO_DEALS.map(d => !!A.deals[d.id]), ...STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)], title: K.title, peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages: () => STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0), nightly, alert, closeOut, busy: () => fans.length, crewReady,
     form, summary, gameToday: () => isGame(S.day),
     _t: { A, T, fans: () => fans, phase: () => phase, stats: () => stats, upgrade, buySnacks, winChance, capacity, demand, book, donateChance },
     zoom: 1.3, fit: [W2 * 2 + 30, H2 * 2 + 24], center: new THREE.Vector3(0, 0, 4), cam: CAM };

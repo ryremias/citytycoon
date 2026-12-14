@@ -398,7 +398,7 @@ export function createFactory(game) {
       const lock = !crewReady() ? 'Hire a line worker first' : id === 'line3' && !A.up.line2 ? 'Build line 2 first' : '';
       return `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>
         ${A.up[id] ? '<span class="hired">Done</span>' : lock ? `<span class="lockd">${lock}</span>` : btn(`data-fcup="${id}"`, u.cost)}</div>`;
-    }).join('') + '<div class="rsub"><b>Also:</b> with the factory open, the General Store buys its goods at the normal price instead of 50% more from out of town.</div>';
+    }).join('') + '<div class="rsub"><b>Also:</b> with the factory open, the General Store can buy its Factory supply deal and pay the normal price instead of 50% more from out of town.</div>';
     $('fcups').querySelectorAll('[data-fcup]').forEach(b => b.onclick = () => upgrade(b.dataset.fcup));
     lastCash = S.cash;
   }

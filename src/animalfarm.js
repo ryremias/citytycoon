@@ -813,5 +813,5 @@ export function createAnimalFarm(game) {
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };
     return null;
   }
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => petz.visitors.length, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
+  return { buys: () => [...upRows().map(r => r[2] == null), ...pens.map(p => !!p.s.own)], peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => petz.visitors.length, chowLeft, takeChow, cutsLeft, takeCuts, zoom: 1.9, get fit() { return annexOn() ? [59, 34] : [52, 32]; }, get center() { return annexOn() ? V(X_W2 + 16.3, 4.5) : V(X_W + 12.8, 4); } }; // framed a little west of the middle: the alert list covers the left edge
 }

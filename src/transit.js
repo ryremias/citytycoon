@@ -616,7 +616,7 @@ export function createTransit(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'City Transit', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, closeOut, boost, hasStation: id => !!A.st[id],
+  return { buys: () => [...Object.keys(UPS).map(id => !!A.up[id]), A.trams > TRAM_COST.length, A.trains > TRAIN_COST.length, ...STATIONS.filter(s => !s.soon).map(s => (A.st[s.id] || 0) >= 2)], title: 'City Transit', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, closeOut, boost, hasStation: id => !!A.st[id],
     busy: () => riders.length,
     _t: { A, stats: () => stats, riders: () => riders, queue, lines, upgrade, buildStation, buyVehicle, repair, rate },
     zoom: 1.7, fit: [46, 30], center: V(0, -1.5) };

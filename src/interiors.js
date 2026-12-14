@@ -88,13 +88,16 @@ export function restaurantInterior() {
 
 // City Hall grows with the city: every venue you open puts a model of it on show in the hall,
 // and the hall itself gets grander (carpet, portraits, marble, a fountain, a chandelier, statues, a skylight).
-export function cityHallInterior(owned = []) {
+// the hall's look comes from the decorations bought in City Hall's Decor tab: a model of a venue
+// on a pedestal (decoration 1), then a gold trophy on top once the venue is complete (decoration 2)
+export function cityHallInterior(owned = [], decor = {}) {
   const n = owned.length;
+  const d = Object.values(decor).reduce((a, b) => a + (b || 0), 0); // decorations bought: the hall gets grander
   const scene = baseScene();
   const k = makeKit(false);
   const g = new THREE.Group();
   scene.add(g);
-  const marble = n >= 5;
+  const marble = d >= 6;
   checkerFloor(k, g, 8, 2, marble ? 0xffffff : C.paper, marble ? 0xd8dde6 : 0xe9e2cf);
   k.S.box(g, 16.4, 5.5, 0.4, C.cream, 0, 0, -8.2);
   k.S.box(g, 0.4, 5.5, 16.4, C.cream, -8.2, 0, 0);
@@ -127,8 +130,9 @@ export function cityHallInterior(owned = []) {
   const slots = [];
   for (let z = -5.4; z <= 6.6; z += 1.7) slots.push([-6.9, z]);
   for (let x = -4.6; x <= 6.6; x += 1.9) slots.push([x, 6.9]);
-  owned.slice(0, slots.length).forEach((v, i) => {
+  owned.filter(v => decor[v.id] >= 1).slice(0, slots.length).forEach((v, i) => {
     const [x, z] = slots[i];
+    if (decor[v.id] >= 2) { k.S.cyl(g, 0.06, 0.12, 0.35, C.gold, x, 1.59, z, 8); k.S.ball(g, 0.2, C.gold, x, 2.05, z); k.S.cyl(g, 0.22, 0.12, 0.12, C.gold, x, 1.94, z, 8); }
     k.S.cyl(g, 0.5, 0.6, 0.9, marble ? 0xf1f3f7 : C.paper, x, 0, z, 8);
     k.S.box(g, 0.75, 0.55, 0.75, v.color, x, 0.9, z);
     k.S.box(g, 0.85, 0.14, 0.85, C.gold, x, 1.45, z);
@@ -136,29 +140,29 @@ export function cityHallInterior(owned = []) {
   });
 
   // the hall gets grander as the city grows
-  if (n >= 2) { // a red carpet from the door to the desk, and benches
+  if (d >= 2) { // a red carpet from the door to the desk, and benches
     k.S.box(g, 3.4, 0.03, 9, C.red, 0, 0, 3, { edges: false });
     for (const z of [1, 4]) { k.S.box(g, 0.7, 0.5, 2.2, C.wood, -3, 0, z); k.S.box(g, 0.7, 0.5, 2.2, C.wood, 3, 0, z); }
   }
-  if (n >= 3) { // potted palms and portraits of the venues on the back wall
+  if (d >= 4) { // potted palms and portraits of the venues on the back wall
     for (const [x, z] of [[-3.3, -6.4], [3.3, -6.4], [7.2, -6.4]]) { k.S.cyl(g, 0.35, 0.28, 0.6, C.terracotta, x, 0, z, 8); k.S.bush(g, x, z, 1.1); }
-    owned.slice(0, 6).forEach((v, i) => { const x = -1.3 + (i % 3) * 1.3 - 4.5 + (i >= 3 ? 9 : 0); k.S.box(g, 0.9, 0.7, 0.08, C.gold, x, 1.7, -7.97); k.S.box(g, 0.74, 0.54, 0.06, v.color, x, 1.78, -7.92, { edges: false }); });
+    owned.filter(v => decor[v.id] >= 1).slice(0, 6).forEach((v, i) => { const x = -1.3 + (i % 3) * 1.3 - 4.5 + (i >= 3 ? 9 : 0); k.S.box(g, 0.9, 0.7, 0.08, C.gold, x, 1.7, -7.97); k.S.box(g, 0.74, 0.54, 0.06, v.color, x, 1.78, -7.92, { edges: false }); });
   }
-  if (n >= 7) { // a fountain in front of the desk
+  if (d >= 10) { // a fountain in front of the desk
     k.S.cyl(g, 1.5, 1.6, 0.5, marble ? 0xf1f3f7 : C.paper, 0, 0, 1.2, 16);
     k.S.cyl(g, 1.3, 1.3, 0.06, C.water, 0, 0.47, 1.2, 16, { edges: false });
     k.S.cyl(g, 0.18, 0.25, 1.2, C.paper, 0, 0.5, 1.2, 8);
     k.S.ball(g, 0.3, C.water, 0, 1.8, 1.2);
   }
-  if (n >= 9) { // a chandelier over the desk
+  if (d >= 14) { // a chandelier over the desk
     k.S.cyl(g, 0.03, 0.03, 1.4, C.ink, 0, 4.1, -2.2, 4, { edges: false });
     k.S.cyl(g, 1.0, 1.0, 0.12, C.gold, 0, 4.0, -2.2, 16);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.S.ball(g, 0.13, 0xfff3c4, Math.cos(a) * 1.0, 3.85, -2.2 + Math.sin(a) * 1.0); }
   }
-  if (n >= 11) { // gold statues by the desk
+  if (d >= 20) { // gold statues by the desk
     for (const x of [-3.9, 3.9]) { k.S.cyl(g, 0.45, 0.5, 0.9, C.paper, x, 0, -4.2, 8); k.S.cyl(g, 0.2, 0.28, 1.1, C.gold, x, 0.9, -4.2, 8); k.S.ball(g, 0.25, C.gold, x, 2.2, -4.2); }
   }
-  if (n >= 13) { // a skylight ring high above
+  if (d >= 26) { // a skylight ring high above
     k.S.cyl(g, 3.2, 3.2, 0.2, C.gold, 0, 5.6, -1, 24);
     k.S.cyl(g, 2.9, 2.9, 0.08, C.glass, 0, 5.62, -1, 24, { edges: false });
   }

@@ -824,7 +824,7 @@ export function createAirport(game) {
     return null;
   }
   const busy = () => flyers.length + arrivals.length;
-  return { title: 'Airport', peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy, crewReady,
+  return { buys: () => [...Object.keys(UPS).map(id => !!A.up[id]), ...Object.keys(TERMS).map(t => !!termOpen(t)), ...GATES.map(g => !!A.gates[g.id]), ...Object.keys(SHOPS).map(id => !!A.shops[id])], title: 'Airport', peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy, crewReady,
     _t: { A, flights, flyers, arrivals, ckQ, secQ, stats: () => stats, buyTerm, buyGate, buyShop, upgrade, setView, view: () => view },
     zoom: 2.2, get fit() { return VIEWS[view].fit; }, get center() { return VIEWS[view].center; }, get pan() { const c = VIEWS[view]; return { x: [c.panX[0], c.panX[1] + 12], z: [c.center.z - 5, c.center.z + 5] }; }, cam: CAM_DIR.clone().multiplyScalar(300), limits: { minZoom: 0.4, maxZoom: 5 } };
 }

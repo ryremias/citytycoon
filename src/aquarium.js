@@ -2248,7 +2248,11 @@ export function createAquarium(game) {
     return out;
   }
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
-  return { peek: () => stats, closeOut, busy: () => visitors().length,
+  const buys = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise'); return [
+    ...ex.map(b => owned(b.id)), ...ex.flatMap(b => SPECIES[b.id].map(x => !!A.sp[x.id])),
+    ...ex.flatMap(b => WING_STAFF.map(w => !!A.wing[b.id]?.[w.id])), ...ex.map(b => SEAT_COST[A.seats[b.id] || 0] == null),
+    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id])]; };
+  return { buys, peek: () => stats, closeOut, busy: () => visitors().length,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {
       if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true };

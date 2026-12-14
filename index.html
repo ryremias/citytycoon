@@ -60,6 +60,10 @@
   .pin.open { background: #fff; color: var(--deep); box-shadow: var(--lift); }
   .pin.open .pin-ic { background: var(--jade); color: #fff; }
   .pin.open.hall .pin-ic { background: var(--marigold); }
+  .pin .pin-star { display: none; color: #eab308; font-size: 15px; line-height: 1; text-shadow: 0 0 6px rgba(250,204,21,.8); }
+  .pin.done .pin-star { display: inline; }
+  .mstar { color: #eab308; font-weight: 700; text-shadow: 0 0 5px rgba(250,204,21,.6); }
+  .pin.open.done { box-shadow: 0 0 0 2px #facc15, 0 0 14px rgba(250,204,21,.65), var(--lift); }
   .pin.locked { background: rgba(31, 41, 55, .82); color: #fff; box-shadow: 0 6px 16px rgba(15, 23, 42, .25); }
   .pin.locked .pin-ic { background: rgba(255, 255, 255, .16); color: #e5e7eb; }
   .pin.locked .pin-name { display: none; font-weight: 500; color: #d1d5db; }
@@ -398,8 +402,8 @@
   .stars i.on { background: var(--marigold); }
   .stars i.half { background: linear-gradient(90deg, var(--marigold) 50%, #d8dde5 50%); }
   .hallnote { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: var(--jade-soft); color: var(--jade-dark); font-weight: 600; font-size: 13px; }
-  #hall .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.7); }
-  #hall .tabs button { flex: 1; padding: 7px 0; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); }
+  #hall .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: rgba(255,255,255,.7); }
+  #hall .tabs button { flex: 1; padding: 6px 0; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); }
   #hall .tabs button[aria-selected="true"] { background: var(--jade); color: #fff; }
   #hall .checks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
   #hall .checks span { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #eef0f3; color: var(--muted); }

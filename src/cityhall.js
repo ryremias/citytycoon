@@ -116,6 +116,26 @@ export function createCityHall(game, api) {
       </section>`;
   }
 
+  // decorations: each venue has two for the hall, a model on a pedestal (once you own the venue) and a gold
+  // trophy (once everything in it is bought). Each one costs more than the last, whichever you buy.
+  const decorOwned = () => VENUES.filter(v => v.unlocked && v.id !== 'cityhall' && (v.level || v.counted || v.id === 'restaurant'));
+  const decorCount = () => Object.values(S.city.decor || {}).reduce((a, b) => a + (b || 0), 0);
+  const decorPrice = () => Math.round(5000 * Math.pow(1 + decorCount(), 1.6) / 1000) * 1000;
+  const vname = v => (v.id === 'restaurant' ? 'Cantina' : v.name);
+  function decor() {
+    const D = S.city.decor || {}, price = decorPrice(), list = decorOwned();
+    const done = list.filter(v => api.complete?.(v.id)).length;
+    return `<section class="rcard frost"><h4>Hall decorations</h4>
+      <div class="rsub">Every venue has two: a model of it on a pedestal, then a gold trophy once everything in it is bought (&#9733; on the map). Each decoration costs more than the last. Next: <b>${money(price)}</b>. ${decorCount()} bought &middot; ${done} of ${list.length} venues complete.</div>
+      ${list.map(v => {
+        const n = D[v.id] || 0, full = api.complete?.(v.id);
+        const btn = n >= 2 ? '<span class="hired">Both up</span>'
+          : n === 1 && !full ? '<span class="lockd">Buy everything there first</span>'
+          : `<button class="hire" data-decor="${v.id}" ${S.cash < price ? 'disabled' : ''}>${n ? 'Trophy' : 'Model'} &middot; ${money(price)}</button>`;
+        return `<div class="srow"><div class="grow"><b>${vname(v)}</b>${full ? ' <span class="cnt" style="color:#b45309">&#9733; complete</span>' : ''}<div class="sub">${n >= 2 ? 'Model and gold trophy on show' : n ? 'Model on show' : 'Not on show yet'}</div></div>${btn}</div>`;
+      }).join('')}</section>`;
+  }
+
   function projects() {
     return `<section class="rcard frost"><h4>City projects</h4>
       ${PROJECTS.map(p => {
@@ -149,7 +169,7 @@ export function createCityHall(game, api) {
       <div class="rsub">Profit is each venue's takings minus its own costs and wages.${hist.length ? ` Week = the last ${hist.length} day${hist.length > 1 ? 's' : ''}.` : ' Finish a day to see numbers here.'}</div>
       ${rows.map(r => {
         const al = alerts.find(a => a.venue === r.id);
-        return `<div class="vstat"><div class="vtop"><b>${r.name}</b>${typeof r.st === 'number' ? `<span class="vst">${r.st.toFixed(1)}&#9733;</span>` : ''}<button class="hire" data-go="${r.id}">Go</button></div>
+        return `<div class="vstat"><div class="vtop"><b>${r.name}</b>${api.complete?.(r.id) ? ' <span title="Everything bought" style="color:#eab308">&#9733;</span>' : ''}${typeof r.st === 'number' ? `<span class="vst">${r.st.toFixed(1)}&#9733;</span>` : ''}<button class="hire" data-go="${r.id}">Go</button></div>
         <div class="vnums"><span>Yesterday <b class="${r.y && r.y.net < 0 ? 'neg' : ''}">${r.y ? money(r.y.net) : '&ndash;'}</b></span><span>Week <b class="${r.wk < 0 ? 'neg' : ''}">${r.n ? money(r.wk) : '&ndash;'}</b></span>${spark(r.spark)}</div>
         ${r.y ? `<div class="vsub">In ${money(r.y.rev)} &middot; costs and wages ${money(r.y.cost)}</div>` : ''}
         <span class="vbar"><i class="${r.wk < 0 ? 'neg' : ''}" style="width:${Math.round(Math.abs(r.wk) / top * 100)}%"></i></span>
@@ -164,14 +184,14 @@ export function createCityHall(game, api) {
         <div class="rtop"><b>City Hall</b><span>Day ${S.day || 1}</span></div>
         <div class="repline">${stars(S.rep)}<b>${S.rep.toFixed(1)}</b><span class="rsub" style="margin:0">city reputation</span></div>
         <div class="rsub">Built from how happy guests are at your venues. Raise it with fast, friendly service; it unlocks permits and brings more visitors.</div>
-        <div class="rsub">${open} of ${total} venues open${S.city.adDays > 0 ? ' &middot; ads running' : ''}${S.city.festival > 0 ? ' &middot; festival tomorrow' : ''}</div>
+        <div class="rsub">${open} of ${total} venues open &middot; ${VENUES.filter(v => v.unlocked && api.complete?.(v.id)).length} complete &#9733;${S.city.adDays > 0 ? ' &middot; ads running' : ''}${S.city.festival > 0 ? ' &middot; festival tomorrow' : ''}</div>
         ${note ? `<div class="hallnote">${note}</div>` : ''}
       </section>
       <div class="tabs" role="tablist">
-        ${[['permits', 'Permits'], ['venues', 'Venues'], ['bank', 'Bank'], ['jobs', 'Jobs'], ['projects', 'Projects']].map(([id, n]) =>
+        ${[['permits', 'Permits'], ['venues', 'Venues'], ['decor', 'Decor'], ['bank', 'Bank'], ['jobs', 'Jobs'], ['projects', 'Projects']].map(([id, n]) =>
           `<button role="tab" data-tab="${id}" aria-selected="${tab === id}">${n}</button>`).join('')}
       </div>`;
-    const body = tab === 'permits' ? permits() : tab === 'venues' ? venues() : tab === 'bank' ? bank() : tab === 'jobs' ? jobs() : projects();
+    const body = tab === 'permits' ? permits() : tab === 'venues' ? venues() : tab === 'decor' ? decor() : tab === 'bank' ? bank() : tab === 'jobs' ? jobs() : projects();
     const el = $('hall');
     el.innerHTML = head + body;
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
@@ -210,6 +230,12 @@ export function createCityHall(game, api) {
     el.querySelectorAll('[data-ghire]').forEach(b => b.onclick = () => {
       const msg = api.giftshop?.()?.hire(b.dataset.ghire);
       if (msg) say(msg);
+    });
+    el.querySelectorAll('[data-decor]').forEach(b => b.onclick = () => {
+      const id = b.dataset.decor, D = (S.city.decor ||= {}), n = D[id] || 0, price = decorPrice();
+      if (n >= 2 || (n === 1 && !api.complete?.(id)) || S.cash < price) return;
+      S.cash -= price; D[id] = n + 1; api.redecorate?.(); game.save(); game.refresh();
+      say(n ? 'Gold trophy on show in the hall' : 'Model on show in the hall');
     });
     el.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => {
       const p = PROJECTS.find(x => x.id === b.dataset.proj);

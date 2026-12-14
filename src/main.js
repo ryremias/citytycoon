@@ -397,14 +397,32 @@ const ICONS = {
   open: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
 };
 
+function hallScene() { // City Hall's interior is rebuilt each time a decoration is bought
+  const owned = VENUES.filter(x => x.unlocked && x.id !== 'cityhall' && (x.level || x.counted || x.id === 'restaurant')).map(x => ({ id: x.id, name: x.name, color: new THREE.Color(x.color || '#e5484d').getHex() }));
+  const decor = state.city?.decor || {}, key = owned.length + JSON.stringify(decor);
+  if (interiorCache.cityhallN !== key) {
+    const was = interiorCache.cityhall;
+    interiorCache.cityhall = INTERIORS.cityhall.build(owned, decor); interiorCache.cityhallN = key;
+    if (was && activeScene === was) activeScene = interiorCache.cityhall;
+  }
+}
+// faint gold glow under a venue where everything has been bought
+const GLOW_MAT = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), grd = g.createRadialGradient(64, 64, 20, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(250,204,21,0.55)'); grd.addColorStop(0.6, 'rgba(250,204,21,0.3)'); grd.addColorStop(1, 'rgba(250,204,21,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false });
+})();
 function makeLabel(v) {
   const el = document.createElement('div');
   if (v.unlocked) {
     el.className = `pin open ${v.icon === 'hall' ? 'hall' : ''}`;
-    el.innerHTML = `<span class="pin-ic">${ICONS[v.icon] || ICONS.open}</span><span class="pin-name">${v.name}</span>`;
+    el.innerHTML = `<span class="pin-ic">${ICONS[v.icon] || ICONS.open}</span><span class="pin-name">${v.name}</span><span class="pin-star" title="Everything bought">&#9733;</span>`;
   } else {
     el.className = 'pin locked';
-    el.innerHTML = `<span class="pin-ic">${ICONS.lock}</span><span class="pin-lv">${v.level ? `Level ${v.level}` : 'With the Hotel'}</span><span class="pin-name">${v.name}</span>`;
+    el.innerHTML = `<span class="pin-ic">${ICONS.lock}</span><span class="pin-lv">${v.level ? `Level ${v.level}` : `With the ${VENUES.find(x => x.id === v.sub)?.name || 'Hotel'}`}</span><span class="pin-name">${v.name}</span>`;
   }
   el.addEventListener('pointerenter', () => setHover(v));
   el.addEventListener('pointerleave', () => setHover(null));
@@ -455,8 +473,10 @@ function buildVenue(v, popAt) {
   bakeStatic(group, b.userData.flags || []); // one mesh per material: far fewer draw calls on the map
   group.traverse(o => { if (o.isMesh) { o.userData.venueId = v.id; pickables.push(o); } });
   if (v.unlocked) (b.userData.flags || []).forEach(f => animated.flags.push(f));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(v.pad[0] + 7, v.pad[1] + 7), GLOW_MAT);
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; glow.visible = false; glow.renderOrder = -1; group.add(glow);
   group.scale.setScalar(0.001);
-  venueGroups.set(v.id, { v, group, label, lift: 0, popAt, size: Math.max(...v.pad) });
+  venueGroups.set(v.id, { v, group, label, glow, lift: 0, popAt, size: Math.max(...v.pad) });
 }
 function buildVenues() {
   VENUES.forEach(buildDriveway);
@@ -1078,14 +1098,11 @@ async function enterVenue(v) {
     note.hidden = true;
     aquarium.enter();
   } else {
-    if (v.id === 'cityhall') { // the hall is rebuilt grander each time a venue opens
-      const owned = VENUES.filter(x => x.unlocked && x.id !== 'cityhall' && (x.level || x.counted || x.id === 'restaurant')).map(x => ({ name: x.name, color: new THREE.Color(x.color || '#e5484d').getHex() }));
-      if (interiorCache.cityhallN !== owned.length) { interiorCache.cityhall = INTERIORS.cityhall.build(owned); interiorCache.cityhallN = owned.length; }
-    }
+    if (v.id === 'cityhall') hallScene();
     interiorCache[v.id] ||= INTERIORS[v.id].build();
     activeScene = interiorCache[v.id];
     if (v.id === 'cityhall') {
-      hall ||= createCityHall(game, { buyAnimalFarm: () => game.buyAnimalFarm(), canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, bankCap, capFor, nextPermit });
+      hall ||= createCityHall(game, { redecorate: hallScene, complete, buyAnimalFarm: () => game.buyAnimalFarm(), canUnlock, unlockVenue, goalMet, goalText, restaurant: game.restaurant, farm: () => farm, hotel: () => hotel, trattoria: () => trattoria, luxury: () => luxury, animalfarm: () => animalfarm, giftshop: () => giftshop, bankCap, capFor, nextPermit });
       hall.render();
       show('hallui', true);
       note.hidden = true;
@@ -1256,7 +1273,24 @@ function venueMenu() {
 }
 document.getElementById('unlocked').closest('.stat').onclick = venueMenu;
 // the money screen: click your cash for where today's money comes from and where it goes, venue by venue
-const ledger = createMoney(game, { here: () => here, get: id => ({ restaurant, trattoria, luxury, farm, animalfarm, hotel, busstation: bus, parking: garage, aquarium, theater, giftshop, warehouse: extra.warehouse, hospital: extra.hospital, factory: extra.factory, stadium: extra.stadium, mall: extra.mall, tram: extra.tram, zoo: extra.zoo, university: extra.university, airport: extra.airport, cfootball: extra.cfootball, cbasket: extra.cbasket })[id] });
+const simOf = id => ({ restaurant, trattoria, luxury, farm, animalfarm, hotel, busstation: bus, parking: garage, aquarium, theater, giftshop, warehouse: extra.warehouse, hospital: extra.hospital, factory: extra.factory, stadium: extra.stadium, mall: extra.mall, tram: extra.tram, zoo: extra.zoo, university: extra.university, airport: extra.airport, cfootball: extra.cfootball, cbasket: extra.cbasket })[id];
+// a venue is complete once every staff slot is filled and everything it sells you has been bought
+function complete(id) {
+  const v = game.isUnlocked(id) && simOf(id); if (!v?.buys) return false;
+  try { return v.buys().every(Boolean) && (v.jobs?.() || []).every(j => j.price == null); } catch { return false; }
+}
+game.complete = complete;
+const COMPLETE = new Set();
+function syncComplete() {
+  for (const rec of venueGroups.values()) {
+    const on = rec.v.unlocked && complete(rec.v.id);
+    if (on) COMPLETE.add(rec.v.id); else COMPLETE.delete(rec.v.id);
+    rec.glow.visible = on; rec.label.element.classList.toggle('done', on);
+  }
+}
+game.completeSet = () => COMPLETE;
+setInterval(syncComplete, 2000);
+const ledger = createMoney(game, { here: () => here, get: simOf });
 game.dayClosing = () => ledger.closing();
 game.dayStarted = () => ledger.reset();
 document.getElementById('cash').closest('.stat').onclick = () => (ledger.isOpen() ? ledger.hide() : ledger.show());

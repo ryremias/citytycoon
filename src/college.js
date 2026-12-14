@@ -599,7 +599,7 @@ export function createCollege(game, id) {
     return null;
   }
   const summary = () => `${K.team} ${T.wins}-${T.losses} · ${A.stars.toFixed(1)}★ · next game ${nextGame() ? `in ${nextGame()} day${nextGame() === 1 ? '' : 's'}` : 'today'}`;
-  return { title: K.title, peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages: () => STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0), nightly, alert, closeOut, busy: () => fans.length, crewReady,
+  return { buys: () => [...Object.keys(UPS).map(id => !!A.up[id]), ...STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)], title: K.title, peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages: () => STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0), nightly, alert, closeOut, busy: () => fans.length, crewReady,
     form, summary, gameToday: () => isGame(S.day),
     _t: { A, T, fans: () => fans, phase: () => phase, stats: () => stats, upgrade, buySnacks, winChance, capacity, demand, book, donateChance },
     zoom: 1.3, fit: [W2 * 2 + 30, H2 * 2 + 24], center: new THREE.Vector3(0, 0, 4), cam: CAM };

@@ -774,6 +774,6 @@ export function createGarage(game) {
   const diners = () => 1;
   const valet = () => G.staff.valet > 0;
   const alert = () => (!crewReady() ? { text: 'Hire a toll booth cashier to open the garage', bad: true } : breakdowns.length && stats.blockedT > 6 ? { text: 'A broken-down car is blocking the lane', bad: true } : exitQ.length >= 4 && !boothBy ? { text: `${exitQ.length} cars waiting to pay`, bad: false } : null);
-  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, alert, dayStats: () => stats, diners, valet, zoom: 1.9,
+  return { buys: () => upList().map(u => u.price == null), peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, alert, dayStats: () => stats, diners, valet, zoom: 1.9,
     _t: { cars, ents, bays, trash, litter, player, exitQ, arrive, breakDown, spawnProwler, G, floorJob, rush: () => rush, setRush: on => { rush = on ? { why: 'Test' } : null; rushT = on ? 30 : 60; } } };
 }

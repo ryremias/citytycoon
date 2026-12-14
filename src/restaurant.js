@@ -2500,7 +2500,9 @@ export function createRestaurant(game, T = CANTINA) {
     cash: seats.filter(x => x.cash > 0).length, dirty: seats.filter(x => x.dirty).length, rack: rack.count, stock: S.stock });
   const _grid = () => { const B = blockGrid(); let o = ''; for (let j = 0; j < GH; j++) { for (let i = 0; i < GW; i++) o += B[j * GW + i] ? '#' : '.'; o += '\n'; } return o; };
   const _dbg = () => ({ grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
-  return { peek: () => stats, mults: () => [
+  const buys = () => [R.tables >= TABLES.length, R.booths >= BOOTHS.length, ...(LONGS.length ? [R.longs >= LONGS.length] : []),
+    ...UPGRADES.map(u => u.cost[R.up[u.id]] == null), ...RECIPE_ORDER.map(id => owns(id))];
+  return { buys, peek: () => stats, mults: () => [
       R.staff.salsa && ['Salsa bar', '+5% on every bill'], R.up.decor && ['Decorations', `+${R.up.decor * DECOR_PCT}% on every bill`],
       R.fresh > 0 && ['Farm-fresh dishes', `+${Math.round(freshPct() * 100)}% on dishes cooked with farm produce`],
       R.staff.trucker && ['Trucker discount', 'Supplier orders cost less'], ['Rating', `${R.stars.toFixed(1)}★: more stars, more guests`]].filter(Boolean),

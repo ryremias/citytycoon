@@ -1333,7 +1333,7 @@ export function createHotel(game) {
   const diners = () => (concs.length ? 1.03 : 1); // a few hotel guests still ask for a dinner table
   const tourBus = n => { busGuests = Math.min(12, busGuests + n); };
   const alert = () => { if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft()}`, bad: true }; const n = queue.length, w = queue.filter(g => g.waitingRoom).length; if (H.linen <= 0 && rooms.some(r => r.s === 'dirty')) return { text: washer.n ? 'Out of clean linen: the washer is running' : 'Out of clean linen: rooms cannot be made up', bad: !washer.n }; return n >= queueCap() ? { text: 'The check-in line is full: guests are turning away', bad: true } : w >= 3 ? { text: `${w} guests waiting for a clean room: hire more maids`, bad: w >= 5 } : n >= Math.max(3, queueCap() - 2) ? { text: `${n} guests waiting at the desk`, bad: false } : null; };
-  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, alert, zoom: 2.0,
+  return { buys: () => upList().map(u => u.price == null), peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, dayStats, diners, tourBus, alert, zoom: 2.0,
     // for tests
     _t: { orders: () => orders, spawnVisitor, concs, runners, rooms, queue: () => queue, cars, lift, player, spawnGuest, spawnTrouble, ents, washer, H, cleanJob, deskJob } };
 }

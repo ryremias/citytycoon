@@ -887,7 +887,9 @@ export function createZoo(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Zoo', peek, scene, hits: () => view === 'plaza' ? roomHits : hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => visitors.length, crewReady, sendGuests,
+  const buys = () => [...Object.keys(SEC).map(k => !!A.sec[k]), ...EX.flatMap(e => { const x = A.ex[e.id]; return [!!x, ...(e.two ? [!!x?.two] : []), ...Object.keys(EX_UPS).map(u => !!x?.[u])]; }),
+    ...Object.keys(PLAZA).map(id => !!A.plaza[id]), ...Object.keys(SEC).map(k => (A.keepers[k] || 0) >= 2)];
+  return { buys, title: 'Zoo', peek, scene, hits: () => view === 'plaza' ? roomHits : hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => visitors.length, crewReady, sendGuests,
     _t: { A, visitors, staff, stats: () => stats, setView, view: () => view, draw: totalDraw },
     zoom: 3, fit: [82, 48], center: world(MAP_C), cam: CAM, limits: { minZoom: 0.4, maxZoom: 7 } };
 }

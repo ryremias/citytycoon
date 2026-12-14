@@ -849,5 +849,5 @@ export function createFarm(game) {
     if (dry >= 2 && !F.sprinkler) return { text: `${dry} fields are dry and have stopped growing`, bad: false };
     return null;
   }
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => hay.q.length + hay.riders + hay.walkers.length, zoom: 1.9 };
+  return { buys: () => upRows().map(r => r[2] == null), peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, takeDayStats, alert, closeOut, busy: () => hay.q.length + hay.riders + hay.walkers.length, zoom: 1.9 };
 }

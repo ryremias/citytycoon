@@ -528,6 +528,6 @@ export function createWarehouse(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Food Warehouse', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, store, storeMeat, have, deliver, crewReady, feedOut,
+  return { buys: () => upRows().map(r => r[2] == null), title: 'Food Warehouse', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, store, storeMeat, have, deliver, crewReady, feedOut,
     _t: { A, trucks, stats: () => stats }, zoom: 1.9, fit: [40, 28], center: V(0, -0.5) };
 }

@@ -1209,6 +1209,8 @@ export function createTheater(game) {
   }
   const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
   const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
-  return { peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, busy: () => ents.filter(e => e.guest).length, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
+  const buys = () => [...ROOMS.map(r => !!H.rooms[r.id]), ...ROOMS.flatMap(r => ROOM_UPS.map(u => (H.up[r.id]?.[u.id] || 0) >= u.max)),
+    ...MENU.filter(m => m.cost).map(m => !!H.menu[m.id]), H.decor >= DECOR.length, ...PREP.map(p => !!H.prep[p.id])];
+  return { buys, peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, busy: () => ents.filter(e => e.guest).length, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
     _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
 }

@@ -474,7 +474,9 @@ export function createUniversity(game) {
     return null;
   }
   const wages = () => UNI_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
-  return { title: 'University', peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages, nightly, alert, crewReady,
+  const buys = () => [...B_IDS.map(id => UNI_B[id].dorm ? floorCost(id) == null : !!(UNI_B[id].start || built(id))),
+    ...Object.keys(POND).map(id => !!A.pond[id]), ...Object.keys(SPORT).map(id => !!sportOpen(id)), ...UNI_STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)];
+  return { buys, title: 'University', peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages, nightly, alert, crewReady,
     busy: () => 0, perk, students, parkFans, repaint,
     _t: { A, buy, buildFloor, buyPond, openSport, capacity, beds, seats, happiness, appeal, stats: () => stats, graduate, enroll },
     zoom: 3, fit: [74, 52], center: world(MAP_C), cam: CAM, limits: { minZoom: 0.4, maxZoom: 7 } };

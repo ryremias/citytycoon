@@ -508,6 +508,6 @@ export function createBusStation(game) {
   }
   const jobs = () => BUS_STAFF.map(s => ({ ...s, n: B.staff[s.id], price: s.cost[B.staff[s.id]] }));
   const alert = () => (!crewReady() ? { text: 'Hire a ticket agent to open the station', bad: true } : !daytime() ? null : line.length >= lineMax() ? { text: 'The ticket line is full: riders are turning away', bad: true } : line.length >= lineMax() - 2 && !wins.some(w => w.by) ? { text: 'Riders waiting: hire another ticket agent', bad: false } : null);
-  return { peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, diners, alert, dayStats: () => stats, zoom: 2.0,
+  return { buys: () => upList().map(u => u.price == null), peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave, hire, jobs, wages, nightly, diners, alert, dayStats: () => stats, zoom: 2.0,
     _t: { line, bays, ents, spawnPax, wins, B } };
 }

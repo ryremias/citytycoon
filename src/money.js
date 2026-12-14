@@ -69,7 +69,7 @@ export function createMoney(game, api) {
     const rows = ids.map(id => {
       const b = book(id), w = wagesOf(id), ex = expect(id), yv = y?.v?.find(v => v.id === id);
       tin += b.in; tout += b.out + b.buy; tw += w; tex += ex || 0;
-      return `<tr data-tab="${id}"><td><b>${NAMES[id]}</b></td><td>${money(b.in)}</td><td>${money(b.out + b.buy)}</td><td>${money(w)}</td><td>${signed(ex)}</td><td>${yv ? signed(yv.net) : '<span class="mmut">-</span>'}</td></tr>`;
+      return `<tr data-tab="${id}"><td><b>${NAMES[id]}</b>${game.complete?.(id) ? ' <span class="mstar" title="Everything bought">&#9733;</span>' : ''}</td><td>${money(b.in)}</td><td>${money(b.out + b.buy)}</td><td>${money(w)}</td><td>${signed(ex)}</td><td>${yv ? signed(yv.net) : '<span class="mmut">-</span>'}</td></tr>`;
     }).join('');
     const c = book('city');
     const top = ids.map(id => [id, book(id).in]).sort((a, b) => b[1] - a[1]).filter(x => x[1] > 0);
@@ -98,7 +98,7 @@ export function createMoney(game, api) {
       S.city.festival > 0 && ['City festival', 'More visitors and better tips'], S.city.taxBreak && ['Tax break', 'Wages 15% lower']].filter(Boolean);
     const y = S.city.lastDay?.v?.find(x => x.id === id);
     return `<div class="mgrid">
-      <div class="mcard"><h4>${NAMES[id]} today</h4>
+      <div class="mcard"><h4>${NAMES[id]} today${game.complete?.(id) ? ' <span class="mstar">&#9733; Everything bought</span>' : ''}</h4>
         ${row('Money in', b.in, 'pos')}${row('Running costs', b.out, 'neg')}${b.buy ? row('Hiring and upgrades', b.buy, 'neg') : ''}${row('Wages, paid at closing', w, 'neg')}
         ${credit ? row('Owed to the supplier (paid at closing)', credit, 'neg') : ''}
         <div class="mrow big"><span>Expected by the end of the day</span>${signed(ex)}</div>
@@ -117,7 +117,7 @@ export function createMoney(game, api) {
     if (!open) return;
     const ids = owned();
     if (tab !== 'total' && !ids.includes(tab)) tab = 'total';
-    const nav = `<nav class="mtabs"><button data-tab="total" class="${tab === 'total' ? 'on' : ''}">All venues</button>${ids.map(id => `<button data-tab="${id}" class="${tab === id ? 'on' : ''}">${NAMES[id]}</button>`).join('')}</nav>`;
+    const nav = `<nav class="mtabs"><button data-tab="total" class="${tab === 'total' ? 'on' : ''}">All venues</button>${ids.map(id => `<button data-tab="${id}" class="${tab === id ? 'on' : ''}">${NAMES[id]}${game.complete?.(id) ? ' <span class="mstar">&#9733;</span>' : ''}</button>`).join('')}</nav>`;
     const d = game.dayInfo?.();
     const html = `<div class="mwrap"><div class="mhead"><div><b>Money</b><span>Day ${S.day} &middot; ${d?.text || ''} &middot; cash ${money(S.cash)}</span></div><button class="mx" aria-label="Close">&times;</button></div>${nav}<div class="mbody">${tab === 'total' ? totalTab() : venueTab(tab)}</div></div>`;
     if (el.dataset.h === html) return;

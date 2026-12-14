@@ -648,6 +648,6 @@ export function createHospital(game) {
   // the Aquarium and Animal Farm ask this: vets train here, so sick animals heal twice as fast
   const healing = () => crewReady();
   const peek = () => stats;
-  return { title: 'Hospital', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, healing,
+  return { buys: () => upRows().map(r => r[2] == null), title: 'Hospital', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady, healing,
     _t: { A, patients, staff, rooms, stats: () => stats }, zoom: 1.9, fit: [38, 26], center: V(2.5, 0) };
 }

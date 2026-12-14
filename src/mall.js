@@ -1030,7 +1030,10 @@ export function createMall(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => shoppers.length + kids.length, crewReady,
+  const buys = () => [...SHOPS.filter(x => !['cruise', 'themepark'].includes(x.needs)).map(x => !!A.shops[x.id]), ...HALLS.map(h => !!A.shops[h.id]),
+    ...MACHINES.map(m => !!A.machines[m.id]), ...COUNTERS.flatMap(c => { const f = A.fc[c.id] || {}; return [!!f.own, COOK.cost[f.cook || 0] == null, !!f.cashier, !!f.combo, !!f.kitchen]; }),
+    ...Object.keys(KIOSKS).map(id => !!A.kiosks[id]), ...Object.keys(UPS).map(id => !!A.up[id]), TABLE_COST[A.tables] == null];
+  return { buys, title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => shoppers.length + kids.length, crewReady,
     // the Food Warehouse's trucks bring sushi fish
     fishLeft: () => A.fish, fishOrder: () => ({ n: FISH.n, cost: fishCost() }), warehouseDrop: ({ fish = 0 } = {}) => { A.fish += fish; stats.fish += 0; if (active) renderPanel(); },
     _t: { A, shoppers, counters, tables, stats: () => stats, sign, buyMachine, buyCounter, counterHire, counterUp, buyKiosk, upgrade, buyFish, setView, plates: () => plates, kids, machines, esc: () => escBroken, runSale },

@@ -494,6 +494,6 @@ export function createFactory(game) {
     return null;
   }
   const peek = () => stats;
-  return { title: 'Industrial Factory', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady,
+  return { buys: () => Object.keys(UPS).map(id => !!A.up[id]), title: 'Industrial Factory', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, crewReady,
     _t: { A, truck, lines, stats: () => stats, ship, buyMaterials, upgrade, repair }, zoom: 1.9, fit: [40, 28], center: V(0, -0.5) };
 }

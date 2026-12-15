@@ -2,6 +2,14 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.27', date: '2026-12-15', title: 'Aquarium gift shop upgrades and growing capacity',
+    items: [
+      '<b>Gift shop upgrades</b> (click the Gift shop): a Plush toy wall ($6,000), a Kids\' craft corner ($12,000), Ocean books and posters ($20,000, also +$2 a souvenir) and a Glowing jellyfish lamp display ($35,000). Each one sends visitors home happier, which lifts the Aquarium rating, and appears in the shop.',
+      'With all four, a test day raised the rating 0.3★ instead of 0.1★.',
+      '<b>Capacity grows with your exhibits:</b> each exhibit you open makes room for more visitors at once, and opening the last one brings the Aquarium to 1,000. The Entrance hall shows how many are inside and how many were turned away because it was full.',
+    ],
+  },
+  {
     v: '0.26.2', date: '2026-12-15', title: 'Bigger Aquarium crowds',
     items: [
       'An Aquarium exhibit now holds 60 visitors before newcomers see a different one first (was 20).',

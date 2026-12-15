@@ -19,7 +19,7 @@ const ROOM_PACE = 3.2; // brisk enough that a full tour of every exhibit fits in
 const ROOM_FULL = 60; // an exhibit holds 60 before people move on
 // where visitors head from the Entrance hall, in percent (exhibits not yet owned drop out)
 const HUB_PICK = [['reef', 30], ['jelly', 20], ['deep', 20], ['show', 20], ['cafe', 10]];
-const MAX_VIS = 1000; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
+const MAX_VIS = 1000; // the most visitors inside at once, with every exhibit open; each exhibit opens up its share
 const TICKET = 8;     // the entry ticket at the desk (before extra exhibits raise it)
 const DAY = 150;                      // seconds in a city day: a failing species has one day
 const STOCK0 = 12, STOCK_MAX = 20, STOCK_BIG = 40;
@@ -113,6 +113,13 @@ const SPECIES = {
 const SP = {}; for (const ex in SPECIES) SPECIES[ex].forEach((s, i) => { s.ex = ex; s.starter = i === 0; SP[s.id] = s; });
 
 // things to dress up the entrance hall: each draws more visitors or earns more per visitor
+// gift shop upgrades: everyone who leaves through the shop goes home happier, which lifts the Aquarium rating
+const GIFT_UPS = [
+  { id: 'plush', name: 'Plush toy wall', price: 6000, sub: 'Visitors leave a little happier', happy: 0.03 },
+  { id: 'craft', name: "Kids' craft corner", price: 12000, sub: 'Visitors leave happier', happy: 0.04 },
+  { id: 'books', name: 'Ocean books and posters', price: 20000, sub: 'Visitors leave happier, and spend $2 more on souvenirs', happy: 0.03 },
+  { id: 'lamps', name: 'Glowing jellyfish lamp display', price: 35000, sub: 'Visitors leave much happier', happy: 0.05 },
+];
 const HALL_DECOR = [
   { id: 'banners', name: 'Welcome banners and balloons', price: 1200, sub: '8% more visitors come in' },
   { id: 'statue', name: 'Giant octopus statue', price: 3000, sub: '10% more visitors, and tickets are $1 more' },
@@ -178,7 +185,7 @@ export function createAquarium(game) {
   syncTotals();
   // grand opening: the whole city wants to see the new aquarium for its first days
   if (A.opening == null) A.opening = 720;
-  A.hall ||= {};
+  A.hall ||= {}; A.gup ||= {};
   A.buzz ??= 0; // seconds of "new arrival" buzz: more visitors after you add something
   for (const u of UPGRADES) A.up[u.id] ??= 0;
   for (const id of TANKS) A.tank[id] ??= { food: 1, water: 1 };
@@ -773,8 +780,13 @@ export function createAquarium(game) {
   const stool = (level, x, z, rot, color = 0xfacc15, h = 0.4) => { const g = seatLevel(level); k.S.cyl(g, 0.5, 0.5, h, color, x, 0, z, 10); SEATS[curRoom].spots.push({ level, x, z, y: h + 0.02, rot, by: null }); };
 
   // ---------- entrance hall ----------
-  const HALL_G = {};
+  const HALL_G = {}, GIFT_G = {};
+  const showGift = () => { for (const u of GIFT_UPS) if (GIFT_G[u.id]) GIFT_G[u.id].visible = !!A.gup[u.id]; };
   const hasHall = id => !!A.hall[id];
+  const hasGift = id => !!A.gup[id];
+  const giftHappy = () => GIFT_UPS.reduce((a, u) => a + (hasGift(u.id) ? u.happy : 0), 0);
+  // how many can be inside at once: each exhibit you open adds its share, the last one brings it to ${MAX_VIS}
+  const capacity = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise' || owned(b.id)); return Math.round(MAX_VIS * Math.min(1, ex.filter(b => owned(b.id)).length / ex.length)); };
   const showHall = () => { for (const d of HALL_DECOR) if (HALL_G[d.id]) HALL_G[d.id].visible = hasHall(d.id); };
   const hallDraw = () => 1 + (hasHall('banners') ? 0.08 : 0) + (hasHall('statue') ? 0.1 : 0) + (hasHall('arch') ? 0.12 : 0);
   room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, park: [-10, 0, 'back'], route: [[-12, 6.5], [-5, 5.2], [0, 4.2], [5, 5], [11, 4]], spot: [0, 0.9] }, () => {
@@ -1070,6 +1082,18 @@ export function createAquarium(game) {
     const pg = penguin(7, -2.5, 0.4); pg.scale.setScalar(1.4); pg.position.y = 1;
     k.S.box(world, 4.5, 1.2, 1.4, 0xf472b6, 13, 0, 1); k.S.box(world, 0.8, 0.5, 0.6, 0x1f2937, 12.2, 1.2, 1, flat);
     rec.closed = label('', 0, 4, 2);
+    // upgrades, shown once bought
+    const G = id => { const g = new THREE.Group(); world.add(g); GIFT_G[id] = g; return g; };
+    { const g = G('plush'); k.box(g, 0.4, 3.2, 6, 0xfde68a, -15.5, 0, -2);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) k.ball(g, 0.38, PL[(r + c) % PL.length], -15.2, 0.6 + r * 1, -3.6 + c * 1.1); }
+    { const g = G('craft'); k.box(g, 3.2, 0.7, 1.8, 0x93c5fd, -3, 0, -9);
+      for (let i = 0; i < 4; i++) k.box(g, 0.6, 0.45, 0.6, PL[i], -4.4 + i * 0.95, 0, -7.6);
+      k.box(g, 2.4, 1.6, 0.1, 0xffffff, -3, 1.6, -9.9); }
+    { const g = G('books'); k.box(g, 1.2, 2.8, 4, 0x92400e, 15.5, 0, -6);
+      for (let r = 0; r < 3; r++) k.box(g, 0.3, 0.6, 3.6, PL[r + 2], 15, 0.4 + r * 0.85, -6); }
+    { const g = G('lamps'); for (let i = 0; i < 5; i++) { const x = -10 + i * 5; k.ball(g, 0.7, 0xc4b5fd, x, 5.6, -5);
+      for (let j = 0; j < 3; j++) k.box(g, 0.06, 1.2, 0.06, 0xe9d5ff, x - 0.3 + j * 0.3, 4.4, -5); } }
+    showGift();
   });
 
   // ---------- the Reef cafe: a round room, like its pavilion on the map ----------
@@ -1760,8 +1784,8 @@ export function createAquarium(game) {
   }
   // the Hotel concierge and the Bus Station send people over: they arrive at the plaza a moment later
   function sendGuests(n, from) {
-    if (!daytime() || closing() || visitors().length >= MAX_VIS) return;
-    for (let i = 0; i < Math.min(n, 4); i++) setTimeout(() => { if (visitors().length < MAX_VIS) spawnVisitor(n > 2); }, 1500 + i * 450);
+    if (!daytime() || closing() || visitors().length >= capacity()) return;
+    for (let i = 0; i < Math.min(n, 4); i++) setTimeout(() => { if (visitors().length < capacity()) spawnVisitor(n > 2); }, 1500 + i * 450);
     stats[from === 'hotel' ? 'fromHotel' : 'fromBus'] = (stats[from === 'hotel' ? 'fromHotel' : 'fromBus'] || 0) + n;
   }
   // both also advertise the Aquarium around the city: more people come on their own
@@ -1838,9 +1862,9 @@ export function createAquarium(game) {
       done.add(t.id);
       yield* visitRoom(v, t.id, door === 'P');
     }
-    if (!closing()) { yield* travel(v, 'gift'); yield* walkCurve(v, 0, 1, 1.8); }
+    if (!closing()) { yield* travel(v, 'gift'); yield* walkCurve(v, 0, 1, 1.8); v.shop = true; }
     // out through the gift shop and back round to the plaza
-    if (unlocked('giftshop')) { const spend = 6 + Math.round(Math.random() * 10 + (lastShow ? 3 : 0)); S.cash += spend; stats.merch += spend; popup(v, `+${money(spend)}`, 'good'); }
+    if (unlocked('giftshop')) { const spend = 6 + Math.round(Math.random() * 10 + (lastShow ? 3 : 0)) + (hasGift('books') ? 2 : 0); S.cash += spend; stats.merch += spend; popup(v, `+${money(spend)}`, 'good'); }
     finishVisit(v);
     place(v, 'map', OUT[0]);
     for (const p of OUT.slice(1, 4)) yield* walk(v, p[0], p[1], 1.2);
@@ -1869,7 +1893,7 @@ export function createAquarium(game) {
     const nEx = TANKS.filter(owned).length || 1;
     if (!v.rooms && closing()) { stats.visitors++; return; } // the doors closed before they reached an exhibit: no verdict either way
     const h = THREE.MathUtils.clamp(0.3 + 0.35 * (v.cut ? 1 : Math.min(1, v.rooms / nEx)) + (v.rooms ? (v.water / v.rooms - 0.6) * 0.35 : -0.1) + Math.min(0.12, v.sat * 0.04)
-      + (A.staff.guide ? 0.08 : 0) - v.crowd * 0.03 - Math.max(0, v.waited - 8) * 0.01, 0, 1);
+      + (A.staff.guide ? 0.08 : 0) + (v.shop || v.cut ? giftHappy() : 0) - v.crowd * 0.03 - Math.max(0, v.waited - 8) * 0.01, 0, 1);
     stats.happy += h; stats.happyN++; stats.visitors++;
     S.rep = THREE.MathUtils.clamp(S.rep + (h - 0.55) * 0.003, 1, 5);
   }
@@ -1903,7 +1927,7 @@ export function createAquarium(game) {
     S.cash -= b.price; A.ex[id] = 1; A.tank[id] = { food: 1, water: 1 }; A.buzz = Math.max(A.buzz, 150);
     for (const r of ['aquarist', 'diver']) { const had = A.wing[id]?.[r]; keepers(id); if (!had && A.wing[id][r]) spawnStaff(r, id); }
     syncTotals();
-    toast(`${b.name} is open, with its own ${b.big ? 'aquarist and diver' : 'aquarist'}. Buy its first species from the collection book`);
+    toast(`${b.name} is open, with its own ${b.big ? 'aquarist and diver' : 'aquarist'}. The Aquarium now holds ${capacity()} visitors. Buy its first species from the collection book`);
     game.refresh(); game.save(); renderPanel();
   }
   function buySpecies(spId) {
@@ -2008,7 +2032,7 @@ export function createAquarium(game) {
           }).join('') + `<div class="srow"><div class="grow"><b>More seats</b><div class="sub">Level ${(A.seats[cur] || 0) + 1}/3: visitors sit and stay longer${cur === 'show' ? ', and more come to shows' : ''}</div></div>${SEAT_COST[A.seats[cur] || 0] != null ? btn(`data-seats="${cur}"`, SEAT_COST[A.seats[cur] || 0]) : '<span class="hired">Full</span>'}</div>`;
       }
     } else if (cur === 'lobby') {
-      h = `<h4>Entrance hall</h4><div class="rsub">${A.up.online && game.isUnlocked?.('airport') ? `<b>Online ticketing:</b> 8 in 10 visitors bought online and walk straight in (${stats.online || 0} today). ` : ''}Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">The ticket covers every exhibit.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
+      h = `<h4>Entrance hall</h4><div class="rsub">${A.up.online && game.isUnlocked?.('airport') ? `<b>Online ticketing:</b> 8 in 10 visitors bought online and walk straight in (${stats.online || 0} today). ` : ''}<b>Inside now: ${visitors().length} of ${capacity()}</b> (each exhibit you open makes room for more; with all of them open, ${MAX_VIS.toLocaleString()})${stats.capFull ? ` &middot; <span class="aqbad">${stats.capFull} turned away: full</span>` : ''}. Visitors queue at the round desk for a ${money(ticketPrice())} entry ticket. Each ticket clerk runs their own line of up to 20, so up to 3 lines; when every open line is full, newcomers turn back. Exhibits with 20 people already inside get walked past.</div><div class="rsub">From here, 30% start at the Reef gallery, 20% each take the park straight to the Jellyfish tower, Deep ocean hall or Show arena, and 10% go to the Reef café first.${stats.hubShort ? ` Today ${stats.hubShort} took a shortcut and ${stats.hubLoop || 0} came back through to see what they skipped.` : ''}</div><div class="rsub">The ticket covers every exhibit.${promo() > 1.01 ? ` Hotel and Bus Station promotion: +${Math.round((promo() - 1) * 100)}% visitors.` : ''}${stats.fromHotel || stats.fromBus ? ` Today the Hotel concierge sent ${stats.fromHotel || 0} and the Bus Station ${stats.fromBus || 0}.` : ''}${A.opening > 0 ? ` <b>Grand opening: 60% more visitors for ${Math.ceil(A.opening)}s</b>` : ''}${A.buzz > 0 ? ` <b>New arrival buzz: 30% more visitors for ${Math.ceil(A.buzz)}s</b>` : ''}</div><div class="rsub">In line: ${lines.slice(0, nLines()).map(l => `${l.length}/${LINE_MAX}`).join(' · ')}${stats.crowdSkip ? ` &middot; ${stats.crowdSkip} exhibit visits skipped for crowding today` : ''}${deskBusy() ? ` &middot; ${desks.filter(Boolean).length} selling` : ''}</div>
         <h4 style="margin-top:8px">Decorate the hall</h4>${HALL_DECOR.map(d => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${hasHall(d.id) ? '<span class="hired">Done</span>' : btn(`data-hdecor="${d.id}"`, d.price)}</div>`).join('')}${hallDraw() > 1.001 ? `<div class="rsub">Decorations draw ${Math.round((hallDraw() - 1) * 100)}% more visitors${stats.photos ? ` &middot; photos today ${money(stats.photos)}` : ''}</div>` : ''}`;
     } else if (cur === 'cafe') {
       const dirty = CAFE.tables.filter(t => t.dirty).length;
@@ -2020,12 +2044,19 @@ export function createAquarium(game) {
         <h4 style="margin-top:8px">Decorations</h4>${CAFE_DECOR.map((d, j) => `<div class="srow"><div class="grow"><b>${d.name}</b><div class="sub">${d.sub}</div></div>${cafeDecor() > j ? '<span class="hired">Done</span>' : cafeDecor() === j ? btn(`data-cdecor="${j}"`, d.price) : '<span class="lockd">Buy the one above first</span>'}</div>`).join('')}
         <div class="aqjobs"><button class="hire" data-cjob="till">Work the till</button><button class="hire" data-cjob="cook" ${cafeOrders.some(o => !o.by) ? '' : 'disabled'}>Cook</button><button class="hire" data-cjob="clear" ${dirty ? '' : 'disabled'}>Clear a table</button></div>`;
     } else if (cur === 'gift') {
-      h = `<h4>Gift shop</h4><div class="rsub">${unlocked('giftshop') ? 'Every visitor stops for a souvenir on the way out.' : 'Shelves are empty until the city has a General Store: then every visitor buys a souvenir on the way out.'}</div>`;
+      h = `<h4>Gift shop</h4><div class="rsub">${unlocked('giftshop') ? 'Every visitor stops for a souvenir on the way out.' : 'Shelves are empty until the city has a General Store: then every visitor buys a souvenir on the way out.'}</div>
+        <h4 style="margin-top:8px">Upgrade the shop</h4><div class="rsub">Everyone who leaves through the shop goes home happier, which lifts the Aquarium rating.</div>${GIFT_UPS.map(u => `<div class="srow"><div class="grow"><b>${u.name}</b><div class="sub">${u.sub}</div></div>${hasGift(u.id) ? '<span class="hired">Done</span>' : btn(`data-gup="${u.id}"`, u.price)}</div>`).join('')}${giftHappy() ? `<div class="rsub">Visitors leave ${Math.round(giftHappy() * 100)} points happier</div>` : ''}`;
     }
     $('aqroom').innerHTML = h;
     $('aqroom').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buyExhibit(b.dataset.buy));
     $('aqroom').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => buySpecies(b.dataset.sp));
     $('aqroom').querySelectorAll('[data-seats]').forEach(b => b.onclick = () => buySeats(b.dataset.seats));
+    $('aqroom').querySelectorAll('[data-gup]').forEach(b => b.onclick = () => {
+      const u = GIFT_UPS.find(x => x.id === b.dataset.gup);
+      if (!u || hasGift(u.id) || S.cash < u.price) return;
+      S.cash -= u.price; A.gup[u.id] = 1; showGift(); toast(`${u.name} added to the gift shop`);
+      game.refresh(); game.save(); renderPanel();
+    });
     $('aqroom').querySelectorAll('[data-hdecor]').forEach(b => b.onclick = () => {
       const d = HALL_DECOR.find(x => x.id === b.dataset.hdecor);
       if (!d || hasHall(d.id) || S.cash < d.price) return;
@@ -2130,8 +2161,8 @@ export function createAquarium(game) {
       spawnT -= dt;
       A.buzz = Math.max(0, A.buzz - dt); A.opening = Math.max(0, A.opening - dt);
       const rate = (A.opening > 0 ? 1.6 : 1) * promo() * hallDraw() * (0.16 + draw() * 0.03) * (1 + 0.04 * seatLevels()) * (A.buzz > 0 ? 1.3 : 1) * (0.6 + 0.15 * S.rep) * (0.55 + A.stars * 0.15) * (S.city?.festival > 0 ? 1.3 : 1) * (game.transit?.()?.boost?.('aquarium') ?? 1);
-      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (visitors().length < MAX_VIS && crewReady() && !closing()) spawnVisitor(); }
-      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < MAX_VIS && !closing()) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
+      if (spawnT <= 0) { spawnT = 1 / rate * (0.6 + Math.random() * 0.8); if (crewReady() && !closing()) { if (visitors().length < capacity()) spawnVisitor(); else stats.capFull = (stats.capFull || 0) + 1; } }
+      if (game.bus?.()) { tripT -= dt; if (tripT <= 0) { tripT = 90 + Math.random() * 60; if (visitors().length < capacity() && !closing()) { for (let i = 0; i < 6; i++) setTimeout(() => spawnVisitor(true), i * 400); toast('A school field trip just arrived'); } } }
       // the kiosk sells when nobody is at the desk
       if (A.up.kiosk && !deskBusy() && lineFront()) { kioskT += dt; if (kioskT >= 3.5) { kioskT = 0; sell(lineFront()); } } else kioskT = 0;
       // shows
@@ -2265,7 +2296,7 @@ export function createAquarium(game) {
   const buys = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise'); return [
     ...ex.map(b => owned(b.id)), ...ex.flatMap(b => SPECIES[b.id].map(x => !!A.sp[x.id])),
     ...ex.flatMap(b => WING_STAFF.map(w => !!A.wing[b.id]?.[w.id])), ...ex.map(b => SEAT_COST[A.seats[b.id] || 0] == null),
-    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id])]; };
+    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id]), ...GIFT_UPS.map(u => hasGift(u.id))]; };
   return { buys, peek: () => stats, closeOut, busy: () => visitors().length,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, wageParts, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {

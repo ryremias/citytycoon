@@ -95,7 +95,7 @@ export function createZoo(game) {
     if (terrain) { mapG.remove(terrain); terrain.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
     terrain = buildZooTerrain({ owned, open: secOpen, train: A.plaza.train }); mapG.add(terrain);
     EX.forEach((e, i) => { if (!tags[i]) return; const own = owned(e.id), open = secOpen(e.sec);
-      setTag(tags[i], !open ? '' : own ? `<b>${exDone(e) ? '<span style="color:#f59e0b">&#9733;</span> ' : ''}${e.name}</b>` : `<b>${e.name}</b><i>${kfmt(e.price)}</i>`); });
+      setTag(tags[i], !open ? '' : own ? (exDone(e) ? '<b style="color:#f59e0b;padding:0 5px">&#9733;</b>' : '') : `<i>${kfmt(e.price)}</i>`); }); // no names on the map: a small star when it is all bought, a price when it is for sale
     for (const [id, sc] of Object.entries(SEC)) { const locked = id !== 'plaza' && !secOpen(id);
       setTag(banners[id], `<b style="background:${locked ? '#6b7280' : sc.ban};color:#fff;font-size:13px;letter-spacing:.5px">${locked ? '&#128274; ' : ''}${sc.short}</b>${locked ? `<i>${kfmt(sc.permit)} permit</i>` : ''}`); }
   }

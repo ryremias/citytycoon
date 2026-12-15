@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.27.3: Cleaner Zoo map (2026-12-15)
+
+- Exhibit names are gone from the Zoo map so they no longer cover the animals. A fully bought exhibit shows just a small gold &#9733;, and one for sale shows just its price. Click an exhibit to see its name and details.
+
 ## v0.27.2: Zoo exhibit stars and black panthers (2026-12-15)
 
 - A gold &#9733; now shows next to a Zoo exhibit's name on the map once everything in it is bought: the animals, its second species if it has one, the viewing deck, enrichment and the habitat upgrade.

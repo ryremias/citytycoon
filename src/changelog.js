@@ -2,6 +2,12 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.27.3', date: '2026-12-15', title: 'Cleaner Zoo map',
+    items: [
+      'Exhibit names are gone from the Zoo map so they no longer cover the animals. A fully bought exhibit shows just a small gold &#9733;, and one for sale shows just its price. Click an exhibit to see its name and details.',
+    ],
+  },
+  {
     v: '0.27.2', date: '2026-12-15', title: 'Zoo exhibit stars and black panthers',
     items: [
       'A gold &#9733; now shows next to a Zoo exhibit\'s name on the map once everything in it is bought: the animals, its second species if it has one, the viewing deck, enrichment and the habitat upgrade.',

@@ -2,6 +2,12 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.27.1', date: '2026-12-15', title: 'Fully built Zoo now gets its gold star',
+    items: [
+      'A fully built Zoo never got its gold star, because the check also counted the Entrance Plaza as a habitat to buy a permit for, a place needing two keepers, and its fountain, gate and stalls as exhibits. None of those can be bought. The Zoo now counts only its six habitats and 40 exhibits.',
+    ],
+  },
+  {
     v: '0.27', date: '2026-12-15', title: 'Aquarium gift shop upgrades and growing capacity',
     items: [
       '<b>Gift shop upgrades</b> (click the Gift shop): a Plush toy wall ($6,000), a Kids\' craft corner ($12,000), Ocean books and posters ($20,000, also +$2 a souvenir) and a Glowing jellyfish lamp display ($35,000). Each one sends visitors home happier, which lifts the Aquarium rating, and appears in the shop.',

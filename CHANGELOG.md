@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.27.1: Fully built Zoo now gets its gold star (2026-12-15)
+
+- A fully built Zoo never got its gold star, because the check also counted the Entrance Plaza as a habitat to buy a permit for, a place needing two keepers, and its fountain, gate and stalls as exhibits. None of those can be bought. The Zoo now counts only its six habitats and 40 exhibits.
+
 ## v0.27: Aquarium gift shop upgrades and growing capacity (2026-12-15)
 
 - **Gift shop upgrades** (click the Gift shop): a Plush toy wall ($6,000), a Kids' craft corner ($12,000), Ocean books and posters ($20,000, also +$2 a souvenir) and a Glowing jellyfish lamp display ($35,000). Each one sends visitors home happier, which lifts the Aquarium rating, and appears in the shop.

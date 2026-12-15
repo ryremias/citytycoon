@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.26.2: Bigger Aquarium crowds (2026-12-15)
+
+- An Aquarium exhibit now holds 60 visitors before newcomers see a different one first (was 20).
+- The Aquarium can hold up to 1,000 visitors at once (was 600). Your ticket clerks are still what limits how many get in.
+- A room only counts as crowded for the rating once more than 42 people are in it (was 14), to match the bigger exhibits.
+
 ## v0.26.1: Aquarium rating fixed (2026-12-14)
 
 - The Aquarium rating could not climb: a visit took so long that almost nobody finished the tour before closing, and the rating counted every visitor sent home part-way as unhappy.

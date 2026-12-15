@@ -2,6 +2,14 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.26.2', date: '2026-12-15', title: 'Bigger Aquarium crowds',
+    items: [
+      'An Aquarium exhibit now holds 60 visitors before newcomers see a different one first (was 20).',
+      'The Aquarium can hold up to 1,000 visitors at once (was 600). Your ticket clerks are still what limits how many get in.',
+      'A room only counts as crowded for the rating once more than 42 people are in it (was 14), to match the bigger exhibits.',
+    ],
+  },
+  {
     v: '0.26.1', date: '2026-12-14', title: 'Aquarium rating fixed',
     items: [
       'The Aquarium rating could not climb: a visit took so long that almost nobody finished the tour before closing, and the rating counted every visitor sent home part-way as unhappy.',

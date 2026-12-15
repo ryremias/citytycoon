@@ -16,10 +16,10 @@ const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
 // visitors stroll through an exhibit a little slower than they walk between them: slow enough to look, quick enough
 // that a whole tour fits in a day
 const ROOM_PACE = 3.2; // brisk enough that a full tour of every exhibit fits in a day
-const ROOM_FULL = 20; // an exhibit holds 20 before people move on
+const ROOM_FULL = 60; // an exhibit holds 60 before people move on
 // where visitors head from the Entrance hall, in percent (exhibits not yet owned drop out)
 const HUB_PICK = [['reef', 30], ['jelly', 20], ['deep', 20], ['show', 20], ['cafe', 10]];
-const MAX_VIS = 600; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
+const MAX_VIS = 1000; // no real cap on visitors: only a safety limit far above what the arrival rate reaches
 const TICKET = 8;     // the entry ticket at the desk (before extra exhibits raise it)
 const DAY = 150;                      // seconds in a city day: a failing species has one day
 const STOCK0 = 12, STOCK_MAX = 20, STOCK_BIG = 40;
@@ -1854,7 +1854,7 @@ export function createAquarium(game) {
     if (id === 'gift' || id === 'lobby' || !owned(id)) { yield* walkCurve(v, u0, 1, owned(id) || id === 'gift' ? 1 : 1.6); return; }
     v.rooms++; v.seen += healthy(id).length; v.water += A.tank[id].water;
     A.seen[id] = (A.seen[id] || 0) + 1;
-    if (inRoom(id) > 14) v.crowd++;
+    if (inRoom(id) > 42) v.crowd++;
     yield* walkCurve(v, u0, Math.max(u0, 0.5), ROOM_PACE);
     if (id === 'show' && (showOn > 0 || (showReady || nextShow < 18) && performers().length)) {
       const seat = freeSeat(SEATS.show.spots, A.seats.show || 0);

@@ -95,7 +95,7 @@ export function createZoo(game) {
     if (terrain) { mapG.remove(terrain); terrain.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
     terrain = buildZooTerrain({ owned, open: secOpen, train: A.plaza.train }); mapG.add(terrain);
     EX.forEach((e, i) => { if (!tags[i]) return; const own = owned(e.id), open = secOpen(e.sec);
-      setTag(tags[i], !open ? '' : own ? (exDone(e) ? '<b style="color:#f59e0b;padding:0 5px">&#9733;</b>' : '') : `<i>${kfmt(e.price)}</i>`); }); // no names on the map: a small star when it is all bought, a price when it is for sale
+      setTag(tags[i], !open ? '' : own ? '' : `<i>${kfmt(e.price)}</i>`); }); // no names on the map, just a price on exhibits for sale
     for (const [id, sc] of Object.entries(SEC)) { const locked = id !== 'plaza' && !secOpen(id);
       setTag(banners[id], `<b style="background:${locked ? '#6b7280' : sc.ban};color:#fff;font-size:13px;letter-spacing:.5px">${locked ? '&#128274; ' : ''}${sc.short}</b>${locked ? `<i>${kfmt(sc.permit)} permit</i>` : ''}`); }
   }
@@ -657,7 +657,7 @@ export function createZoo(game) {
     if (!x) return `<div class="srow"><div class="grow"><b>${e.emo} ${e.name}</b>${e.star ? ' <span class="cnt">&#9733; star</span>' : ''}<div class="sub">Eats ${FEED[e.feed].name.toLowerCase()}</div></div>
       ${!secOpen(e.sec) ? '<span class="lockd">Needs the permit</span>' : gateLock(e.id) ? `<span class="lockd">${gateLock(e.id)}</span>` : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-zbuy="${e.id}"`, e.price)}</div>`;
     const st = x.sick ? '<span style="color:var(--coral)">Sick</span>' : x.baby > 0 ? 'A baby!' : '';
-    return `<div class="srow zex" data-zsel="${IDX[e.id]}"><div class="grow"><b>${e.emo} ${e.name}</b> ${st}<div class="sub">Food ${bar(x.food, '#22c55e')} Clean ${bar(x.clean, '#0ea5e9')}</div></div><span class="cnt">${Math.round(draw(e))} draw</span></div>`;
+    return `<div class="srow zex" data-zsel="${IDX[e.id]}"><div class="grow"><b>${exDone(e) ? '<span style="color:#f59e0b" title="Everything bought">&#9733;</span> ' : ''}${e.emo} ${e.name}</b> ${st}<div class="sub">Food ${bar(x.food, '#22c55e')} Clean ${bar(x.clean, '#0ea5e9')}</div></div><span class="cnt">${Math.round(draw(e))} draw</span></div>`;
   }
   function renderPanel() {
     if (!$('zstaff')) return;

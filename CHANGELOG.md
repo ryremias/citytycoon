@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.27.4: Zoo stars move to the Exhibits list (2026-12-15)
+
+- The Zoo map no longer shows a star on fully bought exhibits: the map only shows prices on exhibits for sale.
+- In the Exhibits tab on the right, a gold star now sits before the name of every exhibit where everything has been bought.
+
 ## v0.27.3: Cleaner Zoo map (2026-12-15)
 
 - Exhibit names are gone from the Zoo map so they no longer cover the animals. A fully bought exhibit shows just a small gold &#9733;, and one for sale shows just its price. Click an exhibit to see its name and details.

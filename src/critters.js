@@ -129,6 +129,7 @@ const SPECIES = {
   anaconda: () => snake({ c: 0x556b2f, band: 0x2f3b1f }),
   cobra: () => snake({ c: 0x8a6b3a, hood: 0x8a6b3a, band: 0x3f2f1a }),
   jaguar: () => quad({ c: 0xd9a24a, spots: BLACK, belly: CREAM, H: 0.38, L: 1.05, W: 0.4, bh: 0.34, hs: 0.3, tail: 0.45 }),
+  panther: () => quad({ c: 0x1c1917, spots: 0x292524, belly: 0x292524, H: 0.38, L: 1.05, W: 0.4, bh: 0.34, hs: 0.3, tail: 0.45 }),
   polarbear: () => quad({ c: 0xf4f1e8, L: 1.2, W: 0.55, bh: 0.5, H: 0.38, hs: 0.36, snout: 1, ears: [0.08, 0.08] }),
   arcticfox: () => quad({ c: WHITE, H: 0.22, L: 0.55, W: 0.22, bh: 0.22, hs: 0.18, snout: 1, pointy: 1, bushy: WHITE }),
   owl: () => upright({ c: WHITE, face: 0xe5e7eb, h: 0.45, w: 0.36, hs: 0.26, beak: BLACK, ears: 0.06 }),
@@ -164,7 +165,7 @@ const SPECIES = {
 export const EX_SPECIES = {
   lions: ['lion'], giraffes: ['giraffe', 'gazelle'], zebras: ['zebra'], rhinos: ['rhino'], elephants: ['elephant'], hippos: ['hippo', 'croc'],
   flamingos: ['flamingo'], cheetahs: ['cheetah', 'hyena'], gorillas: ['gorilla'], tigers: ['tiger'], orangutans: ['orangutan'], sloths: ['sloth'],
-  toucans: ['toucan', 'parrot'], snakes: ['anaconda', 'cobra'], jaguars: ['jaguar'], polarbears: ['polarbear'], arcticfoxes: ['arcticfox'],
+  toucans: ['toucan', 'parrot'], snakes: ['anaconda', 'cobra'], jaguars: ['jaguar', 'panther'], polarbears: ['polarbear'], arcticfoxes: ['arcticfox'],
   owls: ['owl'], reindeer: ['reindeer'], walruses: ['walrus'], penguins: ['penguin'], grizzlies: ['grizzly'], wolves: ['wolf'],
   leopards: ['snowleopard'], eagles: ['eagle', 'hawk'], redpandas: ['redpanda'], pandas: ['panda'], moose: ['moose', 'bison'],
   kangaroos: ['kangaroo', 'wallaby'], koalas: ['koala'], emus: ['emu', 'ostrich'], wombats: ['wombat'], devils: ['devil'], komodo: ['komodo'],

@@ -89,11 +89,13 @@ export function createZoo(game) {
   const banners = Object.fromEntries(Object.entries(SEC).map(([id, sc]) => { const t = css('', 'aqtag zban'); const [x, z] = W(sc.at[0], sc.at[1]); t.position.set(x, 1.2, z); mapG.add(t); return [id, t]; }));
   const kfmt = n => n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${n}`;
   function setTag(t, html) { t.visible = !!html; if (html && t.element.dataset.h !== html) { t.element.innerHTML = html; t.element.dataset.h = html; } }
+  // everything in an exhibit bought: the animals, its second species and every upgrade
+  const exDone = e => { const x = A.ex[e.id]; return !!x && (!e.two || !!x.two) && Object.keys(EX_UPS).every(u => !!x[u]); };
   function repaint() {
     if (terrain) { mapG.remove(terrain); terrain.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
     terrain = buildZooTerrain({ owned, open: secOpen, train: A.plaza.train }); mapG.add(terrain);
     EX.forEach((e, i) => { if (!tags[i]) return; const own = owned(e.id), open = secOpen(e.sec);
-      setTag(tags[i], !open ? '' : own ? `<b>${e.name}</b>` : `<b>${e.name}</b><i>${kfmt(e.price)}</i>`); });
+      setTag(tags[i], !open ? '' : own ? `<b>${exDone(e) ? '<span style="color:#f59e0b">&#9733;</span> ' : ''}${e.name}</b>` : `<b>${e.name}</b><i>${kfmt(e.price)}</i>`); });
     for (const [id, sc] of Object.entries(SEC)) { const locked = id !== 'plaza' && !secOpen(id);
       setTag(banners[id], `<b style="background:${locked ? '#6b7280' : sc.ban};color:#fff;font-size:13px;letter-spacing:.5px">${locked ? '&#128274; ' : ''}${sc.short}</b>${locked ? `<i>${kfmt(sc.permit)} permit</i>` : ''}`); }
   }
@@ -750,6 +752,7 @@ export function createZoo(game) {
     if (!x || x[kind] || price == null || S.cash < price) return;
     S.cash -= price; x[kind] = 1;
     if (kind === 'two') rebuildAnimals();
+    repaint();
     done(kind === 'two' ? `The ${e.two[1].toLowerCase()} have moved in with them` : 'Upgrade done');
   }
   function buyPlaza(id) {

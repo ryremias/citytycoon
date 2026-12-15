@@ -31,7 +31,7 @@ export const EX = [
   E('sloths', 'rain', 880, 330, '🦥', 'Sloths', 25000, 'plants'),
   E('toucans', 'rain', 955, 205, '🦜', 'Toucans & parrots', 20000, 'plants', { two: ['🐦', 'Parrots'] }),
   E('snakes', 'rain', 765, 265, '🐍', 'Anacondas & king cobras', 35000, 'meat', { two: ['🐍', 'King cobras'] }),
-  E('jaguars', 'rain', 1000, 330, '🐆', 'Jaguars', 45000, 'meat'),
+  E('jaguars', 'rain', 1000, 330, '🐆', 'Jaguars & black panthers', 45000, 'meat', { two: ['🐈‍⬛', 'Black panthers'] }),
   E('polarbears', 'polar', 1090, 230, '🐻‍❄️', 'Polar bears', 60000, 'fish', { star: 1, kind: 'pool' }),
   E('arcticfoxes', 'polar', 1255, 205, '🦊', 'Arctic foxes', 25000, 'meat'),
   E('owls', 'polar', 1390, 280, '🦉', 'Snowy owls', 20000, 'meat'),

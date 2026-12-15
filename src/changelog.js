@@ -2,6 +2,13 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.27.2', date: '2026-12-15', title: 'Zoo exhibit stars and black panthers',
+    items: [
+      'A gold &#9733; now shows next to a Zoo exhibit\'s name on the map once everything in it is bought: the animals, its second species if it has one, the viewing deck, enrichment and the habitat upgrade.',
+      '<b>Black panthers</b> can now join the Jaguars, as a second species like the Gazelles with the Giraffes ($18,000, +30% draw). The exhibit is now called Jaguars &amp; black panthers.',
+    ],
+  },
+  {
     v: '0.27.1', date: '2026-12-15', title: 'Fully built Zoo now gets its gold star',
     items: [
       'A fully built Zoo never got its gold star, because the check also counted the Entrance Plaza as a habitat to buy a permit for, a place needing two keepers, and its fountain, gate and stalls as exhibits. None of those can be bought. The Zoo now counts only its six habitats and 40 exhibits.',

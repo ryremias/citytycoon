@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.27.2: Zoo exhibit stars and black panthers (2026-12-15)
+
+- A gold &#9733; now shows next to a Zoo exhibit's name on the map once everything in it is bought: the animals, its second species if it has one, the viewing deck, enrichment and the habitat upgrade.
+- **Black panthers** can now join the Jaguars, as a second species like the Gazelles with the Giraffes ($18,000, +30% draw). The exhibit is now called Jaguars &amp; black panthers.
+
 ## v0.27.1: Fully built Zoo now gets its gold star (2026-12-15)
 
 - A fully built Zoo never got its gold star, because the check also counted the Entrance Plaza as a habitat to buy a permit for, a place needing two keepers, and its fountain, gate and stalls as exhibits. None of those can be bought. The Zoo now counts only its six habitats and 40 exhibits.

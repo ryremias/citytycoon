@@ -1036,7 +1036,7 @@ export function createMall(game) {
     return null;
   }
   const peek = () => stats;
-  const buys = () => [...SHOPS.filter(x => !['cruise', 'themepark'].includes(x.needs)).map(x => !!A.shops[x.id]), ...HALLS.map(h => !!A.shops[h.id]),
+  const buys = () => [...SHOPS.filter(x => x.needs !== 'themepark' && (x.needs !== 'cruise' || game.isUnlocked?.('cruise'))).map(x => !!A.shops[x.id]), ...HALLS.map(h => !!A.shops[h.id]),
     ...MACHINES.map(m => !!A.machines[m.id]), ...COUNTERS.flatMap(c => { const f = A.fc[c.id] || {}; return [!!f.own, COOK.cost[f.cook || 0] == null, !!f.cashier, !!f.combo, !!f.kitchen]; }),
     ...Object.keys(KIOSKS).map(id => !!A.kiosks[id]), ...Object.keys(UPS).map(id => !!A.up[id]), TABLE_COST[A.tables] == null, ...ML_DEALS.map(d => !!A.deals[d.id])];
   return { buys, title: 'Shopping Mall', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => shoppers.length + kids.length, crewReady,

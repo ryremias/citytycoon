@@ -27,7 +27,7 @@ export const PRODUCTS = {
   knives:    { name: 'Steak knife sets', short: 'Knives', by: 'luxury', cost: 25, price: 85, color: 0x1f2937, shape: 'box' },
 };
 const PKEYS = Object.keys(PRODUCTS);
-const VENUE_NAME = { giftshop: 'General Store', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', mall: 'Shopping Mall', airport: 'Airport', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
+const VENUE_NAME = { giftshop: 'General Store', restaurant: 'Cantina', farm: 'Farm', animalfarm: 'Animal Farm', hotel: 'Hotel', trattoria: 'Trattoria', aquarium: 'Aquarium', busstation: 'Bus Station', stadium: 'Stadium', mall: 'Shopping Mall', airport: 'Airport', cruise: 'Harbor', parking: 'Parking Garage', theater: 'Movie Theater', luxury: 'Steakhouse', zoo: 'Zoo' };
 // branch kiosks in other venues: each sells its host's own souvenir and three more; the takings go to the General Store
 export const KIOSKS = {
   aquarium:   { name: 'Aquarium', cost: 12000, sells: ['sharks', 'postcards', 'keychains', 'mugs'], every: 4 },
@@ -38,6 +38,7 @@ export const KIOSKS = {
   mall:       { name: 'Shopping Mall', cost: 40000, sells: ['postcards', 'keychains', 'mugs', 'plush'], every: 3.5 },
   zoo:        { name: 'Zoo', cost: 30000, sells: ['plush', 'postcards', 'keychains', 'mugs'], every: 4 },
   airport:    { name: 'Airport', cost: 45000, sells: ['postcards', 'keychains', 'mugs', 'plush'], every: 3 },
+  cruise:     { name: 'Harbor', cost: 50000, sells: ['postcards', 'keychains', 'mugs', 'sharks'], every: 3 },
 };
 const KKEYS = Object.keys(KIOSKS);
 export const GS_STAFF = [
@@ -93,7 +94,7 @@ export function createGiftShop(game) {
   // until the Industrial Factory opens, goods come from out of town and cost 50% more
   A.deals ??= {};
   const markup = () => (has(game, A.deals, GS_DEALS[0]) ? 1 : NO_FACTORY_MARKUP);
-  const costOf = p => (p === 'lambs' && S.animalfarm?.pens?.sheep?.own ? LAMB_WOOL : PRODUCTS[p].cost) * (A.staff.buyer ? 0.8 : 1) * markup();
+  const costOf = p => (p === 'lambs' && S.animalfarm?.pens?.sheep?.own ? LAMB_WOOL : PRODUCTS[p].cost) * (A.staff.buyer ? 0.8 : 1) * markup() * (game.harbor?.()?.importDisc?.('store') ?? 1);
   const priceMul = () => 0.86 + 0.05 * A.stars + (A.staff.merch ? 0.04 : 0);
   const crewReady = () => GATE.every(id => A.staff[id] > 0);
   const crewLeft = () => GATE.filter(id => !A.staff[id]).map(id => GS_STAFF.find(s => s.id === id).name.toLowerCase());

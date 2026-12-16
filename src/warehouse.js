@@ -291,7 +291,7 @@ export function createWarehouse(game) {
   const freshFor = d => Object.keys(A.store).filter(key => CROP_FOR[key] === d).reduce((a, key) => a + A.store[key], 0);
   const meatFor = d => Object.keys(MEATS).find(m => MEATS[m].dest === d);
   // the price of a delivery: ten units of the restaurant's stock, 15% below its supplier
-  const stockCost = d => Math.round((venue(d)?.stockCost?.() ?? 60) * (1 - WH_DISCOUNT));
+  const stockCost = d => Math.round((venue(d)?.stockCost?.() ?? 60) * (1 - WH_DISCOUNT) * (game.harbor?.()?.importDisc?.('import') ?? 1));
   // load a truck for a restaurant: stock at the discount, fresh produce for its kitchen, and its meat
   function deliver(d, auto = false) {
     const t = trucks.find(t => truckOn(t) && !t.load);

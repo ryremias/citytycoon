@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.28: The Harbor opens (2026-12-16)
+
+- New venue: the Harbor (level 20). Cruise ships on one side, container ships on the other. Open it from the city map once you have unlocked it.
+- Three views: an overview of the whole harbor, the cruise terminal (check-in, security, the waiting lounge and the gangways, with a departures board) and the container yard (cranes, stacks and the truck gate).
+- Cruise berths: the Island Hopper calls every day; buy berth 2 for the Sunset Coast (every 2 days) and berth 3 for the Grand Voyage (every 3 days, needs the deep-water dredge and a tugboat captain). Passengers pay a port fee, shop in the terminal and miss the ship if the lines are too slow. Arriving passengers go into the city as tourists.
+- Cargo: a container ship every other day at each cargo berth. Every box lifted pays a handling fee, ships that leave on time pay a bonus and late ones a penalty, and trucks clear the yard. More cranes, dock workers, a dispatcher, cold storage and automated stacking speed it up.
+- Partner deals at the Harbor: Factory goods earn 30% more shipped by sea, Food Warehouse and General Store stock 10% cheaper, and a Hotel cruise package.
+- Now available with the Harbor: the Aquarium's Shipwreck Lagoon, the Mall's Sea & Sail Outfitters, a City Transit station and a General Store kiosk.
+
 ## v0.27.4: Zoo stars move to the Exhibits list (2026-12-15)
 
 - The Zoo map no longer shows a star on fully bought exhibits: the map only shows prices on exhibits for sale.

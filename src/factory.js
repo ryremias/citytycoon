@@ -299,7 +299,7 @@ export function createFactory(game) {
     truck.g.position.set(truck.home.x, 0, truck.home.z + d * 22);
     const L = truck.load;
     if (!L.paid && truck.t >= TRIP / 2) {
-      L.paid = true; S.cash += L.value; stats.sales += L.value; stats.shipped += L.n; stats.trips++;
+      L.paid = true; const sea = Math.round(L.value * ((game.harbor?.()?.seaExport?.() ?? 1) - 1)); if (sea) { L.value += sea; stats.sea = (stats.sea || 0) + sea; } S.cash += L.value; stats.sales += L.value; stats.shipped += L.n; stats.trips++;
       if (!active) bgCash += L.value;
       popup(V(XE - 1, OUT_DOCK.z), `+${money(L.value)}`, 'good');
     }

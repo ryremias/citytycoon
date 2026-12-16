@@ -786,7 +786,7 @@ export function createAquarium(game) {
   const hasGift = id => !!A.gup[id];
   const giftHappy = () => GIFT_UPS.reduce((a, u) => a + (hasGift(u.id) ? u.happy : 0), 0);
   // how many can be inside at once: each exhibit you open adds its share, the last one brings it to ${MAX_VIS}
-  const capacity = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise' || owned(b.id)); return Math.round(MAX_VIS * Math.min(1, ex.filter(b => owned(b.id)).length / ex.length)); };
+  const capacity = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise' || owned(b.id) || game.isUnlocked?.('cruise')); return Math.round(MAX_VIS * Math.min(1, ex.filter(b => owned(b.id)).length / ex.length)); };
   const showHall = () => { for (const d of HALL_DECOR) if (HALL_G[d.id]) HALL_G[d.id].visible = hasHall(d.id); };
   const hallDraw = () => 1 + (hasHall('banners') ? 0.08 : 0) + (hasHall('statue') ? 0.1 : 0) + (hasHall('arch') ? 0.12 : 0);
   room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, park: [-10, 0, 'back'], route: [[-12, 6.5], [-5, 5.2], [0, 4.2], [5, 5], [11, 4]], spot: [0, 0.9] }, () => {
@@ -2293,10 +2293,10 @@ export function createAquarium(game) {
     return out;
   }
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
-  const buys = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise'); return [
+  const buys = () => { const harbor = !!game.isUnlocked?.('cruise'), ex = EXHIBITS.filter(b => b.needs !== 'cruise' || harbor); return [
     ...ex.map(b => owned(b.id)), ...ex.flatMap(b => SPECIES[b.id].map(x => !!A.sp[x.id])),
     ...ex.flatMap(b => WING_STAFF.map(w => !!A.wing[b.id]?.[w.id])), ...ex.map(b => SEAT_COST[A.seats[b.id] || 0] == null),
-    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id]), ...GIFT_UPS.map(u => hasGift(u.id))]; };
+    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => harbor || byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id]), ...GIFT_UPS.map(u => hasGift(u.id))]; };
   return { buys, peek: () => stats, closeOut, busy: () => visitors().length,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, wageParts, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {

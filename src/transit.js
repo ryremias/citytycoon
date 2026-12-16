@@ -11,7 +11,7 @@ export const STATIONS = [
   { id: 'aquarium', name: 'Aquarium' }, { id: 'theater', name: 'Movie Theater' }, { id: 'stadium', name: 'Stadium' },
   { id: 'zoo', name: 'Zoo' }, { id: 'mall', name: 'Shopping Mall' },
   { id: 'university', name: 'University' }, { id: 'airport', name: 'Airport' },
-  { id: 'cruise', name: 'Harbor', soon: true }, { id: 'themepark', name: 'Theme Park', soon: true },
+  { id: 'cruise', name: 'Harbor' }, { id: 'themepark', name: 'Theme Park', soon: true },
 ];
 export const TR_STAFF = [
   { id: 'driver', name: 'Tram driver', role: 'Drives one tram. The first one opens the station', cost: [1200, 2200, 3800], wage: 35, kind: 'job' },

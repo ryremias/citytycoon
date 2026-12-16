@@ -31,12 +31,12 @@ Cleaning, Boarding, Departed) and passengers off / on (for example "Berth 2 · S
 
   | Berth | Cost | Cruise line | Ship size | Calls |
   |---|---|---|---|---|
-  | 1 | included | Island Hopper (3-night coastal) | ~800 passengers | every day |
-  | 2 | $350,000 | Sunset Coast (7-night) | ~1,500 | every 2 days |
-  | 3 | $700,000, needs the deep-water dredge | Grand Voyage (world cruise) | ~3,000 | every 3 days |
+  | 1 | included | Island Hopper (3-night coastal) | ~800 passengers, $8 port fee | every day |
+  | 2 | $350,000 | Sunset Coast (7-night) | ~1,500, $11 | every 2 days |
+  | 3 | $700,000, needs the deep-water dredge | Grand Voyage (world cruise) | ~3,000, $14 | every 3 days |
 
 - **Money:**
-  - Port fee per passenger boarding ($12 / $16 / $22 by line).
+  - Port fee per passenger boarding (see the table).
   - Terminal shops and café: passengers spend while they wait.
   - **Ship provisioning:** every ship that sails buys food. With the Warehouse deal (below) it is supplied
     from your Food Warehouse and you keep the margin.
@@ -89,3 +89,10 @@ Cleaning, Boarding, Departed) and passengers off / on (for example "Berth 2 · S
 ## Target
 About $8,000 a day with one cruise berth and one crane, rising to $40,000–45,000 a day fully built, plus what
 cruise tourists spend at your other venues.
+
+## As built (v0.28)
+- Opening crew: a check-in agent and a crane operator.
+- Security: one lane per officer (up to 3); with none, one lane runs at half speed.
+- Shops: café $6 and duty-free $18 per shopper, each needs shop staff.
+- Handling fee $70 a box (refrigerated boxes double), on-time bonus $2,500, late penalty $1,500, overnight storage $15 a box.
+- Harbor tours: about $15 a rider through the day.

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Theme Park map design</title>
+<style>
+  body { margin: 0; background: #bfe0a8; font-family: "Inter", "Segoe UI", Arial, sans-serif; }
+  svg { display: block; }
+  .lbl { font-size: 13px; font-weight: 800; fill: #1f2937; }
+  .emo { font-family: "Noto Color Emoji"; }
+  .ban { font-size: 19px; font-weight: 900; fill: #fff; letter-spacing: 1px; }
+</style></head>
+<body>
+<svg id="s" width="1600" height="1100" viewBox="0 0 1600 1100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="wob" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="34" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wob2" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".25"/></filter>
+    <clipPath id="zooClip"><path id="zooShape" d=""/></clipPath>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a45f"/><stop offset="1" stop-color="#b07a3a"/></linearGradient>
+  </defs>
+  <rect width="1600" height="1100" fill="#bfe0a8"/>
+  <g id="outside"></g>
+  <g id="ground" filter="url(#wob2)"></g>
+  <g clip-path="url(#zooClip)">
+    <g id="cells" filter="url(#wob)"></g>
+    <g id="water" filter="url(#wob2)"></g>
+    <g id="deco"></g>
+  </g>
+  <g id="top"></g>
+</svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el('text', { x, y, 'text-anchor': 'middle', ...a }, p); t.textContent = s; return t; };
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// ---------- the zoo grounds: a soft irregular blob ----------
+const blob = (() => { const pts = []; const cx = 800, cy = 520, n = 40;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const rx = 760 + 22 * Math.sin(a * 3) + 14 * Math.cos(a * 5), ry = 450 + 20 * Math.cos(a * 4); pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); }
+  return pts; })();
+const smooth = pts => { let d = ''; const n = pts.length; for (let i = 0; i < n; i++) { const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+  if (!i) d += `M${p1[0]},${p1[1]}`; d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`; } return d + 'Z'; };
+const zooD = smooth(blob);
+$('zooShape').setAttribute('d', zooD);
+el('path', { d: zooD, fill: '#efe2c4', stroke: '#8a5a2b', 'stroke-width': 10 }, $('ground'));
+// the hedge round the edge
+el('path', { d: zooD, fill: 'none', stroke: '#e11d48', 'stroke-width': 8, 'stroke-dasharray': '18 10', 'stroke-linecap': 'round' }, $('ground'));
+
+// ---------- lands and their rides (seed points of a Voronoi map) ----------
+const SEC = {
+  plaza:   { name: 'MAIN STREET PLAZA', n: 1, col: ['#f6e3c3', '#f1dab4', '#f9ead0', '#eed3a8'], ban: '#be123c', at: [800, 700] },
+  fairy:   { name: 'FAIRYTALE KINGDOM', n: 2, col: ['#f9a8d4', '#f6b8de', '#f0a0cc', '#e9b5f0'], ban: '#a21caf', at: [330, 150] },
+  canyon:  { name: 'THUNDER CANYON', n: 3, col: ['#d9824a', '#cf733b', '#e19560', '#c96a33'], ban: '#7c2d12', at: [165, 545] },
+  pirate:  { name: 'PIRATE COVE', n: 4, col: ['#2fb3a8', '#22a399', '#40c0b5', '#1b958c'], ban: '#134e4a', at: [1330, 960] },
+  jungle:  { name: 'JUNGLE EXPEDITION', n: 5, col: ['#3aa356', '#2f9149', '#45b061', '#288543'], ban: '#14532d', at: [800, 82] },
+  frost:   { name: 'FROST PEAK', n: 6, col: ['#cfeafb', '#bde2f8', '#def1fc', '#b0dbf5'], ban: '#0369a1', at: [1270, 105] },
+  galaxy:  { name: 'GALAXY ZONE', n: 7, col: ['#7c5ccf', '#6d4dc2', '#8a6ad8', '#6243b4'], ban: '#3b0764', at: [1420, 400] },
+};
+const EX = [
+  ['plaza', 800, 470, '🎡', 'Sky Wheel'], ['plaza', 690, 600, '🎠', 'Grand Carousel'], ['plaza', 910, 600, '🚗', 'Bumper Cars'],
+  ['plaza', 640, 770, '🍔', 'Food stands'], ['plaza', 960, 770, '🧸', 'Games & souvenirs'], ['plaza', 800, 805, '🎟️', 'Gate & tickets'],
+  ['fairy', 300, 230, '🏰', 'Castle Walkthrough'], ['fairy', 470, 260, '🐉', "Dragon's Den"], ['fairy', 190, 360, '☕', 'Spinning Teacups'], ['fairy', 380, 410, '🦢', 'Swan Boats'],
+  ['canyon', 230, 670, '⛏️', 'Runaway Mine Train'], ['canyon', 430, 600, '🪵', 'Log Flume'], ['canyon', 200, 840, '🎯', 'Gold Rush Gallery'], ['canyon', 400, 800, '🌵', 'Canyon Drop'],
+  ['pirate', 1310, 820, '🐙', "Kraken's Revenge"], ['pirate', 1120, 790, '🏴‍☠️', 'Swinging Galleon'], ['pirate', 1160, 910, '💦', 'Splash Battle'], ['pirate', 1450, 750, '🛶', 'Shipwreck Rapids'],
+  ['jungle', 820, 170, '🐍', 'Viper Strike'], ['jungle', 640, 260, '🌊', 'River Raft Rapids'], ['jungle', 990, 210, '🚡', 'Treetop Skyride'], ['jungle', 800, 330, '🗿', 'Temple Dark Ride'],
+  ['frost', 1250, 210, '🎢', 'Avalanche'], ['frost', 1120, 330, '🛷', 'Bobsled Run'], ['frost', 1420, 270, '⛷️', 'Alpine Slide'], ['frost', 1235, 385, '🌀', 'Yeti Spinner'],
+  ['galaxy', 1440, 530, '🚀', 'Rocket Launch'], ['galaxy', 1270, 510, '🪐', 'Orbit Drop'], ['galaxy', 1150, 620, '☄️', 'Asteroid Spin'], ['galaxy', 1330, 650, '🛸', 'Starfighter Sim'],
+];
+// ---------- Voronoi by half-plane clipping ----------
+const BOX = [[0, 0], [1600, 0], [1600, 1100], [0, 1100]];
+function clip(poly, a, b) { // keep points closer to a than to b
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = b[0] - a[0], ny = b[1] - a[1];
+  const side = p => (p[0] - mx) * nx + (p[1] - my) * ny; const out = [];
+  for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], sp = side(p), sq = side(q);
+    if (sp <= 0) out.push(p); if ((sp < 0) !== (sq < 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }
+  return out;
+}
+const cells = EX.map((e, i) => { let poly = BOX; for (let j = 0; j < EX.length; j++) if (j !== i) poly = clip(poly, [e[1], e[2]], [EX[j][1], EX[j][2]]); return poly; });
+const inPoly = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+const shrink = (poly, c, k) => poly.map(p => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
+// ---------- draw: each exhibit a cell, the gaps between cells are the paths ----------
+const G = $('cells');
+EX.forEach((e, i) => {
+  const s = SEC[e[0]], col = s.col[i % s.col.length];
+  el('path', { d: 'M' + cells[i].map(p => p.join(',')).join('L') + 'Z', fill: col, stroke: '#f6ecd6', 'stroke-width': 18, 'stroke-linejoin': 'round' }, G);
+});
+// main avenues: thicker paths wherever two sections meet
+EX.forEach((e, i) => EX.forEach((f, j) => {
+  if (j <= i || e[0] === f[0]) return;
+  const a = cells[i], shared = a.filter(p => cells[j].some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5));
+  if (shared.length >= 2) el('line', { x1: shared[0][0], y1: shared[0][1], x2: shared[1][0], y2: shared[1][1], stroke: '#f3e3c3', 'stroke-width': 34, 'stroke-linecap': 'round' }, G);
+}));
+
+
+// ---------- water: the pirate lagoon, the jungle river, the log flume channel, the swan pond ----------
+const W = $('water');
+const river = (d, w, a = '#2f86c9', b = '#7cc4f0') => { el('path', { d, fill: 'none', stroke: a, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, W); el('path', { d, fill: 'none', stroke: b, 'stroke-width': w * 0.45, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, W); };
+const pond = (x, y, rx, ry) => { el('ellipse', { cx: x, cy: y, rx, ry, fill: '#2f86c9' }, W); el('ellipse', { cx: x, cy: y - 3, rx: rx * 0.8, ry: ry * 0.7, fill: '#7cc4f0' }, W); };
+pond(1190, 900, 130, 70);                                   // the lagoon
+river('M1060 840 C 1110 760, 1230 740, 1330 760 S 1500 700, 1520 640', 22); // shipwreck rapids
+river('M560 90 C 600 170, 560 260, 650 300 S 700 380, 760 380', 26);         // jungle river
+river('M470 520 C 520 560, 520 640, 450 680 S 330 700, 350 600 S 430 520, 470 520', 18, '#3b8fd1', '#a5dcf5'); // log flume loop
+pond(380, 430, 58, 34);                                     // swan pond
+pond(800, 560, 34, 22);                                     // plaza fountain
+
+// ---------- scenery per land ----------
+const D = $('deco');
+const jungleTree = (x, y, s = 1) => { for (const [dx, dy, r, c] of [[-9, 2, 13, '#166534'], [9, 0, 14, '#15803d'], [0, -10, 15, '#16a34a']]) el('circle', { cx: x + dx * s, cy: y + dy * s, r: r * s, fill: c }, D); };
+const pine = (x, y, s = 1, snow = true) => { el('path', { d: `M${x} ${y - 26 * s} L${x + 12 * s} ${y + 4 * s} L${x - 12 * s} ${y + 4 * s}Z`, fill: '#1f5f3a' }, D); if (snow) el('path', { d: `M${x} ${y - 26 * s} L${x + 5 * s} ${y - 14 * s} L${x - 5 * s} ${y - 14 * s}Z`, fill: '#fff' }, D); };
+const peak = (x, y, s = 1, c = '#9fb6c8') => { el('path', { d: `M${x - 40 * s} ${y} L${x} ${y - 52 * s} L${x + 40 * s} ${y}Z`, fill: c }, D); el('path', { d: `M${x - 13 * s} ${y - 35 * s} L${x} ${y - 52 * s} L${x + 13 * s} ${y - 35 * s} L${x + 4 * s} ${y - 31 * s} L${x - 5 * s} ${y - 36 * s}Z`, fill: '#fff' }, D); };
+const cactus = (x, y, s = 1) => { el('rect', { x: x - 4 * s, y: y - 26 * s, width: 8 * s, height: 26 * s, rx: 4 * s, fill: '#4d8a3a' }, D); el('rect', { x: x - 14 * s, y: y - 18 * s, width: 7 * s, height: 12 * s, rx: 3.5 * s, fill: '#4d8a3a' }, D); el('rect', { x: x + 7 * s, y: y - 22 * s, width: 7 * s, height: 12 * s, rx: 3.5 * s, fill: '#4d8a3a' }, D); };
+const mesa = (x, y, s = 1) => { el('path', { d: `M${x - 34 * s} ${y} L${x - 22 * s} ${y - 26 * s} L${x + 22 * s} ${y - 26 * s} L${x + 34 * s} ${y}Z`, fill: '#b4532f' }, D); el('rect', { x: x - 22 * s, y: y - 30 * s, width: 44 * s, height: 6 * s, fill: '#c96a3c' }, D); };
+const lolly = (x, y, s = 1) => { el('rect', { x: x - 1.5 * s, y: y - 4 * s, width: 3 * s, height: 16 * s, fill: '#f8fafc' }, D); el('circle', { cx: x, cy: y - 10 * s, r: 10 * s, fill: ['#f472b6', '#c084fc', '#fb7185', '#facc15'][Math.floor(rnd() * 4)], stroke: '#fff', 'stroke-width': 2 }, D); };
+const flowers = (x, y, s = 1) => { el('ellipse', { cx: x, cy: y, rx: 18 * s, ry: 9 * s, fill: '#86b85a', stroke: '#6b8e4e' }, D); for (let k = 0; k < 5; k++) el('circle', { cx: x - 12 * s + k * 6 * s, cy: y - 2 + (k % 2) * 4, r: 2.6 * s, fill: ['#f43f5e', '#facc15', '#a855f7', '#fb923c', '#ec4899'][k] }, D); };
+const palm = (x, y, s = 1) => { el('path', { d: `M${x} ${y + 10 * s} Q${x + 4 * s} ${y - 4 * s} ${x} ${y - 16 * s}`, stroke: '#8b5a2b', 'stroke-width': 4 * s, fill: 'none' }, D); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.7; el('path', { d: `M${x} ${y - 16 * s} Q${x + Math.cos(a) * 12 * s} ${y - 16 * s + Math.sin(a) * 12 * s - 6 * s} ${x + Math.cos(a) * 20 * s} ${y - 16 * s + Math.sin(a) * 20 * s + 4 * s}`, stroke: '#16a34a', 'stroke-width': 4 * s, fill: 'none', 'stroke-linecap': 'round' }, D); } };
+const barrel = (x, y, s = 1) => { el('rect', { x: x - 6 * s, y: y - 9 * s, width: 12 * s, height: 16 * s, rx: 4 * s, fill: '#92400e', stroke: '#451a03' }, D); el('line', { x1: x - 6 * s, y1: y - 1 * s, x2: x + 6 * s, y2: y - 1 * s, stroke: '#451a03' }, D); };
+const planet = (x, y, s = 1) => { const c = ['#f0abfc', '#67e8f9', '#fde047', '#fb923c'][Math.floor(rnd() * 4)]; el('circle', { cx: x, cy: y, r: 9 * s, fill: c }, D); el('ellipse', { cx: x, cy: y, rx: 16 * s, ry: 4 * s, fill: 'none', stroke: '#e9d5ff', 'stroke-width': 2 }, D); };
+const star = (x, y, s = 1) => el('path', { d: `M${x} ${y - 9 * s} L${x + 3 * s} ${y - 3 * s} L${x + 9 * s} ${y - 2 * s} L${x + 4 * s} ${y + 2 * s} L${x + 6 * s} ${y + 9 * s} L${x} ${y + 5 * s} L${x - 6 * s} ${y + 9 * s} L${x - 4 * s} ${y + 2 * s} L${x - 9 * s} ${y - 2 * s} L${x - 3 * s} ${y - 3 * s}Z`, fill: '#fef08a' }, D);
+const bush = (x, y, s = 1) => { el('circle', { cx: x, cy: y, r: 11 * s, fill: '#4c9a3f' }, D); el('circle', { cx: x - 4 * s, cy: y - 4 * s, r: 5 * s, fill: '#6cbf5a' }, D); };
+const SCEN = {
+  fairy: [lolly, lolly, flowers, bush], canyon: [cactus, cactus, mesa], pirate: [palm, palm, barrel],
+  jungle: [jungleTree, jungleTree, jungleTree, palm], frost: [pine, pine, pine], galaxy: [planet, star, star], plaza: [bush, flowers],
+};
+EX.forEach((e, i) => {
+  const poly = shrink(cells[i], [e[1], e[2]], 0.82), f = SCEN[e[0]];
+  let placed = 0, tries = 0;
+  while (placed < 6 && tries++ < 400) {
+    const x = e[1] + (rnd() - 0.5) * 300, y = e[2] + (rnd() - 0.5) * 240;
+    if (!inPoly([x, y], poly) || Math.hypot(x - e[1], y - e[2]) < 60 || !inPoly([x, y], blob)) continue;
+    f[Math.floor(rnd() * f.length)](x, y, 0.8 + rnd() * 0.5); placed++;
+  }
+});
+peak(1180, 160, 1.4); peak(1360, 170, 1.1, '#b9cfe0'); peak(1500, 330, 1.2); mesa(110, 760, 1.6); mesa(330, 930, 1.2);
+
+// ---------- rides drawn on the map ----------
+const R = el('g', {}, D);
+// a closed coaster circuit: wobbly loop with ties, rails, vertical loops and a train
+const coaster = (cx, cy, rx, ry, col, o = {}) => {
+  const pts = [], n = 90, w = o.w || 0.18, ph = o.ph || 0;
+  for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; pts.push([cx + rx * (Math.cos(t) + w * Math.cos(3 * t + ph)), cy + ry * (Math.sin(t) + w * Math.sin(2 * t + ph))]); }
+  const d = smooth(pts);
+  el('path', { d, fill: 'none', stroke: 'rgba(0,0,0,.18)', 'stroke-width': 12, transform: 'translate(5,7)' }, R);
+  el('path', { d, fill: 'none', stroke: o.wood ? '#7c4a1e' : '#374151', 'stroke-width': 12, 'stroke-dasharray': '2 6' }, R);
+  el('path', { d, fill: 'none', stroke: o.wood ? '#a16207' : '#1f2937', 'stroke-width': 7 }, R);
+  el('path', { d, fill: 'none', stroke: col, 'stroke-width': 4 }, R);
+  for (const k of o.loops || []) { const [x, y] = pts[k]; el('circle', { cx: x, cy: y - 14, r: 16, fill: 'none', stroke: '#1f2937', 'stroke-width': 7 }, R); el('circle', { cx: x, cy: y - 14, r: 16, fill: 'none', stroke: col, 'stroke-width': 4 }, R); }
+  const k = o.train || 20, [x1, y1] = pts[k], [x2, y2] = pts[(k + 2) % n], a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const g = el('g', { transform: `translate(${x1},${y1}) rotate(${a})` }, R);
+  for (let c = 0; c < 4; c++) el('rect', { x: -c * 15, y: -6, width: 13, height: 12, rx: 3, fill: o.car || '#facc15', stroke: '#1f2937', 'stroke-width': 1.5 }, g);
+};
+coaster(470, 260, 75, 45, '#ec4899', { car: '#a78bfa', train: 10 });                         // Dragon's Den
+coaster(250, 690, 110, 70, '#b45309', { wood: true, w: 0.25, car: '#78350f', train: 40 });   // Mine train
+coaster(1300, 830, 115, 55, '#14b8a6', { loops: [20, 62], car: '#f97316', train: 35 });      // Kraken
+coaster(830, 180, 130, 60, '#22c55e', { loops: [30], w: 0.22, ph: 1, car: '#ef4444', train: 70 }); // Viper
+coaster(1255, 215, 140, 70, '#e0f2fe', { wood: true, w: 0.2, ph: 2, car: '#2563eb', train: 55 }); // Avalanche
+coaster(1420, 560, 115, 90, '#c084fc', { loops: [10, 45, 75], w: 0.15, car: '#22d3ee', train: 28 }); // Rocket Launch
+// Bobsled trough and alpine slide: winding open runs
+const run = (d, a, b, wd = 12) => { el('path', { d, fill: 'none', stroke: a, 'stroke-width': wd, 'stroke-linecap': 'round' }, R); el('path', { d, fill: 'none', stroke: b, 'stroke-width': wd * 0.45, 'stroke-linecap': 'round' }, R); };
+run('M1060 260 C 1140 250, 1080 320, 1150 330 S 1190 390, 1110 400', '#94a3b8', '#f8fafc', 14);
+run('M1500 210 C 1440 240, 1480 290, 1420 300 S 1380 350, 1440 360', '#7c3aed', '#fde68a', 10);
+// Skyride cable with gondolas
+el('line', { x1: 900, y1: 150, x2: 1090, y2: 270, stroke: '#1f2937', 'stroke-width': 2 }, R);
+for (let k = 1; k < 5; k++) { const x = 900 + 190 * k / 5, y = 150 + 120 * k / 5; el('rect', { x: x - 6, y: y + 2, width: 12, height: 10, rx: 2, fill: ['#ef4444', '#facc15', '#3b82f6', '#22c55e'][k - 1], stroke: '#1f2937' }, R); }
+// Orbit drop tower: a ring around a tall mast
+el('rect', { x: 1266, y: 440, width: 8, height: 60, fill: '#e5e7eb', stroke: '#4c1d95' }, R); el('ellipse', { cx: 1270, cy: 470, rx: 20, ry: 7, fill: '#f472b6', stroke: '#4c1d95', 'stroke-width': 2 }, R);
+// Galleon: a pirate ship hull on a swing frame
+el('path', { d: 'M1080 760 L1160 760 L1150 776 L1090 776Z', fill: '#7c2d12', stroke: '#431407', 'stroke-width': 2 }, R); el('path', { d: 'M1086 778 L1120 730 L1154 778', fill: 'none', stroke: '#475569', 'stroke-width': 4 }, R);
+// Splash boats on the lagoon, a shipwreck
+for (const [x, y, c] of [[1120, 880, '#f97316'], [1200, 930, '#facc15'], [1250, 880, '#ef4444']]) el('ellipse', { cx: x, cy: y, rx: 12, ry: 7, fill: c, stroke: '#7c2d12', 'stroke-width': 2 }, R);
+el('path', { d: 'M1460 700 L1500 692 L1496 708 Z', fill: '#57534e' }, R);
+// Teacups and Asteroid spin: spinning platforms
+const spinner = (cx, cy, r, base, cups) => { el('circle', { cx, cy, r, fill: base, stroke: '#fff', 'stroke-width': 3 }, R); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; el('circle', { cx: cx + Math.cos(a) * r * 0.62, cy: cy + Math.sin(a) * r * 0.62, r: r * 0.22, fill: cups[k % cups.length], stroke: '#fff', 'stroke-width': 1.5 }, R); } };
+spinner(190, 410, 30, '#fbcfe8', ['#f472b6', '#a78bfa', '#38bdf8']);
+spinner(1150, 670, 30, '#4c1d95', ['#f0abfc', '#67e8f9', '#fde047']);
+spinner(1235, 435, 24, '#e0f2fe', ['#93c5fd', '#f8fafc']);
+// temple ruins
+el('path', { d: 'M760 380 L840 380 L830 362 L770 362Z M772 362 L828 362 L818 346 L782 346Z', fill: '#a8a29e', stroke: '#57534e' }, R);
+// Sky Wheel
+{ const cx = 800, cy = 470, r = 48; el('circle', { cx, cy, r, fill: 'none', stroke: '#be123c', 'stroke-width': 4 }, R);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; el('line', { x1: cx, y1: cy, x2: cx + Math.cos(a) * r, y2: cy + Math.sin(a) * r, stroke: '#fda4af', 'stroke-width': 1.5 }, R); el('circle', { cx: cx + Math.cos(a) * r, cy: cy + Math.sin(a) * r, r: 6, fill: ['#facc15', '#38bdf8', '#4ade80', '#f472b6'][k % 4], stroke: '#7f1d1d' }, R); } }
+// carousel
+{ const cx = 690, cy = 600; el('circle', { cx, cy, r: 34, fill: '#fde68a', stroke: '#b45309', 'stroke-width': 3 }, R);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; el('path', { d: `M${cx} ${cy} L${cx + Math.cos(a) * 34} ${cy + Math.sin(a) * 34} L${cx + Math.cos(a + 0.52) * 34} ${cy + Math.sin(a + 0.52) * 34}Z`, fill: k % 2 ? '#ef4444' : '#fff' }, R); } }
+// bumper car floor
+el('rect', { x: 870, y: 570, width: 80, height: 56, rx: 8, fill: '#334155', stroke: '#facc15', 'stroke-width': 3 }, R);
+for (const [x, y, c] of [[885, 585, '#ef4444'], [915, 600, '#3b82f6'], [935, 582, '#22c55e'], [895, 610, '#f59e0b']]) el('rect', { x, y, width: 12, height: 9, rx: 3, fill: c }, R);
+// striped stall roofs
+for (const [x, y, c] of [[580, 730, '#ef4444'], [665, 800, '#3b82f6'], [930, 730, '#f472b6'], [990, 800, '#f59e0b']]) { for (let k = 0; k < 4; k++) el('rect', { x: x + k * 9, y, width: 9, height: 14, fill: k % 2 ? '#fff' : c }, R); el('rect', { x: x + 2, y: y + 14, width: 32, height: 12, fill: '#fde7c7', stroke: '#b08968' }, R); }
+// visitors as dots on the walkways, staff as bigger dots
+for (let k = 0, n = 0; k < 6000 && n < 420; k++) {
+  const x = 120 + rnd() * 1360, y = 120 + rnd() * 860; if (!inPoly([x, y], blob)) continue;
+  const i = EX.findIndex((e, j) => inPoly([x, y], cells[j])); if (i < 0) continue;
+  const edge = Math.min(...cells[i].map((p, j) => { const q = cells[i][(j + 1) % cells[i].length], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - p[0] - t * dx, y - p[1] - t * dy); }));
+  if (edge > 12) continue; n++;
+  const staff = rnd() < 0.08;
+  el('circle', { cx: x, cy: y, r: staff ? 5.5 : 3.2, fill: staff ? SEC[EX[i][0]].ban : ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#1f2937'][k % 6], stroke: '#fff', 'stroke-width': staff ? 2 : 1 }, $('top'));
+}
+// ---------- animals and labels on top ----------
+const T = $('top');
+EX.forEach(([sec, x, y, emo, name]) => {
+  const plaza = false;
+  el('ellipse', { cx: x, cy: y + 20, rx: 22, ry: 6, fill: 'rgba(0,0,0,.18)' }, T);
+  txt(T, x, y + 16, emo, { class: 'emo', 'font-size': plaza ? 34 : 46 });
+  const w = name.length * 7.6 + 18;
+  el('rect', { x: x - w / 2, y: y + 26, width: w, height: 22, rx: 11, fill: 'rgba(255,255,255,.92)', stroke: 'rgba(0,0,0,.15)' }, T);
+  txt(T, x, y + 41, name, { class: 'lbl' });
+});
+// section banners: a ribbon with the number in a circle
+for (const s of Object.values(SEC)) {
+  const [x, y] = s.at, w = s.name.length * 13 + 70;
+  const g = el('g', { filter: 'url(#sh)' }, T);
+  el('path', { d: `M${x - w / 2 - 14} ${y + 6} l14 -14 l0 28Z M${x + w / 2 + 14} ${y + 6} l-14 -14 l0 28Z`, fill: s.ban, opacity: 0.75 }, g);
+  el('rect', { x: x - w / 2, y: y - 17, width: w, height: 34, rx: 6, fill: s.ban }, g);
+  el('circle', { cx: x - w / 2 + 20, cy: y, r: 15, fill: '#fff' }, g);
+  txt(g, x - w / 2 + 20, y + 6, String(s.n), { 'font-size': 17, 'font-weight': 900, fill: s.ban });
+  txt(g, x + 14, y + 7, s.name, { class: 'ban' });
+}
+
+
+// ---------- outside: road, gate, parking, transit stop ----------
+const O = $('outside');
+el('rect', { x: 0, y: 985, width: 1600, height: 115, fill: '#8f949b' }, O);
+el('line', { x1: 0, y1: 1042, x2: 1600, y2: 1042, stroke: '#fff', 'stroke-width': 5, 'stroke-dasharray': '36 26' }, O);
+{ const g = el('g', { transform: 'translate(800,975)', filter: 'url(#sh)' }, T);
+  for (const x of [-120, 90]) { el('rect', { x, y: -40, width: 30, height: 60, fill: '#be123c', stroke: '#7f1d1d', 'stroke-width': 2 }, g); el('circle', { cx: x + 15, cy: -46, r: 12, fill: '#facc15', stroke: '#7f1d1d', 'stroke-width': 2 }, g); }
+  el('path', { d: 'M-105 -38 Q0 -120 105 -38', fill: 'none', stroke: '#facc15', 'stroke-width': 14, 'stroke-linecap': 'round' }, g);
+  el('rect', { x: -110, y: -98, width: 220, height: 40, rx: 8, fill: '#be123c', stroke: '#7f1d1d', 'stroke-width': 3 }, g);
+  txt(g, 0, -71, 'THEME PARK', { 'font-size': 24, 'font-weight': 900, fill: '#fff' }); }
+{ const g = el('g', { transform: 'translate(1050,1000)' }, T);
+  el('rect', { width: 330, height: 88, rx: 10, fill: '#6b7280' }, g);
+  const cols = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#e5e7eb', '#14b8a6', '#f43f5e'];
+  for (let i = 0; i < 8; i++) { el('rect', { x: 14 + i * 39, y: 10, width: 26, height: 30, rx: 6, fill: cols[i] }, g); el('rect', { x: 14 + i * 39, y: 48, width: 26, height: 30, rx: 6, fill: cols[(i + 3) % 8] }, g); }
+  el('circle', { cx: -26, cy: 44, r: 20, fill: '#facc15' }, g); txt(g, -26, 52, 'P', { 'font-size': 24, 'font-weight': 900, fill: '#1f2937' }); }
+{ const g = el('g', { transform: 'translate(250,1018)' }, T);
+  for (let i = 0; i < 3; i++) { el('rect', { x: i * 86, y: 0, width: 80, height: 38, rx: 10, fill: '#16a34a', stroke: '#14532d', 'stroke-width': 2 }, g); for (let k = 0; k < 4; k++) el('rect', { x: i * 86 + 8 + k * 18, y: 7, width: 12, height: 12, rx: 2, fill: '#dcfce7' }, g); }
+  txt(g, 125, -8, 'City Transit stop', { 'font-size': 14, 'font-weight': 800, fill: '#14532d' }); }
+{ const g = el('g', { transform: 'translate(560,1016)' }, T);
+  el('rect', { width: 120, height: 40, rx: 8, fill: '#e11d48', stroke: '#881337', 'stroke-width': 2 }, g); for (let k = 0; k < 5; k++) el('rect', { x: 10 + k * 21, y: 7, width: 15, height: 13, rx: 2, fill: '#ffe4e6' }, g);
+  txt(g, 60, -8, 'Theme Park Express', { 'font-size': 14, 'font-weight': 800, fill: '#881337' }); }
+{ const g = el('g', { transform: 'translate(40,30) rotate(-3)', filter: 'url(#sh)' }, T);
+  el('rect', { width: 260, height: 92, rx: 12, fill: '#be123c', stroke: '#facc15', 'stroke-width': 5 }, g);
+  for (let k = 0; k < 13; k++) el('circle', { cx: 12 + k * 19.6, cy: 8, r: 3.5, fill: '#fde68a' }, g);
+  txt(g, 130, 50, 'Theme Park', { 'font-size': 34, 'font-weight': 900, fill: '#fff' });
+  txt(g, 130, 76, 'six lands · 26 rides · one plaza', { 'font-size': 14, 'font-weight': 700, fill: '#ffe4e6' }); }
+</script>
+</body></html>

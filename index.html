@@ -112,7 +112,7 @@
   .mltables i { width: 14px; height: 14px; border-radius: 3px; background: #86efac; }
   .mltables i.taken { background: #fbbf24; } .mltables i.dirty { background: #a8a29e; }
   #mlnav { display: flex; gap: 4px; margin-top: 6px; } #mlnav button { flex: 1; }
-  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp, #trp, #up, #cfp, #cbp, #airp, #harp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
+  #rest, #hall, #farmp, #afp, #hotelp, #busp, #garagep, #aqp, #thp, #gsp, #whp, #hpp, #fcp, #stp, #mlp, #zp, #trp, #up, #cfp, #cbp, #airp, #harp, #tpp { position: fixed; top: 72px; right: 14px; width: 290px; max-height: calc(100vh - 150px); overflow-y: auto; z-index: 6;
     display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
   .rcard { border-radius: 18px; padding: 11px 14px; }
   .rcard h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -621,6 +621,18 @@
     <section class="rcard frost"><h4>Upgrades</h4><div id="apups"></div></section>
   </aside>
   <div id="aptoast" class="toast" hidden></div>
+</div>
+<div id="tpui" hidden>
+  <aside id="tpp">
+    <section class="rcard frost"><div class="rtop"><b>Theme Park</b><span id="tpday"></span></div><div class="rsub" id="tpsum"></div><div class="rsub" id="tpstars"></div>
+      <div class="rsub">Visitors buy a day pass at the gate ($30, +$1 per attraction) and queue for the rides they like. Dots are visitors; staff are the little people. The tags show each ride's wait.</div>
+      <button class="hire" id="tpview" style="margin-top:6px;width:100%">Visit Main Street</button></section>
+    <section class="rcard frost"><h4>Attraction</h4><div id="tpsel"></div></section>
+    <section class="rcard frost"><h4>Lands</h4><div id="tplands"></div></section>
+    <section class="rcard frost"><h4>Staff</h4><div id="tpstaff"></div></section>
+    <section class="rcard frost"><h4>Upgrades</h4><div id="tpups"></div></section>
+  </aside>
+  <div id="tptoast" class="toast" hidden></div>
 </div>
 <div id="hbui" hidden>
   <aside id="harp">

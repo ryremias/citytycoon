@@ -71,8 +71,8 @@ const L = {
   fairy:   [['🏰', 'Castle Walkthrough'], ['☕', 'Spinning Teacups'], ['🐛', 'Little Dipper'], ['🦢', 'Swan Boats'], ['🧸', "Giant's Toy Box"], ['🐉', "Dragon's Den"], ['🌱', 'Beanstalk Climb']],
   dino:    [['🦴', 'Fossil Dig'], ['🪁', 'Pterosaur Swings'], ['🚙', 'Dino Safari'], ['🎭', 'Dino Amphitheater'], ['🦕', 'Brachio Tower'], ['🦖', 'Raptor Run'], ['🌋', 'Volcano Blast']],
   pirate:  [['🐳', 'Splash Pad'], ['🏴‍☠️', 'Swinging Galleon'], ['🦜', 'Lagoon Stage'], ['💦', 'Splash Battle'], ['🛶', 'Shipwreck Rapids'], ['🐙', "Kraken's Revenge"]],
-  haunted: [['🎃', 'Pumpkin Spinner'], ['🧙', "Witch's Cauldron"], ['👻', 'Ghost Town'], ['🏚️', 'Haunted Manor'], ['🦇', 'Bat Flyers'], ['🪦', 'Grave Digger']],
-  frost:   [['🍫', 'Cocoa Lodge'], ['🌀', 'Yeti Spinner'], ['🛷', 'Bobsled Run'], ['⛸️', 'Ice Palace'], ['🔮', 'Snow Globe Swings'], ['🎢', 'Avalanche'], ['⛷️', 'Alpine Slide']],
+  haunted: [['🎃', 'Pumpkin Spinner'], ['🐎', 'Headless Horseman'], ['👻', 'Ghost Town'], ['🏚️', 'Haunted Manor'], ['🦇', 'Bat Flyers'], ['🪦', 'Grave Digger']],
+  frost:   [['🍫', 'Cocoa Lodge'], ['🌊', 'Frostbite Plunge'], ['🛷', 'Bobsled Run'], ['⛸️', 'Ice Palace'], ['🔮', 'Snow Globe Swings'], ['🎢', 'Avalanche'], ['⛷️', 'Alpine Slide']],
   galaxy:  [['🌕', 'Moon Bounce'], ['☄️', 'Asteroid Spin'], ['🛸', 'Starfighter Sim'], ['🪐', 'Orbit Drop'], ['⚡', 'Laser Tag Arena'], ['🚀', 'Rocket Launch'], ['🌌', 'Black Hole']],
 };
 const EX = [];
@@ -195,9 +195,9 @@ tower(P('Orbit Drop'), '#f472b6'); tower(P('Brachio Tower'), '#84cc16');
 const spinner = ([cx, cy], r, base, cups, dx = 0) => { cx += dx; el('circle', { cx, cy, r, fill: base, stroke: '#fff', 'stroke-width': 3 }, RG); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; el('circle', { cx: cx + Math.cos(a) * r * 0.62, cy: cy + Math.sin(a) * r * 0.62, r: r * 0.22, fill: cups[k % cups.length], stroke: '#fff', 'stroke-width': 1.5 }, RG); } };
 spinner(P('Spinning Teacups'), 34, '#fbcfe8', ['#f472b6', '#a78bfa', '#38bdf8'], 60);
 spinner(P('Asteroid Spin'), 32, '#4c1d95', ['#f0abfc', '#67e8f9', '#fde047'], 60);
-spinner(P('Yeti Spinner'), 28, '#e0f2fe', ['#93c5fd', '#f8fafc'], 58);
+spinner(P('Frostbite Plunge'), 28, '#e0f2fe', ['#93c5fd', '#f8fafc'], 58);
 spinner(P('Pumpkin Spinner'), 30, '#1c1917', ['#f97316', '#fb923c'], 58);
-spinner(P("Witch's Cauldron"), 30, '#14532d', ['#a3e635', '#c084fc'], -58);
+spinner(P('Headless Horseman'), 30, '#14532d', ['#a3e635', '#c084fc'], -58);
 // swings (ring of chairs on chains)
 const swings = ([x, y], c, dx = 62) => { x += dx; el('circle', { cx: x, cy: y, r: 30, fill: 'none', stroke: '#94a3b8', 'stroke-width': 2, 'stroke-dasharray': '3 5' }, RG); el('circle', { cx: x, cy: y, r: 8, fill: c, stroke: '#1f2937' }, RG); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; el('circle', { cx: x + Math.cos(a) * 30, cy: y + Math.sin(a) * 30, r: 4, fill: c }, RG); } };
 swings(P('Snow Globe Swings'), '#38bdf8'); swings(P('Pterosaur Swings'), '#a16207', -62);

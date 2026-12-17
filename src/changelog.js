@@ -2,6 +2,17 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.29', date: '2026-12-17', title: 'The Theme Park opens',
+    items: [
+      'New venue: the Theme Park. A hexagon twice the size of the Zoo, with Main Street Plaza in the middle and six themed lands around it. Fairytale Kingdom comes with the park; buy permits for Dino Valley ($175k), Pirate Cove ($250k), Haunted Hollow ($300k), Frost Peak ($350k) and Galaxy Zone ($450k).',
+      '49 attractions to build: big roller coasters that sweep across the lands (Dragon\'s Den, Raptor Run, Kraken\'s Revenge, the wooden Grave Digger, Avalanche and Rocket Launch), the Headless Horseman pendulum, the Frostbite Plunge boat drop, kids\' rides (Little Dipper, Splash Pad, Beanstalk Climb, Giant\'s Toy Box), two outdoor theaters, the indoor Laugh Factory and the Festhaus.',
+      'Visitors buy a day pass ($30, plus $1 for every attraction you have built), queue for the rides they like and give up if a line is too long. Rides break down, and mechanics fix them. Hire ride operators for each land, entertainers for the shows and vendors for food and shops.',
+      'Click Main Street to walk around the plaza up close. On the park map visitors are dots and staff are little people.',
+      'Upgrades: Fast Pass, shade, ride photos, lockers, a park app, a second gate, a daily parade, fireworks and season passes. Partner deals with the Hotel, Airport, Factory and Food Warehouse.',
+      'Now available with the Theme Park: its City Transit station, a General Store kiosk and the Mall\'s Thrill Zone Merch.',
+    ],
+  },
+  {
     v: '0.28', date: '2026-12-16', title: 'The Harbor opens',
     items: [
       'New venue: the Harbor (level 20). Cruise ships on one side, container ships on the other. Open it from the city map once you have unlocked it.',

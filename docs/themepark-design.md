@@ -47,10 +47,10 @@ theater #1).
 Rapids, **Little Buccaneers Splash Pad** (kids' splash pad), **Lagoon Stage** (outdoor pirate stunt show,
 theater #2).
 
-**5 · Haunted Hollow:** **Grave Digger** (the big wooden coaster), Haunted Manor (dark ride), Witch's
-Cauldron (spinner), Ghost Town walkthrough, Pumpkin Patch Spinner, Bat Flyers (suspended family coaster).
+**5 · Haunted Hollow:** **Grave Digger** (the big wooden coaster), Haunted Manor (dark ride), Headless
+Horseman (giant swinging pendulum), Ghost Town walkthrough, Pumpkin Patch Spinner, Bat Flyers (suspended family coaster).
 
-**6 · Frost Peak:** Avalanche (steel giant coaster), Bobsled Run, Alpine Slide, Yeti Spinner, Snow Globe
+**6 · Frost Peak:** Avalanche (steel giant coaster), Bobsled Run, Alpine Slide, Frostbite Plunge (boat drop down a chute), Snow Globe
 Swings, Ice Palace (skating show), Cocoa Lodge (snack stop).
 
 **7 · Galaxy Zone:** Rocket Launch (launch coaster, the tallest in the park), Orbit Drop, Asteroid Spin,

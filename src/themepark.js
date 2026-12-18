@@ -203,13 +203,13 @@ export function createThemePark(game) {
     // the station
     { const p = curve.getPointAt(0.5); k.S.box(g, 2.2, Math.max(0.3, p.y - 0.5), 1.6, 0x64748b, p.x, 0, p.z); k.S.box(g, 2.6, 0.2, 2.0, sp.col, p.x, p.y + 1.2, p.z, { edges: false }); }
     // the train
-    const cars = [], nc = sp.small ? 3 : 5, gap = (sp.small ? 1.0 : 1.45) / L, trains = sp.small ? 1 : 2;
-    for (let c = 0; c < nc * trains; c++) { const car = new THREE.Group(); k.box(car, sp.small ? 0.6 : 0.95, 0.5, sp.small ? 0.8 : 1.25, sp.car, 0, 0.15, 0); for (const dx of [-0.22, 0.22]) k.ball(car, 0.17, [0xe0ac69, 0xc68642, 0x8d5524][c % 3], dx, 0.85, 0, { edges: false }); g.add(car); cars.push(car); }
-    let u = Math.random(), ymax = sp.h + 1.2;
+    const cars = [], nc = sp.small ? 3 : 5, gap = (sp.small ? 1.0 : 1.85) / L, trains = sp.small ? 1 : 2;
+    for (let c = 0; c < nc * trains; c++) { const car = new THREE.Group(); k.box(car, sp.small ? 0.6 : 1.25, sp.small ? 0.5 : 0.65, sp.small ? 0.8 : 1.6, sp.car, 0, 0.15, 0); if (!sp.small) k.box(car, 1.3, 0.12, 1.65, C.white, 0, 0.62, 0, { edges: false }); for (const dx of sp.small ? [-0.22, 0.22] : [-0.3, 0.3]) k.ball(car, sp.small ? 0.17 : 0.22, [0xe0ac69, 0xc68642, 0x8d5524][c % 3], dx, 0.85, 0, { edges: false }); g.add(car); cars.push(car); }
+    let u = 0.5 + gap * 2, ymax = sp.h + 1.2; // starts in the station; runs only with an operator, while the park is open
     const _t = V(0, 0, 0);
     const place = () => cars.forEach((car, c) => { const q = (u - (c % nc) * gap - Math.floor(c / nc) / trains + 2) % 1, p = curve.getPointAt(q); car.position.copy(p); curve.getTangentAt(q, _t); car.lookAt(p.x + _t.x, p.y + _t.y, p.z + _t.z); });
     place();
-    list.push({ id: r.id, f: (t, dt, on) => { if (!on) return; const y = cars[0].position.y; u = (u + dt * (sp.small ? 3 : 6) * (0.5 + 1.2 * (ymax - y) / ymax) / L) % 1; place(); } });
+    list.push({ id: r.id, cars, f: (t, dt, on) => { if (trains > 1) for (let c = nc; c < cars.length; c++) cars[c].visible = on; if (!on) return; const y = cars[0].position.y; u = (u + dt * (sp.small ? 3 : 6) * (0.5 + 1.2 * (ymax - y) / ymax) / L) % 1; place(); } });
   }
   // the other attractions, kind by kind; (cx, cz) is the attraction's spot, s its size
   function buildRide(g, r, list) {
@@ -997,6 +997,6 @@ export function createThemePark(game) {
   const buys = () => [...LAND_IDS.map(l => !!A.lands[l]), ...BUYABLE.map(r => owned(r.id)), ...Object.keys(UPS).map(id => !!A.up[id]),
     ...TP_DEALS.filter(d => game.isUnlocked?.(d.needs)).map(d => !!A.deals[d.id])];
   return { buys, title: 'Theme Park', peek, scene, hits: () => view === 'plaza' ? roomHits : hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => visitors.length, crewReady, sendGuests,
-    _t: { A, visitors, staff, Q, stats: () => stats, setView, view: () => view, rate },
+    _t: { A, visitors, staff, Q, stats: () => stats, setView, view: () => view, rate, anims: () => anims, running },
     zoom: 3, fit: [116, 74], center: world(MAP_C), cam: CAM, limits: { minZoom: 0.3, maxZoom: 7 } };
 }

@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.42: Bigger roller coaster trains (2026-12-18)
+
+- Theme Park: the big coaster trains are larger, with a white trim and riders, so you can follow them around the track from the map. Two trains per big coaster, half a lap apart.
+- A coaster runs only while it has a ride operator (each operator runs two rides in their land) and the park is open. A coaster with no operator waits in its station with a single train, and its tag says "needs an operator".
+
 ## v0.41: A livelier Theme Park, and skin-tone crowds (2026-12-18)
 
 - Theme Park: the big roller coasters run two trains, the Sky Wheel turns faster, the carousel horses bob, and the safari jeep and rapids rafts move quicker.

@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.42', date: '2026-12-18', title: 'Bigger roller coaster trains', items: [
+    'Theme Park: the big coaster trains are larger, with a white trim and riders, so you can follow them around the track from the map. Two trains per big coaster, half a lap apart.',
+    'A coaster runs only while it has a ride operator (each operator runs two rides in their land) and the park is open. A coaster with no operator waits in its station with a single train, and its tag says "needs an operator".',
+  ] },
   { v: '0.41', date: '2026-12-18', title: 'A livelier Theme Park, and skin-tone crowds', items: [
     'Theme Park: the big roller coasters run two trains, the Sky Wheel turns faster, the carousel horses bob, and the safari jeep and rapids rafts move quicker.',
     'Theme Park: attractions that used to stand still now have one small moving touch each. The castle flies waving pennants, kids bounce in the ball pit, little diggers work the dino dig, a bat circles the haunted manor, the Cocoa Lodge chimney smokes, laser beams sweep over Laser Tag, a pretzel turns on the Festhaus roof and a grinning face bounces on the Laugh Factory.',

@@ -356,6 +356,9 @@
   @keyframes gpop { 0% { transform: scale(1); } 40% { transform: scale(1.06); box-shadow: 0 0 0 4px var(--jade); } 100% { transform: scale(1); } }
   #daycard { position: fixed; inset: 0; display: grid; place-items: center; z-index: 8; background: rgba(15, 23, 42, .28); }
   .dc { width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; background: var(--cream); border-radius: 24px; padding: 22px 24px 0; box-shadow: var(--lift); }
+  .dc { position: relative; }
+  .dc .dcx { position: sticky; top: 0; float: right; margin: -6px -6px 0 0; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(15, 23, 42, .08); color: #334155; font-size: 22px; line-height: 1; cursor: pointer; z-index: 2; }
+  .dc .dcx:hover { background: rgba(15, 23, 42, .16); }
   .dc .dcfoot { position: sticky; bottom: 0; background: var(--cream); padding: 0 0 20px; box-shadow: 0 -12px 12px -6px var(--cream); }
   .dc .dck { font-size: 13px; font-weight: 600; color: var(--jade-dark); }
   .dc h2 { margin: 2px 0 12px; font-size: 26px; }

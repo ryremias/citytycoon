@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.38', date: '2026-12-18', title: 'Bus carts everywhere, and a close button on the day card', items: [
+    'Bus carts are now an upgrade at the Cantina, the Trattoria and the Steakhouse, one per busboy. They unlock once you own the Industrial Factory.',
+    'The end-of-day card has an X in the corner. Close it to look around your city at night, then press Start day at the top when you are ready.',
+  ] },
   { v: '0.37', date: '2026-12-18', title: 'Alumni gifts, two pastry waiters, bus carts', items: [
     'University: once the Rotunda is built, there is a 15% chance each day that an alumnus gives $60,000 to $100,000. It shows on the day card.',
     'Steakhouse: you can hire a second Pastry waiter ($32,000), with a dessert cart of their own.',

@@ -117,7 +117,6 @@ const EXTRA_UPGRADES = [
   { id: 'vip', name: 'VIP section', cost: [15000], decor: true, sub: n => (n ? '3 VIP booths behind the rope: celebrities and high rollers tip 3 times as much' : 'Opens 3 booths on the VIP platform. VIPs tip 3 times as much; hire a security guard to keep the paparazzi out'), next: () => '3 VIP booths' },
   { id: 'aging', name: 'Dry-aging cabinet', cost: [8000], decor: true, sub: n => (n ? 'Every steak +$6, and the rating rises with every meal' : 'A glass cabinet of aging beef by the kitchen door: every steak +$6'), next: () => 'every steak +$6' },
   { id: 'valet', name: 'Valet stand', cost: [6000], decor: true, needs: 'parking', needName: 'Needs the Parking Garage', sub: n => (n ? 'Valets park diners\' cars at the Parking Garage: 15% more diners' : 'Diners hand their keys over at the door and the valets park at the Parking Garage: 15% more diners'), next: () => '15% more diners' },
-  { id: 'buscart', name: 'Bus carts', cost: [5000, 7500, 10000, 12500], sub: n => (n ? `${n} bus cart${n > 1 ? 's' : ''}: a busboy wheels away up to 16 dirty plates, clearing table after table before heading to the dish window` : 'Busboys carry one table of plates at a time'), next: n => (n ? `bus cart ${n + 1}, for another busboy` : 'a bus cart: one busboy clears several tables in one trip') },
   { id: 'stools', name: 'More bar stools', cost: [3000, 6000], sub: n => `${STOOLS[n]} stools round the island bar`, next: n => `${STOOLS[n + 1]} stools` },
   { id: 'cocktails', name: 'Top-shelf bottle tower', cost: [3000, 6000, 10000], sub: n => `Cocktails sell for $${10 + 3 * n}${n ? ', and guests stay for more rounds' : ''}`, next: n => `$${13 + 3 * n} cocktails` },
 ];
@@ -187,6 +186,7 @@ export const STEAKHOUSE = {
   room: ROOM, fit: [56, 42], cloth: true, chairColors: [RED], boothColors: [RED], courses: true, dessert: true, winePrice: 14,
   decorNames: ['Red velvet drapes', 'Gold sconces and portraits', 'Crystal chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
+  busCartCost: [20000, 30000, 40000, 50000], // one per busboy
   lineCost: 300000, // the guest pager system
   upCost: { decor: [20000, 45000, 90000], rack: [6000], machine: [15000], wait: [8000, 300000] }, // a fine-dining room costs fine-dining money
   // a 16-plate server line, filled from the kitchen door end (same length of counter, plates closer together),

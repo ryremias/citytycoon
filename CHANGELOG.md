@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.38: Bus carts everywhere, and a close button on the day card (2026-12-18)
+
+- Bus carts are now an upgrade at the Cantina, the Trattoria and the Steakhouse, one per busboy. They unlock once you own the Industrial Factory.
+- The end-of-day card has an X in the corner. Close it to look around your city at night, then press Start day at the top when you are ready.
+
 ## v0.37: Alumni gifts, two pastry waiters, bus carts (2026-12-18)
 
 - University: once the Rotunda is built, there is a 15% chance each day that an alumnus gives $60,000 to $100,000. It shows on the day card.

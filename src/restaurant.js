@@ -108,8 +108,9 @@ const DECOR_PCT = 8;
 const BUS_CART = 16; // dirty plates a busboy's bus cart holds (several tables in one trip)
 const CART_PLATES = 6; // plates a waiter wheels out on a serving cart
 const DECOR = ['Cactus garden and papel picado', 'Fiesta banners, talavera plates and chili ristras', 'String lights, a piñata, a sombrero and a guitar'];
-const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500], pass = { size: PASS_SIZE, cost: [170, 380] }) => [
+const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500], pass = { size: PASS_SIZE, cost: [170, 380] }, busCartCost = [8000, 12000]) => [
   ...extra,
+  { id: 'buscart', name: 'Bus carts', cost: busCartCost, needs: 'factory', needName: 'Needs the Industrial Factory', sub: n => (n ? `${n} bus cart${n > 1 ? 's' : ''}: a busboy wheels away up to ${BUS_CART} dirty plates, clearing table after table before heading to the dish window` : 'Busboys carry one table of plates at a time'), next: n => (n ? `bus cart ${n + 1}, for another busboy` : 'a bus cart: one busboy clears several tables in one trip') },
   { id: 'cart', name: cartCost.length > 1 ? 'Serving carts' : 'Serving cart', cost: cartCost, sub: n => (n ? `${n} serving cart${n > 1 ? 's' : ''}: a waiter wheels out up to ${CART_PLATES} plates at once for a big table` : 'Waiters carry the plates by hand'), next: n => (n ? 'a second cart, so two waiters can use one at once' : `a cart: a waiter takes up to ${CART_PLATES} plates in one trip`) },
   { id: 'decor', name: 'Decorations', cost: [425, 1000, 2100], sub: n => (n ? `${DECOR.slice(0, n).join(', ')}: every bill ${n * DECOR_PCT}% bigger` : 'A plain dining room'), next: n => `${DECOR[n].toLowerCase()}, bills +${DECOR_PCT}%` },
   { id: 'pass', name: 'Longer server line', cost: pass.cost, sub: n => `Holds ${pass.size[n]} plates`, next: n => `${pass.size[n + 1]} plates` },
@@ -356,7 +357,7 @@ export function createRestaurant(game, T = CANTINA) {
   // The room runs X0..X1 along x (the Cantina's is -12..12); the kitchen line stays at -12..12.
   const [X0, X1] = T.room || [-12, 12], RW = X1 - X0, RCX = (X0 + X1) / 2;
   const PASS_SIZE_T = T.pass?.size || PASS_SIZE, PASS_X_T = T.pass?.x || PASS_X;
-  const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost, T.cartCost, T.pass);
+  const UPGRADES = makeUpgrades(T.decorNames, T.extraUpgrades, T.lineCost, T.cartCost, T.pass, T.busCartCost);
   if (T.upCost) for (const u of UPGRADES) if (T.upCost[u.id]) u.cost = T.upCost[u.id]; // a pricier venue sets its own prices
   const S = game.state;
   const R = T.store(S); // this venue's own staff, tables, pantry and upgrades (the Cantina keeps them at the top level)
@@ -1907,11 +1908,14 @@ export function createRestaurant(game, T = CANTINA) {
   const resetStats = () => { stats = { bar: 0, drinks: 0, meals: 0, guests: 0, revenue: 0, tips: 0, lost: 0, spent: 0, addons: 0, washed: 0, fresh: 0, critic: 0, rep0: S.rep, stars0: R.stars }; };
   resetStats();
   const card = document.getElementById('daycard');
-  function showCard(html, btn, onGo) {
-    card.innerHTML = `<div class="dc">${html}<div class="dcfoot"><button class="cta" id="dcgo">${btn}</button></div></div>`;
+  // the day-end card can be closed with its X: the city waits in the morning until you press Start day
+  let waitingGo = null;
+  function showCard(html, btn, onGo, closable = false) {
+    card.innerHTML = `<div class="dc">${closable ? '<button class="dcx" id="dcx" title="Close: start the day later with Start day">&times;</button>' : ''}${html}<div class="dcfoot"><button class="cta" id="dcgo">${btn}</button></div></div>`;
     card.hidden = false;
-    running = false;
+    running = false; waitingGo = null;
     card.querySelector('#dcgo').onclick = () => { card.hidden = true; onGo(); };
+    if (closable) card.querySelector('#dcx').onclick = () => { card.hidden = true; waitingGo = onGo; game.refresh(); };
   }
   function startDay() {
     game.dayStarted?.();
@@ -2072,7 +2076,7 @@ export function createRestaurant(game, T = CANTINA) {
         ${S.city.vaultLost ? `<div><span>Lost to a full bank vault</span><b class="neg">-${money(S.city.vaultLost)}</b></div>` : ''}
         <div><span>City reputation</span><b class="${dRep < 0 ? 'neg' : ''}">${S.rep.toFixed(2)} (${dRep >= 0 ? '+' : ''}${dRep.toFixed(2)})</b></div>
         <div class="sub" style="font-size:12px;color:var(--muted)">Your venues average ${avgStars.toFixed(1)}&#9733;. The city's reputation drifts toward that every night.</div>
-      </div>`, `Open day ${S.day}`, startDay);
+      </div>`, `Open day ${S.day}`, startDay, true);
   }
 
   // ---------- side panel ----------
@@ -2468,7 +2472,7 @@ export function createRestaurant(game, T = CANTINA) {
     renderPanel();
     updatePanel();
     if (!T.ownsDay) { if (!running) toast(`Closed: the ${T.title} opens when the city day starts`); return; }
-    if (!running && card.hidden) {
+    if (!running && card.hidden && !waitingGo) {
       if (clock === 0 && !open) {
         showCard(`
           <div class="dck">Day ${S.day}</div>
@@ -2485,14 +2489,17 @@ export function createRestaurant(game, T = CANTINA) {
   // The Cantina's day is the city's day: it keeps running wherever you are.
   function leave() { here = false; ring.visible = false; }
   const notStarted = () => clock === 0 && !open;
-  function startFromHud() { if (notStarted() && card.hidden) startDay(); }
+  function startFromHud() {
+    if (waitingGo && card.hidden) { const go = waitingGo; waitingGo = null; go(); return; }
+    if (notStarted() && card.hidden) startDay();
+  }
   function timeText() {
     const hour = 11 + Math.min(1, clock / DAY_LEN) * 10;
     const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60 / 15) * 15;
     return `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
   }
   function dayInfo() {
-    const phase = !card.hidden ? 'paused' : notStarted() ? 'morning' : open ? 'open' : 'closing';
+    const phase = !card.hidden ? 'paused' : notStarted() || waitingGo ? 'morning' : open ? 'open' : 'closing';
     const text = phase === 'morning' ? 'Not open yet' : phase === 'paused' ? (clock >= DAY_LEN ? 'Night' : 'Paused')
       : phase === 'closing' ? 'Closing: day ends soon' : timeText();
     // doors: new guests may still come in (until last call at 8pm, everywhere in the city)
@@ -2558,7 +2565,7 @@ export function createRestaurant(game, T = CANTINA) {
   const _grid = () => { const B = blockGrid(); let o = ''; for (let j = 0; j < GH; j++) { for (let i = 0; i < GW; i++) o += B[j * GW + i] ? '#' : '.'; o += '\n'; } return o; };
   const _dbg = () => ({ buscart: [stats.cartTrips || 0, stats.cartTables || 0, workers.busboy.filter(b => b.cart).length], pastry: [stats.pastryTrips || 0, stats.pastryPlates || 0, workers.pastry.map(a => `${a.hands.length}${a.cart ? "c" : ""} ${a.cur ? "busy" : "idle"}`).join(), slots.filter(x => x.shelf && x.plate).length], grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
   const buys = () => [R.tables >= TABLES.length, R.booths >= BOOTHS.length, ...(LONGS.length ? [R.longs >= LONGS.length] : []),
-    ...UPGRADES.map(u => u.cost[R.up[u.id]] == null), ...RECIPE_ORDER.map(id => owns(id))];
+    ...UPGRADES.filter(u => !u.needs || game.isUnlocked(u.needs) || R.up[u.id]).map(u => u.cost[R.up[u.id]] == null), ...RECIPE_ORDER.map(id => owns(id))];
   return { buys, peek: () => stats, mults: () => [
       R.staff.salsa && ['Salsa bar', '+5% on every bill'], R.up.decor && ['Decorations', `+${R.up.decor * DECOR_PCT}% on every bill`],
       R.fresh > 0 && ['Farm-fresh dishes', `+${Math.round(freshPct() * 100)}% on dishes cooked with farm produce`],

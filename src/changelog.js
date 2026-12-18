@@ -1,7 +1,7 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
-  { v: '0.36', title: 'University professors fix', items: [
+  { v: '0.36', date: '2026-12-18', title: 'University professors fix', items: [
     'With every school built, the University needs 18 professors to teach every seat. It no longer asks for 20, so it can reach 100% and earn its gold star.',
     'The Professor row now says "Every classroom seat is taught" once you have enough.',
   ] },

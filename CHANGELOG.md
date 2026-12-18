@@ -2,7 +2,7 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
-## v0.36: University professors fix (undefined)
+## v0.36: University professors fix (2026-12-18)
 
 - With every school built, the University needs 18 professors to teach every seat. It no longer asks for 20, so it can reach 100% and earn its gold star.
 - The Professor row now says "Every classroom seat is taught" once you have enough.

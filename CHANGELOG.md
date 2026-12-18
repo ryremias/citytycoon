@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.34: Faster closing and a closing banner (2026-12-18)
+
+- Restaurants close faster. At closing time the kitchen closes: parties that haven't ordered yet go home (no rating lost), and anyone who has ordered is still served.
+- "Check, please": after closing, guests still eating finish twice as fast, and no new course is started.
+- Tables are cleared overnight, so the day no longer waits for the bussers. If anything is still stuck, everyone goes home 40 seconds after closing instead of 75.
+- New closing banner: after closing time, a strip under the top bar lists every venue still emptying out (tables still eating, visitors heading out). Click a venue to go there. It disappears once everything is closed.
+
 ## v0.33: Steakhouse last call (2026-12-18)
 
 - Steakhouse: at 8pm only the first 4 parties in line stay. Everyone behind them is sent home (politely: no rating lost).

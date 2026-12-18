@@ -2,6 +2,15 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.34', date: '2026-12-18', title: 'Faster closing and a closing banner',
+    items: [
+      'Restaurants close faster. At closing time the kitchen closes: parties that haven\'t ordered yet go home (no rating lost), and anyone who has ordered is still served.',
+      '"Check, please": after closing, guests still eating finish twice as fast, and no new course is started.',
+      'Tables are cleared overnight, so the day no longer waits for the bussers. If anything is still stuck, everyone goes home 40 seconds after closing instead of 75.',
+      'New closing banner: after closing time, a strip under the top bar lists every venue still emptying out (tables still eating, visitors heading out). Click a venue to go there. It disappears once everything is closed.',
+    ],
+  },
+  {
     v: '0.33', date: '2026-12-18', title: 'Steakhouse last call',
     items: [
       'Steakhouse: at 8pm only the first 4 parties in line stay. Everyone behind them is sent home (politely: no rating lost).',

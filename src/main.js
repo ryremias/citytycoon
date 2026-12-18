@@ -691,6 +691,31 @@ function checkVault(dt) {
 
 // ---------- HUD ----------
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+// After closing time, a strip under the HUD lists every venue still emptying out; click one to go there.
+const closeBar = document.getElementById('closebar');
+let closeBarHtml = '';
+closeBar.onclick = e => { const b = e.target.closest('[data-cgo]'); if (b && !state.busy) game.goVenue(b.dataset.cgo); };
+function closingVenues() {
+  const out = [];
+  const rest = (id, r) => { const c = r?.closingLeft?.(); if (c?.all) out.push([id, c.tables ? `${c.tables} table${c.tables === 1 ? '' : 's'} eating` : 'last guests leaving']); };
+  rest('restaurant', restaurant);
+  if (state.trattoria?.open) rest('trattoria', trattoria);
+  if (game.isUnlocked('luxury')) rest('luxury', luxury);
+  const others = { aquarium, giftshop, theater, farm, animalfarm, ...extra };
+  for (const [id, v] of Object.entries(others)) {
+    if (!v?.busy || (id !== 'animalfarm' && !game.isUnlocked(id) && !state[id]?.open)) continue;
+    let n = 0; try { n = v.busy() || 0; } catch { n = 0; }
+    if (n > 0) out.push([id, `${n} heading out`]);
+  }
+  return out;
+}
+function renderCloseBar(d) {
+  const list = d?.phase === 'closing' ? closingVenues() : [];
+  const nameOf = id => (id === 'restaurant' ? 'Cantina' : VENUES.find(v => v.id === id)?.name || id);
+  const html = list.length ? `<span class="cbt">Closing up:</span>${list.map(([id, t]) => `<button data-cgo="${id}">${nameOf(id)}<i>${t}</i></button>`).join('')}` : '';
+  if (html !== closeBarHtml) { closeBarHtml = html; closeBar.innerHTML = html; }
+  closeBar.hidden = !html;
+}
 function refreshHUD() {
   document.getElementById('cash').textContent = money(state.cash);
   const cap = bankCap(), capEl = document.getElementById('cashcap');
@@ -707,6 +732,7 @@ function refreshHUD() {
     document.querySelector('.daypill').classList.toggle('late', d.phase === 'open' && d.frac > 0.85);
     document.getElementById('daystart').hidden = d.phase !== 'morning';
   }
+  renderCloseBar(d);
   const sk = document.getElementById('skipbtn');
   sk.hidden = !restaurant?.canSkip();
   sk.classList.toggle('active', !!restaurant?.skipping());

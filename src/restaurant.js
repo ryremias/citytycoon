@@ -1132,7 +1132,8 @@ export function createRestaurant(game, T = CANTINA) {
   const seated = () => groups.some(g => g.table && g.state !== 'leave');
   function closeOut(force = false) {
     // they go one party at a time, a second or so apart, so the room doesn't empty in a single instant
-    const going = groups.filter(g => g.state !== 'leave' && g.state !== 'eating' && g.homeIn == null && (force || g.state === 'enter' || g.state === 'queue'))
+    // the kitchen is closed: parties that haven't ordered go home; anyone who has ordered is still served
+    const going = groups.filter(g => g.state !== 'leave' && g.state !== 'eating' && g.homeIn == null && (force || ['enter', 'queue', 'toTable', 'menu', 'ready'].includes(g.state)))
       .sort((x, y) => (x.table ? 1 : 0) - (y.table ? 1 : 0) || x.patience - y.patience);
     const already = groups.filter(g => g.homeIn != null && g.state !== 'leave').length;
     going.forEach((g, i) => { g.homeIn = (already + i) * 1.6 + Math.random() * 0.8; });
@@ -1903,7 +1904,7 @@ export function createRestaurant(game, T = CANTINA) {
     clock = 0; ffOn = false; open = true; running = true; spawnT = 1.5; lastCallOn = false; closeT = 0; swept = false;
     game.refresh();
   }
-  // The day closes once the last guest has left and every table's cash and dirty plates are collected.
+  // tables are cleared overnight (endDay / nightly): the day no longer waits for the bussers
   const tablesCleared = () => seats.every(t => !t.cash && !t.dirty) && actors.every(a => !a.dirty);
   const starRow = (label, now, was) => now == null ? '' : `<div><span>${label}</span><b class="${now < was - 0.005 ? 'neg' : ''}">${now.toFixed(1)}&#9733; (${now >= was ? '+' : ''}${(now - was).toFixed(1)})</b></div>`;
   function endDay() {
@@ -2315,7 +2316,7 @@ export function createRestaurant(game, T = CANTINA) {
       clock = L.clockNow();
       const lo = L.isOpen();
       if (lo && !open) spawnT = 2;
-      if (!lo && open) toast('Closing time: finish serving, then clear every table');
+      if (!lo && open) { toast('Closing time: the kitchen is closed, finishing the last tables'); open = lo; closeOut(); }
       open = lo;
     }
     if (!running) return;
@@ -2329,7 +2330,7 @@ export function createRestaurant(game, T = CANTINA) {
         spawnGroup();
         spawnT = nextArrival();
       }
-      if (T.ownsDay && clock >= DAY_LEN) { open = false; toast('Closing time: finish serving, then clear every table'); }
+      if (T.ownsDay && clock >= DAY_LEN) { open = false; toast('Closing time: the kitchen is closed, finishing the last tables'); closeOut(); }
     }
     bar?.update(dt);
     supplyRun(dt);
@@ -2377,7 +2378,8 @@ export function createRestaurant(game, T = CANTINA) {
         case 'ready': drain(g, 0.026 * pm * g.kind.drain * vipMul(g) * dt); break;
         // the next course is easier to wait for than the first
         case 'waitFood': drain(g, 0.012 * pm * g.kind.drain * vipMul(g) * (g.prev ? 0.5 : 1) * dt); break;
-        case 'eating': g.timer -= dt; if (g.timer <= 0) { if (g.mains || g.desserts?.length) nextCourse(g); else finishMeal(g); } break;
+        // after closing: "check, please". Guests eat twice as fast, and the kitchen starts no new course
+        case 'eating': g.timer -= dt * (open ? 1 : 2); if (g.timer <= 0) { if (open && (g.mains || g.desserts?.length)) nextCourse(g); else finishMeal(g); } break;
         case 'leave': if (moveGroup(g, EXIT, dt)) removeGroup(g); break;
       }
       if (!groups.includes(g)) continue;
@@ -2437,9 +2439,9 @@ export function createRestaurant(game, T = CANTINA) {
       // the line is turned away a little after 9pm; every other venue empties on its own (visitors walk out from 8pm),
       // and only if something is stuck long after closing is everyone sent home at once
       if (closeT > 25 && !swept) { swept = true; closeOut(); game.trattoria?.()?.closeOut(); game.luxury?.()?.closeOut(); }
-      if (closeT > 75 && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
+      if (closeT > 40 && swept !== 2) { swept = 2; closeOut(true); game.trattoria?.()?.closeOut(true); game.luxury?.()?.closeOut(true); game.closeVenues?.(); }
     }
-    if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && tablesCleared() && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true) && (swept === 2 || (game.venuesIdle?.() ?? true))) { if (swept !== 2) game.closeVenues?.(); endDay(); }
+    if (T.ownsDay && !open && clock >= DAY_LEN && groups.length === 0 && (game.trattoria?.()?.idle() ?? true) && (game.luxury?.()?.idle() ?? true) && (swept === 2 || (game.venuesIdle?.() ?? true))) { if (swept !== 2) game.closeVenues?.(); endDay(); }
     uiT -= dt;
     if (uiT <= 0) { uiT = 0.2; updatePanel(); game.refresh(); }
   }
@@ -2549,7 +2551,7 @@ export function createRestaurant(game, T = CANTINA) {
     warehouseDrop({ stock = 0, fresh = 0, meat = 0 }) { R.stock += stock; R.fresh = Math.min(FRESH_CAP, R.fresh + fresh); R.meat += meat; if (stock || fresh || meat) delivery?.(stock + fresh + meat); game.refresh(); },
     stockCost: () => buyCost(),
     credit: () => R.credit, staffList: () => STAFF.filter(s => R.staff[s.id]).map(s => ({ name: s.name, n: R.staff[s.id], wage: s.wage })), scene, hits: () => hits, tipState: stateOf, _dbg, alert, gate: () => ({ step: gateStep(), list: gateList() }), update, click, hover, enter, leave, managed, hire, jobs, dayInfo, startFromHud, wages, idle, nightly, delivery, roomService,
-    clockNow: () => clock, isOpen: () => open, closeOut, seated,
+    clockNow: () => clock, isOpen: () => open, closeOut, seated, closingLeft: () => ({ tables: groups.filter(g => g.table && g.state !== 'leave').length, all: groups.length + (bar ? (bar.idle() ? 0 : 1) : 0) }),
     // from last call on, the player can choose to run the rest of the day fast, to the end-of-day card
     canSkip: () => running && card.hidden && clock >= DAY_LEN * 0.9,
     skipToClose(on = !ffOn) { ffOn = !!on; },

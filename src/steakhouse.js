@@ -86,6 +86,7 @@ const STAFF = [
   { id: 'salsa', name: 'Sommelier', role: 'Support: wine pairings at every table make all sales 5% bigger, drinks included', cost: [5000], wage: 70, kind: 'support', shirt: LACQUER },
   { id: 'mariachi', name: 'Live jazz trio', role: 'Support: piano, bass and a singer on the stage, so guests stay patient 30% longer', cost: [4000], wage: 80, kind: 'support', shirt: LACQUER },
   { id: 'security', name: 'Security guard', role: 'Support: holds the VIP rope and walks paparazzi out. Without one, VIPs lose patience twice as fast and photographers bother your diners', cost: [2000], wage: 45, kind: 'support', shirt: 0x0d0d0d },
+  { id: 'pastrywaiter', name: 'Pastry waiter', role: 'Always has a dessert cart: loads up to 8 pastries from the pastry station, then serves as many tables as he can in one round. Your other waiters leave desserts to him', cost: [5000], wage: 50, kind: 'job', shirt: 0xfde68a },
   { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
 ];
 
@@ -187,9 +188,11 @@ export const STEAKHOUSE = {
   extraUpgrades: EXTRA_UPGRADES,
   lineCost: 300000, // the guest pager system
   upCost: { decor: [20000, 45000, 90000], rack: [6000], machine: [15000], wait: [8000, 300000] }, // a fine-dining room costs fine-dining money
-  // a 12-plate server line, filled from the kitchen door end, and the pastry station keeps its own plates for waiters to fetch
-  pass: { size: [4, 6, 8, 10, 12], cost: [4000, 8000, 15000, 25000], x: Array.from({ length: 12 }, (_, i) => 1.2 - i * 1.15) },
-  pickupShelf: { station: 'pastry', n: 4 },
+  // a 16-plate server line, filled from the kitchen door end (same length of counter, plates closer together),
+  // and the pastry station keeps its own shelf of 8 plates for the pastry waiter's cart
+  pass: { size: [4, 6, 8, 10, 12, 14, 16], cost: [4000, 8000, 15000, 25000, 40000, 60000], x: Array.from({ length: 16 }, (_, i) => 1.2 - i * 0.845) },
+  pickupShelf: { station: 'pastry', n: 8, rows: 2 },
+  pastryCart: 8,
   cartCost: [30000, 50000], // two serving carts
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,

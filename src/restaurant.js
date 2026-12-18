@@ -900,7 +900,8 @@ export function createRestaurant(game, T = CANTINA) {
   // a pickup shelf at a station: its plates wait right there and waiters fetch them, no trip to the pass
   const shelfStation = T.pickupShelf ? STATIONS.find(st => st.id === T.pickupShelf.station) : null;
   if (shelfStation) for (let j = 0; j < T.pickupShelf.n; j++) {
-    const x = shelfStation.x - 0.9 + j * (1.8 / Math.max(1, T.pickupShelf.n - 1)), z = COUNTER_Z + 0.5;
+    const rows = T.pickupShelf.rows || 1, per = Math.ceil(T.pickupShelf.n / rows), col = j % per, row = Math.floor(j / per);
+    const x = shelfStation.x - 0.9 + col * (1.8 / Math.max(1, per - 1)), z = COUNTER_Z + 0.5 - row * 0.32;
     const sl = { i: -1, shelf: true, x, z, pick: V(shelfStation.x + (j % 2 ? 0.5 : -0.5), STAND_Z), plate: null };
     addHit(room, 1.0, 1.4, 1.0, x, 1.6, z, { type: 'plate', sl });
     slots.push(sl);
@@ -998,7 +999,7 @@ export function createRestaurant(game, T = CANTINA) {
     }
   }
 
-  const workers = { host: [], cook: [], server: [], busboy: [], manager: [], bartender: [] };
+  const workers = { host: [], cook: [], server: [], busboy: [], manager: [], bartender: [], pastry: [] };
   const decor = {};
   function spawnStaff(id) {
     const def = STAFF.find(s => s.id === id);
@@ -1006,6 +1007,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(9.2, 7.5 + DZ), 3, 'Host'));
     if (id === 'cook') workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), at(COOK_HOMES, workers.cook.length), 4.0, 'Cook'));
     if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, workers.server.length), T.serverSpeed || 4.2, 'Server'));
+    if (id === 'pastrywaiter') { const a = makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, 7), T.serverSpeed || 4.2, 'Pastry waiter'); a.pastry = true; workers.pastry.push(a); }
     if (id === 'busboy') workers.busboy.push(makeActor(person(def.shirt, { hat: 'cap', towel: true }), at(BUSBOY_HOMES, workers.busboy.length), 4.3, 'Busboy'));
     if (id === 'manager') {
       const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0 + DZ), 4.6, 'Manager');
@@ -1138,15 +1140,16 @@ export function createRestaurant(game, T = CANTINA) {
   }
   // last call: parties waiting outside (past the 8 places inside) are sent home, politely: no rating lost
   function sendHome() {
-    if (!lastCall() || queue.length <= 8) return;
-    const out = queue.slice(8);
+    const keep = T.lastCallLine ?? 8; // the Trattoria sends its whole line home at last call
+    if (!lastCall() || queue.length <= keep) return;
+    const out = queue.slice(keep);
     for (const g of out) {
       if (g.hit) { dropHit(g.hit); g.hit = null; }
       if (selected === g) selected = null;
       g.state = 'leave';
       stats.lost++;
     }
-    queue = queue.slice(0, 8);
+    queue = queue.slice(0, keep);
     popup(out[0].anchor, `Last call: ${out.length} part${out.length > 1 ? 'ies' : 'y'} sent home`, 'bad');
   }
   function addDirty(t, j) {
@@ -1171,7 +1174,7 @@ export function createRestaurant(game, T = CANTINA) {
   // Plates go out in pairs: a server needs both plates for a 2-top, and two at a time for a booth.
   const TRAY = T.tray || 2; // plates a server carries in one trip (the Steakhouse's waiters use trays)
   // a serving cart: while a waiter has one, they can take up to CART_PLATES plates in a trip
-  const cap = a => (a?.cart ? CART_PLATES : TRAY);
+  const cap = a => (a?.pastry ? T.pastryCart || CART_PLATES : a?.cart ? CART_PLATES : TRAY);
   const need = (g, a) => Math.min(cap(a), g.orders.length - g.served);
   const cartsOut = () => [...workers.server, ...workers.manager].filter(a => a.cart).length;
   function cartMesh(a) {
@@ -1427,7 +1430,9 @@ export function createRestaurant(game, T = CANTINA) {
   // A waiter fills their hands (or tray, or cart) with ready plates, from as many tables as fit, then serves those
   // tables nearest first. A table's plates go out together where they can: a 2-top waits for both, unless the pass is full.
   const left = g => g.orders.length - g.served;
-  const onPass = g => slots.filter(sl => sl.plate?.g === g && !sl.plate.by);
+  // with a pastry waiter on, the other waiters leave the pastry shelf to him, unless a table is about to give up
+  const leaveShelf = (sl, g) => sl.shelf && workers.pastry.length && g.patience > 0.35;
+  const onPass = g => slots.filter(sl => sl.plate?.g === g && !sl.plate.by && !leaveShelf(sl, g));
   // the next plate this waiter could pick up: their own tables first, then the table that has waited longest
   function nextPlate(a) {
     if (a.hands.length >= cap(a)) return null;
@@ -1524,7 +1529,26 @@ export function createRestaurant(game, T = CANTINA) {
       dishes(b, rack.count >= rackSize() - 2) || bus(b) || cashUp(b) || dishes(b, true);
     }
     for (const m of workers.manager) managerAI(m, dt);
+    for (const p of workers.pastry) pastryAI(p);
     // ingredients are only ever bought by you, in the pantry card
+  }
+  // The pastry waiter always pushes his dessert cart. He waits at the pastry station until he can fill it (8 plates),
+  // and goes out with fewer only when no more desserts are coming soon, a table is getting restless, or it's closing.
+  function pastryAI(p) {
+    if (!p.cart) takeCart(p);
+    if (busy(p)) return;
+    if (p.hands.length) { // loaded: serve every table on the cart, nearest first
+      const at = p.mesh.position, gs = [...new Set(p.hands.map(x => x.g))].sort((x, y) => standAt(x.table).distanceTo(at) - standAt(y.table).distanceTo(at));
+      for (const g of gs) p.queue.push(actServe(g));
+      stats.pastryTrips = (stats.pastryTrips || 0) + 1; stats.pastryPlates = (stats.pastryPlates || 0) + p.hands.length;
+      return;
+    }
+    const ready = slots.filter(sl => sl.shelf && sl.plate && !sl.plate.by && sl.plate.g?.state === 'waitFood').sort((x, y) => x.plate.g.patience - y.plate.g.patience);
+    if (!ready.length) return;
+    const want = cap(p), coming = tickets.some(tk => DISHES[tk.dish]?.station === shelfStation?.id) || stations.some(st => st.id === shelfStation?.id && st.ticket);
+    const restless = ready.some(sl => sl.plate.g.patience < 0.5);
+    if (ready.length < want && coming && !restless && open) return; // keep waiting for a full cart
+    for (const sl of ready.slice(0, want)) enqueue(p, actPickup(sl));
   }
   // Load the machine when it's free; otherwise wash by hand if asked to (urgent = the rack is filling up).
   function dishes(a, urgent) {
@@ -2102,6 +2126,7 @@ export function createRestaurant(game, T = CANTINA) {
   const duties = () => [
     { job: 'Seat guests', by: workers.host.length ? STAFF.find(s => s.id === 'host').name : nobody('host') },
     { job: 'Take orders, serve, collect cash', by: workers.server.length ? STAFF.find(s => s.id === 'server').name + 's' : nobody('server') },
+    ...(T.pastryCart ? [{ job: 'Wheel desserts out on the cart', by: workers.pastry.length ? 'Pastry waiter' : 'Waiters (hire a Pastry waiter)' }] : []),
     { job: 'Cook', by: workers.cook.length ? 'Cooks' : nobody('cook') },
     { job: 'Clear tables, wash dishes', by: workers.busboy.length ? 'Busboys' : workers.server.length ? 'Servers (slowly)' : nobody('busboy') },
     ...(T.bar ? [{ job: 'Mix drinks at the bar', by: workers.bartender.length ? 'Bartender' : nobody('bartender') }] : []),
@@ -2501,7 +2526,7 @@ export function createRestaurant(game, T = CANTINA) {
   const stateOf = () => ({ queue: queue.filter(q => q.state === 'queue').length, tickets: tickets.length, plates: slots.filter(x => x.plate).length,
     cash: seats.filter(x => x.cash > 0).length, dirty: seats.filter(x => x.dirty).length, rack: rack.count, stock: S.stock });
   const _grid = () => { const B = blockGrid(); let o = ''; for (let j = 0; j < GH; j++) { for (let i = 0; i < GW; i++) o += B[j * GW + i] ? '#' : '.'; o += '\n'; } return o; };
-  const _dbg = () => ({ grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
+  const _dbg = () => ({ pastry: [stats.pastryTrips || 0, stats.pastryPlates || 0, workers.pastry.map(a => `${a.hands.length}${a.cart ? "c" : ""} ${a.cur ? "busy" : "idle"}`).join(), slots.filter(x => x.shelf && x.plate).length], grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
   const buys = () => [R.tables >= TABLES.length, R.booths >= BOOTHS.length, ...(LONGS.length ? [R.longs >= LONGS.length] : []),
     ...UPGRADES.map(u => u.cost[R.up[u.id]] == null), ...RECIPE_ORDER.map(id => owns(id))];
   return { buys, peek: () => stats, mults: () => [

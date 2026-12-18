@@ -139,7 +139,8 @@ function potTree(k, g, x, z, s, fruit) {
 
 export const TRATTORIA = {
   ...CANTINA,
-  id: 'trattoria', title: 'Trattoria', ownsDay: false, bar: true, meat: 'turkey',
+  id: 'trattoria', title: 'Trattoria', lastCallLine: 0, // at 8pm everyone still in line is sent home
+  ownsDay: false, bar: true, meat: 'turkey',
   store: S => (S.trattoria ||= { open: true }),
   DISHES, ADDONS, GUESTS, RECIPE_ORDER, ICON, STAFF, STATIONS, BOOTHS, BOOTH_COST, TABLES, TABLE_COST, LONGS, LONG_COST,
   serverHomes: [[1.0, -4.6], [-0.2, -4.6], [-1.4, -4.6], [-2.6, -4.6]], // the Cantina's spots are under a long table here

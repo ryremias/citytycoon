@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.31: Steakhouse pastry waiter (2026-12-18)
+
+- Steakhouse: the server line now goes up to 16 plates, with two more upgrades after the 12-plate line.
+- Steakhouse: hire a Pastry waiter. He always pushes a dessert cart, waits at the pastry station until he can load 8 pastries, then serves as many tables as he can in one round. He goes out with fewer when no more desserts are coming, a table is getting restless, or the restaurant is closing. The pastry shelf now holds 8 plates, and your other waiters leave desserts to him unless a table is about to give up.
+- Trattoria: at 8pm everyone still waiting in line is sent home (politely: no rating lost).
+
 ## v0.30: Exhibits and coasters that need other venues (2026-12-18)
 
 - Aquarium: the Shark tunnel now needs the Hospital, and the Deep ocean hall needs the Zoo. Exhibits you already own stay open, and the Aquarium's capacity and gold star count only the exhibits you can buy.

@@ -315,11 +315,17 @@ export function createUniversity(game) {
     S.cash -= p[0]; A.pond[id] = 1; repaint(); game.refresh(); game.save(); renderPanel();
     return `${p[1]} added to the pond`;
   }
+  // professors stop at enough to teach every classroom seat, RAs at one per dorm: that counts as fully staffed
+  function staffCapped(s) {
+    if (s.id === 'prof') return Object.keys(UNI_B).every(id => !UNI_B[id].seats || built(id)) && A.staff.prof >= Math.ceil(seats() / PER_PROF);
+    if (s.id === 'ra') return A.floors.fresh > 0 && A.floors.upper > 0 && A.staff.ra >= 2;
+    return false;
+  }
   function lockReason(s) {
     if (!crewReady() && !CREW.includes(s.id)) return 'Hire the opening crew first';
     if (s.b && !built(s.b)) return `Needs the ${UNI_B[s.b].name}`;
     if (s.id === 'ra' && A.staff.ra >= ['fresh', 'upper'].filter(id => A.floors[id] > 0).length) return 'One per dorm';
-    if (s.id === 'prof' && A.staff.prof >= Math.max(1, Math.ceil(seats() / PER_PROF))) return 'More schools first';
+    if (s.id === 'prof' && A.staff.prof >= Math.max(1, Math.ceil(seats() / PER_PROF))) return staffCapped(s) ? 'Every classroom seat is taught' : 'More schools first';
     return '';
   }
   function hire(id) {
@@ -489,7 +495,7 @@ export function createUniversity(game) {
   }
   const wages = () => UNI_STAFF.reduce((a, s) => a + s.wage * A.staff[s.id], 0);
   const buys = () => [...B_IDS.map(id => UNI_B[id].dorm ? floorCost(id) == null : !!(UNI_B[id].start || built(id))),
-    ...Object.keys(POND).map(id => !!A.pond[id]), ...U_DEALS.map(d => !!A.deals[d.id]), ...Object.keys(SPORT).map(id => !!sportOpen(id)), ...UNI_STAFF.map(s => s.cost[A.staff[s.id] || 0] == null)];
+    ...Object.keys(POND).map(id => !!A.pond[id]), ...U_DEALS.map(d => !!A.deals[d.id]), ...Object.keys(SPORT).map(id => !!sportOpen(id)), ...UNI_STAFF.map(s => s.cost[A.staff[s.id] || 0] == null || staffCapped(s))];
   return { buys, title: 'University', peek: () => stats, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, wages, nightly, alert, crewReady,
     busy: () => 0, perk, students, parkFans, repaint,
     _t: { A, buy, buildFloor, buyPond, openSport, capacity, beds, seats, happiness, appeal, stats: () => stats, graduate, enroll },

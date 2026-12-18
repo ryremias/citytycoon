@@ -394,9 +394,10 @@ export function createZoo(game) {
   // the plaza's visitors, drawn as people (only while you're down in the plaza)
   const crowd = [...Array(140)].map(() => person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]));
   const freeCrowd = crowd.map((_, i) => i).reverse(); // each visitor keeps the same person while they're in the plaza
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.33, 8, 6), new THREE.MeshLambertMaterial(), 700);
+  const MAXV = 1500; // the most visitors inside the zoo at once
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.33, 8, 6), new THREE.MeshLambertMaterial(), MAXV);
   dots.count = 0; dots.frustumCulled = false; mapG.add(dots);
-  { const c = new THREE.Color(); for (let n = 0; n < 700; n++) dots.setColorAt(n, c.setHex(DOT_COLS[n % DOT_COLS.length])); }
+  { const c = new THREE.Color(); for (let n = 0; n < MAXV; n++) dots.setColorAt(n, c.setHex(DOT_COLS[n % DOT_COLS.length])); }
   const nodeAt = (x, z) => { let best = graph.gate, bd = 1e9; for (const i of graph.reach) { const [nx, nz] = graph.wn[i], d = Math.hypot(nx - x, nz - z); if (d < bd) { bd = d; best = i; } } return best; };
   const STOP = { food: graph.view[IDX.food], kiosk: graph.view[IDX.kiosk], cart: graph.view[IDX.balloons], snacks: graph.view[IDX.snacks], carousel: nodeAt(...P.carousel), train: nodeAt(6.5, 15.5), fountain: graph.view[IDX.fountain] };
   const STOP_AT = { food: P.food, kiosk: P.kiosk, cart: P.balloons, snacks: P.snacks, carousel: P.carousel, train: [6.8, 16.6], fountain: P.fountain };
@@ -470,7 +471,7 @@ export function createZoo(game) {
     return ordered;
   }
   function spawnVisitor(from) {
-    if (visitors.length >= 690) return;
+    if (visitors.length >= MAXV) return;
     const v = { x: graph.wn[graph.street][0] + (Math.random() - 0.5) * 6, z: graph.wn[graph.street][1] + 1.5, node: graph.street, path: [], state: 'in', t: 0, sat: 0, satN: 0,
       off: [(Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8], col: Math.floor(Math.random() * 700), from };
     v.path = [{ x: graph.wn[graph.street][0], z: graph.wn[graph.street][1], i: graph.street }];
@@ -829,7 +830,9 @@ export function createZoo(game) {
     clockT += dt;
     const open = crewReady() && daytime() && !closing();
     if (open) {
-      const rate = (0.12 + 2.3 * (1 - Math.exp(-totalDraw() / 140))) * (0.7 + 0.12 * A.stars) * enrichBoost() * (game.transit?.()?.boost?.('zoo') ?? 1);
+      // every habitat you open lets visitors in faster: +15% for each one past the Savanna
+      const secBoost = 1 + 0.15 * Math.max(0, SEC_IDS.filter(k => A.sec[k]).length - 1);
+      const rate = (0.12 + 2.3 * (1 - Math.exp(-totalDraw() / 140))) * (0.7 + 0.12 * A.stars) * enrichBoost() * secBoost * (game.transit?.()?.boost?.('zoo') ?? 1);
       spawnAcc += rate * dt;
       while (spawnAcc >= 1) { spawnAcc--; spawnVisitor('gate'); }
     }

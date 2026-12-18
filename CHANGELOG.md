@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.35: Still closing, and busier parks (2026-12-18)
+
+- The closing banner is gone. After closing time the notification bell turns into a "Still closing" button: click it to see every venue still emptying out (tables still eating, visitors heading out), and click a venue to go there.
+- Zoo: every habitat you open lets visitors in 15% faster (+75% with all six), and up to 1,500 visitors can be inside at once (was 690).
+- Theme Park: every land you open lets visitors in 15% faster, at the gate too (+75% with all six), and up to 1,500 visitors can be inside at once (was 1,100).
+
 ## v0.34: Faster closing and a closing banner (2026-12-18)
 
 - Restaurants close faster. At closing time the kitchen closes: parties that haven't ordered yet go home (no rating lost), and anyone who has ordered is still served.

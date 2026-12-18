@@ -535,7 +535,7 @@ export function createThemePark(game) {
   }
   const crowd = [...Array(160)].map(() => personModel(SHIRTS[Math.floor(Math.random() * SHIRTS.length)], null, roomG));
   const freeCrowd = crowd.map((_, i) => i).reverse();
-  const MAXV = 1100;
+  const MAXV = 1500; // the most visitors inside the park at once
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.33, 8, 6), new THREE.MeshLambertMaterial(), MAXV);
   dots.count = 0; dots.frustumCulled = false; mapG.add(dots);
   { const c = new THREE.Color(); for (let n = 0; n < MAXV; n++) dots.setColorAt(n, c.setHex(DOT_COLS[n % DOT_COLS.length])); }
@@ -892,9 +892,11 @@ export function createThemePark(game) {
 
   // ---------- update ----------
   let active = false, clockT = 0, spawnAcc = 0, paraded = false;
+  // every land you open lets visitors in faster, at the gate too: +15% for each one past Fairytale Kingdom
+  const landBoost = () => 1 + 0.15 * Math.max(0, LAND_IDS.filter(l => A.lands[l]).length - 1);
   function rate() {
     const stars = ownedList().filter(r => r.star).length;
-    return (0.5 + 3.0 * (1 - Math.exp(-totalAppeal() / 200))) * (0.7 + 0.12 * A.stars) * (1 + 0.04 * stars) * (A.up.parade ? 1.08 : 1)
+    return (0.5 + 3.0 * (1 - Math.exp(-totalAppeal() / 200))) * landBoost() * (0.7 + 0.12 * A.stars) * (1 + 0.04 * stars) * (A.up.parade ? 1.08 : 1)
       * (deal('hotel') ? 1.06 : 1) * (deal('airport') ? 1.08 : 1) * (game.transit?.()?.boost?.('themepark') ?? 1);
   }
   function update(dt) {
@@ -902,7 +904,7 @@ export function createThemePark(game) {
     const open = crewReady() && daytime() && !closing();
     if (open) {
       spawnAcc += rate() * dt;
-      const gateCap = A.staff.clerk * 2.2 * (A.up.gate2 ? 2 : 1);
+      const gateCap = A.staff.clerk * 2.2 * (A.up.gate2 ? 2 : 1) * landBoost();
       gateAcc = Math.min(gateAcc + gateCap * dt, 6);
       while (spawnAcc >= 1 && gateAcc >= 1) { spawnAcc--; gateAcc--; spawnVisitor(deal('airport') && Math.random() < 0.15 ? 'air' : 'gate'); }
       spawnAcc = Math.min(spawnAcc, 8);

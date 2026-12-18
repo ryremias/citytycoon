@@ -2,6 +2,14 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.35', date: '2026-12-18', title: 'Still closing, and busier parks',
+    items: [
+      'The closing banner is gone. After closing time the notification bell turns into a "Still closing" button: click it to see every venue still emptying out (tables still eating, visitors heading out), and click a venue to go there.',
+      'Zoo: every habitat you open lets visitors in 15% faster (+75% with all six), and up to 1,500 visitors can be inside at once (was 690).',
+      'Theme Park: every land you open lets visitors in 15% faster, at the gate too (+75% with all six), and up to 1,500 visitors can be inside at once (was 1,100).',
+    ],
+  },
+  {
     v: '0.34', date: '2026-12-18', title: 'Faster closing and a closing banner',
     items: [
       'Restaurants close faster. At closing time the kitchen closes: parties that haven\'t ordered yet go home (no rating lost), and anyone who has ordered is still served.',

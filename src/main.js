@@ -691,10 +691,7 @@ function checkVault(dt) {
 
 // ---------- HUD ----------
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-// After closing time, a strip under the HUD lists every venue still emptying out; click one to go there.
-const closeBar = document.getElementById('closebar');
-let closeBarHtml = '';
-closeBar.onclick = e => { const b = e.target.closest('[data-cgo]'); if (b && !state.busy) game.goVenue(b.dataset.cgo); };
+// After closing time: every venue still emptying out, for the bell's "Still closing" list
 function closingVenues() {
   const out = [];
   const rest = (id, r) => { const c = r?.closingLeft?.(); if (c?.all) out.push([id, c.tables ? `${c.tables} table${c.tables === 1 ? '' : 's'} eating` : 'last guests leaving']); };
@@ -708,13 +705,6 @@ function closingVenues() {
     if (n > 0) out.push([id, `${n} heading out`]);
   }
   return out;
-}
-function renderCloseBar(d) {
-  const list = d?.phase === 'closing' ? closingVenues() : [];
-  const nameOf = id => (id === 'restaurant' ? 'Cantina' : VENUES.find(v => v.id === id)?.name || id);
-  const html = list.length ? `<span class="cbt">Closing up:</span>${list.map(([id, t]) => `<button data-cgo="${id}">${nameOf(id)}<i>${t}</i></button>`).join('')}` : '';
-  if (html !== closeBarHtml) { closeBarHtml = html; closeBar.innerHTML = html; }
-  closeBar.hidden = !html;
 }
 function refreshHUD() {
   document.getElementById('cash').textContent = money(state.cash);
@@ -732,7 +722,6 @@ function refreshHUD() {
     document.querySelector('.daypill').classList.toggle('late', d.phase === 'open' && d.frac > 0.85);
     document.getElementById('daystart').hidden = d.phase !== 'morning';
   }
-  renderCloseBar(d);
   const sk = document.getElementById('skipbtn');
   sk.hidden = !restaurant?.canSkip();
   sk.classList.toggle('active', !!restaurant?.skipping());
@@ -1235,11 +1224,15 @@ function checkAlerts() {
   }
   list.sort((a, b) => b.bad - a.bad);
   alertList = list;
+  const closingNow = ph === 'closing' ? closingVenues() : [];
   // the bell in the top bar counts them; its list opens only when you click it
   const bell = document.getElementById('bellbtn'), cnt = document.getElementById('bcount');
   cnt.hidden = !list.length; cnt.textContent = list.length;
   bell.classList.toggle('has', list.length > 0); bell.classList.toggle('bad', list.some(a => a.bad));
-  const html = `<div class="ahead">Notifications</div>` + (list.length ? list.map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('') : `<div class="aok">${live ? 'All good: nothing needs you right now.' : 'Nothing yet: notifications start once the day is under way.'}</div>`);
+  bell.classList.toggle('closing', closingNow.length > 0); document.getElementById('bclose').hidden = !closingNow.length;
+  const nameOf = id => (id === 'restaurant' ? 'Cantina' : VENUES.find(v => v.id === id)?.name || id);
+  const closingHtml = closingNow.length ? `<div class="ahead">Still closing</div>` + closingNow.map(([id, t]) => `<button class="alert closing" data-go="${id}"><b>${nameOf(id)}</b><span>${t}</span>${here === id ? '' : '<em>Go &#10148;</em>'}</button>`).join('') : '';
+  const html = closingHtml + `<div class="ahead">Notifications</div>` + (list.length ? list.map(a => `<button class="alert ${a.bad ? 'bad' : ''}" data-go="${a.venue}"><b>${a.name}</b><span>${a.text}</span>${here === a.venue ? '' : '<em>Go &#10148;</em>'}</button>`).join('') : `<div class="aok">${live ? 'All good: nothing needs you right now.' : 'Nothing yet: notifications start once the day is under way.'}</div>`);
   const box = document.getElementById('alerts');
   if (box.dataset.h !== html) {
     box.dataset.h = html; box.innerHTML = html;

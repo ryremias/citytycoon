@@ -37,7 +37,7 @@ export const ZOO_STAFF = [
 ];
 const KEEPER_COST = [2200, 3800], KEEPER_WAGE = 35;
 const NEEDS = { cook: 'food', cashier: 'food', vendor: 'carts', operator: 'carousel', driver: 'train' };
-const DOT_COLS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0xf97316, 0x0ea5e9, 0xfacc15];
+const DOT_COLS = [0x8d5524, 0xc68642, 0xe0ac69, 0xf1c27d, 0xffdbac, 0x5c3a21, 0xa0673f, 0xd9a066]; // skin tones: the crowd reads as people without fighting the map's colours
 const TOKEN = { clerk: 0x0ea5e9, keeper: 0x15803d, janitor: 0xeab308, vet: 0xf8fafc, cook: 0xf97316, cashier: 0xfb923c, vendor: 0xec4899, operator: 0xa855f7, driver: 0xdc2626, guide: 0x7c3aed, manager: 0x111827 };
 const SHIRTS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0x64748b, 0xf97316];
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');

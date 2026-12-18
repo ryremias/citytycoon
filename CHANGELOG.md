@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.41: A livelier Theme Park, and skin-tone crowds (2026-12-18)
+
+- Theme Park: the big roller coasters run two trains, the Sky Wheel turns faster, the carousel horses bob, and the safari jeep and rapids rafts move quicker.
+- Theme Park: attractions that used to stand still now have one small moving touch each. The castle flies waving pennants, kids bounce in the ball pit, little diggers work the dino dig, a bat circles the haunted manor, the Cocoa Lodge chimney smokes, laser beams sweep over Laser Tag, a pretzel turns on the Festhaus roof and a grinning face bounces on the Laugh Factory.
+- Theme Park, Zoo and University: the visitor dots are now skin tones instead of bright colours, so the crowd reads as people without pulling your eye from the map.
+
 ## v0.40: Industrial dishwasher (2026-12-18)
 
 - New upgrade at the Cantina ($25k), Trattoria ($35k) and Steakhouse ($60k), once you own the Industrial Factory: the Industrial dishwasher. Its rack holds 30 dirty plates and it washes a full load in 4 seconds (the plain dishwasher does 8 plates in 10). It includes the plain dishwasher.

@@ -42,7 +42,7 @@ export const TP_DEALS = [
   { id: 'factory', name: 'Factory ride parts', price: 120000, sub: 'Spare parts from the Industrial Factory: fewer breakdowns, fixed twice as fast', needs: 'factory', needsName: 'the Industrial Factory' },
   { id: 'wh', name: 'Food Warehouse supply', price: 90000, sub: 'Food stock for the stands and the Festhaus costs less (25% of takings instead of 35%)', needs: 'warehouse', needsName: 'the Food Warehouse' },
 ];
-const DOT_COLS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0xf97316, 0x0ea5e9, 0xfacc15];
+const DOT_COLS = [0x8d5524, 0xc68642, 0xe0ac69, 0xf1c27d, 0xffdbac, 0x5c3a21, 0xa0673f, 0xd9a066]; // skin tones: the crowd reads as people without fighting the map's colours
 const TOKEN = { clerk: 0x0ea5e9, janitor: 0xeab308, mechanic: 0x475569, vendor: 0xf97316, entertainer: 0xd946ef, character: 0xfacc15, security: 0x1e3a8a, manager: 0x111827, operator: 0xdc2626 };
 const SHIRTS = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0x8b5cf6, 0x14b8a6, 0xec4899, 0x64748b, 0xf97316];
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
@@ -203,11 +203,11 @@ export function createThemePark(game) {
     // the station
     { const p = curve.getPointAt(0.5); k.S.box(g, 2.2, Math.max(0.3, p.y - 0.5), 1.6, 0x64748b, p.x, 0, p.z); k.S.box(g, 2.6, 0.2, 2.0, sp.col, p.x, p.y + 1.2, p.z, { edges: false }); }
     // the train
-    const cars = [], nc = sp.small ? 3 : 5, gap = (sp.small ? 1.0 : 1.45) / L;
-    for (let c = 0; c < nc; c++) { const car = new THREE.Group(); k.box(car, sp.small ? 0.6 : 0.95, 0.5, sp.small ? 0.8 : 1.25, sp.car, 0, 0.15, 0); for (const dx of [-0.22, 0.22]) k.ball(car, 0.17, [0xe0ac69, 0xc68642, 0x8d5524][c % 3], dx, 0.85, 0, { edges: false }); g.add(car); cars.push(car); }
+    const cars = [], nc = sp.small ? 3 : 5, gap = (sp.small ? 1.0 : 1.45) / L, trains = sp.small ? 1 : 2;
+    for (let c = 0; c < nc * trains; c++) { const car = new THREE.Group(); k.box(car, sp.small ? 0.6 : 0.95, 0.5, sp.small ? 0.8 : 1.25, sp.car, 0, 0.15, 0); for (const dx of [-0.22, 0.22]) k.ball(car, 0.17, [0xe0ac69, 0xc68642, 0x8d5524][c % 3], dx, 0.85, 0, { edges: false }); g.add(car); cars.push(car); }
     let u = Math.random(), ymax = sp.h + 1.2;
     const _t = V(0, 0, 0);
-    const place = () => cars.forEach((car, c) => { const q = (u - c * gap + 1) % 1, p = curve.getPointAt(q); car.position.copy(p); curve.getTangentAt(q, _t); car.lookAt(p.x + _t.x, p.y + _t.y, p.z + _t.z); });
+    const place = () => cars.forEach((car, c) => { const q = (u - (c % nc) * gap - Math.floor(c / nc) / trains + 2) % 1, p = curve.getPointAt(q); car.position.copy(p); curve.getTangentAt(q, _t); car.lookAt(p.x + _t.x, p.y + _t.y, p.z + _t.z); });
     place();
     list.push({ id: r.id, f: (t, dt, on) => { if (!on) return; const y = cars[0].position.y; u = (u + dt * (sp.small ? 3 : 6) * (0.5 + 1.2 * (ymax - y) / ymax) / L) % 1; place(); } });
   }
@@ -235,13 +235,13 @@ export function createThemePark(game) {
         const cabs = [];
         for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, sg = new THREE.BoxGeometry(0.08, rr, 0.08); sg.translate(0, rr / 2, 0); k.mesh(wh, sg, 0xfda4af, 0, 0, 0, { edges: false }).rotation.z = a - Math.PI / 2;
           const cab = k.box(wh, 0.8, 0.8, 0.8, [0xfacc15, 0x38bdf8, 0x4ade80, 0xf472b6][i % 4], Math.cos(a) * rr, Math.sin(a) * rr - 0.4, 0); cabs.push([cab, a]); }
-        add((t, dt, on) => { if (!on) return; wh.rotation.z += dt * 0.25; for (const [cab, a] of cabs) cab.rotation.z = -wh.rotation.z; });
+        add((t, dt, on) => { if (!on) return; wh.rotation.z += dt * 0.4; for (const [cab, a] of cabs) cab.rotation.z = -wh.rotation.z; });
         break; }
       case 'carousel': {
         const c = grp(), sp2 = new THREE.Group(); c.add(sp2);
         k.S.cyl(c, 2.8, 2.9, 0.35, 0xfde68a, 0, 0, 0, 20); k.S.cyl(c, 0.25, 0.25, 3.0, 0xfacc15, 0, 0.35, 0, 8); k.S.cone(c, 3.2, 1.4, 0xef4444, 0, 3.2, 0, 14); k.S.cyl(c, 3.2, 3.2, 0.3, C.white, 0, 3.0, 0, 14, { edges: false });
         for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2, x = Math.cos(a) * 2.0, z = Math.sin(a) * 2.0; k.cyl(sp2, 0.04, 0.04, 2.7, 0xe5e7eb, x, 0.35, z, 4, { edges: false }); k.box(sp2, 0.35, 0.5, 0.9, [0xffffff, 0x8b5a2b, 0xf472b6, 0x60a5fa][n % 4], x, 1.0, z, { edges: false }).rotation.y = -a; }
-        add((t, dt, on) => { if (on) sp2.rotation.y += dt * 1.1; });
+        add((t, dt, on) => { if (on) { sp2.rotation.y += dt * 1.3; sp2.position.y = Math.sin(t * 3) * 0.12; } });
         break; }
       case 'bumper': {
         k.S.box(g, 7, 0.2, 5, 0x334155, cx, 0.14, cz); for (const [x, z] of [[-3.3, -2.3], [3.3, -2.3], [-3.3, 2.3], [3.3, 2.3]]) k.S.cyl(g, 0.1, 0.1, 2.6, 0xfacc15, cx + x, 0.3, cz + z, 5);
@@ -253,6 +253,8 @@ export function createThemePark(game) {
         k.S.box(g, 6, 3, 3.6, 0xf5f3ff, cx, 0.14, cz);
         for (const [x, z, h] of [[-3, -1.8, 5], [3, -1.8, 5], [-3, 1.8, 4.2], [3, 1.8, 4.2], [0, 0, 6.5]]) { k.S.cyl(g, 0.8, 0.8, h, 0xfaf5ff, cx + x, 0.14, cz + z, 10); k.S.cone(g, 1.0, 1.8, 0xc026d3, cx + x, 0.14 + h, cz + z, 10); }
         k.S.box(g, 1.2, 1.8, 0.1, 0x7e22ce, cx, 0.14, cz + 1.82, { edges: false });
+        const flags = [[-3, -1.8, 5], [3, -1.8, 5], [0, 0, 6.5]].map(([x, z, h], n) => { const f = grp(cx + x, h + 2.0, cz + z); k.S.cyl(f, 0.03, 0.03, 0.9, C.white, 0, 0, 0, 4, { edges: false }); k.box(f, 0.6, 0.35, 0.04, [0xfacc15, 0xf472b6, 0x38bdf8][n], 0.32, 0.55, 0, { edges: false }); return f; });
+        add((t, dt, on) => flags.forEach((f, n) => { f.rotation.y = Math.sin(t * 2.2 + n) * 0.5; }));
         break; }
       case 'kidcoaster': break; // the Little Dipper is all coaster
       case 'boats': {
@@ -273,6 +275,8 @@ export function createThemePark(game) {
         k.S.box(g, 5, 1.2, 4, 0xfef3c7, cx, 0.14, cz); k.S.box(g, 4.4, 0.2, 3.4, 0xb45309, cx, 1.2, cz, { edges: false });
         let sd = 3; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
         for (let n = 0; n < 70; n++) k.S.ball(g, 0.22, [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xa855f7][n % 5], cx - 2 + rr() * 4, 1.2 + rr() * 0.3, cz - 1.5 + rr() * 3, { edges: false });
+        const pk = [0, 1, 2, 3].map(n => k.ball(g, 0.24, [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d][n], cx - 1.4 + n * 0.95, 1.4, cz + (n % 2 ? 0.7 : -0.6), { edges: false }));
+        add((t, dt, on) => pk.forEach((m, n) => { m.position.y = 1.35 + (on ? Math.abs(Math.sin(t * 3 + n * 1.3)) * 0.7 : 0); }));
         k.S.box(g, 5.4, 0.15, 4.4, 0xf472b6, cx, 3.0, cz, { edges: false }); for (const [x, z] of [[-2.5, -2], [2.5, -2], [-2.5, 2], [2.5, 2]]) k.S.cyl(g, 0.1, 0.1, 2.9, 0xf472b6, cx + x, 0.14, cz + z, 5);
         break; }
       case 'ropes': {
@@ -288,6 +292,8 @@ export function createThemePark(game) {
         k.S.box(g, 5, 0.3, 4, 0xf4e3b5, cx, 0.14, cz); for (const [x, z] of [[-2.5, 0], [2.5, 0]]) k.S.box(g, 0.2, 0.5, 4.2, 0x8b5a2b, cx + x, 0.14, cz + z);
         for (let n = 0; n < 6; n++) k.S.box(g, 1.0, 0.14, 0.18, 0xfef3c7, cx - 1.5 + (n % 3) * 1.4, 0.45, cz - 0.8 + Math.floor(n / 3) * 1.6, { edges: false }).rotation.y = n;
         k.S.ball(g, 0.6, 0xfef3c7, cx + 1.6, 0.5, cz + 1.2, { edges: false });
+        const sh = [[-1.2, 0.6], [0.8, -0.9]].map(([x, z]) => { const q = grp(cx + x, 0.45, cz + z); k.ball(q, 0.2, 0xc68642, 0, 0.7, 0, { edges: false }); k.box(q, 0.32, 0.4, 0.22, 0xf59e0b, 0, 0.25, 0, { edges: false }); const arm = new THREE.Group(); arm.position.set(0.2, 0.45, 0); q.add(arm); k.box(arm, 0.06, 0.06, 0.6, 0x78716c, 0, 0, 0.3, { edges: false }); return arm; });
+        add((t, dt, on) => sh.forEach((a, n) => { a.rotation.x = on ? 0.3 + Math.sin(t * 4 + n * 2) * 0.5 : 0.3; }));
         break; }
       case 'swing': {
         const col = id === 'globe' ? 0x38bdf8 : 0xa16207;
@@ -309,7 +315,7 @@ export function createThemePark(game) {
         for (const [x, z, s] of [[0, 0, 1.2], [2, -1, 0.8]]) { k.S.box(g, 1.6 * s, 1.0 * s, 0.9 * s, 0x65a30d, cx + x, 0.6 * s, cz + z); k.S.box(g, 0.4 * s, 2.0 * s, 0.4 * s, 0x65a30d, cx + x + 0.7 * s, 1.2 * s, cz + z); k.S.box(g, 0.7 * s, 0.4 * s, 0.4 * s, 0x65a30d, cx + x + 1.0 * s, 3.1 * s, cz + z); for (const [lx, lz] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) k.S.box(g, 0.25 * s, 0.6 * s, 0.25 * s, 0x4d7c0f, cx + x + lx * s, 0, cz + z + lz * s, { edges: false }); }
         const jeep = new THREE.Group(); g.add(jeep); k.box(jeep, 0.9, 0.5, 1.4, 0x15803d, 0, 0.2, 0); k.box(jeep, 0.9, 0.08, 1.0, 0xfef3c7, 0, 1.0, -0.1, { edges: false });
         let u = 0; const _t = V(0, 0, 0);
-        add((t, dt, on) => { if (on) u = (u + dt * 0.06) % 1; const p = curve.getPointAt(u); jeep.position.copy(p); curve.getTangentAt(u, _t); jeep.lookAt(p.x + _t.x, p.y, p.z + _t.z); });
+        add((t, dt, on) => { if (on) u = (u + dt * 0.1) % 1; const p = curve.getPointAt(u); jeep.position.copy(p); curve.getTangentAt(u, _t); jeep.lookAt(p.x + _t.x, p.y, p.z + _t.z); });
         break; }
       case 'show': {
         const col = { amphi: 0x65a30d, lagoon: 0x0f766e, icepalace: 0x7dd3fc }[id];
@@ -368,7 +374,7 @@ export function createThemePark(game) {
         k.S.cyl(g, 0.1, 0.1, 2.6, 0x451a03, cx + 0.4, 0.14, cz - 0.2, 4).rotation.z = 0.5;
         const rafts = [0, 1, 2].map(n => { const b = k.cyl(g, 0.6, 0.6, 0.35, [0xf59e0b, 0xef4444, 0x22c55e][n], 0, 0, 0, 10); return b; });
         let u = 0;
-        add((t, dt, on) => { if (on) u = (u + dt * 0.05) % 1; rafts.forEach((b, n) => { const p = curve.getPointAt((u + n / 3) % 1); b.position.set(p.x, 0.2, p.z); b.rotation.y += on ? dt * 2 : 0; }); });
+        add((t, dt, on) => { if (on) u = (u + dt * 0.08) % 1; rafts.forEach((b, n) => { const p = curve.getPointAt((u + n / 3) % 1); b.position.set(p.x, 0.2, p.z); b.rotation.y += on ? dt * 2 : 0; }); });
         break; }
       case 'town': {
         for (let n = 0; n < 4; n++) { const x = cx - 3.6 + n * 2.4, z = cz + (n % 2 ? 0.8 : -0.6); k.S.box(g, 2, 2 + (n % 2), 1.8, [0xa8a29e, 0x78716c, 0x57534e, 0x8b7d6b][n], x, 0.14, z); k.S.box(g, 2.1, 0.5, 2.0, 0x44403c, x, 2.14 + (n % 2), z, { edges: false }); k.S.box(g, 0.6, 0.6, 0.05, 0xfde68a, x, 1.2, z + 0.92, { edges: false }); }
@@ -379,10 +385,14 @@ export function createThemePark(game) {
         k.S.box(g, 6, 3.4, 4, 0x57534e, cx, 0.14, cz); k.S.box(g, 4.4, 2.4, 3.4, 0x44403c, cx, 3.54, cz); k.S.prism(g, 4.8, 1.8, 3.8, 0x1c1917, cx, 5.94, cz);
         k.S.cyl(g, 0.9, 0.9, 7.5, 0x44403c, cx + 3, 0.14, cz - 1.4, 8); k.S.cone(g, 1.2, 2.2, 0x1c1917, cx + 3, 7.64, cz - 1.4, 8);
         for (const [x, y] of [[-1.8, 1.4], [0, 1.4], [1.8, 1.4], [-1.2, 4.4], [1.2, 4.4]]) k.S.box(g, 0.7, 0.9, 0.06, 0xa855f7, cx + x, y, cz + 2.02, { edges: false, emissive: 0x6b21a8 });
+        const bat = grp(); k.box(bat, 0.9, 0.08, 0.3, 0x111827, 0, 0, 0, { edges: false });
+        add((t) => { const a = t * 1.3; bat.position.set(cx + 3 + Math.cos(a) * 2.2, 7.2 + Math.sin(t * 5) * 0.25, cz - 1.4 + Math.sin(a) * 2.2); bat.rotation.y = -a; bat.scale.x = 0.6 + Math.abs(Math.sin(t * 12)) * 0.5; });
         break; }
       case 'lodge': {
         k.S.box(g, 5, 2.4, 3.6, 0x92400e, cx, 0.14, cz); k.S.prism(g, 5.4, 1.8, 4.2, C.white, cx, 2.54, cz); k.S.box(g, 0.6, 2.2, 0.6, 0x78716c, cx + 1.8, 2.6, cz - 1);
         k.sign(g, 'COCOA LODGE', 3.4, 0.6, cx, 1.8, cz + 1.9, { bg: '#7c2d12', fg: '#ffffff' });
+        const puffs = [0, 1, 2].map(() => k.ball(g, 0.35, 0xe5e7eb, cx + 1.8, 5, cz - 1, { edges: false }));
+        add((t) => puffs.forEach((m, n) => { const q = (t * 0.35 + n / 3) % 1; m.position.set(cx + 1.8 + q * 0.8, 4.9 + q * 2.4, cz - 1 - q * 0.4); m.scale.setScalar(0.6 + q * 1.1); }));
         break; }
       case 'chute': {
         // Frostbite Plunge: a boat hauled up a tall icy ramp, then a big splash into the pool
@@ -422,6 +432,8 @@ export function createThemePark(game) {
         k.S.box(g, 6.5, 3, 4.6, 0x111827, cx, 0.14, cz);
         for (const y of [0.8, 2.6]) k.S.box(g, 6.6, 0.12, 4.7, 0x22d3ee, cx, y, cz, { edges: false, emissive: 0x0e7490 });
         k.sign(g, 'LASER TAG', 3.6, 0.7, cx, 1.4, cz + 2.36, { bg: '#111827', fg: '#22d3ee' });
+        const beams = grp(cx, 3.3, cz); for (const [col, a] of [[0x22d3ee, 0], [0xf43f5e, Math.PI / 2]]) k.box(beams, 5.6, 0.06, 0.06, col, 0, 0, 0, { edges: false, emissive: col }).rotation.y = a;
+        add((t, dt, on) => { beams.rotation.y += dt * (on ? 1.6 : 0.3); });
         break; }
       case 'dome': {
         k.S.cyl(g, 4.2, 4.4, 0.4, 0x312e81, cx, 0.14, cz, 20); k.S.dome(g, 4.0, 0x1e1b4b, cx, 0.54, cz, 16);
@@ -434,6 +446,8 @@ export function createThemePark(game) {
         k.S.box(g, 8, 0.18, 0.06, 0x78350f, cx, 1.8, cz + 1.52, { edges: false });
         k.S.prism(g, 8.6, 2.6, 5.6, 0xb91c1c, cx, 3.34, cz - 1);
         k.sign(g, 'FESTHAUS', 4.2, 0.8, cx, 3.6, cz + 1.75, { bg: '#78350f', fg: '#fde68a' });
+        { const pz = grp(cx, 6.6, cz - 1); k.S.cyl(g, 0.06, 0.06, 1.0, 0x78350f, cx, 5.7, cz - 1, 4, { edges: false }); k.mesh(pz, new THREE.TorusGeometry(0.55, 0.16, 6, 16), 0xb45309, -0.35, 0, 0, { edges: false }); k.mesh(pz, new THREE.TorusGeometry(0.55, 0.16, 6, 16), 0xb45309, 0.35, 0, 0, { edges: false });
+          add((t, dt) => { pz.rotation.y += dt * 0.8; }); }
         for (const x of [-2.6, 0, 2.6]) { k.S.box(g, 1.8, 0.7, 0.8, 0x92400e, cx + x, 0.14, cz + 3.2); k.S.cyl(g, 0.05, 0.05, 2, 0x6b7280, cx + x, 0.14, cz + 3.2, 4, { edges: false }); k.S.cone(g, 1.1, 0.5, [0xffffff, 0x2563eb][(x > 0) | 0], cx + x, 2.1, cz + 3.2, 8); }
         break; }
       case 'laugh': {
@@ -441,6 +455,8 @@ export function createThemePark(game) {
         k.S.box(g, 6.9, 0.5, 4.8, 0xfacc15, cx, 3.94, cz - 0.6);
         k.sign(g, 'LAUGH FACTORY', 5.4, 1.0, cx, 2.5, cz + 1.65, { bg: '#facc15', fg: '#4c1d95' });
         for (let n = 0; n < 9; n++) k.S.ball(g, 0.14, 0xfde68a, cx - 2.6 + n * 0.65, 3.6, cz + 1.65, { edges: false, emissive: 0xfacc15 });
+        const face = grp(cx, 5.2, cz - 0.6); k.ball(face, 0.8, 0xfacc15, 0, 0, 0, { edges: false }); for (const dx of [-0.28, 0.28]) k.ball(face, 0.12, 0x111827, dx, 0.2, 0.72, { edges: false }); k.box(face, 0.6, 0.1, 0.1, 0x111827, 0, -0.25, 0.75, { edges: false });
+        add((t, dt, on) => { face.position.y = 5.0 + Math.abs(Math.sin(t * 2.5)) * 0.6; face.rotation.z = Math.sin(t * 2.5) * 0.15; });
         break; }
       case 'stall': case 'shop': case 'arcade': {
         const col = { stall: 0xef4444, shop: 0xec4899, arcade: 0x3b82f6 }[r.kind], label = { stall: 'FOOD', shop: 'SOUVENIRS', arcade: 'ARCADE' }[r.kind];

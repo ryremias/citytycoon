@@ -69,7 +69,7 @@ const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString
 const kmoney = n => n >= 1000000 ? `$${(n / 1000000).toFixed(n % 1000000 ? 1 : 0)}M` : `$${Math.round(n / 1000)}k`;
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 const CAM = new THREE.Vector3(1, 2.2, 1).normalize().multiplyScalar(300);
-const DOT_COLS = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0x8b5cf6, 0xec4899, 0xf8fafc, 0x0ea5e9];
+const DOT_COLS = [0x8d5524, 0xc68642, 0xe0ac69, 0xf1c27d, 0xffdbac, 0x5c3a21, 0xa0673f, 0xd9a066]; // skin tones: the crowd reads as people without fighting the map's colours
 const W = toWorld;
 
 export function createUniversity(game) {

@@ -188,7 +188,7 @@ export const STEAKHOUSE = {
   extraUpgrades: EXTRA_UPGRADES,
   busCartCost: [20000, 30000, 40000, 50000], // one per busboy
   lineCost: 300000, // the guest pager system
-  upCost: { decor: [20000, 45000, 90000], rack: [6000], machine: [15000], wait: [8000, 300000] }, // a fine-dining room costs fine-dining money
+  upCost: { decor: [20000, 45000, 90000], rack: [6000], machine: [15000], indwash: [60000], wait: [8000, 300000] }, // a fine-dining room costs fine-dining money
   // a 16-plate server line, filled from the kitchen door end (same length of counter, plates closer together),
   // and the pastry station keeps its own shelf of 8 plates for the pastry waiter's cart
   pass: { size: [4, 6, 8, 10, 12, 14, 16], cost: [4000, 8000, 15000, 25000, 40000, 60000], x: Array.from({ length: 16 }, (_, i) => 1.2 - i * 0.845) },

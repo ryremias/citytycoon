@@ -64,6 +64,7 @@ const SINK_X = 8.6, WASH = new THREE.Vector3(SINK_X, 0, STAND_Z);
 const RACK_SIZE = [6, 10];
 const HAND_WASH = 1.6;                           // seconds per plate at the sink
 const MACHINE_LOAD = 8, MACHINE_TIME = 10;       // the dishwasher machine
+const IND_RACK = 30, IND_LOAD = 30, IND_TIME = 4;  // the industrial dishwasher (with the Industrial Factory): a 30-plate rack, washed fast
 const MACHINE_X = 10.6, LOADER = new THREE.Vector3(MACHINE_X, 0, STAND_Z);
 const EXIT = new THREE.Vector3(15, 0, 7.2);
 const DAY_LEN = 150;
@@ -116,6 +117,7 @@ const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500], pa
   { id: 'pass', name: 'Longer server line', cost: pass.cost, sub: n => `Holds ${pass.size[n]} plates`, next: n => `${pass.size[n + 1]} plates` },
   { id: 'wait', name: 'Waiting area', cost: [130, lineCost], sub: n => (n === 2 ? 'Guest pager system: everyone gets a buzzer, so the line never fills (they still lose patience). After 8 pm only the 8 places inside count: the rest go home' : n ? 'Benches: 8 in line, patience drains slower' : 'The line holds 4 parties'), next: n => (n ? 'a guest pager system: unlimited line, no one turned away' : '8 in line') },
   { id: 'rack', name: 'Bigger dish rack', cost: [170], sub: n => `Holds ${RACK_SIZE[n]} dirty plates`, next: n => `${RACK_SIZE[n + 1]} plates` },
+  { id: 'indwash', name: 'Industrial dishwasher', cost: [25000], needs: 'factory', needName: 'Needs the Industrial Factory', sub: n => (n ? `Its rack holds ${IND_RACK} dirty plates and washes a full load in ${IND_TIME} s` : 'A steel conveyor dishwasher from the Industrial Factory'), next: () => `a ${IND_RACK}-plate rack that washes a full load in ${IND_TIME} s` },
   { id: 'machine', name: 'Dishwasher', cost: [510], sub: n => (n ? `Washes ${MACHINE_LOAD} plates in ${MACHINE_TIME} s. Someone only has to load it.` : `Hand washing takes ${HAND_WASH} s a plate`), next: () => `a machine for ${MACHINE_LOAD} plates at a time` },
 ];
 const COOK_HOMES = [[-7.8, -7.4], [-4.6, -7.4]];
@@ -393,7 +395,8 @@ export function createRestaurant(game, T = CANTINA) {
   let lastCallOn = false; // set each frame in update(), once the clock exists
   const lastCall = () => lastCallOn;
   const queueSize = () => (lastCall() ? Math.min(8, QUEUE_SIZE[R.up.wait]) : QUEUE_SIZE[R.up.wait]);
-  const rackSize = () => RACK_SIZE[R.up.rack];
+  const rackSize = () => (R.up.indwash ? IND_RACK : RACK_SIZE[R.up.rack]);
+  const mLoad = () => (R.up.indwash ? IND_LOAD : MACHINE_LOAD), mTime = () => (R.up.indwash ? IND_TIME : MACHINE_TIME);
   const managed = () => R.staff.manager > 0;
   const crewReady = () => (T.gate || []).every(id => R.staff[id] > 0);
 
@@ -948,14 +951,21 @@ export function createRestaurant(game, T = CANTINA) {
   machine.tag = label('', 'sb');
   machine.tag.position.set(MACHINE_X, 3.0, COUNTER_Z);
   room.add(machine.tag);
-  const hasMachine = () => R.up.machine > 0;
+  const hasMachine = () => R.up.machine > 0 || R.up.indwash > 0;
   const machineIdle = () => hasMachine() && !machine.load;
   function buildMachine() {
     machine.group.clear();
     if (!hasMachine()) return;
-    k.S.box(machine.group, 1.7, 1.42, 1.3, 0xc9ced6, MACHINE_X, 0, COUNTER_Z);
-    k.S.box(machine.group, 1.4, 0.9, 0.06, 0x94a3b8, MACHINE_X, 0.3, COUNTER_Z + 0.66);
-    machine.light = k.box(machine.group, 0.25, 0.12, 0.06, C.green, MACHINE_X + 0.55, 1.2, COUNTER_Z + 0.66, { edges: false });
+    if (R.up.indwash) { // the industrial model: a taller steel hood with a conveyor and a steam stack
+      k.S.box(machine.group, 2.0, 2.1, 1.4, 0xaab4c0, MACHINE_X, 0, COUNTER_Z);
+      k.S.box(machine.group, 1.7, 1.2, 0.06, 0x64748b, MACHINE_X, 0.3, COUNTER_Z + 0.71);
+      k.S.box(machine.group, 2.2, 0.12, 0.6, 0x475569, MACHINE_X, 0.95, COUNTER_Z + 0.95, { edges: false });
+      k.S.cyl(machine.group, 0.18, 0.18, 0.7, 0x94a3b8, MACHINE_X - 0.6, 2.1, COUNTER_Z - 0.2, 8);
+    } else {
+      k.S.box(machine.group, 1.7, 1.42, 1.3, 0xc9ced6, MACHINE_X, 0, COUNTER_Z);
+      k.S.box(machine.group, 1.4, 0.9, 0.06, 0x94a3b8, MACHINE_X, 0.3, COUNTER_Z + 0.66);
+    }
+    machine.light = k.box(machine.group, 0.25, 0.12, 0.06, C.green, MACHINE_X + 0.55, R.up.indwash ? 1.8 : 1.2, COUNTER_Z + (R.up.indwash ? 0.74 : 0.66), { edges: false });
     machine.light.material = machine.light.material.clone();
     addHit(machine.group, 2.0, 2.2, 2.2, MACHINE_X, 1.1, COUNTER_Z + 0.4, { type: 'machine' });
   }
@@ -964,8 +974,8 @@ export function createRestaurant(game, T = CANTINA) {
     if (rack.mesh) room.remove(rack.mesh);
     rack.mesh = new THREE.Group();
     for (let i = 0; i < rack.count; i++) {
-      const col = i % 2, h = Math.floor(i / 2);
-      k.S.cyl(rack.mesh, 0.28, 0.24, 0.06, 0xe9e4d6, DISH_X + (col ? 0.35 : -0.35), 1.23 + h * 0.08, KZ, 10, { edges: false });
+      const nc = rackSize() > 10 ? 3 : 2, col = i % nc, h = Math.floor(i / nc);
+      k.S.cyl(rack.mesh, 0.28, 0.24, 0.06, 0xe9e4d6, DISH_X + (nc === 3 ? (col - 1) * 0.6 : col ? 0.35 : -0.35), 1.23 + h * 0.08, KZ, 10, { edges: false });
     }
     room.add(rack.mesh);
   }
@@ -1320,7 +1330,7 @@ export function createRestaurant(game, T = CANTINA) {
     } });
   const actLoad = () => ({ claim: machine, at: LOADER, dur: 0.8, ok: () => machineIdle() && rack.count > 0,
     run: () => {
-      machine.load = Math.min(MACHINE_LOAD, rack.count);
+      machine.load = Math.min(mLoad(), rack.count);
       rack.count -= machine.load; machine.t = 0;
       drawRack();
     } });
@@ -2217,7 +2227,8 @@ export function createRestaurant(game, T = CANTINA) {
       if (u.id === 'vip') vips.forEach(buildSeat);
       if (u.id === 'pass') buildPassDecor();
       if (u.id === 'wait') buildWaitDecor();
-      if (u.id === 'machine') buildMachine();
+      if (u.id === 'indwash') R.up.machine = Math.max(1, R.up.machine || 0); // the industrial model replaces the plain dishwasher
+      if (u.id === 'machine' || u.id === 'indwash') { buildMachine(); drawRack(); }
       if (u.id === 'decor' || u.decor) buildDecor();
       if (u.id === 'stools') bar?.build();
       toast(`${u.name} upgraded`);
@@ -2439,11 +2450,11 @@ export function createRestaurant(game, T = CANTINA) {
     }
     if (machine.load) {
       machine.t += dt;
-      if (machine.t >= MACHINE_TIME) { stats.washed += machine.load; machine.load = 0; machine.t = 0; }
+      if (machine.t >= mTime()) { stats.washed += machine.load; machine.load = 0; machine.t = 0; }
     }
     if (hasMachine()) {
       machine.light.material.color.set(machine.load ? C.orange : C.green);
-      const html = machine.load ? `<div class="sn">Dishwasher</div><div class="sc">${machine.load} plates<div class="bar"><i style="width:${(machine.t / MACHINE_TIME) * 100}%"></i></div></div>` : '';
+      const html = machine.load ? `<div class="sn">Dishwasher</div><div class="sc">${machine.load} plates<div class="bar"><i style="width:${(machine.t / mTime()) * 100}%"></i></div></div>` : '';
       machine.tag.visible = !!machine.load;
       if (machine.tag.element.dataset.h !== html) { machine.tag.element.innerHTML = html; machine.tag.element.dataset.h = html; }
     } else machine.tag.visible = false;

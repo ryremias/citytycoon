@@ -149,6 +149,7 @@ export const TRATTORIA = {
   decorNames: ['Lemon trees', 'Tricolore banners', 'Chandeliers'],
   extraUpgrades: EXTRA_UPGRADES,
   busCartCost: [12000, 18000, 24000], // one per busboy
+  upCost: { indwash: [35000] },
   lineCost: 25000, // the guest pager system
   cartCost: [4000],
   gate: ['server', 'host', 'cook', 'busboy'], // the opening crew, hired before anything else

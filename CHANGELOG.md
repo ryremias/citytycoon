@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.40: Industrial dishwasher (2026-12-18)
+
+- New upgrade at the Cantina ($25k), Trattoria ($35k) and Steakhouse ($60k), once you own the Industrial Factory: the Industrial dishwasher. Its rack holds 30 dirty plates and it washes a full load in 4 seconds (the plain dishwasher does 8 plates in 10). It includes the plain dishwasher.
+
 ## v0.39: Theater rooftops, a second usher, auto premieres, online reservations (2026-12-18)
 
 - Theater: the grey space behind the lobby is now the cinema seen from above. Each screen has its own colour-trimmed roof with its name on the front, air handlers and skylights. The Grand Hall has a NOW SHOWING billboard, the IMAX a glowing dome, the Kids Room balloons and the VIP Lounge rooftop planters. Screens you have not opened yet show as concrete shells behind scaffolding.

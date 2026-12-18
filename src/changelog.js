@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.40', date: '2026-12-18', title: 'Industrial dishwasher', items: [
+    'New upgrade at the Cantina ($25k), Trattoria ($35k) and Steakhouse ($60k), once you own the Industrial Factory: the Industrial dishwasher. Its rack holds 30 dirty plates and it washes a full load in 4 seconds (the plain dishwasher does 8 plates in 10). It includes the plain dishwasher.',
+  ] },
   { v: '0.39', date: '2026-12-18', title: 'Theater rooftops, a second usher, auto premieres, online reservations', items: [
     'Theater: the grey space behind the lobby is now the cinema seen from above. Each screen has its own colour-trimmed roof with its name on the front, air handlers and skylights. The Grand Hall has a NOW SHOWING billboard, the IMAX a glowing dome, the Kids Room balloons and the VIP Lounge rooftop planters. Screens you have not opened yet show as concrete shells behind scaffolding.',
     'Theater: screens start every day clean, including the first day after loading, so nothing needs cleaning at opening.',

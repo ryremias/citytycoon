@@ -105,6 +105,7 @@ export const STAFF = [
 ];
 // Decorations: each level makes every bill 8% bigger.
 const DECOR_PCT = 8;
+const BUS_CART = 16; // dirty plates a busboy's bus cart holds (several tables in one trip)
 const CART_PLATES = 6; // plates a waiter wheels out on a serving cart
 const DECOR = ['Cactus garden and papel picado', 'Fiesta banners, talavera plates and chili ristras', 'String lights, a piñata, a sombrero and a guitar'];
 const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500], pass = { size: PASS_SIZE, cost: [170, 380] }) => [
@@ -1007,7 +1008,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (id === 'host') workers.host.push(makeActor(person(def.shirt, { hair: C.ink }), V(9.2, 7.5 + DZ), 3, 'Host'));
     if (id === 'cook') workers.cook.push(makeActor(person(def.shirt, { hat: 'chef', apron: true }), at(COOK_HOMES, workers.cook.length), 4.0, 'Cook'));
     if (id === 'server') workers.server.push(makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, workers.server.length), T.serverSpeed || 4.2, 'Server'));
-    if (id === 'pastrywaiter') { const a = makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, 7), T.serverSpeed || 4.2, 'Pastry waiter'); a.pastry = true; workers.pastry.push(a); }
+    if (id === 'pastrywaiter') { const a = makeActor(person(def.shirt, { apron: true }), at(T.serverHomes || SERVER_HOMES, 7).add(V(0, 1.1 * workers.pastry.length)), T.serverSpeed || 4.2, 'Pastry waiter'); a.pastry = true; workers.pastry.push(a); }
     if (id === 'busboy') workers.busboy.push(makeActor(person(def.shirt, { hat: 'cap', towel: true }), at(BUSBOY_HOMES, workers.busboy.length), 4.3, 'Busboy'));
     if (id === 'manager') {
       const m = makeActor(person(def.shirt, { tie: true, hair: 0x3b2a1a }), V(7.2, 6.0 + DZ), 4.6, 'Manager');
@@ -1307,7 +1308,7 @@ export function createRestaurant(game, T = CANTINA) {
       rack.incoming += n;
       if (a.stack) a.mesh.remove(a.stack);
       a.stack = plateStack(a.dirty);
-      a.stack.position.set(0, 1.25, 0.4);
+      if (a.cart) a.stack.position.set(0, 0.86, 0.95); else a.stack.position.set(0, 1.25, 0.4);
       a.mesh.add(a.stack);
     } });
   const actDrop = () => ({ at: DROP, dur: 0.3, ok: a => a.dirty > 0,
@@ -1493,6 +1494,22 @@ export function createRestaurant(game, T = CANTINA) {
     const dirty = seats.filter(t => t.dirty && !t.group && !t.bus.by && rackRoom() >= t.plates);
     const t = dirty.find(t => t.kind !== 'table') || dirty[0]; // booths and long tables first
     if (!t) return false;
+    const cartN = R.up.buscart || 0, bi = workers.busboy.indexOf(a);
+    if (bi >= 0 && bi < cartN) { // a busboy with a bus cart clears table after table, up to BUS_CART plates, then drops them all
+      if (!a.cart) takeCart(a);
+      const trip = [t]; let plates = t.plates, room = rackRoom();
+      for (;;) {
+        const last = trip[trip.length - 1];
+        const next = dirty.filter(x => !trip.includes(x) && plates + x.plates <= Math.min(BUS_CART, room))
+          .sort((x, y) => Math.hypot(x.x - last.x, x.z - last.z) - Math.hypot(y.x - last.x, y.z - last.z))[0];
+        if (!next) break;
+        trip.push(next); plates += next.plates;
+      }
+      for (const x of trip) { if (x.cash && !x.by) enqueue(a, actCollect(x)); enqueue(a, actBus(x)); }
+      stats.cartTrips = (stats.cartTrips || 0) + 1; stats.cartTables = (stats.cartTables || 0) + trip.length;
+      a.queue.push(actDrop());
+      return true;
+    }
     if (t.cash && !t.by) enqueue(a, actCollect(t));
     enqueue(a, actBus(t));
     a.queue.push(actDrop());
@@ -2129,7 +2146,7 @@ export function createRestaurant(game, T = CANTINA) {
     { job: 'Take orders, serve, collect cash', by: workers.server.length ? STAFF.find(s => s.id === 'server').name + 's' : nobody('server') },
     ...(T.pastryCart ? [{ job: 'Wheel desserts out on the cart', by: workers.pastry.length ? 'Pastry waiter' : 'Waiters (hire a Pastry waiter)' }] : []),
     { job: 'Cook', by: workers.cook.length ? 'Cooks' : nobody('cook') },
-    { job: 'Clear tables, wash dishes', by: workers.busboy.length ? 'Busboys' : workers.server.length ? 'Servers (slowly)' : nobody('busboy') },
+    { job: 'Clear tables, wash dishes', by: workers.busboy.length ? (R.up.buscart ? `Busboys (${Math.min(R.up.buscart, workers.busboy.length)} with bus carts)` : 'Busboys') : workers.server.length ? 'Servers (slowly)' : nobody('busboy') },
     ...(T.bar ? [{ job: 'Mix drinks at the bar', by: workers.bartender.length ? 'Bartender' : nobody('bartender') }] : []),
     { job: 'Buy ingredients', by: 'You: use the pantry (+10)' },
     { job: 'Fill in when it gets busy', by: managed() ? 'Manager' : 'Nobody yet (Manager)' },
@@ -2539,7 +2556,7 @@ export function createRestaurant(game, T = CANTINA) {
   const stateOf = () => ({ queue: queue.filter(q => q.state === 'queue').length, tickets: tickets.length, plates: slots.filter(x => x.plate).length,
     cash: seats.filter(x => x.cash > 0).length, dirty: seats.filter(x => x.dirty).length, rack: rack.count, stock: S.stock });
   const _grid = () => { const B = blockGrid(); let o = ''; for (let j = 0; j < GH; j++) { for (let i = 0; i < GW; i++) o += B[j * GW + i] ? '#' : '.'; o += '\n'; } return o; };
-  const _dbg = () => ({ pastry: [stats.pastryTrips || 0, stats.pastryPlates || 0, workers.pastry.map(a => `${a.hands.length}${a.cart ? "c" : ""} ${a.cur ? "busy" : "idle"}`).join(), slots.filter(x => x.shelf && x.plate).length], grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
+  const _dbg = () => ({ buscart: [stats.cartTrips || 0, stats.cartTables || 0, workers.busboy.filter(b => b.cart).length], pastry: [stats.pastryTrips || 0, stats.pastryPlates || 0, workers.pastry.map(a => `${a.hands.length}${a.cart ? "c" : ""} ${a.cur ? "busy" : "idle"}`).join(), slots.filter(x => x.shelf && x.plate).length], grid: _grid(), CELL, GZ0, GW, GH, sv: workers.server.map(a => [a.mesh.position.x.toFixed(1), a.mesh.position.z.toFixed(1), a.hands.length, a.queue.length, a.cart ? 'cart' : '', a.cur?.at ? `${a.cur.at.x.toFixed(1)},${a.cur.at.z.toFixed(1)}` : '-'].join(' ')), groups: groups.map(g => g.state + g.size).join(' '), gid: groups.map(g => g.id + ':' + g.state + ':' + g.served + '/' + g.orders.length).join(' '), tk: tickets.length, st: stations.map(x => (x.ticket ? 'T' : '-') + (x.by ? 'b' : '')).join(''), pass: slots.filter(x => x.plate).length, ck: (workers.cook || []).map(a => a.cur?.kind || a.queue[0]?.kind || 'idle').join(',') });
   const buys = () => [R.tables >= TABLES.length, R.booths >= BOOTHS.length, ...(LONGS.length ? [R.longs >= LONGS.length] : []),
     ...UPGRADES.map(u => u.cost[R.up[u.id]] == null), ...RECIPE_ORDER.map(id => owns(id))];
   return { buys, peek: () => stats, mults: () => [

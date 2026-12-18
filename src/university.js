@@ -32,7 +32,7 @@ export const UNI_B = {
   aquatics: { name: 'Aquatics center', area: 'Athletics', cost: 600000, needs: 'lifeguard', sub: 'Happier students, and a swim meet every 5 days' },
   medical: { name: 'Medical school', area: 'Professional schools', cost: 900000, seats: 70, subj: 'medicine', sub: 'Medicine' },
   observatory: { name: 'Space observatory', area: 'Academic row', cost: 675000, seats: 30, subj: 'astronomy', needs: 'astronomer', sub: 'Astronomy, and public stargazing nights (with an astronomer)' },
-  rotunda: { name: 'The Rotunda', area: 'The Lawn', cost: 1500000, sub: 'The campus landmark: more applicants, a higher rating, and graduation on its steps' },
+  rotunda: { name: 'The Rotunda', area: 'The Lawn', cost: 1500000, sub: 'The campus landmark: more applicants, a higher rating, graduation on its steps, and a 15% chance each day of a $60k-$100k alumni gift' },
 };
 const B_IDS = Object.keys(UNI_B);
 export const SUBJECTS = {
@@ -473,8 +473,14 @@ export function createUniversity(game) {
       A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.4));
     }
     A.litter = Math.max(0, (A.litter || 0) - 40 * A.staff.grounds);
+    // the Rotunda draws big alumni gifts: a 15% chance each day of $60k-$100k
+    let gift = 0;
+    if (crewReady() && built('rotunda') && Math.random() < 0.15) {
+      gift = Math.round((60000 + Math.random() * 40000) / 1000) * 1000;
+      S.cash += gift; game.flash?.(`An alumnus gave the University ${money(gift)} at the Rotunda`);
+    }
     stats = fresh();
-    const rev = s.tuition + s.rent + s.meals + s.store + s.extras + s.parking;
+    const rev = s.tuition + s.rent + s.meals + s.store + s.extras + s.parking + gift;
     return { rev, cost: s.food + s.upkeep, stars: A.stars, starsWas,
       flag: !crewReady() ? 'Hire the opening crew' : happiness() < 0.5 ? 'Students are unhappy: dining staff, the Rec center or pond upgrades' : capacity() === A.staff.prof * PER_PROF && capacity() < Math.min(beds(), seats()) ? 'Hire more professors' : '',
       lines: [
@@ -482,6 +488,7 @@ export function createUniversity(game) {
         (s.meals || s.store) && `Commons meals ${money(s.meals)}${s.store ? ` &middot; campus store ${money(s.store)}` : ''}`,
         s.events.length && s.events.map(([nm, v]) => `${nm} ${money(v)}`).join(' &middot; '),
         s.parking && `Game-day parking ${money(s.parking)}`,
+        gift && `<b>Alumni gift at the Rotunda ${money(gift)}</b>`,
         (s.enrolled || s.graduated) && `${s.enrolled ? `${s.enrolled} enrolled` : ''}${s.enrolled && s.graduated ? ' &middot; ' : ''}${s.graduated ? `${s.graduated} graduated` : ''}`,
         s.dropped && `<span class="neg">${s.dropped} dropped out</span>`,
       ] };

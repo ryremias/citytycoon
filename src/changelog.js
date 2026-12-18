@@ -1,6 +1,11 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.37', date: '2026-12-18', title: 'Alumni gifts, two pastry waiters, bus carts', items: [
+    'University: once the Rotunda is built, there is a 15% chance each day that an alumnus gives $60,000 to $100,000. It shows on the day card.',
+    'Steakhouse: you can hire a second Pastry waiter ($32,000), with a dessert cart of their own.',
+    'Steakhouse: new Bus carts upgrade, one cart per busboy ($20k, $30k, $40k, $50k). A busboy with a cart clears table after table, up to 16 dirty plates, before heading to the dish window.',
+  ] },
   { v: '0.36', date: '2026-12-18', title: 'University professors fix', items: [
     'With every school built, the University needs 18 professors to teach every seat. It no longer asks for 20, so it can reach 100% and earn its gold star.',
     'The Professor row now says "Every classroom seat is taught" once you have enough.',

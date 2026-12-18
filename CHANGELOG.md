@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.37: Alumni gifts, two pastry waiters, bus carts (2026-12-18)
+
+- University: once the Rotunda is built, there is a 15% chance each day that an alumnus gives $60,000 to $100,000. It shows on the day card.
+- Steakhouse: you can hire a second Pastry waiter ($32,000), with a dessert cart of their own.
+- Steakhouse: new Bus carts upgrade, one cart per busboy ($20k, $30k, $40k, $50k). A busboy with a cart clears table after table, up to 16 dirty plates, before heading to the dish window.
+
 ## v0.36: University professors fix (2026-12-18)
 
 - With every school built, the University needs 18 professors to teach every seat. It no longer asks for 20, so it can reach 100% and earn its gold star.

@@ -86,7 +86,7 @@ const STAFF = [
   { id: 'salsa', name: 'Sommelier', role: 'Support: wine pairings at every table make all sales 5% bigger, drinks included', cost: [5000], wage: 70, kind: 'support', shirt: LACQUER },
   { id: 'mariachi', name: 'Live jazz trio', role: 'Support: piano, bass and a singer on the stage, so guests stay patient 30% longer', cost: [4000], wage: 80, kind: 'support', shirt: LACQUER },
   { id: 'security', name: 'Security guard', role: 'Support: holds the VIP rope and walks paparazzi out. Without one, VIPs lose patience twice as fast and photographers bother your diners', cost: [2000], wage: 45, kind: 'support', shirt: 0x0d0d0d },
-  { id: 'pastrywaiter', name: 'Pastry waiter', role: 'Always has a dessert cart: loads up to 8 pastries from the pastry station, then serves as many tables as he can in one round. Your other waiters leave desserts to him', cost: [5000], wage: 50, kind: 'job', shirt: 0xfde68a },
+  { id: 'pastrywaiter', name: 'Pastry waiter', role: 'Always has a dessert cart: loads up to 8 pastries from the pastry station, then serves as many tables as he can in one round. Your other waiters leave desserts to them', cost: [5000, 8000], wage: 50, kind: 'job', shirt: 0xfde68a },
   { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
 ];
 
@@ -117,6 +117,7 @@ const EXTRA_UPGRADES = [
   { id: 'vip', name: 'VIP section', cost: [15000], decor: true, sub: n => (n ? '3 VIP booths behind the rope: celebrities and high rollers tip 3 times as much' : 'Opens 3 booths on the VIP platform. VIPs tip 3 times as much; hire a security guard to keep the paparazzi out'), next: () => '3 VIP booths' },
   { id: 'aging', name: 'Dry-aging cabinet', cost: [8000], decor: true, sub: n => (n ? 'Every steak +$6, and the rating rises with every meal' : 'A glass cabinet of aging beef by the kitchen door: every steak +$6'), next: () => 'every steak +$6' },
   { id: 'valet', name: 'Valet stand', cost: [6000], decor: true, needs: 'parking', needName: 'Needs the Parking Garage', sub: n => (n ? 'Valets park diners\' cars at the Parking Garage: 15% more diners' : 'Diners hand their keys over at the door and the valets park at the Parking Garage: 15% more diners'), next: () => '15% more diners' },
+  { id: 'buscart', name: 'Bus carts', cost: [5000, 7500, 10000, 12500], sub: n => (n ? `${n} bus cart${n > 1 ? 's' : ''}: a busboy wheels away up to 16 dirty plates, clearing table after table before heading to the dish window` : 'Busboys carry one table of plates at a time'), next: n => (n ? `bus cart ${n + 1}, for another busboy` : 'a bus cart: one busboy clears several tables in one trip') },
   { id: 'stools', name: 'More bar stools', cost: [3000, 6000], sub: n => `${STOOLS[n]} stools round the island bar`, next: n => `${STOOLS[n + 1]} stools` },
   { id: 'cocktails', name: 'Top-shelf bottle tower', cost: [3000, 6000, 10000], sub: n => `Cocktails sell for $${10 + 3 * n}${n ? ', and guests stay for more rounds' : ''}`, next: n => `$${13 + 3 * n} cocktails` },
 ];

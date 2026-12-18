@@ -747,7 +747,11 @@ export function createThemePark(game) {
   const toastEl = $('tptoast'); let toastT = 0;
   function toast(msg) { if (!toastEl || !msg) return; toastEl.textContent = msg; toastEl.hidden = false; toastT = 2.8; }
   function openTab(name) { const nav = $('tpp')?.querySelector('nav.ptabs'); [...(nav?.children || [])].find(b => b.textContent === name)?.click(); }
-  const bigLock = r => { if (!r.big) return ''; const others = ownedList().filter(x => x.land === r.land && x.id !== r.id).length; return others < 2 ? `Build ${2 - others} more ${LANDS[r.land].short} ride${others === 1 ? '' : 's'} first` : ''; };
+  // each big coaster needs a partner venue with everything bought (its gold star)
+  const COASTER_NEEDS = { dragon: ['hotel', 'the Hotel'], raptor: ['zoo', 'the Zoo'], kraken: ['aquarium', 'the Aquarium'],
+    grave: ['hospital', 'the Hospital'], avalanche: ['stadium', 'the Stadium'], rocket: ['airport', 'the Airport'] };
+  const bigLock = r => { if (!r.big) return '';
+    const need = COASTER_NEEDS[r.id]; if (need && !game.complete?.(need[0])) return `Needs ${need[1]} fully bought &#9733;`; const others = ownedList().filter(x => x.land === r.land && x.id !== r.id).length; return others < 2 ? `Build ${2 - others} more ${LANDS[r.land].short} ride${others === 1 ? '' : 's'} first` : ''; };
   const opLock = land => !landOpen(land) ? 'Needs the permit' : land !== 'fairy' && !crewReady() ? 'Hire the opening crew first' : '';
   const kindName = r => r.show ? 'Show' : r.spend ? (['festhaus', 'food', 'cocoa'].includes(r.id) ? 'Food' : 'Shop') : COASTER[r.id] ? (r.id === 'dipper' ? "Kids' coaster" : r.wood ? 'Wooden coaster' : 'Coaster') : r.kids ? "Kids' play" : ['Kids', 'Family', 'Thrill'][r.thrill] + ' ride';
   function rideRow(r) {

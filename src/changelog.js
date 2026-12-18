@@ -2,6 +2,15 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.30', date: '2026-12-18', title: 'Exhibits and coasters that need other venues',
+    items: [
+      'Aquarium: the Shark tunnel now needs the Hospital, and the Deep ocean hall needs the Zoo. Exhibits you already own stay open, and the Aquarium\'s capacity and gold star count only the exhibits you can buy.',
+      'Zoo: the Mountain Forest permit now needs the University.',
+      'Theme Park: each big roller coaster needs a partner venue with everything bought (its gold star): Dragon\'s Den the Hotel, Raptor Run the Zoo, Kraken\'s Revenge the Aquarium, Grave Digger the Hospital, Avalanche the Stadium and Rocket Launch the Airport.',
+      'Home page: each city now shows the right number of venues, and what it earned on its last day instead of the meal count.',
+    ],
+  },
+  {
     v: '0.29', date: '2026-12-17', title: 'The Theme Park opens',
     items: [
       'New venue: the Theme Park. A hexagon twice the size of the Zoo, with Main Street Plaza in the middle and six themed lands around it. Fairytale Kingdom comes with the park; buy permits for Dino Valley ($175k), Pirate Cove ($250k), Haunted Hollow ($300k), Frost Peak ($350k) and Galaxy Zone ($450k).',

@@ -1,6 +1,7 @@
 // Home page: pick one of three cities. Resolves with { slot, data } once the player chooses.
 import { SLOTS, migrateLegacy, connectCloud, cloudOn, listSlots, deleteSlot, saveSlot } from './saves.js';
 import { CHANGELOG } from './changelog.js';
+import { VENUES } from './venues.js';
 
 // Backups: a city as a short text code (and a file), so progress can be kept safe or moved to another browser.
 const PREFIX = 'CITYTYCOON1:';
@@ -11,7 +12,17 @@ function decode(text) {
   try { const rec = JSON.parse(decodeURIComponent(escape(atob(body)))); return rec && rec.data && typeof rec.data === 'object' ? rec : null; } catch { return null; }
 }
 
-const LEVELS = 16; // venues with a level, same count as the HUD
+// the same count as the HUD: every venue with a level, plus the ones opened from another venue
+const COUNTED = VENUES.filter(v => v.level || v.counted);
+function venueCount(d) {
+  const un = new Set(d.unlocked || []);
+  return COUNTED.filter(v => v.id === 'restaurant' || un.has(v.id) || d[v.id]?.open).length;
+}
+// what the city earned on its last full day, all venues together
+function lastDay(d) {
+  const h = d.city?.hist, last = h?.[h.length - 1];
+  return last ? Object.values(last.v || {}).reduce((t, x) => t + (x.net || 0), 0) : null;
+}
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 function ago(t) {
   if (!t) return '';
@@ -47,7 +58,7 @@ export function chooseSlot() {
           <button class="sgo" data-play="${n}" ${ready ? '' : 'disabled'}>${ICON.plus} New city</button>
           <button class="sbk" data-load="${n}">Load a backup</button></div>`;
       }
-      const venues = (d.unlocked || []).length + 1; // the Cantina is open from the start
+      const venues = venueCount(d), earned = lastDay(d);
       if (confirming === n) {
         return `<div class="slot ask"><div class="sk">City ${n}</div>
           <div class="snew">Delete this city?</div><div class="smeta">Day ${d.day || 1} and everything in it will be gone${cloudOn() ? ' on every device' : ''}. This can't be undone.</div>
@@ -58,8 +69,8 @@ export function chooseSlot() {
         <div class="sstats">
           <span><i class="dot" style="background:var(--marigold)"></i>${money(d.cash ?? 0)}</span>
           <span><i class="dot" style="background:var(--coral)"></i>${(d.rep ?? 1).toFixed(1)} rep</span>
-          <span><i class="dot" style="background:var(--jade)"></i>${venues} / ${LEVELS} venues</span>
-          <span><i class="dot" style="background:var(--sky)"></i>${(d.meals || 0).toLocaleString('en-US')} meals</span>
+          <span><i class="dot" style="background:var(--jade)"></i>${venues} / ${COUNTED.length} venues</span>
+          ${earned == null ? '' : `<span><i class="dot" style="background:var(--sky)"></i>${money(earned)} a day</span>`}
         </div>
         <div class="smeta">${ago(rec.updatedAt)}</div>
         <button class="sgo" data-play="${n}" ${ready ? '' : 'disabled'}>${ICON.play} Continue</button>

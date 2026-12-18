@@ -97,7 +97,7 @@ export function createZoo(game) {
     EX.forEach((e, i) => { if (!tags[i]) return; const own = owned(e.id), open = secOpen(e.sec);
       setTag(tags[i], !open ? '' : own ? '' : `<i>${kfmt(e.price)}</i>`); }); // no names on the map, just a price on exhibits for sale
     for (const [id, sc] of Object.entries(SEC)) { const locked = id !== 'plaza' && !secOpen(id);
-      setTag(banners[id], `<b style="background:${locked ? '#6b7280' : sc.ban};color:#fff;font-size:13px;letter-spacing:.5px">${locked ? '&#128274; ' : ''}${sc.short}</b>${locked ? `<i>${kfmt(sc.permit)} permit</i>` : ''}`); }
+      setTag(banners[id], `<b style="background:${locked ? '#6b7280' : sc.ban};color:#fff;font-size:13px;letter-spacing:.5px">${locked ? '&#128274; ' : ''}${sc.short}</b>${locked ? (secLock(id) ? `<i>${secLock(id)}</i>` : `<i>${kfmt(sc.permit)} permit</i>`) : ''}`); }
   }
   // a clickable shape over every cell; the hover glow uses the same shapes
   const rim = blob.map(p => [800 + (p[0] - 800) * 1.025, 520 + (p[1] - 520) * 1.025]); // the painted edge wobbles a little past the outline
@@ -650,6 +650,9 @@ export function createZoo(game) {
     pandas: ['the Airport', () => !!game.isUnlocked?.('airport')],
     komodo: ['the Airport', () => !!game.isUnlocked?.('airport')],
   };
+  // habitats that open only once another venue is unlocked
+  const SEC_GATE = { mountain: ['the University', () => !!game.isUnlocked?.('university')] };
+  const secLock = sec => (SEC_GATE[sec] && !SEC_GATE[sec][1]() ? `Needs ${SEC_GATE[sec][0]}` : '');
   const gateLock = id => (GATED[id] && !GATED[id][1]() ? `Needs ${GATED[id][0]}` : '');
   const keeperLock = sec => !A.sec[sec] ? 'Needs the permit' : sec !== 'savanna' && !crewReady() ? 'Hire the opening crew first' : A.keepers[sec] >= 1 && !crewReady() ? 'Hire the opening crew first' : '';
   function exRow(e) {
@@ -680,7 +683,7 @@ export function createZoo(game) {
     $('zex').innerHTML = SEC_IDS.map(sec => {
       const s = SEC[sec], list = EXHIBITS.filter(e => e.sec === sec);
       const head = `<div class="zsec" style="border-color:${s.ban}"><b style="color:${s.ban}">${s.n}. ${s.short}</b><span>${A.sec[sec] ? `${list.filter(e => owned(e.id)).length} of ${list.length} exhibits &middot; ${A.keepers[sec]} keeper${A.keepers[sec] === 1 ? '' : 's'}` : ''}</span></div>`;
-      if (!A.sec[sec]) return head + `<div class="srow"><div class="grow"><b>Habitat permit</b><div class="sub">${list.map(e => e.emo).join(' ')}</div></div>${!crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-zpermit="${sec}"`, s.permit)}</div>`;
+      if (!A.sec[sec]) return head + `<div class="srow"><div class="grow"><b>Habitat permit</b><div class="sub">${list.map(e => e.emo).join(' ')}</div></div>${secLock(sec) ? `<span class="lockd">${secLock(sec)}</span>` : !crewReady() ? '<span class="lockd">Opening crew first</span>' : btn(`data-zpermit="${sec}"`, s.permit)}</div>`;
       return head + list.map(exRow).join('');
     }).join('');
     $('zex').querySelectorAll('[data-zbuy]').forEach(b => b.onclick = () => buyEx(b.dataset.zbuy));
@@ -713,7 +716,7 @@ export function createZoo(game) {
         : e.id === 'kiosk' ? `<div class="rsub">${S.giftshop?.kiosks?.zoo?.own ? 'The General Store\'s zoo kiosk: its takings go to the General Store.' : 'Buy the zoo kiosk at the General Store.'}</div>`
         : `<div class="rsub">${PLAZA[key][2]}. ${A.plaza[key] ? (plazaOn(key) ? 'Open.' : 'Built: hire its staff (Staff tab).') : ''}</div>${!A.plaza[key] && crewReady() ? `<div class="srow"><div class="grow"><b>Build the ${PLAZA[key][1].toLowerCase()}</b></div>${btn(`data-zplaza="${key}"`, PLAZA[key][0])}</div>` : ''}`;
     } else if (!secOpen(e.sec)) {
-      h += `<div class="rsub">The ${s.short} habitat needs its permit first.</div><div class="srow"><div class="grow"><b>${s.short} permit</b></div>${crewReady() ? btn(`data-zpermit="${e.sec}"`, s.permit) : '<span class="lockd">Opening crew first</span>'}</div>`;
+      h += `<div class="rsub">The ${s.short} habitat needs its permit first.</div><div class="srow"><div class="grow"><b>${s.short} permit</b></div>${secLock(e.sec) ? `<span class="lockd">${secLock(e.sec)}</span>` : crewReady() ? btn(`data-zpermit="${e.sec}"`, s.permit) : '<span class="lockd">Opening crew first</span>'}</div>`;
     } else if (!x) {
       h += `<div class="rsub">${e.star ? '&#9733; A star animal: draws far more visitors. ' : ''}Eats ${FEED[e.feed].name.toLowerCase()}.</div><div class="srow"><div class="grow"><b>Buy the ${e.two ? e.name.split(' & ')[0].toLowerCase() : e.name.toLowerCase()}</b></div>${gateLock(e.id) ? `<span class="lockd">${gateLock(e.id)}</span>` : crewReady() ? btn(`data-zbuy="${e.id}"`, e.price) : '<span class="lockd">Opening crew first</span>'}</div>`;
     } else {
@@ -736,7 +739,7 @@ export function createZoo(game) {
   const done = msg => { toast(msg); game.refresh(); game.save(); renderPanel(); };
   function permit(sec) {
     const price = SEC[sec].permit;
-    if (A.sec[sec] || S.cash < price || !crewReady()) return;
+    if (A.sec[sec] || secLock(sec) || S.cash < price || !crewReady()) return;
     S.cash -= price; A.sec[sec] = 1; repaint();
     done(`${SEC[sec].short} habitat open! Buy its first exhibit, and hire a ${SEC[sec].short} keeper`);
   }
@@ -888,7 +891,9 @@ export function createZoo(game) {
   }
   const _c = new THREE.Color();
   buildPlaza(); buildRoomFx(); rebuildAnimals(); repaint();
-  function enter() { active = true; view = 'map'; mapG.visible = true; roomG.visible = false; renderPanel(); updatePanel(); drawBadges(); if ($('zview')) { $('zview').onclick = () => setView(view === 'map' ? 'plaza' : 'map'); $('zview').textContent = 'Visit the Entrance Plaza'; } }
+  let gateSeen = null;
+  function enter() { const g = Object.keys(SEC_GATE).map(secLock).join(); if (g !== gateSeen) { gateSeen = g; repaint(); } // a habitat may have just become available
+    active = true; view = 'map'; mapG.visible = true; roomG.visible = false; renderPanel(); updatePanel(); drawBadges(); if ($('zview')) { $('zview').onclick = () => setView(view === 'map' ? 'plaza' : 'map'); $('zview').textContent = 'Visit the Entrance Plaza'; } }
   function leaveV() { active = false; glow.visible = false; ring.visible = false; game.save(); }
   // closing time: everyone still in the zoo heads home
   function closeOut() { for (const v of visitors) v.gone = true; visitors.length = 0; spawnAcc = 0; }
@@ -905,7 +910,7 @@ export function createZoo(game) {
     return null;
   }
   const peek = () => stats;
-  const buys = () => [...SEC_IDS.map(k => !!A.sec[k]), ...EX.filter(e => e.sec !== 'plaza').flatMap(e => { const x = A.ex[e.id]; return [!!x, ...(e.two ? [!!x?.two] : []), ...Object.keys(EX_UPS).map(u => !!x?.[u])]; }),
+  const buys = () => [...SEC_IDS.filter(k => A.sec[k] || !secLock(k)).map(k => !!A.sec[k]), ...EX.filter(e => e.sec !== 'plaza' && (A.sec[e.sec] || !secLock(e.sec))).flatMap(e => { const x = A.ex[e.id]; return [!!x, ...(e.two ? [!!x?.two] : []), ...Object.keys(EX_UPS).map(u => !!x?.[u])]; }),
     ...Object.keys(PLAZA).map(id => !!A.plaza[id]), ...SEC_IDS.map(k => (A.keepers[k] || 0) >= 2)];
   return { buys, title: 'Zoo', peek, scene, hits: () => view === 'plaza' ? roomHits : hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, closeOut, busy: () => visitors.length, crewReady, sendGuests,
     _t: { A, visitors, staff, stats: () => stats, setView, view: () => view, draw: totalDraw },

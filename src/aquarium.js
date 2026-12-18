@@ -36,8 +36,8 @@ const TOUR = [
   { id: 'touch', name: 'Touch pool', a: 116, rb: 5, roof: 0xfb923c, price: 4000 },
   { id: 'jelly', name: 'Jellyfish tower', a: 150, rb: 4.6, roof: 0xa78bfa, price: 9000, park: true },
   { id: 'cold', name: 'Cold waters', a: 185, rb: 5.5, roof: 0x7dd3fc, price: 14000 },
-  { id: 'shark', name: 'Shark tunnel', a: 222, rb: 7.5, roof: 0x1d4ed8, price: 25000, big: true },
-  { id: 'deep', name: 'Deep ocean hall', a: 262, rb: 7, roof: 0x1e40af, price: 50000, big: true, park: true },
+  { id: 'shark', name: 'Shark tunnel', a: 222, rb: 7.5, roof: 0x1d4ed8, price: 25000, big: true, needs: 'hospital', needName: 'the Hospital' },
+  { id: 'deep', name: 'Deep ocean hall', a: 262, rb: 7, roof: 0x1e40af, price: 50000, big: true, park: true, needs: 'zoo', needName: 'the Zoo' },
   { id: 'ship', name: 'Shipwreck Lagoon', a: 300, rb: 7.5, roof: 0x92400e, price: 80000, big: true, needs: 'cruise', needName: 'the Harbor' },
   { id: 'show', name: 'Show arena', a: 336, rb: 6, roof: 0xf97316, price: 30000, needs: 'stadium', needName: 'the Stadium', park: true },
   { id: 'gift', name: 'Gift shop', a: 12, rb: 4, roof: 0xf472b6 },
@@ -786,7 +786,8 @@ export function createAquarium(game) {
   const hasGift = id => !!A.gup[id];
   const giftHappy = () => GIFT_UPS.reduce((a, u) => a + (hasGift(u.id) ? u.happy : 0), 0);
   // how many can be inside at once: each exhibit you open adds its share, the last one brings it to ${MAX_VIS}
-  const capacity = () => { const ex = EXHIBITS.filter(b => b.needs !== 'cruise' || owned(b.id) || game.isUnlocked?.('cruise')); return Math.round(MAX_VIS * Math.min(1, ex.filter(b => owned(b.id)).length / ex.length)); };
+  const avail = b => !b.needs || owned(b.id) || !!game.isUnlocked?.(b.needs); // exhibits you can open now
+  const capacity = () => { const ex = EXHIBITS.filter(avail); return Math.round(MAX_VIS * Math.min(1, ex.filter(b => owned(b.id)).length / ex.length)); };
   const showHall = () => { for (const d of HALL_DECOR) if (HALL_G[d.id]) HALL_G[d.id].visible = hasHall(d.id); };
   const hallDraw = () => 1 + (hasHall('banners') ? 0.08 : 0) + (hasHall('statue') ? 0.1 : 0) + (hasHall('arch') ? 0.12 : 0);
   room('lobby', { floor: 0xd9d2c1, wall: 0x0e7490, band: 0x7dd3fc, door: 6, exit: 4, park: [-10, 0, 'back'], route: [[-12, 6.5], [-5, 5.2], [0, 4.2], [5, 5], [11, 4]], spot: [0, 0.9] }, () => {
@@ -2293,10 +2294,10 @@ export function createAquarium(game) {
     return out;
   }
   const jobs = () => AQ_STAFF.map(s => ({ ...s, n: A.staff[s.id], price: s.cost[A.staff[s.id]], lock: lockReason(s) }));
-  const buys = () => { const harbor = !!game.isUnlocked?.('cruise'), ex = EXHIBITS.filter(b => b.needs !== 'cruise' || harbor); return [
+  const buys = () => { const ex = EXHIBITS.filter(avail); return [
     ...ex.map(b => owned(b.id)), ...ex.flatMap(b => SPECIES[b.id].map(x => !!A.sp[x.id])),
     ...ex.flatMap(b => WING_STAFF.map(w => !!A.wing[b.id]?.[w.id])), ...ex.map(b => SEAT_COST[A.seats[b.id] || 0] == null),
-    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => harbor || byId[u.needs]?.needs !== 'cruise').map(u => !!A.up[u.id]), ...GIFT_UPS.map(u => hasGift(u.id))]; };
+    PARK_SEAT_COST[A.seats.park || 0] == null, ...UPGRADES.filter(u => !byId[u.needs] || avail(byId[u.needs])).map(u => !!A.up[u.id]), ...GIFT_UPS.map(u => hasGift(u.id))]; };
   return { buys, peek: () => stats, closeOut, busy: () => visitors().length,
     scene, hits: () => hits.filter(visibleUp), update, click, hover, enter, leave, hire, jobs, wages, wageParts, nightly, dayStats: () => stats, zoom: 0.94,
     alert() {

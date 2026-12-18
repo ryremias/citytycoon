@@ -192,6 +192,7 @@ export const STEAKHOUSE = {
   // and the pastry station keeps its own shelf of 8 plates for the pastry waiter's cart
   pass: { size: [4, 6, 8, 10, 12, 14, 16], cost: [4000, 8000, 15000, 25000, 40000, 60000], x: Array.from({ length: 16 }, (_, i) => 1.2 - i * 0.845) },
   pickupShelf: { station: 'pastry', n: 8, rows: 2 },
+  lastCallLine: 4, // at 8pm only the first 4 parties in line stay
   pastryCart: 8,
   instantPastry: true, // with the Sous chef, pastries are ready the moment they're ordered
   cartCost: [30000, 50000], // two serving carts

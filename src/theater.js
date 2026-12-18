@@ -75,11 +75,13 @@ const TH_DEALS = [
   WH_DEAL(15000, 'Snack stock crates'),
   { id: 'farm', name: 'Farm supply deal', price: 6000, sub: 'Snack stock costs 10% less: corn and fruit straight from the Farm', needs: 'farm', needsName: 'the Farm' },
 ];
+// online reservations: every guest books ahead, skips the box office and the usher. Very expensive; every screen must be open
+const ERES_PRICE = 600000;
 const STARS_TIER = [0, 3000, 6000, 10000];   // star appearances: 0 to 3 stars on the carpet
 const CATER = 1200, FINE = 20, STOCK_MAX = 120, CRATE = 10, CRATES = 4;
 const STAFF = [
   { id: 'clerk', name: 'Box office clerk', role: 'Sells tickets at the box office', cost: [1600], wage: 25 },
-  { id: 'usher', name: 'Usher', role: 'Checks tickets at the podium and shows guests in', cost: [1400], wage: 20 },
+  { id: 'usher', name: 'Usher', role: 'Checks tickets at the podium and shows guests in. A second usher checks the next ticket in line at the same time', cost: [1400, 2200], wage: 20 },
   { id: 'janitor', name: 'Janitor', role: 'Cleans each screen before its next show. A show cannot start in a dirty room', cost: [1400, 2200, 3200], wage: 20 },
   { id: 'security', name: 'Security guard', role: 'Walks out unruly fans, stops people sneaking in, holds the rope line at premieres', cost: [3000, 4400], wage: 30 },
   { id: 'cashier', name: 'Concession cashier', role: 'Takes snack orders at the till', cost: [1600], wage: 25 },
@@ -163,6 +165,7 @@ export function createTheater(game) {
     if (!f || S.cash < f.cost) return 'Not enough cash';
     S.cash -= f.cost; H.market.list.splice(i, 1);
     H.films.push({ id: f.id, name: f.name, genre: f.genre, hype: f.hype });
+    if (f.hype >= 4) { (H.premQ ||= []).push(f.id); autoPremiere(); } // a 4 or 5 star film gets its premiere automatically
     // put it straight on an empty screen, or on the screen with the oldest film
     const free = ROOMS.filter(r => r.id !== 'grand' && isOpen(r.id));
     const empty = free.find(r => !film(H.show[r.id]));
@@ -248,7 +251,38 @@ export function createTheater(game) {
     for (let i = 0; i < (big ? 10 : 5); i++) { const s = pick(slots); k.S.box(mess, 0.25, 0.2, 0.25, pick([0xfacc15, 0xe5484d, 0xf4f4f5]), s.x + (Math.random() - 0.5), 0.45, s.z + 0.5); }
     const tag = label('', 'sb'); tag.position.set(r.x, 3.4, DOOR_Z); world.add(tag);
     const hit = addHit(dw + 1, 3, 1.4, r.x, 1.5, DOOR_Z + 0.2, { type: 'room', id: r.id });
-    R[r.id] = { r, g, scr, slots, lock, mess, tag, hit, state: 'dirty', t: 0, next: 0, inShow: 0, groups: [], late: 0, cleanBy: null, filmNow: null };
+    // the auditorium seen from above: its own roof block behind the lobby, colour-coded, with its name across the front.
+    // A room you haven't opened yet is a bare concrete shell with scaffolding.
+    const roof = new THREE.Group(); g.add(roof);
+    const RZ0 = -16.2, RZ1 = DOOR_Z - 0.7, rd = RZ1 - RZ0, rz = (RZ0 + RZ1) / 2, rw = w - 0.1;
+    const theme = { grand: [0x7f1d1d, '#7f1d1d'], imax: [0x0f172a, '#0ea5e9'], vip: [0x1e3a5f, '#d4af37'], kids: [0x15803d, '#facc15'] }[r.id] || [0x4c1d95, '#e5484d'];
+    const rh = big ? 6.2 : r.id === 'imax' ? 6.8 : 5.2;
+    k.S.box(roof, rw, rh, rd, 0x2a2340, r.x, 0, rz);                                   // the hall's walls
+    k.S.box(roof, rw + 0.2, 0.35, rd + 0.2, theme[0], r.x, rh, rz, { edges: false });  // coloured parapet
+    k.S.box(roof, rw - 0.6, 0.06, rd - 0.6, 0x4b4560, r.x, rh + 0.35, rz, { edges: false }); // the roof membrane, inside the coloured rim
+    k.sign(roof, r.name.toUpperCase(), Math.min(rw - 0.6, big ? 8 : 4.2), big ? 1.3 : 0.9, r.x, rh + 0.35, RZ1 - 0.35, { bg: '#1b1530', fg: theme[1] }); // name board on the roof's front edge
+    // rooftop kit: air handlers, vents, a skylight strip
+    for (const [dx, dz] of big ? [[-3.5, -3], [3.5, -3], [0, -6]] : [[-0.9, -4.5]]) {
+      k.S.box(roof, 1.3, 0.8, 1.0, 0x9ca3af, r.x + dx, rh + 0.25, rz + dz);
+      k.S.cyl(roof, 0.38, 0.38, 0.06, 0x4b5563, r.x + dx, rh + 1.06, rz + dz, 12);
+    }
+    for (const dz of [-1, 1.5]) k.S.cyl(roof, 0.16, 0.16, 0.6, 0x6b7280, r.x + (big ? 5 : 1.4), rh + 0.25, rz + dz, 8);
+    k.S.box(roof, big ? 6 : 1.6, 0.14, 0.9, 0x93c5fd, r.x + (big ? -1 : 0.6), rh + 0.28, rz + 2.6, { edges: false, emissive: 0x1e3a8a });
+    if (big) { // the Grand Hall's rooftop billboard
+      k.S.box(roof, 0.25, 2.2, 0.25, 0x374151, r.x - 3, rh + 0.25, rz - 1.8); k.S.box(roof, 0.25, 2.2, 0.25, 0x374151, r.x + 3, rh + 0.25, rz - 1.8);
+      k.sign(roof, 'NOW SHOWING', 7.2, 1.6, r.x, rh + 2.2, rz - 1.8, { bg: '#fbbf24', fg: '#7f1d1d' });
+      for (let i = -3; i <= 3; i += 1) k.S.ball(roof, 0.12, 0xfde68a, r.x + i, rh + 3.15, rz - 1.66, { emissive: 0xb58b00 });
+    }
+    if (r.id === 'imax') { k.S.cyl(roof, 1.4, 1.6, 0.5, 0x0ea5e9, r.x, rh + 0.25, rz - 2, 16, { emissive: 0x0c4a6e }); k.S.ball(roof, 1.2, 0x7dd3fc, r.x, rh + 0.7, rz - 2, { emissive: 0x075985 }); }
+    if (r.id === 'kids') for (const [dx, col] of [[-1.3, 0xe5484d], [0, 0x3b82f6], [1.3, 0xfacc15]]) k.S.ball(roof, 0.35, col, r.x + dx, rh + 2.2, rz + 0.5);
+    if (r.id === 'kids') for (const dx of [-1.3, 0, 1.3]) k.S.box(roof, 0.03, 1.8, 0.03, 0xffffff, r.x + dx, rh + 0.3, rz + 0.5, { edges: false });
+    if (r.id === 'vip') for (const dx of [-1.4, 1.4]) { k.S.cyl(roof, 0.5, 0.6, 0.5, 0x92400e, r.x + dx, rh + 0.25, rz + 0.5, 10); k.S.cone(roof, 0.7, 1.4, 0x15803d, r.x + dx, rh + 0.75, rz + 0.5, 7); }
+    // not opened yet: a low concrete shell behind scaffolding
+    k.S.box(lock, rw, 4.6, rd, 0x9ca3af, r.x, 0, rz);
+    for (const dx of [-rw / 2 + 0.3, rw / 2 - 0.3]) for (const dz of [RZ0 + 0.4, RZ1 - 0.4]) k.S.box(lock, 0.12, 5.6, 0.12, 0xf59e0b, r.x + dx, 0, rz + dz - rz, { edges: false });
+    k.S.box(lock, rw, 0.12, 0.12, 0xf59e0b, r.x, 5.4, RZ1 - 0.4, { edges: false });
+    k.sign(lock, 'COMING SOON', Math.min(rw - 0.6, 3.6), 0.7, r.x, 4.65, RZ1 - 0.4, { bg: '#f59e0b', fg: '#111827' });
+    R[r.id] = { r, g, scr, slots, lock, roof, mess, tag, hit, state: 'ready', t: 0, next: 0, inShow: 0, groups: [], late: 0, cleanBy: null, filmNow: null };
   }
   // the projection booth stairs, the usher podium, the box office, the schedule board
   k.S.box(world, 2.6, 2.4, 2.2, 0x312e81, BOOTH.x, 0, BOOTH.z - 0.8);
@@ -414,7 +448,7 @@ export function createTheater(game) {
     yield* walk(g, ENTRY);
     // the box office
     // online ticketing (with the Airport): 8 in 10 groups bought ahead and skip the box office
-    const online = deal('online') && Math.random() < 0.8;
+    const online = !!H.eres || (deal('online') && Math.random() < 0.8);
     if (online) { ticket(g); stats.online = (stats.online || 0) + 1; }
     const ok = online || (yield* queueAt(g, boxQ, BOXQ, 8, 40));
     if (!ok || !g.room) { yield* walkAway(g, ok ? 'Nothing they want to see' : 'Gave up at the box office'); return; }
@@ -430,7 +464,7 @@ export function createTheater(game) {
     }
     if (rid === 'vip' && isMenu('wine')) { const p = 14 + (H.decor >= 3 ? 2 : 0); S.cash += p; stats.snacks += p; stats.snackN++; H.stock = Math.max(0, H.stock - 1); }
     // ticket check at the podium
-    const checked = yield* queueAt(g, podQ, PODQ, 8, 30);
+    const checked = H.eres || (yield* queueAt(g, podQ, PODQ, 8, 30)); // reserved online: the e-ticket scans at the door
     if (!checked) { yield* walkAway(g, 'Stuck at the ticket check'); return; }
     // wait by the door for this room's doors to open
     const s = R[rid];
@@ -730,6 +764,19 @@ export function createTheater(game) {
     return `Premiere booked for tomorrow: ${f.name}`;
   }
   const rights = f => [0, 500, 900, 1600, 2600, 4000][Math.round(f.hype)] * 2;
+  // every 4 or 5 star film you license queues its own premiere: booked as soon as the Grand Hall is free
+  // (one star on the carpet, no catering), paid when it's booked
+  function autoPremiere() {
+    const q = H.premQ || [];
+    while (q.length && (!film(q[0]) || film(q[0]).premiered)) q.shift();
+    if (!q.length || canBook()) return;
+    const f = film(q[0]), cost = rights(f) + STARS_TIER[1];
+    if (S.cash < cost) return;
+    S.cash -= cost; f.premiered = true; q.shift();
+    H.prem = { film: f.id, day: S.day + 1, tier: 1, cater: false, auto: true };
+    toast(`Premiere booked for tomorrow: ${f.name}`); game.flash?.(`Theater premiere booked for tomorrow: ${f.name}`);
+    game.refresh(); game.save(); renderPanel();
+  }
   function startPremiere() {
     const f = film(H.prem.film);
     prem = { ...H.prem, f, stage: 'gather', t: 18, score: 5, starsLeft: Math.max(1, H.prem.tier), wait: [], pushT: 6, pushed: 0, guests: 0 };
@@ -883,7 +930,17 @@ export function createTheater(game) {
   function spawnStaff(id) {
     let e;
     if (id === 'clerk') { e = posted(id, V(BOX.x - 1, BOX.z), Math.PI / 2, 0xb91c1c, { hat: 0xb91c1c }); e.task = (function* () { for (;;) yield* shift(e, 'box'); })(); }
-    if (id === 'usher') { e = posted(id, V(POD.x - 0.9, POD.z - 0.2), Math.PI / 2, 0x7f1d1d, { vest: 0xfbbf24 }); e.task = (function* () { for (;;) yield* shift(e, 'pod'); })(); }
+    if (id === 'usher' && !crew.usher.length) { e = posted(id, V(POD.x - 0.9, POD.z - 0.2), Math.PI / 2, 0x7f1d1d, { vest: 0xfbbf24 }); e.task = (function* () { for (;;) yield* shift(e, 'pod'); })(); }
+    else if (id === 'usher') { // the second usher works the line: checks the next ticket while the podium usher checks the first
+      e = posted(id, V(PODQ(1).x, PODQ(1).z - 1.0), 0, 0x7f1d1d, { vest: 0xfbbf24 });
+      e.task = (function* () {
+        for (;;) {
+          const i = podBy ? 1 : 0, g = podQ[i];
+          if (g && g.mesh.position.distanceTo(PODQ(i)) < 0.6) { yield* work(e, 0.45, () => {}); const j = podQ.indexOf(g); if (j > 0 || (j === 0 && !podBy)) podQ.splice(j, 1); continue; }
+          yield* wait(e, 0.25);
+        }
+      })();
+    }
     if (id === 'cashier') { e = posted(id, TILL, Math.PI, 0xef4444, { hat: 0xfef3c7 }); e.task = (function* () { for (;;) yield* shift(e, 'till'); })(); }
     if (id === 'janitor') {
       e = posted(id, V(-8.4 + crew.janitor.length, -1.2), 0, 0x15803d, { pants: 0x15803d, hat: 0x15803d }); e.home = e.mesh.position.clone();
@@ -965,7 +1022,7 @@ export function createTheater(game) {
     return '';
   }
   function showRooms() {
-    for (const r of ROOMS) { const s = R[r.id], o = isOpen(r.id); s.lock.visible = !o; s.scr.material.emissive?.setHex(o && s.state === 'play' ? 0x444444 : 0x111111); }
+    for (const r of ROOMS) { const s = R[r.id], o = isOpen(r.id); s.lock.visible = !o; s.roof.visible = o; s.scr.material.emissive?.setHex(o && s.state === 'play' ? 0x444444 : 0x111111); }
     carpet.visible = !!H.prep.carpet; lights.visible = !!H.prep.lights; press.visible = !!H.prep.press;
   }
   showRooms();
@@ -1005,6 +1062,7 @@ export function createTheater(game) {
 
   // ---------- panel ----------
   const $ = id => document.getElementById(id);
+  const eresRow = () => `<div class="rsub" style="margin-top:10px"><b>Online reservations</b></div><div class="srow"><div class="grow"><b>Online reservations</b><div class="sub">Every guest books a seat online: nobody queues at the box office or the ticket check, they walk straight to their screen</div></div>${H.eres ? '<span class="hired">Done</span>' : !ROOMS.every(r => isOpen(r.id)) ? '<span class="lockd">Open every screen first</span>' : btn('data-eres="1"', ERES_PRICE)}</div>`;
   const btn = (attr, p, text = money(p)) => `<button class="hire" ${attr} ${S.cash < p ? 'disabled' : ''}>${text}</button>`;
   let sel = 's1';
   function selectRoom(id) { sel = id; renderPanel(); }
@@ -1025,8 +1083,12 @@ export function createTheater(game) {
     if (!active) return;
     refreshMarket();
     // rooms: a chip per room, then the selected room's film, status and upgrades
-    $('throoms').innerHTML = `<select id="throomsel" class="thsel">${ROOMS.map(r => `<option value="${r.id}" ${sel === r.id ? 'selected' : ''}>${r.name}${isOpen(r.id) ? ` · ${roomStatus(R[r.id])}` : ' · locked'}</option>`).join('')}</select>${roomCard()}`;
+    $('throoms').innerHTML = `<select id="throomsel" class="thsel">${ROOMS.map(r => `<option value="${r.id}" ${sel === r.id ? 'selected' : ''}>${r.name}${isOpen(r.id) ? ` · ${roomStatus(R[r.id])}` : ' · locked'}</option>`).join('')}</select>${roomCard()}${eresRow()}`;
     $('throomsel').onchange = e => selectRoom(e.target.value);
+    $('throoms').querySelector('[data-eres]')?.addEventListener('click', () => {
+      if (H.eres || S.cash < ERES_PRICE || !ROOMS.every(r => isOpen(r.id))) return;
+      S.cash -= ERES_PRICE; H.eres = 1; toast('Online reservations are live: guests skip the box office and the usher'); game.refresh(); game.save(); renderPanel();
+    });
     $('throoms').querySelectorAll('[data-unlock]').forEach(b => b.onclick = () => { const m = unlockRoom(b.dataset.unlock); if (m) toast(m); });
     $('throoms').querySelectorAll('[data-rup]').forEach(b => b.onclick = () => {
       const u = ROOM_UPS.find(x => x.id === b.dataset.rup), lv = H.up[sel][u.id], p = u.price[lv];
@@ -1084,7 +1146,7 @@ export function createTheater(game) {
     if (prem) return `<div class="rsub"><b>Tonight: ${prem.f.name}</b><br>${{ gather: 'Fans are gathering at the rope line', arrive: 'Stars are arriving: escort each one down the carpet', show: `The premiere is playing to ${prem.guests} guests`, party: 'Afterparty in the lobby' }[prem.stage] || ''}<br>Event score so far: ${prem.score.toFixed(1)}★</div>`;
     if (H.prem) { const f = film(H.prem.film); return `<div class="rsub"><b>Booked:</b> ${f?.name} premieres ${H.prem.day === S.day ? 'today' : 'tomorrow'} with ${H.prem.tier || 'no'} star appearance${H.prem.tier === 1 ? '' : 's'}${H.prem.cater ? ' and an afterparty' : ''}.</div>${prep}`; }
     const why = canBook(), ok = H.films.filter(f => f.hype >= 4 && !f.premiered);
-    return `<div class="rsub">Book a 4 or 5 star film for tomorrow. Premiere rights cost twice the film's price. Stars on the carpet need escorting in; fans who push onto the carpet need moving back.</div>${prep}` +
+    return `<div class="rsub">Book a 4 or 5 star film for tomorrow. Premiere rights cost twice the film's price. Stars on the carpet need escorting in; fans who push onto the carpet need moving back. <b>Every 4 or 5 star film you license gets its own premiere automatically</b> (one star on the carpet), as soon as the Grand Hall is free${(H.premQ || []).length ? `: ${H.premQ.length} waiting` : ''}.</div>${prep}` +
       (why ? `<div class="rsub"><b>${why}</b></div>` : !ok.length ? '<div class="rsub"><b>License a 4 or 5 star film to premiere it</b></div>' :
         `<select id="thpfilm" class="thsel">${ok.map(f => `<option value="${f.id}">${f.name}: rights ${money(rights(f))}</option>`).join('')}</select>
         <select id="thptier" class="thsel">${STARS_TIER.map((p, i) => `<option value="${i}">${i ? `${i} star${i > 1 ? 's' : ''} on the carpet: ${money(p)} ($60 tickets)` : 'No stars ($25 tickets)'}</option>`).join('')}</select>
@@ -1114,11 +1176,11 @@ export function createTheater(game) {
     $('thyou').textContent = !crewReady() ? `Hire your opening crew first: ${crewLeft()}. Guests come once they are on.` : H.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : '';
     const st = $('thrst'); if (st) st.textContent = roomStatus(R[sel]);
     if (prem || $('thprem').dataset.live) { $('thprem').innerHTML = premCard(); $('thprem').dataset.live = prem ? '1' : ''; if (!prem) renderPanel(); }
-    document.querySelectorAll('#thui [data-hire], #thui [data-lic], #thui [data-unlock], #thui [data-rup], #thui [data-menu], #thui [data-decor], #thui [data-prep], #thorder').forEach(b => {
+    document.querySelectorAll('#thui [data-hire], #thui [data-lic], #thui [data-unlock], #thui [data-rup], #thui [data-menu], #thui [data-decor], #thui [data-prep], #thui [data-eres], #thorder').forEach(b => {
       const s = STAFF.find(x => x.id === b.dataset.hire);
       const p = s ? s.cost[H.staff[s.id]] : b.dataset.lic != null ? H.market.list[+b.dataset.lic]?.cost : b.dataset.unlock ? ROOMS.find(r => r.id === b.dataset.unlock).cost
         : b.dataset.rup ? ROOM_UPS.find(u => u.id === b.dataset.rup).price[H.up[sel][b.dataset.rup]] : b.dataset.menu ? MENU.find(m => m.id === b.dataset.menu).cost
-        : b.dataset.decor ? DECOR[+b.dataset.decor].price : b.dataset.prep ? PREP.find(x => x.id === b.dataset.prep).price : stockCost();
+        : b.dataset.decor ? DECOR[+b.dataset.decor].price : b.dataset.prep ? PREP.find(x => x.id === b.dataset.prep).price : b.dataset.eres ? (H.eres ? null : ERES_PRICE) : stockCost();
       b.disabled = p == null || S.cash < p;
     });
   }
@@ -1218,6 +1280,7 @@ export function createTheater(game) {
     for (const e of ents.filter(x => x.guest || x.fan || x.star || x.name === 'Sneaker')) { if (e.limo) scene.remove(e.limo); removeEnt(e); }
     boxQ.length = 0; podQ.length = 0; snackQ.length = 0; orders.length = 0; sneaks.length = 0; premFans.length = 0; pushFan = null;
     resetStats();
+    autoPremiere(); // a queued premiere goes on the books for tomorrow
     return { ...s, stars: H.stars, starsWas };
   }
   // other venues send moviegoers: the Hotel concierge and the Bus Station
@@ -1230,7 +1293,7 @@ export function createTheater(game) {
   const diners = () => 1 + Math.min(0.08, (stats.people / 400)); // dinner and a movie
   const jobs = () => STAFF.map(s => ({ ...s, n: H.staff[s.id], price: s.cost[H.staff[s.id]], lock: lockReason(s) }));
   const buys = () => [...ROOMS.map(r => !!H.rooms[r.id]), ...ROOMS.flatMap(r => ROOM_UPS.map(u => (H.up[r.id]?.[u.id] || 0) >= u.max)),
-    ...MENU.filter(m => m.cost).map(m => !!H.menu[m.id]), H.decor >= DECOR.length, ...PREP.map(p => !!H.prep[p.id]), ...TH_DEALS.map(d => !!H.deals[d.id])];
+    ...MENU.filter(m => m.cost).map(m => !!H.menu[m.id]), H.decor >= DECOR.length, ...PREP.map(p => !!H.prep[p.id]), ...TH_DEALS.map(d => !!H.deals[d.id]), !!H.eres];
   return { buys, peek: () => stats, scene, hits: () => hits.filter(h => h.parent?.visible !== false), update, click, hover, enter, leave, hire, jobs, wages, nightly, busy: () => ents.filter(e => e.guest).length, sendGuests, diners, dayStats: () => stats, zoom: 1.9, fit: [34, 24], center: V(0, 3),
     _t: { showRooms, R, ents, boxQ, podQ, snackQ, orders, crateList, player, H, spawnGroup, spawnSneak, license, unlockRoom, book, orderStock, startPremiere: () => { H.prem ||= { film: H.films[0].id, day: S.day, tier: 1, cater: true }; startPremiere(); }, prem: () => prem, stats: () => stats, crew } };
 }

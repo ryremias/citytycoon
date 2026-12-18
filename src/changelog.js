@@ -1,6 +1,13 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.39', date: '2026-12-18', title: 'Theater rooftops, a second usher, auto premieres, online reservations', items: [
+    'Theater: the grey space behind the lobby is now the cinema seen from above. Each screen has its own colour-trimmed roof with its name on the front, air handlers and skylights. The Grand Hall has a NOW SHOWING billboard, the IMAX a glowing dome, the Kids Room balloons and the VIP Lounge rooftop planters. Screens you have not opened yet show as concrete shells behind scaffolding.',
+    'Theater: screens start every day clean, including the first day after loading, so nothing needs cleaning at opening.',
+    'Theater: you can hire a second Usher. They check the next ticket in line while the first usher works the podium.',
+    'Theater: every 4 or 5 star film you license now gets its own premiere automatically, with one star on the carpet. It is booked for tomorrow as soon as the Grand Hall is free, so with several films they take turns. You still need the Grand Hall and the red carpet.',
+    'Theater: new Online reservations upgrade ($600,000, once every screen is open). Every guest books online and walks straight past the box office and the ticket check.',
+  ] },
   { v: '0.38', date: '2026-12-18', title: 'Bus carts everywhere, and a close button on the day card', items: [
     'Bus carts are now an upgrade at the Cantina, the Trattoria and the Steakhouse, one per busboy. They unlock once you own the Industrial Factory.',
     'The end-of-day card has an X in the corner. Close it to look around your city at night, then press Start day at the top when you are ready.',

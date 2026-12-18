@@ -209,7 +209,7 @@ export function createThemePark(game) {
     const _t = V(0, 0, 0);
     const place = () => cars.forEach((car, c) => { const q = (u - (c % nc) * gap - Math.floor(c / nc) / trains + 2) % 1, p = curve.getPointAt(q); car.position.copy(p); curve.getTangentAt(q, _t); car.lookAt(p.x + _t.x, p.y + _t.y, p.z + _t.z); });
     place();
-    list.push({ id: r.id, cars, f: (t, dt, on) => { if (trains > 1) for (let c = nc; c < cars.length; c++) cars[c].visible = on; if (!on) return; const y = cars[0].position.y; u = (u + dt * (sp.small ? 3 : 6) * (0.5 + 1.2 * (ymax - y) / ymax) / L) % 1; place(); } });
+    list.push({ id: r.id, cars, f: (t, dt, on, ok) => { if (trains > 1) for (let c = nc; c < cars.length; c++) cars[c].visible = on; if (!on && !ok) return; const y = cars[0].position.y; u = (u + dt * (sp.small ? 3 : 6) * (on ? 1 : 0.45) * (0.5 + 1.2 * (ymax - y) / ymax) / L) % 1; place(); } });
   }
   // the other attractions, kind by kind; (cx, cz) is the attraction's spot, s its size
   function buildRide(g, r, list) {
@@ -948,7 +948,7 @@ export function createThemePark(game) {
   function render(dt) {
     const runningIds = new Set(); for (const r of ownedList()) if (running(r.id) && daytime()) runningIds.add(r.id);
     const list = view === 'map' ? anims : roomAnims;
-    for (const a of list) a.f(clockT, dt, runningIds.has(a.id));
+    for (const a of list) a.f(clockT, dt, runningIds.has(a.id), !A.rides[a.id]?.broken); // a coaster that isn't running still does slow empty laps unless it's broken
     if (view === 'map') {
       gk.sync();
       let n = 0;

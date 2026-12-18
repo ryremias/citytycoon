@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.43: Coasters always moving (2026-12-18)
+
+- Theme Park roller coasters now do slow empty laps when they are not open to riders: before the day starts, after it ends, or when no ride operator is free. Only a broken coaster stands still.
+- Open coasters with an operator still run full speed with two trains of riders.
+
 ## v0.42: Bigger roller coaster trains (2026-12-18)
 
 - Theme Park: the big coaster trains are larger, with a white trim and riders, so you can follow them around the track from the map. Two trains per big coaster, half a lap apart.

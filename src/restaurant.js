@@ -2386,6 +2386,17 @@ export function createRestaurant(game, T = CANTINA) {
       g.tag.position.set(p.x, seated ? 2.9 : 2.75, p.z);
       groupTag(g);
     }
+    // with the Sous chef, the Steakhouse's pastries are made ahead: an order goes straight onto the pastry shelf, no cook needed
+    if (T.instantPastry && shelfStation && R.staff.prep) for (const tk of tickets.filter(tk => DISHES[tk.dish].station === shelfStation.id)) {
+      const sl = slots.find(x => x.shelf && !x.plate);
+      if (!sl || !haveFood()) break; // shelf full: the rest wait for a cook as before
+      tickets = tickets.filter(x => x !== tk);
+      if (R.fresh > 0) { R.fresh--; tk.fresh = true; stats.fresh++; } else R.stock--;
+      const mesh = dishMesh(tk.dish);
+      mesh.position.set(sl.x, 1.42, sl.z);
+      room.add(mesh);
+      sl.plate = { dish: tk.dish, g: tk.g, fresh: !!tk.fresh, mesh, by: null };
+    }
     for (const s of stations) {
       if (s.ticket && !s.done) { s.t += dt; if (s.t >= s.dur) s.done = true; }
       if (s.ticket && s.done) {

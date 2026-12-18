@@ -2,6 +2,12 @@
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
   {
+    v: '0.32', date: '2026-12-18', title: 'Pastries made ahead',
+    items: [
+      'Steakhouse: with the Sous chef hired, pastries are made ahead. A dessert order goes straight onto the pastry shelf, with no cook needed, so the Pastry waiter can load his cart almost at once. If the shelf is full, the extra orders wait for a cook as before.',
+    ],
+  },
+  {
     v: '0.31', date: '2026-12-18', title: 'Steakhouse pastry waiter',
     items: [
       'Steakhouse: the server line now goes up to 16 plates, with two more upgrades after the 12-plate line.',

@@ -79,7 +79,7 @@ const STAFF = [
   { id: 'server', name: 'Waiter', role: 'Takes orders, carries four plates a trip on a tray, serves all three courses, brings wine from the bar, collects cash', cost: [1200, 1600, 2200, 3000, 3800, 4800, 6000, 7500], wage: 45, kind: 'job', shirt: 0xf1ead8 },
   { id: 'host', name: 'Maître d\'', role: 'Seats waiting guests at a table that fits', cost: [1000], wage: 40, kind: 'job', shirt: RED },
   { id: 'cook', name: 'Grill chef', role: 'Starts orders at free stations', cost: [1500, 2200, 3200, 4400], wage: 60, kind: 'job', shirt: C.paper },
-  { id: 'prep', name: 'Sous chef', role: 'Support: cooking is 30% faster', cost: [2500], wage: 55, kind: 'support', after: 'cook', shirt: C.paper },
+  { id: 'prep', name: 'Sous chef', role: 'Support: cooking is 30% faster, and pastries are made ahead: they go straight onto the pastry shelf, no cook needed', cost: [2500], wage: 55, kind: 'support', after: 'cook', shirt: C.paper },
   { id: 'busboy', name: 'Busser', role: 'Clears tables, washes dishes by hand and loads the dishwasher', cost: [800, 1200, 1800, 2500], wage: 35, kind: 'job', shirt: 0x9ca3af },
   { id: 'bartender', name: 'Bartender', role: 'Runs the island bar: without one, bar guests are not served, and wine is slow to come', cost: [1800], wage: 50, kind: 'job', shirt: RED },
   { id: 'trucker', name: 'Farm trucker', role: 'Support: drives prime cuts over from the Animal Farm\'s butcher at $4 a cut (they are cooked first and sell for more), and supplier orders cost 30% less', cost: [2000], wage: 40, kind: 'support', shirt: 0x7c2d12 },
@@ -193,6 +193,7 @@ export const STEAKHOUSE = {
   pass: { size: [4, 6, 8, 10, 12, 14, 16], cost: [4000, 8000, 15000, 25000, 40000, 60000], x: Array.from({ length: 16 }, (_, i) => 1.2 - i * 0.845) },
   pickupShelf: { station: 'pastry', n: 8, rows: 2 },
   pastryCart: 8,
+  instantPastry: true, // with the Sous chef, pastries are ready the moment they're ordered
   cartCost: [30000, 50000], // two serving carts
   gate: ['server', 'host', 'cook', 'busboy'],
   floor: [0x161616, 0x1d1d1d], wall: 0x141414, trim: RED, bg: 0x0b0b0c,

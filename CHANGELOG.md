@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.32: Pastries made ahead (2026-12-18)
+
+- Steakhouse: with the Sous chef hired, pastries are made ahead. A dessert order goes straight onto the pastry shelf, with no cook needed, so the Pastry waiter can load his cart almost at once. If the shelf is full, the extra orders wait for a cook as before.
+
 ## v0.31: Steakhouse pastry waiter (2026-12-18)
 
 - Steakhouse: the server line now goes up to 16 plates, with two more upgrades after the 12-plate line.

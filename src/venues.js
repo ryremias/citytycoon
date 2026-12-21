@@ -87,14 +87,14 @@ export const VENUES = [
     adds: 'Run production lines, keep the machines repaired and ship the crates out of town.',
     req: { money: 175000, rep: 3.5, goal: "Build the Hospital's operating room", own: 'hpOR' },
     connects: 'The General Store pays 50% more for its goods from out of town until you buy its Factory supply deal.' },
-  { id: 'university', name: 'University', level: 18, at: [-66, 20], pad: [24, 16], rot: 225, color: '#1e3a5f',
+  { id: 'university', name: 'University', level: 18, at: [-36, 104], pad: [24, 16], rot: 225, color: '#1e3a5f',
     adds: 'Build a campus: classrooms, dorms floor by floor, libraries, a pond and the Rotunda. Students pay tuition and rent; graduates unlock city-wide perks.',
     req: { money: 750000, rep: 4.5, goal: 'Open the Mountain Forest habitat at the Zoo', own: 'zooMountain' },
     connects: 'Graduation milestones speed up the Factory, Hospital and Theater, cut wages and permit prices. Opens the college football stadium and basketball arena. A City Transit station and the Mall\'s Campus Books.' },
-  { id: 'cfootball', name: 'College Football Stadium', level: null, counted: true, at: [-49, 26], pad: [16, 12], rot: 225, color: '#7f1d1d', icon: 'stadium', sub: 'university',
+  { id: 'cfootball', name: 'College Football Stadium', level: null, counted: true, at: [-22, 80], pad: [16, 12], rot: 45, color: '#7f1d1d', icon: 'stadium', sub: 'university',
     adds: 'The City U Owls play at home every 3 days. Student section, city fans, donor suites and TV rights.',
     connects: 'Opened from the University. While open, the Stadium\'s City Stars win 5% more often.' },
-  { id: 'cbasket', name: 'College Basketball Arena', level: null, counted: true, at: [-49, 9], pad: [12, 11], rot: 45, color: '#c2410c', icon: 'stadium', sub: 'university',
+  { id: 'cbasket', name: 'College Basketball Arena', level: null, counted: true, at: [-46, 80], pad: [12, 11], rot: 45, color: '#c2410c', icon: 'stadium', sub: 'university',
     adds: 'The City U Hawks play at home every 2 days. Book concerts and showcases on the days between.',
     connects: 'Opened from the University. Its student section fills from University enrollment.' },
   { id: 'cruise', name: 'Harbor', level: 20, at: [26, -54], pad: [34, 12], rot: 45, color: '#7c3aed',
@@ -112,6 +112,7 @@ export const ROADS = [
   { name: 'south', pts: [[0, 12], [0, 135]], w: 4 },
   { name: 'market', pts: [[-46, -24], [60, -24]], w: 3.6 },
   { name: 'loop', pts: [[-46, 0], [-46, -42], [60, -42], [60, 36], [-90, 36], [-175, 46]], w: 4.4, r: 9 },
+  { name: 'campus', pts: [[0, 92], [-54, 92]], w: 4 }, // the University's own street, below the Zoo and across from the Theme Park
   { name: 'airport', pts: [[60, 20], [175, 20]], w: 4.4 },
 ];
 

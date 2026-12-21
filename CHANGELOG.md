@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.44: Campus street (2026-12-21)
+
+- The University, College Football Stadium and College Basketball Arena now sit together on their own street, below the Zoo and across the south road from the Theme Park.
+
 ## v0.43: Coasters always moving (2026-12-18)
 
 - Theme Park roller coasters now do slow empty laps when they are not open to riders: before the day starts, after it ends, or when no ride operator is free. Only a broken coaster stands still.

@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.44', date: '2026-12-21', title: 'Campus street', items: [
+    'The University, College Football Stadium and College Basketball Arena now sit together on their own street, below the Zoo and across the south road from the Theme Park.',
+  ] },
   { v: '0.43', date: '2026-12-18', title: 'Coasters always moving', items: [
     'Theme Park roller coasters now do slow empty laps when they are not open to riders: before the day starts, after it ends, or when no ride operator is free. Only a broken coaster stands still.',
     'Open coasters with an operator still run full speed with two trains of riders.',

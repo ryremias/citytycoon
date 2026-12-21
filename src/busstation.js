@@ -15,7 +15,7 @@ const BAY_X = [2, 6.5, 11];          // nose-in bays along the front
 const BAY_COST = [6000, 12000];      // 2nd and 3rd bay
 const DOCK_Z = 7.2, ROAD_Z = 24;     // where a coach stops, and where it drives in from
 const CAP = [12, 20], COACH_COST = 8000;
-const HALL_COST = 3000;
+const HALL_COST = 3000, HALL2_COST = 25000; // the Grand waiting hall: needs the Waiting hall first
 const KIOSK_COST = 1500, BOARD_COST = 2500; // snack kiosk, city ad campaign
 const GAP = 34, DWELL = 13;          // seconds between coaches per bay, and time at the curb
 const WIN_X = [-9.6, -7, -4.4], WIN_Z = -5.2; // ticket windows, one per ticket agent
@@ -42,7 +42,7 @@ export function createBusStation(game) {
   const B = S.bus;
   for (const s of BUS_STAFF) B.staff[s.id] ??= 0;
   B.stars ??= 2.5; // the station's own rating
-  for (const id of ['bays', 'hall', 'coach', 'kiosk', 'ads', 'aqbus', 'thbus', 'zoobus', 'parkbus']) B.up[id] ??= 0;
+  for (const id of ['bays', 'hall', 'hall2', 'coach', 'kiosk', 'ads', 'aqbus', 'thbus', 'zoobus', 'parkbus']) B.up[id] ??= 0;
   // dedicated buses: they run riders straight to attractions with no seat limit, where more visitors always means more money
   const LINES = [
     { id: 'aqbus', name: 'Aquarium Express', venue: 'aquarium', label: 'Aquarium', price: 4000, col: 0x0ea5e9, every: 22, n: [3, 6] },
@@ -52,7 +52,7 @@ export function createBusStation(game) {
   ];
   const lineGame = l => (l.venue === 'aquarium' ? game.aquarium?.() : l.venue === 'theater' ? game.theater?.() : game[l.venue]?.());
   const nBays = () => 1 + B.up.bays;
-  const lineMax = () => (B.up.hall ? 10 : 6);
+  const lineMax = () => (B.up.hall2 ? 16 : B.up.hall ? 10 : 6);
   const cap = () => CAP[B.up.coach];
 
   // ---------- scene ----------
@@ -129,6 +129,8 @@ export function createBusStation(game) {
   };
   benchBlock(-1, -5.2, () => true);
   const hallBench = benchBlock(4.8, -5.2, () => !!B.up.hall);
+  // the Grand waiting hall: two more blocks of benches in front of the first ones
+  const grandBench = [benchBlock(-1, -0.6, () => !!B.up.hall2), benchBlock(4.8, -0.6, () => !!B.up.hall2)];
   const hallPlants = new THREE.Group(); world.add(hallPlants);
   for (const [x, z] of [[8.6, -7.6], [-12.2, -7.8], [8.6, -1]]) { k.S.cyl(hallPlants, 0.45, 0.35, 0.6, C.terracotta, x, 0, z, 8); k.S.ball(hallPlants, 0.6, C.leaf, x, 1.0, z); }
   // doors: to the street on the left, through to the Hotel at the back right
@@ -278,7 +280,7 @@ export function createBusStation(game) {
   // ---------- passengers ----------
   const line = [];
   let spawnT = 2;
-  const drain = () => (B.up.hall ? 0.7 : 1);
+  const drain = () => (B.up.hall2 ? 0.5 : B.up.hall ? 0.7 : 1);
   function spawnPax() {
     if (line.length >= lineMax()) { stats.turned++; return; }
     const e = makeEnt(person(SHIRTS[(Math.random() * SHIRTS.length) | 0], { bag: Math.random() < 0.6 ? 0x7c2d12 : undefined }), DOOR, 2.8, { pax: true, patience: 1, sold: false, seat: null, bay: null });
@@ -287,7 +289,7 @@ export function createBusStation(game) {
     line.push(e);
     e.task = paxTask(e);
   }
-  const slot = e => V(LINE_X, LINE_Z0 + line.indexOf(e) * LINE_DZ);
+  const slot = e => { const i = line.indexOf(e); return i < 9 ? V(LINE_X, LINE_Z0 + i * LINE_DZ) : V(LINE_X - 2.4, LINE_Z0 + (i - 9) * LINE_DZ); }; // a long line doubles back in a second row
   const benchesFull = () => { const on = SEATS.filter(s => s.on()); return on.length > 0 && on.every(s => s.by) && ents.filter(x => x.sold && !x.bay && !x.seat).length >= 2; };
   function* paxTask(e) {
     // queue for a window
@@ -374,6 +376,7 @@ export function createBusStation(game) {
   const upList = () => [
     { id: 'bays', name: `Bay ${nBays() + 1}`, price: BAY_COST[B.up.bays] ?? null, sub: 'Another coach bay: more coaches, more riders' },
     { id: 'hall', name: 'Waiting hall', price: B.up.hall ? null : HALL_COST, sub: 'Six more bench seats, room for 10 in line, and people wait 30% longer' },
+    { id: 'hall2', name: 'Grand waiting hall', price: B.up.hall2 ? null : HALL2_COST, lock: !B.up.hall && 'Build the Waiting hall first', sub: 'Twelve more bench seats, room for 16 in line, and people wait twice as long as at first' },
     { id: 'coach', name: 'Bigger coaches', price: B.up.coach ? null : COACH_COST, sub: `Coaches seat ${CAP[1]} instead of ${CAP[0]}, and bring more riders` },
     { id: 'kiosk', name: 'Snack kiosk', price: B.up.kiosk ? null : KIOSK_COST, sub: `Half of ticket buyers add a ${money(SNACK)} snack, and 15% more people come` },
     { id: 'ads', name: 'City ad campaign', price: B.up.ads ? null : BOARD_COST, sub: 'Posters all over town: 30% more people take the bus' },
@@ -426,7 +429,7 @@ export function createBusStation(game) {
   }
   function showUps() {
     bayDeco.forEach((g, i) => { g.visible = i < nBays(); coneSets[i].visible = i >= nBays(); });
-    hallBench.visible = !!B.up.hall; hallPlants.visible = !!B.up.hall; kiosk.visible = !!B.up.kiosk;
+    hallBench.visible = !!B.up.hall; grandBench.forEach(g => g.visible = !!B.up.hall2); hallPlants.visible = !!B.up.hall; kiosk.visible = !!B.up.kiosk;
     winClosed.forEach((m, i) => { m.visible = !wins[i].by; });
   }
   showUps();
@@ -501,7 +504,7 @@ export function createBusStation(game) {
   // end of the city day: the rating moves halfway toward how today went
   function nightly() {
     const s = stats, starsWas = B.stars, seen = s.sold + s.lost + s.turned;
-    const target = 3.3 - (seen ? (s.lost / seen) * 2.2 + (s.turned / seen) * 1.2 : 0) + 0.15 * agents.length + 0.2 * porters.length + 0.2 * disps.length + 0.2 * B.up.hall + 0.1 * B.up.bays + (s.coaches >= 6 ? 0.2 : 0);
+    const target = 3.3 - (seen ? (s.lost / seen) * 2.2 + (s.turned / seen) * 1.2 : 0) + 0.15 * agents.length + 0.2 * porters.length + 0.2 * disps.length + 0.2 * B.up.hall + 0.1 * B.up.hall2 + 0.1 * B.up.bays + (s.coaches >= 6 ? 0.2 : 0);
     if (seen) B.stars = Math.max(1, Math.min(5, B.stars + (target - B.stars) * 0.5));
     resetStats();
     return { ...s, stars: B.stars, starsWas };

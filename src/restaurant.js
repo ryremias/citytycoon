@@ -1149,7 +1149,7 @@ export function createRestaurant(game, T = CANTINA) {
       .sort((x, y) => (x.table ? 1 : 0) - (y.table ? 1 : 0) || x.patience - y.patience);
     const already = groups.filter(g => g.homeIn != null && g.state !== 'leave').length;
     going.forEach((g, i) => { g.homeIn = (already + i) * 1.6 + Math.random() * 0.8; });
-    bar?.closeUp?.();
+    if (force) bar?.closeUp?.(); else bar?.lastCall?.(); // the bar empties on its own: last drinks, then out the door
   }
   // last call: parties waiting outside (past the 8 places inside) are sent home, politely: no rating lost
   function sendHome() {
@@ -1759,7 +1759,11 @@ export function createRestaurant(game, T = CANTINA) {
       for (const bg of [...guests]) { bg.state = 'gone'; drop(bg); }
       arriveT = 5;
     }
-    return { build, update, mix, closeUp, idle: () => guests.length === 0 };
+    // closing time: nobody new sits down; anyone still waiting gets their drink, sippers finish theirs, then they all walk out
+    function lastCall() {
+      for (const bg of guests) if (bg.state === 'walk' && bg.path.length > 1) { bg.state = 'leave'; bg.path = [EXIT.clone()]; }
+    }
+    return { build, update, mix, closeUp, lastCall, idle: () => guests.length === 0 };
   })() : null;
 
   // ---------- clicks ----------

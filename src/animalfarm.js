@@ -67,6 +67,7 @@ function label(html, cls) {
   return new CSS2DObject(el);
 }
 
+const AF_NIGHT_COST = 200000; // Night shift, once the University is open
 export function createAnimalFarm(game) {
   const S = game.state;
   S.animalfarm = { open: true, staff: {}, pens: {}, size: 0, feed: 30, up: {}, ...(S.animalfarm || {}) };
@@ -170,7 +171,7 @@ export function createAnimalFarm(game) {
   function buildExtras() {
     extras.clear();
     if (A.up.silo) { k.S.cyl(extras, 1.1, 1.1, 5, C.steel, 13, 0, -7.4, 14); k.S.dome(extras, 1.1, 0xc9ced6, 13, 5, -7.4, 14); }
-    if (A.up.shade) for (const id of KEYS) { if (DIMS[id]) continue; const [x, z] = PEN_AT[id]; k.S.tree(extras, x - HW + 0.7, z + Math.sign(z) * (HD - 0.7), 0.9); }
+    if (A.up.shade) for (const id of KEYS) { if (DIMS[id] || !A.pens[id]?.own || (ANIMALS[id].needWh && !annexOn())) continue; /* only in pens that are built */ const [x, z] = PEN_AT[id]; k.S.tree(extras, x - HW + 0.7, z + Math.sign(z) * (HD - 0.7), 0.9); }
     if (A.up.parlor) {
       const p = new THREE.Group();
       k.S.box(p, 3.4, 2.0, 2.6, C.paper, 0, 0, 0);
@@ -758,6 +759,7 @@ export function createAnimalFarm(game) {
     ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
     ...(horsesOn() ? [['horses', 'Riding ring and stable', A.horses ? null : RING_COST, `Riding lessons at ${money(LESSON_PRICE)} a ride, and Horse shows you can book at the Stadium (${money(SHOW_PAY)} to the farm each show). Needs a Horse trainer`],
       ['moreHorses', 'Two more horses', A.up.moreHorses ? null : MORE_HORSES_COST, 'Six horses in the ring: more riders a day', !A.horses && 'Build the riding ring first']] : []),
+    ['night', 'Night shift', A.night ? null : AF_NIGHT_COST, 'Keepers, collectors, the miller and the butchers keep working after 8 pm, right up to the end of the day', !game.isUnlocked?.('university') && 'Needs the University'],
     ...(annexOn() ? [['petting', 'Petting zoo', A.petting ? null : PET_COST, `Families pay ${money(PET_PRICE)} to pet the lambs, goats and hens. Needs a Petting zoo attendant`, !game.isUnlocked?.('zoo') && 'Needs the Zoo']] : []),
   ];
   function renderPanel() {
@@ -803,11 +805,12 @@ export function createAnimalFarm(game) {
     const p = pens.find(x => x.id === id), cost = ANIMALS[id].cost;
     if (p.s.own || S.cash < cost || !crewReady() || (ANIMALS[id].needWh && !annexOn())) return;
     S.cash -= cost; p.s.own = true; p.s.trough = TROUGH; p.s.ready = 0;
-    buildPen(p); syncAnimals(p);
+    buildPen(p); syncAnimals(p); buildExtras();
     toast(`${p.animals.length} ${ANIMALS[id].many} moved in`);
     game.refresh(); game.save(); renderPanel();
   }
   function upgrade(id) {
+    if (id === 'night') { if (A.night || S.cash < AF_NIGHT_COST || !game.isUnlocked?.('university')) return; S.cash -= AF_NIGHT_COST; A.night = 1; toast('Night shift: the crew works until the day ends'); game.refresh(); game.save(); renderPanel(); return; }
     const price = id === 'size' ? PEN_COST[A.size] : id === 'petting' ? (A.petting ? null : PET_COST) : id === 'horses' ? (A.horses ? null : RING_COST) : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST, moreHorses: MORE_HORSES_COST }[id];
     if (price == null || S.cash < price || !crewReady()) return;
     if (id === 'petting' && (!annexOn() || !game.isUnlocked?.('zoo'))) return;
@@ -920,7 +923,7 @@ export function createAnimalFarm(game) {
       restockT -= dt;
       if (restockT <= 0) { restockT = 2; restock(); }
       // closing time: from 8 pm nobody starts a new job (a vet still treats a sick animal); they finish up and go back to their posts
-      const openNow = game.dayInfo?.()?.doors ?? true;
+      const openNow = (game.dayInfo?.()?.doors ?? true) || !!A.night; // the Night shift keeps working until the day ends
       for (const a of team.vet) if (!busy(a)) vetJob(a);
       if (openNow) {
         for (const a of team.keeper) if (!busy(a)) feedJob(a);

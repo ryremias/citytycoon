@@ -30,6 +30,7 @@ for (const z of [14.4, 18.8]) for (const x of [-9, -4.8, -0.6]) PLOTS.push([x, z
 // Prices are set against a maxed Cantina, which makes about $1,500 a day.
 const PLOT_SIZE = [4, 8, 12, 18], PLOT_COST = [1100, 2600, 6000]; // the last 6 need the Food Warehouse
 // the Hayride: a tractor pulls two hay wagons of riders in a loop around the south fields
+const NIGHT_COST = 150000, ORGANIC_COST = 50000; // Night shift (needs the University), Organic produce (needs 5 City Hall decorations)
 const HAYRIDE_COST = 25000, RIDE_PRICE = 8, WAGON_SEATS = 7, RIDE_SPEED = 3.2, RIDE_Q = 20;
 const LOOP = [[2.7, 16.2], [2.7, 22.4], [-12.3, 22.4], [-12.3, 11.9], [2.7, 11.9], [2.7, 16.2]];
 const BARN_SIZE = [60, 150, 300], BARN_COST = [900, 3500];
@@ -68,7 +69,9 @@ export function createFarm(game) {
   S.farm = { plots: 0, barn: {}, seed: 'corn', sprinkler: 0, barnUp: 0, staff: {}, fields: [], ...(S.farm || {}) };
   const F = S.farm;
   F.stars ??= 2.5; // the farm's own rating: market stalls pay more for a well-run farm
-  const priceMul = () => (0.8 + 0.08 * F.stars) * (1 + BARN_PRICE * F.barnUp);
+  const priceMul = () => (0.8 + 0.08 * F.stars) * (1 + BARN_PRICE * F.barnUp) * (F.organic ? 2 : 1); // organic: the market pays double
+  const decorN = () => Object.values(S.city?.decor || {}).reduce((a, b) => a + (b || 0), 0);
+  const uniOpen = () => !!game.isUnlocked?.('university');
   F.staff.farmhand ??= 0;
   S.fresh ??= 0;
   for (const c of CROP_KEYS) F.barn[c] ??= 0;
@@ -652,6 +655,8 @@ export function createFarm(game) {
     ['plots', 'More fields', PLOT_COST[F.plots] ?? null, `${plotCount()} fields${F.plots < 3 ? ` &middot; next: ${PLOT_SIZE[F.plots + 1]}${F.plots === 2 ? ', the south fields' : ''}` : ''}`, F.plots === 2 && !wh()],
     ['sprinkler', 'Sprinklers', F.sprinkler ? null : SPRINKLER_COST, F.sprinkler ? 'Fields never dry out' : 'Fields never need watering'],
     ['hayride', 'Hayride', F.hayride ? null : HAYRIDE_COST, F.hayride ? `A tractor pulls riders around the south fields at ${money(RIDE_PRICE)} a ride` : `A tractor pulls two hay wagons of riders around the south fields. Riders pay ${money(RIDE_PRICE)}. Needs a Hayride driver`, !wh()],
+    ['night', 'Night shift', F.night ? null : NIGHT_COST, 'Farmhands, the foreman, the vendor and the Trucker keep working after 8 pm, right up to the end of the day', !uniOpen() && 'Needs the University'],
+    ['organic', 'Organic produce', F.organic ? null : ORGANIC_COST, 'Certified organic: the market pays double for everything it sells', decorN() < 5 && `Needs 5 City Hall decorations (${Math.min(decorN(), 5)} / 5)`],
     ['barnUp', 'Bigger barn and cold room', BARN_COST[F.barnUp] ?? null, `Holds ${barnCap()}, market pays +${Math.round(BARN_PRICE * 100 * F.barnUp)}%${F.barnUp < 2 ? ` &middot; next: holds ${BARN_SIZE[F.barnUp + 1]}, market +${Math.round(BARN_PRICE * 100 * (F.barnUp + 1))}%` : ''}`],
   ];
   function renderPanel() {
@@ -693,14 +698,14 @@ export function createFarm(game) {
 
     const ups = upRows();
     $('fups').innerHTML = ups.map(([id, name, price, sub, locked]) => `<div class="srow"><div class="grow"><b>${name}</b><div class="sub">${sub}</div></div>
-      ${price == null ? '<span class="hired">Done</span>' : locked ? '<span class="lockd">Needs the Food Warehouse</span>' : btn(`data-up="${id}"`, price)}</div>`).join('');
+      ${price == null ? '<span class="hired">Done</span>' : locked ? `<span class="lockd">${typeof locked === 'string' ? locked : 'Needs the Food Warehouse'}</span>` : btn(`data-up="${id}"`, price)}</div>`).join('');
     $('fups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const id = b.dataset.up;
-      const price = id === 'plots' ? PLOT_COST[F.plots] : id === 'barnUp' ? BARN_COST[F.barnUp] : id === 'hayride' ? (F.hayride ? null : HAYRIDE_COST) : F.sprinkler ? null : SPRINKLER_COST;
-      if (price == null || S.cash < price) return;
+      const row = upRows().find(r => r[0] === id), price = row?.[2];
+      if (price == null || row[4] || S.cash < price) return;
       if ((id === 'hayride' || (id === 'plots' && F.plots === 2)) && !wh()) return;
       S.cash -= price;
-      if (id === 'sprinkler') F.sprinkler = 1; else if (id === 'hayride') F.hayride = 1; else F[id]++;
+      if (id === 'sprinkler' || id === 'hayride' || id === 'night' || id === 'organic') F[id] = 1; else F[id]++;
       plots.forEach(buildPlot); buildAnnex();
       toast('Upgrade done');
       game.refresh(); game.save(); renderPanel();
@@ -755,7 +760,7 @@ export function createFarm(game) {
   let active = false;
   const daytime = () => game.dayRunning?.() ?? true;
   // closing time: from 8 pm nobody starts a new job; they finish what they're doing and head back to the farmhouse
-  const openNow = () => game.dayInfo?.()?.doors ?? true;
+  const openNow = () => (game.dayInfo?.()?.doors ?? true) || !!F.night; // the Night shift keeps everyone working until the day ends
   function update(dt) {
     clockT += dt;
     // the farm works on the city's day: nothing grows overnight or before the day starts

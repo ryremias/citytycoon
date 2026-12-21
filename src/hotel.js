@@ -28,7 +28,7 @@ const CAR_CAP = [4, 6, 8], CAR_COST = [1500, 3500];
 const FLOOR_T = [0.6, 0.4, 0.25], MOTOR_COST = [2000, 5000]; // seconds per floor
 const CARGO_FT = 0.3;
 const WASH = { load: [6, 12], time: [15, 9] }, WASHER_COST = 1500;
-const LINEN_START = 12, LINEN_STEP = 6, LINEN_COST = [400, 900, 1600, 2500], LINEN_MAX = 4, LINEN_PCT = 5; // each set of fine linen: more sets and a 5% dearer night
+const LINEN_START = 4, LINEN_STEP = 6, LINEN_COST = [400, 900, 1600, 2500], LINEN_MAX = 4, LINEN_PCT = 5; // each set of fine linen: more sets and a 5% dearer night
 const tierOf = i => (i < ROOMS ? 'std' : i < DLX_END ? 'dlx' : i < PH ? 'suite' : 'ph');
 const isDeluxe = i => tierOf(i) === 'dlx';
 const isSuite = i => i >= DLX_END && i < PH;
@@ -121,10 +121,12 @@ export function createHotel(game) {
   }
   const nRooms = () => ROOMS + (H.up.deluxe ? DLX_END - ROOMS : 0) + (H.up.luxury ? ALL_ROOMS - DLX_END : 0) + (H.up.penthouse ? 1 : 0);
   const topFloor = () => (H.up.penthouse ? PH_FLOOR : H.up.luxury ? TOP2 : H.up.deluxe ? TOP : FLOORS);
-  // always more linen than rooms: a set for every room you own, plus spares, plus the Fine linen upgrades
-  const linenTotal = () => nRooms() + LINEN_START + LINEN_STEP * H.up.linen;
+  // the closet: a set for every other room you own (made beds keep theirs), a few spares and the Fine linen upgrades.
+  // Opening a new floor of rooms adds its sets.
+  const linenTotal = () => Math.ceil(nRooms() / 2) + LINEN_START + LINEN_STEP * H.up.linen;
   // older saves had 12-36 sets for up to 56 rooms: top the closet up to the new total (sets in the bin or washer count)
-  { const have = (H.linen || 0) + (H.dirtyLinen || 0); if (have < linenTotal()) H.linen = (H.linen || 0) + linenTotal() - have; }
+  // and saves from before v0.45 had 10 more spares than now: the closet holds exactly the total (sets in the bin or washer count)
+  { const have = (H.linen || 0) + (H.dirtyLinen || 0), t = linenTotal(); if (have < t) H.linen = (H.linen || 0) + t - have; else if (have > t) H.linen = Math.max(0, (H.linen || 0) - (have - t)); }
 
   // ---------- scene ----------
   const scene = new THREE.Scene();
@@ -378,7 +380,15 @@ export function createHotel(game) {
     return m >= d;
   }
   // task helpers: a task is a generator that yields "am I done yet?" checks
-  function* walk(e, p) { yield () => step(e.mesh, p, e.speed * e.dt); }
+  // behind the reception desk (the staff side and the laundry corner): anyone walking past goes round the desk's front corner, never through it
+  const BACK = { x0: -9.6, x1: -0.7, z0: -10.5, z1: -3.6 }, DESK_CORNER = V(-0.2, -3.0);
+  const inBack = (x, z) => x > BACK.x0 && x < BACK.x1 && z > BACK.z0 && z < BACK.z1;
+  const crossesBack = (a, b) => { for (let i = 1; i < 20; i++) { const t = i / 20; if (inBack(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return true; } return false; };
+  function* walk(e, p) {
+    const at = e.mesh.position;
+    if (!inBack(at.x, at.z) && !inBack(p.x, p.z) && crossesBack(at, p)) yield () => step(e.mesh, DESK_CORNER, e.speed * e.dt);
+    yield () => step(e.mesh, p, e.speed * e.dt);
+  }
   function* work(e, dur, onTick) { let t = 0; yield () => { t += e.dt; onTick?.(t / dur); e.working = true; return t >= dur; }; e.working = false; }
 
   // ---------- elevators ----------
@@ -637,6 +647,7 @@ export function createHotel(game) {
     hide(g);
     const r = callDown(g, floorOf(g.room), 2);
     yield () => r.arrived;
+    yield* walk(g, slotPos(queue.length)); // round the desk, not through the office behind it
     yield* waitInLine(g);
     yield* walk(g, g.spot.front);
     g.mesh.rotation.y = Math.PI;
@@ -1102,7 +1113,8 @@ export function createHotel(game) {
       S.cash -= u.price;
       H.up[u.id]++;
       const tier = { deluxe: 'dlx', luxury: 'suite', penthouse: 'ph' }[u.id];
-      if (tier) for (let i = TIER_RANGE[tier][0]; i < TIER_RANGE[tier][1]; i++) if (rooms[i].s === 'locked') { rooms[i].s = 'clean'; H.linen++; } // new rooms come with their linen
+      if (tier) for (let i = TIER_RANGE[tier][0]; i < TIER_RANGE[tier][1]; i++) if (rooms[i].s === 'locked') rooms[i].s = 'clean';
+      if (tier) { const have = H.linen + (H.dirtyLinen || 0), t = linenTotal(); if (have < t) H.linen += t - have; } // new rooms come with their linen
       drawUpgrades(); drawLinen();
       if (u.id === 'linen') H.linen += LINEN_STEP;
       drawLinen();

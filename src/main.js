@@ -790,7 +790,7 @@ const goalText = v => v.req.own ? (goalMet(v) ? 'Done' : 'Not yet') : (v.req.tra
 const afterOk = v => !v.req?.after || !!VENUES.find(x => x.id === v.req.after)?.unlocked;
 // University Business graduates: new venue permits cost 10% less once their milestone is reached
 const PERMIT_BASE = new Map(VENUES.filter(v => v.req).map(v => [v.id, v.req.money]));
-function permitDiscount() { const f = extra.university?.perk?.('business') ? 0.9 : 1; for (const v of VENUES) if (v.req && PERMIT_BASE.has(v.id)) v.req.money = Math.round(PERMIT_BASE.get(v.id) * f / 1000) * 1000; }
+function permitDiscount() { const f = extra.university?.perk?.('business') ? 0.9 : 1; for (const v of VENUES) if (v.req && PERMIT_BASE.has(v.id)) { const m = PERMIT_BASE.get(v.id) * f; v.req.money = f === 1 ? PERMIT_BASE.get(v.id) : m < 10000 ? Math.round(m / 25) * 25 : Math.round(m / 1000) * 1000; } } // exact list prices; only the Business discount rounds
 const goalAt = v => (v.req?.own && !goalMet(v) ? OWN_AT[v.req.own] : 'cityhall') || 'cityhall';
 const canUnlock = v => !v.unlocked && !!v.req && state.cash >= v.req.money && state.rep >= v.req.rep && goalMet(v) && afterOk(v);
 
@@ -1304,6 +1304,7 @@ function complete(id) {
 }
 game.complete = complete;
 const COMPLETE = new Set();
+game.isComplete = id => COMPLETE.has(id); // cheap: last result of the gold-star check
 function syncComplete() {
   for (const rec of venueGroups.values()) {
     const on = rec.v.unlocked && complete(rec.v.id);
@@ -1443,7 +1444,7 @@ function safely(v, dt) {
   if (state.unlocked.includes('giftshop')) giftshop = createGiftShop(game);
   for (const id of Object.keys(EXTRA)) if (state.unlocked.includes(id) || (EXTRA[id].sub && state[id]?.open)) ext(id);
   permitDiscount();
-  tut = createTutorial(game, { venues: VENUES, canUnlock, goalMet, goalText, goalAt, bankCap, trattCost: TRATT_COST, afCost: AF_COST });
+  tut = createTutorial(game, { venues: VENUES, canUnlock, goalMet, goalText, goalAt, bankCap, trattCost: TRATT_COST, afCost: AF_COST, hello: Object.fromEntries(Object.entries(EXTRA).map(([id, e]) => [id, e.hello])) });
   document.getElementById('loading').hidden = true;
   clock.start();
   animate();

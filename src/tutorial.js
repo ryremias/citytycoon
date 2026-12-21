@@ -13,6 +13,7 @@ export function createTutorial(game, h) {
   const seen = new Set(S.tut.seen);
   const venue = id => h.venues.find(v => v.id === id);
   const opened = id => !!venue(id)?.unlocked;
+  const price = id => venue(id)?.req?.money || 0; // the permit's live price, so a goal always says what City Hall charges
   const staff = id => S.staff?.[id] || 0;
   const gate = () => game.restaurant?.()?.gate?.() || { step: 99, list: [] };
   const rs = () => game.restaurant?.()?.tipState?.() || {};
@@ -38,10 +39,26 @@ export function createTutorial(game, h) {
     trattoria: ['The Trattoria', `Works like the Cantina: hire a waiter, a maître d', a cook and a busboy first, then guests come in. Hotel guests eat here too.`, '#rstaff'],
     busstation: ['The Bus Station', `Hire a ticket agent to open the station. <b>Express buses</b> (Upgrades) run riders straight to your attractions.`, '#bups'],
     parking: ['The Parking Garage', `Hire a toll booth cashier to open, then set the fee: too high and drivers go elsewhere. The <b>Shuttle driver</b> carries drivers on to your attractions.`, '#gfee'],
-    aquarium: ['The Aquarium', `Hire a ticket clerk and a food buyer to open. Each exhibit comes with its own keepers. No seat limit: every extra visitor is extra money.`, '#aqnav'],
+    aquarium: ['The Aquarium', `Opening takes three steps: hire a <b>ticket clerk</b> and a <b>food buyer</b> (Staff, below), then hire an <b>Aquarist</b> for the Reef gallery, then press <b>Start day</b>. Tips walk you through each one.`, '#aqstaff'],
     theater: ['The Grand Movie Theater', `Hire a box office clerk, an usher and a janitor to open. A show can only start in a clean room.`, '#throoms'],
   };
   const tip = (id, title, body, when, o = {}) => ({ id, title, body, when, ...o });
+  // the Aquarium, step by step: opening crew, a keeper for the first tank, more species, then open the doors
+  const AQ = () => S.aquarium || {};
+  const aqCrew = () => (AQ().staff?.clerk || 0) > 0 && (AQ().staff?.buyer || 0) > 0;
+  const aqKeeper = () => !!AQ().wing?.reef?.aquarist;
+  const AQ_TIPS = [
+    tip('aq_crew', 'Aquarium: hire the opening crew', `Hire a <b>Ticket clerk</b> (sells tickets at the door) and a <b>Food buyer</b> (orders fish food for the tanks). Visitors only come in once both are on.`,
+      () => here === 'aquarium' && !aqCrew(), { point: { el: '#aqstaff' }, done: aqCrew }),
+    tip('aq_keeper', 'Aquarium: staff the Reef gallery', `Every exhibit needs its own keepers. Click <b>Reef gallery</b> above, then hire an <b>Aquarist</b> under Wing staff: they feed the tank and keep it clean.`,
+      () => here === 'aquarium' && aqCrew() && !aqKeeper(), { point: { el: '#aqnav [data-go="reef"]' }, done: aqKeeper }),
+    tip('aq_species', 'Aquarium: fill the tank', `In the Reef gallery's <b>Collection book</b>, buy more species. Each one draws more visitors. Locked species show what they need.`,
+      () => here === 'aquarium' && aqKeeper() && Object.keys(AQ().sp || {}).length < 3, { point: { el: '#aqroom' } }),
+    tip('aq_open', 'Aquarium: open the doors', `Your Aquarium is ready. Press <b>Start day</b> and visitors start buying tickets. Later, open more exhibits from the <b>Map</b> chip: each one brings more visitors and room for more.`,
+      () => here === 'aquarium' && aqCrew() && aqKeeper() && !running(), { point: { el: '#daystart' }, done: running }),
+  ];
+  // the newer venues: a first-visit tip from the venue's own opening instructions
+  const NEW_TIPS = Object.entries(h.hello || {}).map(([id, text]) => tip('v_' + id, venue(id)?.name || id, text.replace(/^[^!]*!\s*/, '') + ' Each venue\'s <b>Who does what</b> or Staff card shows who is missing.', () => here === id));
   const CORE = [
     tip('start', 'Open your doors', `Your crew is ready. Press <b>Start day</b> to open the Cantina. Every venue in the city runs on the same day.`,
       () => !running() && S.day <= 1 && gate().step >= gate().list.length, { point: { el: '#daystart' }, done: running }),
@@ -60,6 +77,7 @@ export function createTutorial(game, h) {
   ];
   const EXTRA = [
     ...Object.entries(VENUE_TIPS).map(([id, [title, body, el]]) => tip('v_' + id, title, body, () => here === id, { point: { el } })),
+    ...AQ_TIPS, ...NEW_TIPS,
     ...h.venues.filter(v => v.level).map(v => tip('u_' + v.id, `You can open the ${v.name}`,
       `You have everything its permit needs. Click its building on the map, or buy it at City Hall.`,
       () => !v.unlocked && h.canUnlock(v), { point: { el: '#back', venue: v.id } })),
@@ -138,30 +156,45 @@ export function createTutorial(game, h) {
     ['Staff the Cantina: a server, a host and a cook', () => hiredAll(['server', 'host', 'cook']) === 3, () => `${hiredAll(['server', 'host', 'cook'])} / 3`, 'restaurant'],
     ['Add a table and a booth', () => (S.tables || 3) > 3 && (S.booths || 0) > 0, () => `${((S.tables || 3) > 3) + ((S.booths || 0) > 0)} / 2`, 'restaurant'],
     ['Serve 100 meals', () => S.meals >= 100, () => `${Math.min(S.meals, 100)} / 100`, 'restaurant'],
-    [`Open the Farm (${fmt(750)})`, () => opened('farm'), () => `${fmt(Math.min(S.cash, 750))} / ${fmt(750)}`, 'farm'],
+    [`Open the Farm (${fmt(price('farm'))})`, () => opened('farm'), () => `${fmt(Math.min(S.cash, price('farm')))} / ${fmt(price('farm'))}`, 'farm'],
     ['Plant a field and hire the Trucker', () => planted() && staff('trucker') > 0, () => `${+planted() + (staff('trucker') > 0)} / 2`, 'farm'],
     ['Serve 500 meals and hire a Cantina manager', () => S.meals >= 500 && staff('manager') > 0, () => `${Math.min(S.meals, 500)} / 500`, 'restaurant'],
-    [`Open the Hotel (${fmt(4000)})`, () => opened('hotel'), null, 'hotel'],
+    [`Open the Hotel (${fmt(price('hotel'))})`, () => opened('hotel'), null, 'hotel'],
     [`Open the Trattoria from the Hotel lobby (${fmt(h.trattCost)})`, () => opened('trattoria'), null, 'hotel'],
     [`Open the Animal Farm from the Farm's gate (${fmt(h.afCost)})`, () => opened('animalfarm'), null, 'farm'],
     ['Check in 50 hotel guests', () => (S.hotel?.total || 0) >= 50, () => `${Math.min(S.hotel?.total || 0, 50)} / 50`, 'hotel'],
-    [`Open the Aquarium (${fmt(12000)})`, () => opened('aquarium'), null, 'aquarium'],
+    [`Open the Aquarium (${fmt(price('aquarium'))})`, () => opened('aquarium'), null, 'aquarium'],
     ['Decorate the Aquarium entrance hall', () => Object.keys(S.aquarium?.hall || {}).length > 0, null, 'aquarium'],
     ['Welcome 500 Aquarium visitors', () => (S.aquarium?.total || 0) >= 500, () => `${Math.min(S.aquarium?.total || 0, 500)} / 500`, 'aquarium'],
-    [`Open the Bus Station (${fmt(15000)})`, () => opened('busstation'), null, 'busstation'],
+    [`Open the Bus Station (${fmt(price('busstation'))})`, () => opened('busstation'), null, 'busstation'],
     ['Run an Aquarium Express bus', () => !!S.bus?.up?.aqbus, null, 'busstation'],
-    [`Open the Parking Garage (${fmt(18000)})`, () => opened('parking'), null, 'parking'],
+    [`Open the Parking Garage (${fmt(price('parking'))})`, () => opened('parking'), null, 'parking'],
     ['Reach a 4.0 city reputation', () => S.rep >= 4, () => `${S.rep.toFixed(1)} / 4.0`, 'cityhall'],
   ];
   const listed = ['farm', 'hotel', 'busstation', 'parking', 'aquarium'];
   const later = () => h.venues.filter(v => v.level && !v.unlocked && !listed.includes(v.id))
     .sort((a, b) => a.req.money - b.req.money)
     .map(v => [`Open the ${v.name} (${fmt(v.req.money)})`, () => v.unlocked, () => (h.goalMet(v) ? 'Goal met: buy the permit at City Hall' : `First: ${v.req.goal}`), () => h.goalAt?.(v) || 'cityhall']);
+  // more unlock goals: decorations, the college venues, farm upgrades, then a gold star for every venue you own
+  const decorN = () => Object.values(S.city?.decor || {}).reduce((x, y) => x + (y || 0), 0);
+  const EXTRA_GOALS = [
+    ['Buy your first City Hall decoration', () => decorN() >= 1, null, 'cityhall'],
+    ['Fully staff and equip the Cantina (gold star)', () => game.isComplete?.('restaurant'), null, 'restaurant'],
+    ['Buy 5 City Hall decorations', () => decorN() >= 5, () => `${Math.min(decorN(), 5)} / 5`, 'cityhall'],
+    ['Buy Organic produce at the Farm', () => !!S.farm?.organic, null, 'farm'],
+    ['Open the College Football Stadium from the University', () => opened('cfootball'), null, () => opened('university') ? 'university' : 'cityhall'],
+    ['Open the College Basketball Arena from the University', () => opened('cbasket'), null, () => opened('university') ? 'university' : 'cityhall'],
+    ['Buy the Night shift at the Farm', () => !!S.farm?.night, null, 'farm'],
+    ['Buy the Night shift at the Animal Farm', () => !!S.animalfarm?.night, null, () => opened('animalfarm') ? 'animalfarm' : 'farm'],
+    ['Buy 10 City Hall decorations', () => decorN() >= 10, () => `${Math.min(decorN(), 10)} / 10`, 'cityhall'],
+  ];
+  const stars = () => h.venues.filter(v => v.id !== 'cityhall' && v.id !== 'restaurant' && (v.level || v.counted)).sort((a, b) => (a.level || 99) - (b.level || 99))
+    .map(v => [`Complete the ${v.name} (gold star)`, () => v.unlocked && !!game.isComplete?.(v.id), null, () => v.unlocked ? v.id : 'cityhall']);
   const placeName = id => (id === 'restaurant' ? 'Cantina' : venue(id)?.name || id);
   const goalsEl = document.getElementById('goals');
   let lastHtml = '', doneCount = -1;
   function renderGoals() {
-    const all = [...GOALS, ...later()];
+    const all = [...GOALS, ...EXTRA_GOALS.slice(0, 2), ...later(), ...EXTRA_GOALS.slice(2), ...stars()];
     const left = all.filter(([, done]) => { try { return !done(); } catch { return true; } });
     const done = all.length - left.length;
     if (doneCount >= 0 && done > doneCount) { const gb = document.getElementById('goalbtn'); gb?.classList.remove('pop'); void gb?.offsetWidth; gb?.classList.add('pop'); }

@@ -2,6 +2,19 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.45: Night shifts, organic produce and better tips (2026-12-21)
+
+- Permits cost exactly what the goals say: the Farm is $750 (a rounding step had made it $1,000).
+- More goals: City Hall decorations, Organic produce, the Night shifts, the two college venues, and a gold star for every venue.
+- Hotel: guests walk round the reception desk instead of through the office behind it.
+- Hotel: the linen closet starts smaller (a set for every other room plus a few spares) and grows as you open more rooms.
+- Trattoria and Steakhouse bars empty naturally at closing: last drinks, then guests walk out instead of vanishing.
+- Farm and Animal Farm: Night shift upgrade (needs the University) keeps the crew working after 8 pm until the day ends.
+- Farm: Organic produce upgrade (needs 5 City Hall decorations): the market pays double.
+- Aquarium: step-by-step tips for opening (crew, a Reef gallery aquarist, species, Start day). Newer venues get a first-visit tip too.
+- Animal Farm: shade trees only stand in pens you have built (no more floating tree).
+- Bus Station: Grand waiting hall upgrade with 12 more seats and room for 16 in line.
+
 ## v0.44: Campus street (2026-12-21)
 
 - The University, College Football Stadium and College Basketball Arena now sit together on their own street, below the Zoo and across the south road from the Theme Park.

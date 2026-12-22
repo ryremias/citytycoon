@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.47', date: '2026-12-22', title: 'Managers reorder ingredients', items: [
+    'Cantina, Trattoria and Steakhouse: once you have a Manager, they buy ingredients from the supplier the moment the pantry hits zero (10 at a time, with cash, never on credit). The Trattoria no longer sits empty waiting for you.',
+    'The Who does what list shows the Manager under Buy ingredients.',
+  ] },
   { v: '0.46', date: '2026-12-22', title: 'Bug sweep: cleaner closing, fairer ratings, busier Mall', items: [
     'Theater: no new shows start after closing time and no new moviegoers arrive. Anyone whose show won\'t start gets a refund, and the long line of people along the sidewalk is gone.',
     'Theme Park: at closing, people far back in a ride line give up their place and head for the gate, so the park empties properly.',

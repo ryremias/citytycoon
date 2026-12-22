@@ -102,7 +102,7 @@ export const STAFF = [
   { id: 'salsa', name: 'Salsa bar attendant', role: 'Support: fresh chips and salsa at every table make all sales 5% bigger', cost: [1550], wage: 28, kind: 'support', shirt: C.red },
   { id: 'mariachi', name: 'Mariachi band', role: 'Support: guests stay patient 30% longer', cost: [135], wage: 13, kind: 'support', shirt: C.ink },
   { id: 'trucker', name: 'Trucker', role: 'Support: drives farm produce to the Cantina (and the Trattoria), and supplier orders cost 40% less', cost: [300], wage: 25, kind: 'support', needs: 'farm', shirt: C.blue },
-  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, cooks, buses and washes up', cost: [1300], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
+  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, cooks, buses and washes up, and reorders ingredients when the pantry runs out', cost: [1300], wage: 60, kind: 'boss', shirt: 0x1e3a5f },
 ];
 // Decorations: each level makes every bill 8% bigger.
 const DECOR_PCT = 8;
@@ -2166,7 +2166,7 @@ export function createRestaurant(game, T = CANTINA) {
     { job: 'Cook', by: workers.cook.length ? 'Cooks' : nobody('cook') },
     { job: 'Clear tables, wash dishes', by: workers.busboy.length ? (R.up.buscart ? `Busboys (${Math.min(R.up.buscart, workers.busboy.length)} with bus carts)` : 'Busboys') : workers.server.length ? 'Servers (slowly)' : nobody('busboy') },
     ...(T.bar ? [{ job: 'Mix drinks at the bar', by: workers.bartender.length ? 'Bartender' : nobody('bartender') }] : []),
-    { job: 'Buy ingredients', by: game.isUnlocked?.('warehouse') && S.warehouse?.staff?.driver ? 'Food Warehouse driver' : 'You: use the pantry (+10)' },
+    { job: 'Buy ingredients', by: game.isUnlocked?.('warehouse') && S.warehouse?.staff?.driver ? `Food Warehouse driver${managed() ? ' (Manager if it runs out)' : ''}` : managed() ? 'Manager, when it runs out (or you: +10)' : 'You: use the pantry (+10)' },
     { job: 'Fill in when it gets busy', by: managed() ? 'Manager' : 'Nobody yet (Manager)' },
   ];
   function renderPanel() {
@@ -2370,6 +2370,8 @@ export function createRestaurant(game, T = CANTINA) {
     }
     bar?.update(dt);
     supplyRun(dt);
+    // the manager reorders from the supplier the moment the pantry runs dry (cash only, no credit)
+    if (running && managed() && R.stock + R.fresh <= 0) { mgrBuyT -= dt; if (mgrBuyT <= 0) { mgrBuyT = 2; if (buy(true)) stats.mgrBuys = (stats.mgrBuys || 0) + 1; } } else mgrBuyT = 0;
     if (VIP_ON) vipUpdate(dt);
     const pm = (R.staff.mariachi ? 0.7 : 1) * (T.patience?.(R) || 1); // lower = guests wait longer
     const lineDrain = 0.016 * pm * (R.up.wait ? 0.75 : 1);

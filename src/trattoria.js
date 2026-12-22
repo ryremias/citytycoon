@@ -67,7 +67,7 @@ const STAFF = [
   { id: 'trucker', name: 'Truck driver', role: 'Support: drives the Trattoria\'s own farm truck with wheat and grapes and carries the crates in; supplier orders cost 30% less', cost: [1000], wage: 32, kind: 'support', needs: 'farm', shirt: 0x4d6b2f },
   { id: 'salsa', name: 'Bread station', role: 'Support: warm focaccia and olive oil at every table make all sales 5% bigger, drinks included', cost: [4200], wage: 58, kind: 'support', shirt: C.orange },
   { id: 'mariachi', name: 'String trio', role: 'Support: plays in the middle of the room, so guests stay patient 30% longer', cost: [1600], wage: 55, kind: 'support', shirt: C.ink },
-  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [4000], wage: 110, kind: 'boss', shirt: 0x14532d },
+  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up, and reorders ingredients when the pantry runs out', cost: [4000], wage: 110, kind: 'boss', shirt: 0x14532d },
 ];
 
 // The Trattoria is wider than the Cantina: x runs -20..12. Booths fill the new left wing by the

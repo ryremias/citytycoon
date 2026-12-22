@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.47: Managers reorder ingredients (2026-12-22)
+
+- Cantina, Trattoria and Steakhouse: once you have a Manager, they buy ingredients from the supplier the moment the pantry hits zero (10 at a time, with cash, never on credit). The Trattoria no longer sits empty waiting for you.
+- The Who does what list shows the Manager under Buy ingredients.
+
 ## v0.46: Bug sweep: cleaner closing, fairer ratings, busier Mall (2026-12-22)
 
 - Theater: no new shows start after closing time and no new moviegoers arrive. Anyone whose show won't start gets a refund, and the long line of people along the sidewalk is gone.

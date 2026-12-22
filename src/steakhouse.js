@@ -87,7 +87,7 @@ const STAFF = [
   { id: 'mariachi', name: 'Live jazz trio', role: 'Support: piano, bass and a singer on the stage, so guests stay patient 30% longer', cost: [4000], wage: 80, kind: 'support', shirt: LACQUER },
   { id: 'security', name: 'Security guard', role: 'Support: holds the VIP rope and walks paparazzi out. Without one, VIPs lose patience twice as fast and photographers bother your diners', cost: [2000], wage: 45, kind: 'support', shirt: 0x0d0d0d },
   { id: 'pastrywaiter', name: 'Pastry waiter', role: 'Always has a dessert cart: loads up to 8 pastries from the pastry station, then serves as many tables as he can in one round. Your other waiters leave desserts to them', cost: [5000, 8000], wage: 50, kind: 'job', shirt: 0xfde68a },
-  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
+  { id: 'manager', name: 'Manager', role: 'Fills in on any job when the team is stretched: seats, serves, pours wine, mixes drinks, cooks and washes up, and reorders ingredients when the pantry runs out', cost: [9000], wage: 140, kind: 'boss', shirt: 0x3b0a0a },
 ];
 
 // A big, deep room: x -40..12, the dining room from the kitchen wall at z -2 to the front wall at z 22 (the kitchen

@@ -32,7 +32,7 @@ export const WH_STAFF = [
 ];
 const GATE = ['forklift'];
 const CAP = [200, 500, 1000], CAP_COST = [15000, 38000];
-const COLD_COST = 20000, TRUCK2_COST = 25000;
+const COLD_COST = 20000, TRUCK2_COST = 25000, GROW_COST = 90000; // grow: fast-growth contract with both farms
 const STOCK_FULL = 60; // a restaurant with this much dry stock is full
 const LOAD = 12, TRIP = 16, DELIVER_STOCK = 10, FRESH_CAP = 60, MEAT_ROOM = 30, MEAT_LOAD = 20;
 // the hall: x -14..14, z -10..9; the farm dock on the left wall, the delivery dock on the right
@@ -398,6 +398,7 @@ export function createWarehouse(game) {
     ['size', 'Bigger racks', CAP_COST[A.size] ?? null, `Holds ${cap()}${A.size < 2 ? ` &middot; next: ${CAP[A.size + 1]}` : ''}`],
     ['cold', 'Cold room', A.up.cold ? null : COLD_COST, 'Farm-fresh dishes earn 10% more in every restaurant'],
     ['truck2', 'Second delivery truck', A.up.truck2 ? null : TRUCK2_COST, 'Two deliveries on the road at once'],
+    ['grow', 'Fast-growth contract', A.up.grow ? null : GROW_COST, 'Crops at the Farm and everything at the Animal Farm take half as long to produce (while the warehouse is staffed)'],
   ];
   function renderPanel() {
     if (!$('whstore')) return;
@@ -439,7 +440,7 @@ export function createWarehouse(game) {
     lastCash = S.cash;
   }
   function upgrade(id) {
-    const price = id === 'size' ? CAP_COST[A.size] : A.up[id] ? null : { cold: COLD_COST, truck2: TRUCK2_COST }[id];
+    const price = id === 'size' ? CAP_COST[A.size] : A.up[id] ? null : { cold: COLD_COST, truck2: TRUCK2_COST, grow: GROW_COST }[id];
     if (price == null || S.cash < price || !crewReady()) return;
     S.cash -= price;
     if (id === 'size') A.size++; else A.up[id] = 1;
@@ -530,6 +531,6 @@ export function createWarehouse(game) {
     return null;
   }
   const peek = () => stats;
-  return { buys: () => upRows().map(r => r[2] == null), title: 'Food Warehouse', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, store, storeMeat, have, deliver, crewReady, feedOut,
+  return { growBoost: () => (A.up.grow && crewReady() ? 2 : 1), buys: () => upRows().map(r => r[2] == null), title: 'Food Warehouse', peek, scene, hits: () => hits, update, click, hover, enter, leave: leaveV, hire, jobs, wages, nightly, alert, store, storeMeat, have, deliver, crewReady, feedOut,
     _t: { A, trucks, stats: () => stats }, zoom: 1.9, fit: [40, 28], center: V(0, -0.5) };
 }

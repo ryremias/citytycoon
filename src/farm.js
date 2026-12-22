@@ -775,7 +775,7 @@ export function createFarm(game) {
           Object.assign(f, { crop: null, t: 0, water: 0, ripe: 0 });
         }
       } else if (F.sprinkler || f.water > 0) {
-        f.t += dt; stats.growT += dt;
+        f.t += dt * (game.warehouse?.()?.growBoost?.() || 1); stats.growT += dt; // the warehouse's fast-growth contract halves the time
         if (!F.sprinkler) f.water -= dt;
         if (f.t >= CROPS[f.crop].time) f.ripe = 0.001;
       } else stats.dryT += dt;

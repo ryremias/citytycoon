@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.49: Fast-growth contract (2026-12-22)
+
+- Food Warehouse: a new upgrade, the Fast-growth contract ($90,000). Crops at the Farm and eggs, milk, wool, truffles, fish and meat at the Animal Farm take half as long to produce, as long as the warehouse is staffed.
+
 ## v0.48: Buttons work while the clock runs (2026-12-22)
 
 - Clicking a buy or upgrade button while the game is running no longer gets lost. The side panels refresh a few times a second, and a click that landed during a refresh used to be dropped, so you had to pause to buy. Now the click goes through every time.

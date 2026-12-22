@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.49', date: '2026-12-22', title: 'Fast-growth contract', items: [
+    'Food Warehouse: a new upgrade, the Fast-growth contract ($90,000). Crops at the Farm and eggs, milk, wool, truffles, fish and meat at the Animal Farm take half as long to produce, as long as the warehouse is staffed.',
+  ] },
   { v: '0.48', date: '2026-12-22', title: 'Buttons work while the clock runs', items: [
     'Clicking a buy or upgrade button while the game is running no longer gets lost. The side panels refresh a few times a second, and a click that landed during a refresh used to be dropped, so you had to pause to buy. Now the click goes through every time.',
   ] },

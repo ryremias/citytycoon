@@ -750,7 +750,7 @@ export function createAnimalFarm(game) {
   let stats = freshStats();
   const $ = id => document.getElementById(id);
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
-  const perDay = id => Math.round(150 / (ANIMALS[id].every * (A.up.parlor && ANIMALS[id].parlor ? 0.65 : 1)) * penSize() * (ANIMALS[id].double ? 2 : 1) * ANIMALS[id].price * priceMul());
+  const perDay = id => Math.round(150 * (game.warehouse?.()?.growBoost?.() || 1) / (ANIMALS[id].every * (A.up.parlor && ANIMALS[id].parlor ? 0.65 : 1)) * penSize() * (ANIMALS[id].double ? 2 : 1) * ANIMALS[id].price * priceMul());
   // every upgrade, with its next price (null once it is bought)
   const upRows = () => [
     ['size', 'Bigger pens', PEN_COST[A.size] ?? null, `${penSize()} animals a pen${A.size < 2 ? ` &middot; next: ${PEN_SIZE[A.size + 1]}` : ''}`],
@@ -903,7 +903,8 @@ export function createAnimalFarm(game) {
           if (an.full > 0) {
             an.full -= dt; stats.fedT += dt;
             if (!an.sick) {
-              an.prog += dt * speed;
+              const boost = game.warehouse?.()?.growBoost?.() || 1; // the warehouse's fast-growth contract halves the time
+              an.prog += dt * speed * boost;
               if (an.prog >= an0.every) {
                 an.prog = 0;
                 if (an0.meatOnly) p.s.meat = Math.min(MEAT_CAP, (p.s.meat || 0) + 1);
@@ -911,7 +912,7 @@ export function createAnimalFarm(game) {
                 else if (game.warehouse?.()?.store?.(p.id, 1)) stats.toWh++; // a full pen sends the rest to the Food Warehouse
                 else stats.wasted++;
               }
-              if (MEAT_EVERY[p.id] && annexOn() && A.staff.butcher) { an.mprog = (an.mprog || 0) + dt; if (an.mprog >= MEAT_EVERY[p.id]) { an.mprog = 0; p.s.meat = Math.min(MEAT_CAP, (p.s.meat || 0) + 1); } }
+              if (MEAT_EVERY[p.id] && annexOn() && A.staff.butcher) { an.mprog = (an.mprog || 0) + dt * boost; if (an.mprog >= MEAT_EVERY[p.id]) { an.mprog = 0; p.s.meat = Math.min(MEAT_CAP, (p.s.meat || 0) + 1); } }
             }
           } else stats.hungryT += dt;
           if (an.full <= 0 && p.s.trough > 0) { p.s.trough--; an.full = FULL_FOR; } // eats again as soon as it's done

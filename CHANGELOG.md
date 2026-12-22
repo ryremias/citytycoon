@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.48: Buttons work while the clock runs (2026-12-22)
+
+- Clicking a buy or upgrade button while the game is running no longer gets lost. The side panels refresh a few times a second, and a click that landed during a refresh used to be dropped, so you had to pause to buy. Now the click goes through every time.
+
 ## v0.47: Managers reorder ingredients (2026-12-22)
 
 - Cantina, Trattoria and Steakhouse: once you have a Manager, they buy ingredients from the supplier the moment the pantry hits zero (10 at a time, with cash, never on credit). The Trattoria no longer sits empty waiting for you.

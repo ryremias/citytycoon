@@ -1416,6 +1416,28 @@ function safely(v, dt) {
   ledger.track(v, state.cash - c0);
 }
 
+// ---------- clicks that survive a panel refresh ----------
+// The side panels redraw a few times a second while the clock runs. A press that lands just before a redraw
+// would release on a brand-new copy of the button, and the browser drops that click. So if the button pressed
+// is gone by the time the mouse comes up, click its replacement under the pointer (same data, same id or label).
+{
+  const keyOf = b => {
+    const attrs = [...b.attributes].filter(x => x.name === 'id' || x.name.startsWith('data-')).map(x => `${x.name}=${x.value}`).sort().join('&');
+    return attrs || 'text=' + b.textContent.trim().replace(/\s+/g, ' ');
+  };
+  let down = null;
+  document.addEventListener('pointerdown', e => {
+    const b = e.button === 0 && e.target.closest?.('button');
+    down = b ? { b, key: keyOf(b) } : null;
+  }, true);
+  document.addEventListener('pointerup', e => {
+    const d = down; down = null;
+    if (!d || d.b.isConnected) return; // still there: the normal click goes through
+    const twin = document.elementFromPoint(e.clientX, e.clientY)?.closest('button');
+    if (twin && twin !== d.b && !twin.disabled && keyOf(twin) === d.key) twin.click();
+  }, true);
+}
+
 // ---------- boot ----------
 (async () => {
   try { await Promise.race([document.fonts.load('700 64px Fredoka'), sleep(2500)]); } catch {}

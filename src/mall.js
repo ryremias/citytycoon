@@ -487,7 +487,7 @@ export function createMall(game) {
 
   // ---------- shoppers ----------
   const shoppers = [], kids = [];
-  const MAX_AGENTS = 120;
+  const MAX_AGENTS = 160;
   let stats = freshStats();
   function freshStats() { return { parties: 0, people: 0, shopVisits: 0, sales: 0, share: 0, rent: 0, arcade: 0, sushi: 0, play: 0, party: 0, kiosk: 0, food: 0, meals: 0, foodCost: 0, fish: 0, repairs: 0, stolen: 0, gaveFood: 0, gaveSushi: 0, noSeat: 0, byShop: {} }; }
   function walkTo(a, pts) { a.path = (Array.isArray(pts) ? pts : [pts]).map(p => p.clone()); }
@@ -537,7 +537,7 @@ export function createMall(game) {
     yield* goTo(a, s.lvl, s.x + (Math.random() - 0.5) * 1.2, ZW + 1.6);
     walkTo(a, V(s.x, 0, ZW + 0.3)); yield 0;
     a.mesh.visible = false;
-    yield 5 + Math.random() * 7;
+    yield 3 + Math.random() * 4; // browsing
     if (shopOpen(s) || A.shops[s.id]) spend(a, s, s.hall ? 1 : 1);
     a.mesh.visible = true; a.mesh.userData.bag.visible = true;
     walkTo(a, V(s.x, 0, ZW + 1.6)); yield 0;
@@ -680,7 +680,7 @@ export function createMall(game) {
       spawnAcc -= 1;
       if (shoppers.length >= MAX_AGENTS) continue;
       const n = 1 + Math.floor(Math.random() * Math.random() * 4);
-      const a = { mesh: person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)], Math.random() < 0.2 ? SHIRTS[Math.floor(Math.random() * SHIRTS.length)] : null), path: [], speed: 2.6 + Math.random() * 0.6, lvl: 0, n, sleep: 0, until: null };
+      const a = { mesh: person(SHIRTS[Math.floor(Math.random() * SHIRTS.length)], Math.random() < 0.2 ? SHIRTS[Math.floor(Math.random() * SHIRTS.length)] : null), path: [], speed: 4.2 + Math.random() * 0.8, lvl: 0, n, sleep: 0, until: null };
       a.plan = makePlan(); a.co = shopperScript(a);
       shoppers.push(a); stats.parties++; stats.people += n;
     }

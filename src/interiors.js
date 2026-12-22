@@ -163,8 +163,8 @@ export function cityHallInterior(owned = [], decor = {}) {
     for (const x of [-3.9, 3.9]) { k.S.cyl(g, 0.45, 0.5, 0.9, C.paper, x, 0, -4.2, 8); k.S.cyl(g, 0.2, 0.28, 1.1, C.gold, x, 0.9, -4.2, 8); k.S.ball(g, 0.25, C.gold, x, 2.2, -4.2); }
   }
   if (d >= 26) { // a skylight ring high above
-    k.S.cyl(g, 3.2, 3.2, 0.2, C.gold, 0, 5.6, -1, 24);
-    k.S.cyl(g, 2.9, 2.9, 0.08, C.glass, 0, 5.62, -1, 24, { edges: false });
+    // just a thin gold frame, so it never hides the hall below when seen from above
+    for (const [w, d, x, z] of [[5, 0.16, 0, -3.4], [5, 0.16, 0, 1.4], [0.16, 4.8, -2.5, -1], [0.16, 4.8, 2.5, -1]]) k.S.box(g, w, 0.14, d, C.gold, x, 5.6, z);
   }
   return scene;
 }

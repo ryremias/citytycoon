@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bakeStatic } from './bake.js';
-import { popText } from './pop.js';
+import { popText, mergePop } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 
@@ -437,7 +437,7 @@ export function createTransit(game) {
 
   // ---------- floating text, toasts ----------
   const pops = [];
-  function popup(pos, text, cls) { text = popText(text, cls); if (text == null || !active) return;
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null || !active || mergePop(pops, pos, text)) return;
     const o = label(text, `pop ${cls}`); o.position.set(pos.x, pos.y + 2.6, pos.z); scene.add(o); pops.push({ o, t: 1.3 }); }
   const toastEl = document.getElementById('trtoast');
   let toastT = 0;

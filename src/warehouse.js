@@ -33,6 +33,7 @@ export const WH_STAFF = [
 const GATE = ['forklift'];
 const CAP = [200, 500, 1000], CAP_COST = [15000, 38000];
 const COLD_COST = 20000, TRUCK2_COST = 25000;
+const STOCK_FULL = 60; // a restaurant with this much dry stock is full
 const LOAD = 12, TRIP = 16, DELIVER_STOCK = 10, FRESH_CAP = 60, MEAT_ROOM = 30, MEAT_LOAD = 20;
 // the hall: x -14..14, z -10..9; the farm dock on the left wall, the delivery dock on the right
 const XW = -14, XE = 14, ZB = -10, ZF = 9;
@@ -297,18 +298,19 @@ export function createWarehouse(game) {
     const t = trucks.find(t => truckOn(t) && !t.load);
     if (!t || !crewReady() || !isOpen(d) || !venue(d)) return '';
     const v = venue(d), need = v.pantry?.() || {};
-    const cost = stockCost(d);
+    const stockN = (need.stock ?? 0) < STOCK_FULL ? DELIVER_STOCK : 0; // a full pantry gets no more dry stock, just produce and meat
+    const cost = stockN ? stockCost(d) : 0;
     if (S.cash < cost) return `A delivery costs ${money(cost)}`;
     S.cash -= cost; stats.spent += cost; stats.saved += Math.round(cost / (1 - WH_DISCOUNT) - cost);
     let fresh = 0;
     const want = Math.max(0, (need.freshRoom ?? FRESH_CAP));
     for (const key of Object.keys(A.store).filter(key => CROP_FOR[key] === d)) { if (fresh >= want) break; fresh += take(key, want - fresh); }
     const mk = meatFor(d), meat = mk ? take('m:' + mk, Math.min(MEAT_LOAD, Math.max(0, MEAT_ROOM - (need.meat || 0)))) : 0;
-    t.load = { d, stock: DELIVER_STOCK, fresh, meat, mk }; t.t = 0;
+    t.load = { d, stock: stockN, fresh, meat, mk }; t.t = 0;
     stats.deliveries++; stats.byDest[d] = (stats.byDest[d] || 0) + 1;
     drawRacks();
     game.refresh();
-    if (!auto) toast(`Truck loaded for the ${DESTS[d]}: ${DELIVER_STOCK} ingredients${fresh ? `, ${fresh} farm produce` : ''}${meat ? `, ${meat} ${MEATS[mk].name.toLowerCase()}` : ''}`);
+    if (!auto) toast(`Truck loaded for the ${DESTS[d]}: ${stockN} ingredients${fresh ? `, ${fresh} farm produce` : ''}${meat ? `, ${meat} ${MEATS[mk].name.toLowerCase()}` : ''}`);
     return '';
   }
   // the Shopping Mall's sushi bar: a truck of fish, at the mall's (already discounted) price
@@ -355,7 +357,7 @@ export function createWarehouse(game) {
       const v = isOpen(d) && venue(d);
       if (!v || busy(d)) continue;
       const p = v.pantry?.() || {}, mk = meatFor(d);
-      const low = (p.stock ?? 99) < 12 || (mk && have('m:' + mk) >= 4 && (p.meat || 0) < 4) || (freshFor(d) >= 10 && (p.freshRoom || 0) >= 20);
+      const low = (p.stock ?? 99) < 12 || (mk && have('m:' + mk) >= 4 && (p.meat || 0) < 8) || (freshFor(d) >= 10 && (p.freshRoom || 0) >= 20);
       if (low && S.cash >= stockCost(d) + 50) { deliver(d, true); return; }
     }
     const m = mallV();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bakeStatic } from './bake.js';
-import { popText } from './pop.js';
+import { popText, mergePop } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit } from './kit.js';
 import { branchKiosk } from './kiosk.js';
@@ -354,7 +354,7 @@ export function createBusStation(game) {
     if (a) { if (a.type === 'bags') ring.position.set(a.bay.x - 1.4, 0.05, 4.2); else ring.position.set(WIN_X[0], 0.05, WIN_Z + 0.4); }
   }
   const pops = [];
-  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null || mergePop(pops, pos, text)) return;
     if (!active) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 3.2, pos.z); scene.add(o); pops.push({ o, t: 1.4 });

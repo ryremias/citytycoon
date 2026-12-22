@@ -22,7 +22,7 @@ export const CROPS = {
 };
 const CROP_KEYS = Object.keys(CROPS);
 const DRY_AFTER = 18;      // a watered field dries out after this many seconds; growth stops while dry
-const SPOIL_AFTER = 45;    // ripe crops rot if nobody harvests them
+const SPOIL_AFTER = 75;    // ripe crops rot if nobody harvests them
 const PLOTS = [];          // 3 rows of 4 fields
 for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLOTS.push([-9 + c * 4.2, -5.6 + r * 4.4]);
 // the south fields, opened up by the Food Warehouse
@@ -726,7 +726,7 @@ export function createFarm(game) {
   // end of the city day: the rating moves halfway toward how today went
   function takeDayStats() {
     const s = stats, starsWas = F.stars, worked = s.growT + s.dryT;
-    const target = 3.2 + Math.min(0.8, s.harvested / 60) - s.spoiled * 0.3 - (worked ? Math.min(1.2, (s.dryT / worked) * 2.5) : 0)
+    const target = 3.2 + Math.min(0.8, s.harvested / 60) - Math.min(1, s.spoiled * 0.3 * 6 / Math.max(6, plots.filter(plotOn).length)) - (worked ? Math.min(1.2, (s.dryT / worked) * 2.5) : 0)
       + 0.2 * (F.sprinkler ? 1 : 0) + 0.15 * (F.staff.farmhand > 0) + 0.15 * (F.staff.foreman > 0) + 0.1 * (F.barnUp || 0);
     if (worked || s.harvested) F.stars = Math.max(1, Math.min(5, F.stars + (target - F.stars) * 0.5));
     stats = freshStats();

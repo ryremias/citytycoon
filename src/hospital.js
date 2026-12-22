@@ -19,9 +19,9 @@ const KINDS = {
 };
 export const HP_STAFF = [
   { id: 'receptionist', name: 'Receptionist', role: 'Checks patients in at the desk. Opening crew', cost: [1800], wage: 25, kind: 'job' },
-  { id: 'nurse', name: 'Nurse', role: 'Triages patients, and goes in with standard visits and surgery. Opening crew', cost: [2700, 4500], wage: 35, kind: 'job' },
+  { id: 'nurse', name: 'Nurse', role: 'Triages patients, and goes in with standard visits and surgery. Opening crew', cost: [2700, 4500, 8000, 12000], wage: 35, kind: 'job' },
   { id: 'doctor', name: 'Doctor', role: 'Treats patients in the ER rooms. Opening crew; each ER-room upgrade unlocks one more, and a 4th comes with all 8 rooms and a Senior physician', cost: [6000, 10000, 15000, 21000], wage: 70, kind: 'job' },
-  { id: 'janitor', name: 'Janitor', role: 'Cleans a room after every patient. Opening crew', cost: [1500], wage: 20, kind: 'job' },
+  { id: 'janitor', name: 'Janitor', role: 'Cleans a room after every patient. Opening crew', cost: [1500, 4000], wage: 20, kind: 'job' },
   { id: 'paramedic', name: 'Paramedic', role: 'Brings emergencies in by ambulance (and from the helipad)', cost: [9000], wage: 45, kind: 'job' },
   { id: 'surgeon', name: 'Surgeon', role: 'Operates in the operating room: some standard patients need surgery', cost: [24000], wage: 140, kind: 'job' },
   { id: 'pharmacist', name: 'Pharmacist', role: 'Like the Hotel concierge, with prescriptions: most patients buy one on the way out (+$15–30)', cost: [7500], wage: 40, kind: 'job' },
@@ -447,7 +447,7 @@ export function createHospital(game) {
   let spawnT = 3, ambSpawnT = 20, airSpawnT = 60, bgCash = 0, bgT = 10;
   function spawnEvery() {
     const m = (0.45 + 0.1 * (S.rep || 0) + 0.08 * A.stars) * (isOpen('busstation') ? 1.08 : 1) * (isOpen('hotel') ? 1.05 : 1) * (S.city?.festival > 0 ? 1.2 : 1);
-    return 6.5 / m;
+    return 4.5 / m;
   }
   function arrivals(dt) {
     spawnT -= dt;

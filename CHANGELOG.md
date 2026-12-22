@@ -2,6 +2,27 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.46: Bug sweep: cleaner closing, fairer ratings, busier Mall (2026-12-22)
+
+- Theater: no new shows start after closing time and no new moviegoers arrive. Anyone whose show won't start gets a refund, and the long line of people along the sidewalk is gone.
+- Theme Park: at closing, people far back in a ride line give up their place and head for the gate, so the park empties properly.
+- Zoo and Theme Park: litter no longer carries over from one day to the next (the night crew sweeps up), and janitors clean faster. Zoo visitors drop less litter, and at closing they stop lingering at exhibits.
+- Food Warehouse: a full restaurant pantry no longer gets more dry ingredients (the Cantina had piled up over 2,000). Meat is sent sooner, so chicken wings and other meat dishes stay on the menu.
+- Cantina: the first goal card ("Serve 100 meals to unlock the Farm") goes away once the Farm is open. Every restaurant's Who does what list names the Food Warehouse driver when they buy your ingredients.
+- City Hall: the Aquarium's description no longer mentions exhibit fees. The last decoration, the skylight, is now a thin gold frame instead of a big disc covering the desk.
+- College stadiums: on game day the team card says the game is on now.
+- Farm: crops wait longer before they spoil, and the rating is fairer on a big farm.
+- Animal Farm: troughs hold twice as much feed, so keepers keep every pen fed. The beef pen says its beef goes straight to the butcher.
+- Shopping Mall: shoppers walk faster, browse a little quicker, and up to 160 groups can be inside, so the arcade, sushi bar and shops earn from early in the day.
+- Parking Garage: many more drivers come, and more again as your city grows.
+- General Store: the stockroom racks show boxes for the stock waiting in the back.
+- Hospital: hire up to 4 nurses and 2 janitors, and patients come more often.
+- Hotel: maids clean rooms faster, and guests given a lesser room no longer flash a red message over the desk.
+- Higher ratings for well-run venues: Airport, Harbor, college stadiums, Theme Park and Zoo.
+- Theme Park: every coaster now stays inside the park fence.
+- Money popups at the same spot join into one number at the Hotel, Bus Station and City Transit, so they no longer pile up.
+- Side panel headers no longer wrap awkwardly (Steakhouse, Theater, Aquarium, college stadiums).
+
 ## v0.45: Night shifts, organic produce and better tips (2026-12-21)
 
 - Permits cost exactly what the goals say: the Farm is $750 (a rounding step had made it $1,000).

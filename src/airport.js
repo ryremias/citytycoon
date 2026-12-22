@@ -754,8 +754,8 @@ export function createAirport(game) {
   function nightly() {
     const s = { ...stats }, starsWas = A.stars;
     const pax = Math.max(20, s.flyers);
-    const target = 2.6 + 0.12 * GATES.filter(gateOpen).length ** 0.7 + 0.12 * Object.keys(SHOPS).filter(shopOpen).length + (A.staff.manager ? 0.2 : 0) + (A.up.tower ? 0.1 : 0)
-      - Math.min(1, s.missed / pax * 6) - Math.min(0.5, s.late * 0.1) - Math.min(0.4, s.lost * 0.05) - (s.weather ? 0.1 : 0);
+    const target = 3.0 + 0.12 * GATES.filter(gateOpen).length ** 0.7 + 0.12 * Object.keys(SHOPS).filter(shopOpen).length + (A.staff.manager ? 0.2 : 0) + (A.up.tower ? 0.1 : 0)
+      - Math.min(1, s.missed / pax * 4) - Math.min(0.5, s.late * 0.1) - Math.min(0.4, s.lost * 0.05) - (s.weather ? 0.1 : 0);
     if (s.flyers) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     stats = freshStats();
     const rev = s.fares + s.shops + s.touristExtra;

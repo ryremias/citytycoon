@@ -500,7 +500,7 @@ export function createZoo(game) {
         if (x) { v.sat += x.sick ? 0.2 : Math.min(1, (x.food + x.clean) / 2 + 0.15) * (1 + 0.1 * x.deck + 0.05 * x.hab); v.satN++; }
         v.state = 'view'; v.t = 4 + Math.random() * 3; return;
       }
-      if (s.x === 'food' && plazaOn('food')) { earn(14, 'food'); A.litter += 0.2; v.state = 'view'; v.t = 7; return; }
+      if (s.x === 'food' && plazaOn('food')) { earn(14, 'food'); A.litter += 0.1; v.state = 'view'; v.t = 7; return; }
       if (s.x === 'cart' && plazaOn('carts')) { earn([5, 6, 4][Math.floor(Math.random() * 3)], 'carts'); v.state = 'view'; v.t = 2.5; return; }
       if (s.x === 'carousel' && plazaOn('carousel')) { earn(4, 'carousel'); v.state = 'ride'; v.t = 8; return; }
       if (s.x === 'train' && plazaOn('train')) { earn(5, 'train'); v.state = 'ride'; v.t = 14; return; }
@@ -508,12 +508,12 @@ export function createZoo(game) {
     }
     if (v.state === 'out') {
       if (v.satN) { const sat = Math.max(0, Math.min(1.2, v.sat / v.satN + (A.staff.guide ? 0.1 : 0) - A.litter / 250)); stats.satSum += sat; stats.satN++; }
-      A.litter = Math.min(100, A.litter + 0.25);
+      A.litter = Math.min(100, A.litter + 0.12); // halved when the zoo grew to 1,500 visitors
       v.gone = true;
     }
   }
   function visitorTick(v, dt) {
-    if (v.state === 'view' || v.state === 'ride') { v.t -= dt; if (v.t <= 0) next(v); return; }
+    if (v.state === 'view' || v.state === 'ride') { if (closing()) v.t = Math.min(v.t, 1); v.t -= dt; if (v.t <= 0) next(v); return; }
     if (step(v, dt, 3.2)) arrive(v);
   }
   function sendGuests(n, from = 'bus') { if (!crewReady() || closing()) return; for (let i = 0; i < n; i++) spawnVisitor(from); if (from === 'bus') stats.bus += n; }
@@ -573,7 +573,7 @@ export function createZoo(game) {
       if ((x.bad > 25 || Math.random() < dt * 0.00004) && !(game.university?.()?.perk?.('science') && Math.random() < 0.25)) { x.sick = 1; x.bad = 0; stats.sickN++; if (active) toast(`The ${e.name.toLowerCase()} are sick: ${A.staff.vet ? 'a vet is on the way' : 'hire a vet'}`); }
     }
     const jan = staff.filter(a => a.id === 'janitor').length;
-    A.litter = Math.max(0, A.litter - dt * 0.35 * jan);
+    A.litter = Math.max(0, A.litter - dt * 0.6 * jan);
   }
   // the Food Warehouse restocks feed once its delivery driver is hired: its own stock first, the rest 15% off
   let feedT = 3;
@@ -790,8 +790,9 @@ export function createZoo(game) {
     const s = { ...stats, babies: [...stats.babies] }, starsWas = A.stars;
     const sat = s.satN ? s.satSum / s.satN : 0;
     const sickNow = ownedEx().filter(e => A.ex[e.id].sick).length;
-    const target = 2.0 + 2.2 * Math.min(1, sat) - Math.min(0.6, A.litter / 150) - 0.15 * sickNow + 0.2 * (A.staff.manager > 0) + 0.1 * Math.min(2, A.staff.guide) + 0.05 * Object.keys(A.plaza).length;
+    const target = 2.2 + 2.2 * Math.min(1, sat) - Math.min(0.6, A.litter / 150) - 0.15 * sickNow + 0.2 * (A.staff.manager > 0) + 0.1 * Math.min(2, A.staff.guide) + 0.05 * Object.keys(A.plaza).length;
     if (s.visitors) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
+    A.litter = 0; // the night crew sweeps the paths
     for (const e of ownedEx()) {
       const x = A.ex[e.id];
       if (x.baby > 0) { x.baby--; continue; }

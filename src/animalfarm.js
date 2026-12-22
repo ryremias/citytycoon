@@ -37,7 +37,7 @@ const HW = 3.1, HD = 3.3;                         // half width / depth of a pen
 const PEN_SIZE = [3, 5, 8], PEN_COST = [3500, 9000]; // animals per pen
 const FEED_CAP = [40, 120], SILO_COST = 3000;
 const PARLOR_COST = 5000, SHADE_COST = 2500;
-const TROUGH = 12, FULL_FOR = 24;                 // a meal keeps an animal fed this many seconds
+const TROUGH = 24, FULL_FOR = 24;                 // a meal keeps an animal fed this many seconds
 const READY_CAP = 16, CARRY = 12, FEED_PRICE = 1, CORN_FEED = 2;
 const CHOW_CAP = 40, MILL = new THREE.Vector3(2.4, 0, 6.2), MILL_STAND = new THREE.Vector3(2.4, 0, 1.2);
 // the butcher shop, in the west end of the yard: each steer's worth of beef makes CUTS_PER prime cuts for the Steakhouse
@@ -767,7 +767,7 @@ export function createAnimalFarm(game) {
     $('afpens').innerHTML = pens.filter(p => !ANIMALS[p.id].needWh || annexOn()).map(p => {
       const an = ANIMALS[p.id];
       const sub = an.meatOnly ? `${p.s.own ? `${p.animals.length} ${an.many} &middot; ${Math.floor(p.s.meat || 0)} ready for the butcher` : `${penSize()} ${an.many}`} &middot; raised for meat: the butcher cuts turkey breasts for the Trattoria, through the Food Warehouse`
-        : p.s.own ? `${p.animals.length} ${an.many} &middot; ${p.s.ready} ${an.prod} waiting &middot; trough ${p.s.trough}/${TROUGH} &middot; about ${money(perDay(p.id))}/day`
+        : p.s.own ? `${p.animals.length} ${an.many} &middot; ${p.id === 'cattle' && team.butcher.length && !p.s.ready ? 'beef goes straight to the butcher' : `${p.s.ready} ${an.prod} waiting`} &middot; trough ${p.s.trough}/${TROUGH} &middot; about ${money(perDay(p.id))}/day`
         : `${an.prod[0].toUpperCase() + an.prod.slice(1)}, ${money(an.price)} each &middot; ${penSize() * (an.double ? 2 : 1)} ${an.many} would make about ${money(perDay(p.id))}/day`;
       const right = p.s.own ? '<span class="hired">Yours</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-pen="${p.id}"`, an.cost);
       return `<div class="srow"><div class="grow"><b>${an.name}</b><div class="sub">${sub}</div></div>${right}</div>`;

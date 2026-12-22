@@ -4,7 +4,7 @@ import { branchKiosk } from './kiosk.js';
 import { bakeStatic } from './bake.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { has, dealRows, buyDeal } from './deals.js';
-import { LANDS, LAND_IDS, RIDES, rideById, isRide, cells, graph, inPoly, inset, clipConvex, toWorld, OUT, IN, CX, CY, R as HR, RI, at, region } from './parkmap.js';
+import { LANDS, LAND_IDS, RIDES, rideById, isRide, cells, graph, inPoly, inset, shrink, clipConvex, toWorld, OUT, IN, CX, CY, R as HR, RI, at, region } from './parkmap.js';
 
 // The Theme Park: a hexagon, twice the Zoo's size, with Main Street Plaza in the middle and six lands round it.
 // You buy a land, then its attractions one by one. Visitors (dots) pay a day pass at the gate, then queue for the
@@ -186,10 +186,18 @@ export function createThemePark(game) {
   function buildCoaster(g, r, sp, list) {
     const [sx, sz] = W(r.x, r.y), { N, T } = frame(r);
     const cx = sx + N[0] * sp.dv + T[0] * sp.du, cz = sz + N[1] * sp.dv + T[1] * sp.du;
-    const pts = [], n = 22;
-    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, u = sp.rx * (Math.cos(t) + sp.w * Math.cos(3 * t + 1)), v = sp.rz * (Math.sin(t) + sp.w * Math.sin(2 * t + 2));
-      const y = (sp.small ? 0.6 : 1.0) + sp.h * (0.55 + 0.45 * Math.cos(t)) * (0.78 + 0.22 * Math.cos(3 * t + 1.3));
-      pts.push(V(cx + T[0] * u + N[0] * v, y, cz + T[1] * u + N[1] * v)); }
+    const n = 22, fence = shrink(OUT, [CX, CY], 0.94);
+    const inPark = p => inPoly([p.x * 20 + CX, p.z * 20 + CY], fence);
+    let pts = [];
+    // shrink the loop until every bit of track is inside the park fence
+    for (let sc = 1; sc > 0.4; sc -= 0.05) {
+      pts = [];
+      for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, u = sc * sp.rx * (Math.cos(t) + sp.w * Math.cos(3 * t + 1)), v = sc * sp.rz * (Math.sin(t) + sp.w * Math.sin(2 * t + 2));
+        const y = (sp.small ? 0.6 : 1.0) + sp.h * (0.55 + 0.45 * Math.cos(t)) * (0.78 + 0.22 * Math.cos(3 * t + 1.3));
+        pts.push(V(cx + T[0] * u + N[0] * v, y, cz + T[1] * u + N[1] * v)); }
+      const probe = new THREE.CatmullRomCurve3(pts, true).getSpacedPoints(80);
+      if (probe.every(inPark)) break;
+    }
     const curve = new THREE.CatmullRomCurve3(pts, true);
     const rail = sp.small ? 0.13 : 0.2;
     k.S.mesh(g, new THREE.TubeGeometry(curve, sp.small ? 80 : 220, rail, 6, true), sp.col, 0, 0, 0, { edges: false });
@@ -647,6 +655,7 @@ export function createThemePark(game) {
       if (A.up.lockers && Math.random() < 0.16) earn(4, 'lockers');
       next(v); return;
     }
+    if (v.state === 'walk' && closing() && !v.stop?.spend) { leave(v); return; }
     if (v.state === 'walk') {
       const r = v.stop;
       if (!owned(r.id) || !staffed.has(r.id) || A.rides[r.id].broken) { v.sat += 0.3; v.satN += 0.5; v.done.add(r.id); next(v); return; }
@@ -724,7 +733,7 @@ export function createThemePark(game) {
   }
   function careTick(dt) {
     const jan = A.staff.janitor;
-    A.litter = Math.max(0, A.litter - dt * 0.3 * jan);
+    A.litter = Math.max(0, A.litter - dt * 0.5 * jan);
     for (const r of ownedList()) { const st = A.rides[r.id]; if (st.broken) { st.bt = (st.bt || 0) + dt; if (st.bt > 45 && !staff.some(a => a.task?.id === r.id)) { st.broken = 0; retag(); } } }
   }
 
@@ -875,10 +884,11 @@ export function createThemePark(game) {
     const sat = s.satN ? s.satSum / s.satN : 0;
     const broken = ownedList().filter(r => A.rides[r.id].broken).length;
     const mix = ['kids', 'family', 'thrill'].filter((_, t) => ownedList().some(r => isRide(r) && r.thrill === t)).length;
-    const target = 1.9 + 2.2 * Math.min(1, sat) - Math.min(0.6, A.litter / 150) - 0.15 * broken + 0.2 * (A.staff.manager > 0) + 0.1 * (mix - 2) + 0.05 * Math.min(4, Object.keys(A.up).length);
+    const target = 2.3 + 2.2 * Math.min(1, sat) - Math.min(0.6, A.litter / 150) - 0.15 * broken + 0.2 * (A.staff.manager > 0) + 0.1 * (mix - 2) + 0.05 * Math.min(4, Object.keys(A.up).length);
     if (s.visitors) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     if (A.up.season && crewReady()) { const n = 60 * attractions(); S.cash += n; s.season = n; }
     for (const r of ownedList()) A.rides[r.id].broken = 0;
+    A.litter = 0; // the night crew sweeps the paths
     stats = freshStats();
     const rev = s.pass + s.fastpass + s.food + s.shops + s.photos + s.lockers + s.season;
     return { rev, cost: s.spent, stars: A.stars, starsWas,
@@ -927,6 +937,8 @@ export function createThemePark(game) {
     }
     careTick(dt);
     for (const r of RIDES) if (r.kind !== 'gate' && !r.spend) rideTick(r, dt);
+    // closing: whoever can't make the next two runs gives up their place and heads for the gate
+    if (closing()) for (const r of RIDES) { const q = Q[r.id]; if (q && !r.spend && q.length > 2 * capOf(r)) for (const v of q.splice(2 * capOf(r))) { v.state = 'walk'; v.satN += 0.2; v.sat += 0.2; leave(v); } }
     for (const a of staff) staffTick(a, dt);
     for (const v of visitors) visitorTick(v, dt);
     for (let i = visitors.length - 1; i >= 0; i--) if (visitors[i].gone) visitors.splice(i, 1);

@@ -95,6 +95,7 @@ const MGR_NEEDS = ['clerk', 'usher', 'janitor', 'security', 'cashier', 'cook', '
 
 // the floor plan (see the design doc): screens across the back, lobby in front, street outside
 const DOOR_Z = -3, ENTRY = V(2, 9.6), STREET_Z = 12.4;
+const EDGE_X = 14; // moviegoers appear and vanish this far along the sidewalk, so no long parade outside
 const BOX = V(-7.6, 5.5), BOXQ = x => V(-5.6 + x, 5.5);
 const POD = V(2, 0.5), PODQ = x => V(3.0 + x, 0.5);
 const TILL = V(14, 6.2), SNACKQ = x => V(14 - x, 3.6), SHELF = V(16.6, 3.8);
@@ -407,7 +408,7 @@ export function createTheater(game) {
   function rollKind() { let r = Math.random() * KSUM; for (const x of KINDS) { if ((r -= x.w) < 0) return x; } return KINDS[0]; }
   function spawnGroup(from) {
     const kind = rollKind(), n = kind.n[0] + ((Math.random() * (kind.n[1] - kind.n[0] + 1)) | 0);
-    const g = makeEnt(groupMesh(n, kind.id), V(from === 'hotel' ? -30 : 30, STREET_Z + (Math.random() - 0.5)), 2.8, { guest: true, kind: kind.id, n, likes: pick(kind.likes), patience: 0, mood: 0, from });
+    const g = makeEnt(groupMesh(n, kind.id), V(from === 'hotel' ? -EDGE_X : EDGE_X, STREET_Z + (Math.random() - 0.5)), 2.8, { guest: true, kind: kind.id, n, likes: pick(kind.likes), patience: 0, mood: 0, from });
     g.unruly = Math.random() < 1 / 12;
     g.task = guestTask(g);
     stats.groups++;
@@ -427,7 +428,8 @@ export function createTheater(game) {
   }
   function choose(g) { // the soonest show of the genre they want, else any big film, else nothing
     const booked = s => (s.state === 'board' && s.t < 9 ? s.later : s.next);
-    const open = ROOMS.filter(r => isOpen(r.id) && showing(r) && !(r.id === 'grand' && premDay()) && booked(R[r.id]) + g.n <= cap(r));
+    const open = ROOMS.filter(r => isOpen(r.id) && showing(r) && !(r.id === 'grand' && premDay()) && booked(R[r.id]) + g.n <= cap(r))
+      .filter(r => !game.closing?.() || (R[r.id].state === 'board' && R[r.id].t >= 9)); // closing: only shows already boarding
     const eta = r => { const s = R[r.id]; return s.state === 'board' ? s.t : s.state === 'play' ? s.t + 40 : s.state === 'exit' ? 30 : 25; };
     const want = open.filter(r => showing(r).genre === g.likes).sort((a, b) => eta(a) - eta(b));
     if (want.length) return { r: want[0], match: true };
@@ -451,6 +453,7 @@ export function createTheater(game) {
     const online = !!H.eres || (deal('online') && Math.random() < 0.8);
     if (online) { ticket(g); stats.online = (stats.online || 0) + 1; }
     const ok = online || (yield* queueAt(g, boxQ, BOXQ, 8, 40));
+    if (ok && !g.room && game.closing?.()) { yield* walk(g, ENTRY); yield* walk(g, V(EDGE_X, STREET_Z)); removeEnt(g); return; } // closing: nothing left to show, no hard feelings
     if (!ok || !g.room) { yield* walkAway(g, ok ? 'Nothing they want to see' : 'Gave up at the box office'); return; }
     const rid = g.room.id;
     // snacks
@@ -476,9 +479,11 @@ export function createTheater(game) {
       if (s.state === 'board' && g.forShow === s.showN + 1) return true;
       if (s.state === 'play' && g.forShow === s.showN && s.t > SHOW - LATE_IN) { g.late = true; return true; } // slips in during the trailers
       if (g.forShow <= s.showN) { missed = true; return true; }
+      if (game.closing?.() && s.state !== 'board' && s.state !== 'play') { g.refund = true; return true; } // closing: their show won't start
       g.patience -= g.dt; if (g.patience <= 0) { missed = true; return true; }
       return false;
     };
+    if (g.refund) { const p = price(s.r, g) * g.n; S.cash -= p; stats.tickets -= p; if (g.forShow > s.showN) s.next = Math.max(0, s.next - g.n); yield* walk(g, ENTRY); yield* walk(g, V(EDGE_X, STREET_Z)); removeEnt(g); return; }
     if (missed) { if (g.forShow > s.showN) s.next = Math.max(0, s.next - g.n); yield* walkAway(g, s.state === 'dirty' ? 'The room was never cleaned' : 'Missed the show'); return; }
     // take a seat
     const slot = s.slots.find(p => !s.groups.some(o => o.slot === p)) || pick(s.slots);
@@ -489,7 +494,7 @@ export function createTheater(game) {
     yield () => s.state === 'exit' || g.thrownOut;
     g.seated = false;
     s.groups.splice(s.groups.indexOf(g), 1);
-    if (g.thrownOut) { stats.unruly++; yield* walkOutOf(g, rid); yield* walk(g, ENTRY); yield* walk(g, V(30, STREET_Z)); removeEnt(g); return; }
+    if (g.thrownOut) { stats.unruly++; yield* walkOutOf(g, rid); yield* walk(g, ENTRY); yield* walk(g, V(EDGE_X, STREET_Z)); removeEnt(g); return; }
     // review: waits, a dirty room, late starts, unruly neighbours, the film they wanted
     let review = 4.4 + g.mood + 0.12 * H.up[rid].sound + 0.06 * H.up[rid].seats + 0.08 * H.decor + (g.match ? 0.2 : -0.5) - (g.late ? 0.4 : 0) - Math.min(1.2, g.annoyed * 0.08);
     if (rid === 'vip') review += 0.3;
@@ -497,14 +502,14 @@ export function createTheater(game) {
     H.total += g.n; stats.people += g.n;
     yield* walkOutOf(g, rid);
     yield* walk(g, ENTRY);
-    yield* walk(g, V(g.from === 'hotel' ? -30 : 30, STREET_Z));
+    yield* walk(g, V(g.from === 'hotel' ? -EDGE_X : EDGE_X, STREET_Z));
     removeEnt(g);
   }
   function* walkAway(g, why) {
     stats.upset++; stats.reviews.push(1.2); (stats.why ||= {})[why] = (stats.why[why] || 0) + 1;
     popup(g.mesh.position, why, 'bad');
     yield* walk(g, ENTRY);
-    yield* walk(g, V(30, STREET_Z));
+    yield* walk(g, V(EDGE_X, STREET_Z));
     removeEnt(g);
   }
   const tooLate = g => { const s = R[g.room.id]; return g.forShow < s.showN || (g.forShow === s.showN && !(s.state === 'play' && s.t > SHOW - LATE_IN + 4)); };
@@ -667,7 +672,7 @@ export function createTheater(game) {
         popup(e.mesh.position, `Caught: ticket + ${money(FINE)} fine`, 'good');
         const p = 14 + FINE; S.cash += p; stats.fines += p; stats.caught++; game.refresh();
       }
-      yield* walk(e, ENTRY); yield* walk(e, V(30, STREET_Z));
+      yield* walk(e, ENTRY); yield* walk(e, V(EDGE_X, STREET_Z));
       sneaks.splice(sneaks.indexOf(e), 1); removeEnt(e);
     })();
     sneaks.push(e);
@@ -720,7 +725,7 @@ export function createTheater(game) {
     if (!isOpen(r.id)) return;
     if (r.id === 'grand' && prem) return;
     if (s.state === 'ready') {
-      if (showing(r) && daytime() && !(r.id === 'grand' && premDay())) { s.state = 'board'; s.t = BOARD; s.late = 0; s.forced = false; s.filmNow = showing(r); }
+      if (showing(r) && daytime() && !game.closing?.() && !(r.id === 'grand' && premDay())) { s.state = 'board'; s.t = BOARD; s.late = 0; s.forced = false; s.filmNow = showing(r); }
     } else if (s.state === 'board') {
       s.t -= dt;
       if (s.t <= 0) {
@@ -1206,7 +1211,7 @@ export function createTheater(game) {
         const rate = (game.university?.()?.perk?.('english') ? 1.1 : 1) * (0.06 + 0.045 * screens() + (isOpen('grand') ? 0.05 : 0)) * draw() * (0.6 + 0.15 * S.rep) * (0.55 + 0.15 * H.stars)
           * (H.opening > 0 ? 1.6 : 1) * (newRelease > 0 ? 1.3 : 1) * (S.city?.festival > 0 ? 1.3 : 1) * (game.transit?.()?.boost?.('theater') ?? 1);
         spawnT -= dt;
-        if (spawnT <= 0 && rate > 0) { spawnT = (1 / rate) * (0.6 + Math.random() * 0.8); if (boxQ.length < 10 && crewReady()) spawnGroup(); }
+        if (spawnT <= 0 && rate > 0) { spawnT = (1 / rate) * (0.6 + Math.random() * 0.8); if (boxQ.length < 10 && crewReady() && !game.closing?.()) spawnGroup(); }
         sneakT -= dt;
         if (sneakT <= 0) { sneakT = 45 + Math.random() * 50; if (H.total >= 40 && sneaks.length < 2) spawnSneak(); }
         if (H.prem && H.prem.day <= S.day && !prem && clock > 25) startPremiere();
@@ -1285,7 +1290,7 @@ export function createTheater(game) {
   }
   // other venues send moviegoers: the Hotel concierge and the Bus Station
   function sendGuests(n, from) {
-    if (!daytime() || game.dayInfo?.()?.phase !== 'open' || boxQ.length >= 10) return;
+    if (!daytime() || game.dayInfo?.()?.phase !== 'open' || game.closing?.() || boxQ.length >= 10) return;
     const g = spawnGroup(from);
     if (from === 'hotel') stats.fromHotel++; else stats.fromBus++;
     return g;

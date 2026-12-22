@@ -508,7 +508,7 @@ export function createCollege(game, id) {
     const l10 = T.results.slice(-10);
     $('team').innerHTML = `<div class="rrow"><span class="grow"><b>${K.team}</b></span><b>${T.wins}-${T.losses}</b></div>
       <div class="rsub">Last 10: ${l10.length ? l10.map(r => `<b style="color:${r === 'W' ? '#16a34a' : 'var(--coral, #e5484d)'}">${r}</b>`).join(' ') : 'no games yet'} &middot; win chance ${Math.round(winChance() * 100)}%${T.streak > 1 ? ` &middot; ${T.streak} wins in a row` : ''}</div>
-      <div class="rsub">Home games every ${K.every} days &middot; next ${nextGame() ? `in ${nextGame()} day${nextGame() === 1 ? '' : 's'}` : 'today'}. Students pay ${money(K.student)}, city fans ${money(K.ticket)}.</div>
+      <div class="rsub">Home games every ${K.every} days &middot; ${today === 'game' && (phase === 'gates' || phase === 'live') ? 'game on now' : `next ${nextGame() ? `in ${nextGame()} day${nextGame() === 1 ? '' : 's'}` : 'today'}`}. Students pay ${money(K.student)}, city fans ${money(K.ticket)}.</div>
       <div class="rsub">${A.donors ? `<b>Donor suites open:</b> ${K.nDonor} suites at ${money(K.donor)} a game. After a home game a donor may give ${money(K.gift[0])}–${money(K.gift[1])}: ${Math.round((0.10 + 0.05 * Math.max(0, T.streak - 1)) * 100)}% now (+5% for every win in a row), once a week at most${A.lastGift != null ? `; last gift on day ${A.lastGift}` : ''}.` : 'Win a game to open the donor suites.'}</div>`
       + (id === 'cfootball' ? '<div class="rsub">The stadium lends the City Stars its training ground: +5% win chance at the Stadium.</div>' : '');
     const evs = Object.entries(K.events);
@@ -587,7 +587,7 @@ export function createCollege(game, id) {
     const s = { ...stats }, starsWas = A.stars;
     if (s.events) {
       const fill = s.fans / Math.max(1, capacity() * K.per);
-      const target = 2.4 + 1.4 * Math.min(1, fill) - Math.min(1, s.gaveUp / 20) - Math.min(0.8, s.lostFood / 30) - 0.4 * s.incidents - (s.dirty ? 0.5 : 0) + (A.up.board ? 0.2 : 0) + (today === 'game' && T.results.at(-1) === 'W' ? 0.3 : 0) + 0.15 * (A.staff.manager > 0);
+      const target = 2.8 + 1.4 * Math.min(1, fill) - Math.min(1, s.gaveUp / 20) - Math.min(0.8, s.lostFood / 30) - 0.4 * s.incidents - (s.dirty ? 0.5 : 0) + (A.up.board ? 0.2 : 0) + (today === 'game' && T.results.at(-1) === 'W' ? 0.3 : 0) + 0.15 * (A.staff.manager > 0);
       A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     }
     A.litter = Math.max(0, A.litter - 30 * A.staff.janitor);

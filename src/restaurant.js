@@ -2166,14 +2166,14 @@ export function createRestaurant(game, T = CANTINA) {
     { job: 'Cook', by: workers.cook.length ? 'Cooks' : nobody('cook') },
     { job: 'Clear tables, wash dishes', by: workers.busboy.length ? (R.up.buscart ? `Busboys (${Math.min(R.up.buscart, workers.busboy.length)} with bus carts)` : 'Busboys') : workers.server.length ? 'Servers (slowly)' : nobody('busboy') },
     ...(T.bar ? [{ job: 'Mix drinks at the bar', by: workers.bartender.length ? 'Bartender' : nobody('bartender') }] : []),
-    { job: 'Buy ingredients', by: 'You: use the pantry (+10)' },
+    { job: 'Buy ingredients', by: game.isUnlocked?.('warehouse') && S.warehouse?.staff?.driver ? 'Food Warehouse driver' : 'You: use the pantry (+10)' },
     { job: 'Fill in when it gets busy', by: managed() ? 'Manager' : 'Nobody yet (Manager)' },
   ];
   function renderPanel() {
     if (!here) return; // the Cantina and the Trattoria share one side panel
     const farm = farmOn();
     $('rbuy').onclick = () => buy();
-    $('rgoalsec').hidden = !T.ownsDay;
+    $('rgoalsec').hidden = !T.ownsDay || R.meals >= 100 || game.isUnlocked?.('farm'); // the first goal only, until the Farm is open
     $('rtitle').textContent = T.title;
     $('rwho').innerHTML = duties().map(d => `<div class="who ${d.by.startsWith('Nobody') ? 'none' : 'staff'}"><span>${d.job}</span><b>${d.by}</b></div>`).join('');
     $('rstaff').innerHTML = STAFF.map(s => {

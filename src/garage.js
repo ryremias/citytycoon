@@ -687,10 +687,10 @@ export function createGarage(game) {
       if (game.dayInfo?.()?.doors) {
         // demand: reputation, the fee you set, the shuttle and rush hours
         const feeF = Math.pow(FEE0 / G.fee, 1.3);
-        const demand = (0.55 + 0.14 * S.rep + 0.08 * G.floors) * feeF * (crew.shuttle.length ? 1.1 : 1) * (rush ? 2.8 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
+        const demand = (0.7 + 0.14 * S.rep + 0.12 * G.floors + 0.04 * (game.openCount?.() || 0)) * feeF * (crew.shuttle.length ? 1.1 : 1) * (rush ? 2.8 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
         if (feeF < 1) stats.priceLost = (stats.priceLost || 0) + dt * (demand / feeF - demand) / 7; // drivers the price put off
         spawnT -= dt;
-        if (spawnT <= 0) { spawnT = (7 / demand) * (0.6 + Math.random() * 0.8); if (crewReady()) arrive(); }
+        if (spawnT <= 0) { spawnT = (4 / demand) * (0.6 + Math.random() * 0.8); if (crewReady()) arrive(); }
         for (const c of [...breakdowns]) if (!c.fixBy && clock - (c.brokeAt ?? clock) > 30) fixed(c); // with no tow driver, the driver gets it going in the end
         rushT -= dt;
         if (rushT <= 0) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bakeStatic } from './bake.js';
-import { popText } from './pop.js';
+import { popText, mergePop } from './pop.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { C, makeKit, whoRows } from './kit.js';
 import { branchKiosk } from './kiosk.js';
@@ -22,7 +22,7 @@ const DELUXE_CLEAN = 1.35;             // a deluxe room takes longer to make up
 const CHECKIN = 4, CHECKOUT = 3;       // seconds at the desk
 // check-out runs all morning; check-in opens a little later, so rooms can be made up in between
 const CHECKOUT_BY = 36, CHECKIN_FROM = 40; // seconds into the day (about 1:25 pm and 1:40 pm)
-const CLEAN_YOU = 12, CLEAN_MAID = 16; // seconds to clean a room
+const CLEAN_YOU = 12, CLEAN_MAID = 12; // seconds to clean a room
 const QUEUE = 4, WAIT_SEATS = 6;
 const CAR_CAP = [4, 6, 8], CAR_COST = [1500, 3500];
 const FLOOR_T = [0.6, 0.4, 0.25], MOTOR_COST = [2000, 5000]; // seconds per floor
@@ -612,7 +612,7 @@ export function createHotel(game) {
     const RANK = { std: 0, dlx: 1, suite: 2, ph: 3 };
     const settled = RANK[tierOf(g.room)] < RANK[g.want || 'std'];
     room.mood = g.patience * (settled ? 0.75 : 1); room.stay = g.nights; room.bell = 0; room.type = g.type;
-    if (settled) popup(g.mesh.position, `No ${g.want === 'ph' ? 'penthouse' : g.want === 'suite' ? 'suite' : 'deluxe'} free: room ${roomName(g.room)}`, 'bad');
+    if (settled) stats.settled = (stats.settled || 0) + 1; // took a lesser room: counted, without a red popup over the desk
     // a free bellhop takes the bags
     const bh = bellhops.find(b => !b.job);
     if (bh) {
@@ -1062,7 +1062,7 @@ export function createHotel(game) {
 
   // ---------- popups and toasts ----------
   const pops = [];
-  function popup(pos, text, cls) { text = popText(text, cls); if (text == null) return;
+  function popup(pos, text, cls) { text = popText(text, cls); if (text == null || mergePop(pops, pos, text)) return;
     const o = label(text, `pop ${cls}`);
     o.position.set(pos.x, 3.2, pos.z);
     scene.add(o); pops.push({ o, t: 1.4 });

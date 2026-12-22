@@ -114,6 +114,7 @@ export function createGiftShop(game) {
   scene.add(sun);
   const k = makeKit(false);
   const world = new THREE.Group();
+  const backBoxes = [];
   scene.add(world);
   const hits = [];
   const addHit = (w, h, d, x, y, z, act) => {
@@ -149,6 +150,8 @@ export function createGiftShop(game) {
       const x = -10 + i * 4.6;
       for (const y of [0, 1.2]) k.S.box(world, 3.6, 0.1, 1.2, 0xf97316, x, y + 0.2, ZB + 1.0);
       for (const dx of [-1.75, 1.75]) k.S.box(world, 0.1, 2.5, 1.2, 0x334155, x + dx, 0, ZB + 1.0);
+      // cardboard boxes on the racks: they show how full the stockroom is
+      for (const y of [0, 1.2]) for (const bx of [-1.1, 0, 1.1]) backBoxes.push(k.S.box(world, 0.9, 0.7, 0.9, 0xc8a06a, x + bx, y + 0.25, ZB + 1.0));
     }
     // the shop sign over the front, the door mat
     k.sign(world, 'GENERAL STORE', 4.4, 0.9, -1, 1.2, ZF + 0.2, { bg: '#ec4899', fg: '#ffffff' });
@@ -780,6 +783,7 @@ export function createGiftShop(game) {
     if (bgT <= 0) { bgT = 10; if (bgCash >= 1 && !active) game.income?.(Math.round(bgCash), 'General Store'); bgCash = 0; }
     if (!active) return;
     shelves.forEach(shelfTag);
+    { const tot = Object.values(A.back).reduce((x, y) => x + (y || 0), 0), show = Math.min(backBoxes.length, Math.ceil(tot / 12)); backBoxes.forEach((b, i) => { b.visible = i < show; }); }
     { const html = van.state !== 'dock' ? `<div class="sn">Van out${van.load ? ': kiosk run' : ''}</div>` : A.orders.length ? '<div class="sn">Orders waiting</div>' : ''; vanTag.visible = !!html; if (vanTag.element.dataset.h !== html) { vanTag.element.innerHTML = html; vanTag.element.dataset.h = html; } }
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];

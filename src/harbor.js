@@ -728,7 +728,7 @@ export function createHarbor(game) {
     const store = Math.round(A.yard * 15);
     if (store) { S.cash += store; }
     const pax = Math.max(20, s.pax);
-    const target = 2.6 + 0.15 * BERTHS.filter(berthOpen).length + 0.1 * Object.keys(SHOPS).filter(shopOpen).length + (A.staff.manager ? 0.2 : 0) + (A.up.light ? 0.15 : 0) + (A.up.lounge ? 0.1 : 0)
+    const target = 3.0 + 0.15 * BERTHS.filter(berthOpen).length + 0.1 * Object.keys(SHOPS).filter(shopOpen).length + (A.staff.manager ? 0.2 : 0) + (A.up.light ? 0.15 : 0) + (A.up.lounge ? 0.1 : 0)
       - Math.min(1, s.missed / pax * 6) - Math.min(0.6, s.late * 0.25) - Math.min(0.3, s.held * 0.02) - (s.yardFull ? 0.15 : 0);
     if (s.pax || s.lifts) A.stars = Math.max(1, Math.min(5, A.stars + (target - A.stars) * 0.5));
     stats = freshStats();

@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.60: Movie Theater: online ticketing removed (2026-12-23)
+
+- The Movie Theater no longer offers Online ticketing. If you had bought it, the $60,000 is refunded. Online reservations stay: every guest books ahead and skips the box office and the usher.
+
 ## v0.59: Restaurants close sooner (2026-12-23)
 
 - Last seating: the Cantina and Trattoria seat their last party at 7:45 pm, the Steakhouse at 7:30 pm. After that nobody new joins the line, and anyone still waiting is thanked and sent home (no rating lost).

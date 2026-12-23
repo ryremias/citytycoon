@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.60', date: '2026-12-23', title: 'Movie Theater: online ticketing removed', items: [
+    'The Movie Theater no longer offers Online ticketing. If you had bought it, the $60,000 is refunded. Online reservations stay: every guest books ahead and skips the box office and the usher.',
+  ] },
   { v: '0.59', date: '2026-12-23', title: 'Restaurants close sooner', items: [
     'Last seating: the Cantina and Trattoria seat their last party at 7:45 pm, the Steakhouse at 7:30 pm. After that nobody new joins the line, and anyone still waiting is thanked and sent home (no rating lost).',
     'No new course after 8 pm: tables finish the course they are on and get the check.',

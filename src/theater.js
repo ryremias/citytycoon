@@ -71,7 +71,6 @@ const PREP = [
 ];
 // partner deals: perks other venues make possible, bought here
 const TH_DEALS = [
-  { id: 'online', name: 'Online ticketing', price: 60000, sub: '8 in 10 groups buy their tickets online and walk straight past the box office', needs: 'airport', needsName: 'the Airport' },
   WH_DEAL(15000, 'Snack stock crates'),
   { id: 'farm', name: 'Farm supply deal', price: 6000, sub: 'Snack stock costs 10% less: corn and fruit straight from the Farm', needs: 'farm', needsName: 'the Farm' },
 ];
@@ -117,6 +116,8 @@ export function createTheater(game) {
   for (const r of ROOMS) H.up[r.id] ||= { seats: 0, sound: 0, clean: 0 };
   H.deals ??= {};
   const deal = id => has(game, H.deals, TH_DEALS.find(d => d.id === id));
+  // online ticketing was removed: anyone who bought it gets the $60,000 back
+  if (H.deals?.online) { delete H.deals.online; S.cash += 60000; }
   const isOpen = id => !!H.rooms[id];
   const screens = () => ROOMS.filter(r => r.id !== 'grand' && isOpen(r.id)).length;
   const cap = r => Math.round(r.seats * (1 + 0.1 * H.up[r.id].seats));
@@ -477,8 +478,8 @@ export function createTheater(game) {
     yield* walk(g, V(ENTRY.x + (g.from === 'hotel' ? -1 : 1), STREET_Z - 1));
     yield* walk(g, ENTRY);
     // the box office
-    // online ticketing (with the Airport): 8 in 10 groups bought ahead and skip the box office
-    const online = !!H.eres || (deal('online') && Math.random() < 0.8);
+    // online reservations: every guest booked ahead and skips the box office
+    const online = !!H.eres; // online reservations: every guest booked ahead
     if (online) { ticket(g); stats.online = (stats.online || 0) + 1; }
     const ok = online || (yield* queueAt(g, boxQ, BOXQ, 8, 40));
     if (ok && !g.room && game.closing?.()) { yield* walk(g, ENTRY); yield* walk(g, V(EDGE_X, STREET_Z)); removeEnt(g); return; } // closing: nothing left to show, no hard feelings
@@ -557,7 +558,7 @@ export function createTheater(game) {
       ticket(g);
     })();
   }
-  // pick the show and take the money: at the box office, or online (with the Airport)
+  // pick the show and take the money: at the box office, or online (with Online reservations)
   function ticket(g) {
     {
       const c = choose(g);
@@ -1211,7 +1212,7 @@ export function createTheater(game) {
     $('thday').textContent = `Day ${S.day}`;
     $('thstars').innerHTML = `${stars(H.stars)} Theater rating ${H.stars.toFixed(1)} &middot; short lines, clean rooms, shows on time and the films people want raise it`;
     const inside = ents.filter(e => e.guest).length;
-    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office${deal('online') ? ` (${stats.online || 0} groups bought online today)` : ''} &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
+    $('thsum').innerHTML = `${inside} groups inside &middot; ${boxQ.length} at the box office &middot; ${snackQ.length} at snacks<br>Today: ${stats.people} moviegoers, ${money(stats.tickets + stats.snacks + stats.fines)} taken${stats.upset ? `, ${stats.upset} left upset` : ''}${H.opening > 0 ? `<br><b>Grand opening: 60% more guests for ${Math.ceil(H.opening)}s</b>` : newRelease > 0 ? `<br><b>New release buzz: 30% more guests for ${Math.ceil(newRelease)}s</b>` : ''}`;
     if ($('thwho')) { const h = whoRows([['Sell tickets', crew.clerk.length ? 'Ticket clerk' : ''], ['Check tickets', crew.usher.length ? 'Usher' : ''], ['Take snack orders', crew.cashier.length ? 'Cashier' : ''],
       ['Clean screens', crew.janitor.length ? 'Janitors' : ''], ['Carry snack crates', crew.stock.length ? 'Stock clerk' : ''], ['Start shows on time', crew.proj.length ? 'Projectionist' : '!Nobody: shows start late'],
       ['Order snacks', 'Automatic'], ['New films', `Automatic, every ${RUN_DAYS} days`]]); if ($('thwho').dataset.h !== h) { $('thwho').innerHTML = h; $('thwho').dataset.h = h; } }

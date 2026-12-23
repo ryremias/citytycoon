@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.54', date: '2026-12-23', title: 'Garage prices, Trattoria carts', items: [
+    'Parking Garage: floor 5 now costs $250,000, floor 6 $400,000, and the Automatic exit $500,000.',
+    'Trattoria: buy up to 4 serving carts ($4,000, $8,000, $14,000, $22,000).',
+  ] },
   { v: '0.53', date: '2026-12-23', title: 'Popcorn maker needs more corn', items: [
     'The Movie Theater\'s Automatic popcorn maker now unlocks after 2,000 corn harvested at the Farm (was 500).',
   ] },

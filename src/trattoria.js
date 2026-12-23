@@ -151,7 +151,7 @@ export const TRATTORIA = {
   busCartCost: [12000, 18000, 24000], // one per busboy
   upCost: { indwash: [35000] },
   lineCost: 25000, // the guest pager system
-  cartCost: [4000],
+  cartCost: [4000, 8000, 14000, 22000], // up to 4 serving carts
   gate: ['server', 'host', 'cook', 'busboy'], // the opening crew, hired before anything else
   floor: [0xb9824f, 0xe8d3b0], wall: 0xf1e4c8, trim: 0x4d6b2f, bg: 0xf3ead8,
   openSign: 'APERTO', openBg: '#15803d', menuTitle: 'MENU',

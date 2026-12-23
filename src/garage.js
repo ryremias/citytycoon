@@ -10,10 +10,10 @@ import { C, makeKit, whoRows } from './kit.js';
 // and leave. Your job is keeping the traffic moving: work the booth, push broken-down cars,
 // pick up trash, walk off prowlers, and set the fee so the floors stay busy but not full.
 const BAYS = 12;                                  // bays per floor
-const FLOOR_COST = [4000, 8000, 15000, 40000, 60000]; // floors 2 to 6 (5 needs the Stadium, 6 the College Basketball Arena)
+const FLOOR_COST = [4000, 8000, 15000, 250000, 400000]; // floors 2 to 6 (5 needs the Stadium, 6 the College Basketball Arena)
 const MAX_FLOORS = 6;
 const ENTRY2_X = -16.6;                           // the second entrance, once the College Football Stadium is open
-const AUTOEXIT_PRICE = 60000, AUTOEXIT_DECOR = 10; // plate-reading exit: needs 10 City Hall decorations
+const AUTOEXIT_PRICE = 500000, AUTOEXIT_DECOR = 10; // plate-reading exit: needs 10 City Hall decorations
 const FEE0 = 4, FEE_MIN = 1, FEE_MAX = 12;        // dollars an hour
 const HOUR = 15;                                  // seconds of stay billed as one hour
 const ENTRY_X = -9, AISLE_Z = -3.5, LOOP_X = 13, EXIT_Z = 4.0, LANE_Z = 10.6, FAR_Z = 12.8;

@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.54: Garage prices, Trattoria carts (2026-12-23)
+
+- Parking Garage: floor 5 now costs $250,000, floor 6 $400,000, and the Automatic exit $500,000.
+- Trattoria: buy up to 4 serving carts ($4,000, $8,000, $14,000, $22,000).
+
 ## v0.53: Popcorn maker needs more corn (2026-12-23)
 
 - The Movie Theater's Automatic popcorn maker now unlocks after 2,000 corn harvested at the Farm (was 500).

@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.63: Airport: staff for every gate (2026-12-23)
+
+- Gate agents: hire one for every open gate, up to 14 (was 6).
+- Ground crew: hire one for every open gate, up to 14 (was 4). Each crew turns around one plane at a time; a plane with no crew free takes twice as long.
+
 ## v0.62: Airport: ticket prices and international routes (2026-12-23)
 
 - Domestic passengers pay $30 a ticket, international passengers $50.

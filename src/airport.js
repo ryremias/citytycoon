@@ -49,9 +49,9 @@ export const SHOPS = {
 export const AP_STAFF = [
   { id: 'checkin', name: 'Check-in agent', role: 'Staffs a check-in desk. Opening crew', cost: [2200, 3800, 5200, 7500], wage: 40 },
   { id: 'security', name: 'Security officer', role: 'Runs one security lane (X-ray and scanner). Opening crew', cost: [3000, 4500, 6000, 7500], wage: 45 },
-  { id: 'gateagent', name: 'Gate agent', role: 'Boards one flight at a time. Opening crew', cost: [2200, 3800, 5200, 6800, 8200, 9800], wage: 40 },
+  { id: 'gateagent', name: 'Gate agent', role: 'Boards one flight at a time: one for every open gate. Opening crew', cost: [2200, 3800, 5200, 6800, 8200, 9800, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 26000], wage: 40 },
   { id: 'baggage', name: 'Baggage handler', role: 'Unloads bags onto the carousels and loads departing bags: faster bags, fewer lost', cost: [2200, 3800, 5200, 6800], wage: 35 },
-  { id: 'ground', name: 'Ground crew', role: 'Cleans and refuels planes between flights: quicker turnarounds', cost: [3000, 4500, 6000, 7500], wage: 40 },
+  { id: 'ground', name: 'Ground crew', role: 'Cleans and refuels one plane at a time between flights: one for every open gate. A plane with no crew takes twice as long to turn around', cost: [3000, 4500, 6000, 7500, 9000, 10500, 12000, 13500, 15000, 16500, 18000, 19500, 21000, 22500], wage: 40 },
   { id: 'atc', name: 'Air traffic controller', role: 'Planes come and go 15% more often, and fewer delays', cost: [22000], wage: 150 },
   { id: 'retail', name: 'Shop staff', role: 'Runs one airside shop or the lounge', cost: [1200, 1200, 1400, 1400, 1500, 1500], wage: 25 },
   { id: 'manager', name: 'Airport manager', role: 'Fuller flights (+5%) and a better rating', cost: [30000], wage: 200, boss: true },
@@ -348,7 +348,7 @@ export function createAirport(game) {
     if (id === 'security') return i < 4 ? V(SECX + ARCH_X + 1.6, 0, LANE_Z[i] + 0.4) : null;
     if (id === 'gateagent') { const open = GATES.filter(gateOpen); const g = open[i % Math.max(1, open.length)]; return g ? V(g.gx + 2, 0, -6.4) : null; }
     if (id === 'baggage') return V(BAGX + CAR_X[i % 3] - 1, 0, -5.4);
-    if (id === 'ground') { const open = GATES.filter(gateOpen); const g = open[(i * 3 + 1) % Math.max(1, open.length)]; return g ? V(g.gx + 3, 0, -13) : null; }
+    if (id === 'ground') { const open = GATES.filter(gateOpen); const g = open[i % Math.max(1, open.length)]; return g ? V(g.gx + 3, 0, -13) : null; }
     if (id === 'manager') return V(SECX - 2, 0, 4.6);
     if (id === 'atc') return null;
     if (id === 'retail') { const ids = Object.keys(SHOPS).filter(s => A.shops[s] && termOpen(SHOPS[s].term)); const s = ids[i]; if (!s) return null; const sh = SHOPS[s], T = TERMS[sh.term]; const j = Object.keys(SHOPS).filter(x => SHOPS[x].term === sh.term).indexOf(s); return V(T.x - T.w / 2 + 4 + j * 7, 0, 3.4); }
@@ -407,7 +407,7 @@ export function createAirport(game) {
       if (closing() && !f.sent) return; // no more flights after last call unless someone is waiting for it
       if (f.t <= 0) { f.phase = 'landing'; f.t = 4; }
     } else if (f.phase === 'landing') { placePlane(g, Math.max(0, f.t / 4)); if (f.t <= 0) { f.phase = 'unload'; f.t = 6 / (1 + 0.25 * A.staff.baggage); placePlane(g, 0); spawnArrivals(f); } }
-    else if (f.phase === 'unload') { if (f.t <= 0) { f.phase = 'clean'; f.t = A.staff.ground ? 5 / (1 + 0.2 * (A.staff.ground - 1)) : 10; } }
+    else if (f.phase === 'unload') { if (f.t <= 0) { const crews = Object.values(flights).filter(x => x.phase === 'clean' && x.crew).length; f.phase = 'clean'; f.crew = crews < A.staff.ground; f.t = f.crew ? 5 : 10; } }
     else if (f.phase === 'clean') { if (f.t <= 0) { f.phase = 'board'; f.t = 0; f.agent = null; } }
     else if (f.phase === 'board') {
       // a gate agent boards one flight at a time
@@ -643,7 +643,7 @@ export function createAirport(game) {
     if (!crewReady() && !GATE_CREW.includes(s.id)) return 'Hire the opening crew first';
     if (s.id === 'security' && A.staff.security >= nLanes()) return 'Needs another security lane';
     if (s.id === 'retail' && A.staff.retail >= Object.keys(A.shops).length) return 'Buy a shop first';
-    if (s.id === 'gateagent' && A.staff.gateagent >= GATES.filter(gateOpen).length) return 'One per open gate';
+    if ((s.id === 'gateagent' || s.id === 'ground') && A.staff[s.id] >= GATES.filter(gateOpen).length) return 'One per open gate: open another gate first';
     return '';
   }
   function hire(id) {

@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.63', date: '2026-12-23', title: 'Airport: staff for every gate', items: [
+    'Gate agents: hire one for every open gate, up to 14 (was 6).',
+    'Ground crew: hire one for every open gate, up to 14 (was 4). Each crew turns around one plane at a time; a plane with no crew free takes twice as long.',
+  ] },
   { v: '0.62', date: '2026-12-23', title: 'Airport: ticket prices and international routes', items: [
     'Domestic passengers pay $30 a ticket, international passengers $50.',
     'Each additional international route (Rome, Tokyo, Hong Kong, Sydney, Rio de Janeiro, Cape Town) now costs $500,000.',

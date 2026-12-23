@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.53: Popcorn maker needs more corn (2026-12-23)
+
+- The Movie Theater's Automatic popcorn maker now unlocks after 2,000 corn harvested at the Farm (was 500).
+
 ## v0.52: Bigger Parking Garage (2026-12-23)
 
 - Two more floors: floor 5 ($40,000) once you own the Stadium, and floor 6 ($60,000) once you own the College Basketball Arena.

@@ -78,7 +78,7 @@ const TH_DEALS = [
 // online reservations: every guest books ahead, skips the box office and the usher. Very expensive; every screen must be open
 const ERES_PRICE = 600000;
 const RUN_DAYS = 2, PREM_EVERY = 3;            // films change every 2 days; the Grand Hall holds a premiere every 3
-const POPPER_PRICE = 45000, POPPER_CORN = 500; // automatic popcorn maker: needs 500 corn harvested at the Farm
+const POPPER_PRICE = 45000, POPPER_CORN = 2000; // automatic popcorn maker: needs 2000 corn harvested at the Farm
 const STARS_TIER = [0, 3000, 6000, 10000];   // star appearances: 0 to 3 stars on the carpet
 const CATER = 1200, FINE = 20, STOCK_MAX = 120, CRATE = 10, CRATES = 4;
 const STAFF = [

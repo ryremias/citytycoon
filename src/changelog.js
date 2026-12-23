@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.53', date: '2026-12-23', title: 'Popcorn maker needs more corn', items: [
+    'The Movie Theater\'s Automatic popcorn maker now unlocks after 2,000 corn harvested at the Farm (was 500).',
+  ] },
   { v: '0.52', date: '2026-12-23', title: 'Bigger Parking Garage', items: [
     'Two more floors: floor 5 ($40,000) once you own the Stadium, and floor 6 ($60,000) once you own the College Basketball Arena.',
     'Owning the College Football Stadium widens the garage with a second entrance. Each car takes the shorter line, and twice as many can wait outside.',

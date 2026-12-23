@@ -70,6 +70,9 @@ const STATIONS = [
   { id: 'cold', name: 'Cold', x: -3.4 },
   { id: 'cold', name: 'Cold', x: -1.0 },
   { id: 'pastry', name: 'Pastry', x: 1.6 },
+  // the back kitchen line (upgrade): one more grill and one more cold station, further back along the counter
+  { id: 'grill', name: 'Grill', x: -13.4, need: 'line2' },
+  { id: 'cold', name: 'Cold', x: -15.8, need: 'line2' },
 ];
 
 // The ids match the Cantina's, so every job works the same way: the sommelier and the jazz trio stand in
@@ -117,6 +120,7 @@ const EXTRA_UPGRADES = [
   { id: 'vip', name: 'VIP section', cost: [15000], decor: true, sub: n => (n ? '3 VIP booths behind the rope: celebrities and high rollers tip 3 times as much' : 'Opens 3 booths on the VIP platform. VIPs tip 3 times as much; hire a security guard to keep the paparazzi out'), next: () => '3 VIP booths' },
   { id: 'aging', name: 'Dry-aging cabinet', cost: [8000], decor: true, sub: n => (n ? 'Every steak +$6, and the rating rises with every meal' : 'A glass cabinet of aging beef by the kitchen door: every steak +$6'), next: () => 'every steak +$6' },
   { id: 'valet', name: 'Valet stand', cost: [6000], decor: true, needs: 'parking', needName: 'Needs the Parking Garage', sub: n => (n ? 'Valets park diners\' cars at the Parking Garage: 15% more diners' : 'Diners hand their keys over at the door and the valets park at the Parking Garage: 15% more diners'), next: () => '15% more diners' },
+  { id: 'line2', name: 'Back kitchen line', cost: [45000], decor: true, sub: n => (n ? 'A third grill and a third cold station at the back of the kitchen: more steaks and starters cooking at once' : 'Add a grill and a cold station at the back of the kitchen, so more dishes cook at once'), next: () => 'a grill and a cold station' },
   { id: 'stools', name: 'More bar stools', cost: [3000, 6000], sub: n => `${STOOLS[n]} stools round the island bar`, next: n => `${STOOLS[n + 1]} stools` },
   { id: 'cocktails', name: 'Top-shelf bottle tower', cost: [3000, 6000, 10000], sub: n => `Cocktails sell for $${10 + 3 * n}${n ? ', and guests stay for more rounds' : ''}`, next: n => `$${13 + 3 * n} cocktails` },
 ];
@@ -349,6 +353,16 @@ export const STEAKHOUSE = {
     return g;
   },
   decor(k, g, n, up = {}) {
+    if (up.line2) { // the back kitchen line: a charcoal grill with its own hood, and a cold station
+      const Z = -9.1;
+      k.S.box(g, 2.2, 1.4, 1.3, 0x2a2a2a, -13.4, 0, Z);
+      k.S.box(g, 2.2, 0.3, 1.3, 0x1f1f1f, -13.4, 1.42, Z);
+      for (let i = 0; i < 7; i++) k.S.box(g, 0.05, 0.03, 1.1, 0xb91c1c, -14.25 + i * 0.28, 1.74, Z, { edges: false, emissive: 0x7a1500 });
+      k.S.box(g, 2.4, 0.5, 1.2, C.steel, -13.4, 3.3, Z);
+      k.S.box(g, 2.2, 1.4, 1.3, 0xd9dde3, -15.8, 0, Z);
+      k.S.box(g, 2.0, 0.12, 1.2, 0xe0f2fe, -15.8, 1.42, Z);
+      for (const dx of [-0.6, 0, 0.6]) k.S.ball(g, 0.14, dx < 0 ? C.leaf : 0xf97316, -15.8 + dx, 1.66, Z - 0.2, { edges: false });
+    }
     const X0 = ROOM[0];
     // the waiting lounge: red leather sofas, gold-legged armchairs, a low gold table with a candle
     const [lx, lz] = LOUNGE_TABLE;

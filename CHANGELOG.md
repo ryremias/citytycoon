@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.56: Long lines slow arrivals, Steakhouse back kitchen line (2026-12-23)
+
+- Restaurants: once 6 groups are waiting in line, new guests turn up less and less often with every extra group in line.
+- Steakhouse: new Back kitchen line upgrade ($45,000) adds a third grill and a third cold station at the back of the kitchen, so more dishes cook at once.
+
 ## v0.55: Smarter waiters and busboys, University unlock fixed (2026-12-23)
 
 - Waiters fill every trip: they grab every ready plate on the pass up to what they can carry (hands, tray or cart), whole tables first, and no longer wait for plates to come in pairs. They wait at the pass only a moment, for a plate of a table they are carrying that is about to finish cooking.

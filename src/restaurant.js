@@ -890,6 +890,7 @@ export function createRestaurant(game, T = CANTINA) {
 
   // ---------- stations, the pass, the dish rack ----------
   const stationLive = s => menu().some(d => DISHES[d].station === s.id);
+  const stationOn = s => !s.need || !!R.up[s.need]; // stations an upgrade adds stay unused until it's bought
   const stations = STATIONS.map(s => {
     const st = { ...s, ticket: null, t: 0, dur: 1, done: false, by: null };
     st.tag = label('', 'sb');
@@ -1537,7 +1538,7 @@ export function createRestaurant(game, T = CANTINA) {
   // a table getting restless while it waits to order is seen before the next plate run
   const urgentOrder = () => (nextOrder()?.patience ?? 1) < 0.6;
   function cook(a) {
-    const s = stations.find(s => !s.ticket && !s.by && pendingFor(s));
+    const s = stations.find(s => stationOn(s) && !s.ticket && !s.by && pendingFor(s));
     return s && haveFood() ? enqueue(a, actCook(s)) : false;
   }
   function staffAI(dt) {
@@ -1911,9 +1912,11 @@ export function createRestaurant(game, T = CANTINA) {
     const speed = 1 + 0.35 * st.server + 0.2 * st.cook + 0.12 * st.host + 0.1 * st.prep + 0.15 * st.busboy + 0.08 * R.up.machine + 0.3 * st.manager;
     const groupsPerSec = ((R.tables + 1.6 * R.booths + 2.4 * R.longs) * speed) / 36 * (T.demand?.(R) || 1) * (game.hotel?.()?.diners?.() || 1) * (game.garage?.()?.diners?.() || 1) * (game.bus?.()?.diners?.() || 1) * (game.theater?.()?.diners?.() || 1); // decorations, theme add-ons, the hotel concierge
     const repFactor = 0.55 + 0.2 * R.stars;
-    const waitingTooLong = queue.length >= 2 ? 1.8 : 1; // a visible line puts people off
+    // a visible line puts people off; from 6 groups waiting, each extra group makes new arrivals rarer still
+    const q = queue.filter(g => g.state === 'queue').length;
+    const waitingTooLong = q >= 6 ? 1.8 * Math.pow(1.4, q - 5) : q >= 2 ? 1.8 : 1;
     const interval = waitingTooLong / (groupsPerSec * repFactor * demand() * cityBoost());
-    return THREE.MathUtils.clamp(interval, 3, 40) * (0.75 + Math.random() * 0.5);
+    return THREE.MathUtils.clamp(interval, 3, q >= 6 ? 240 : 40) * (0.75 + Math.random() * 0.5);
   }
   // City Hall projects: advertising brings more guests, a festival even more (and better tips).
   const cityBoost = () => (S.city.adDays > 0 ? 1.25 : 1) * (S.city.festival > 0 ? 1.5 : 1);
@@ -2436,6 +2439,7 @@ export function createRestaurant(game, T = CANTINA) {
       sl.plate = { dish: tk.dish, g: tk.g, fresh: !!tk.fresh, mesh, by: null };
     }
     for (const s of stations) {
+      if (s.tag.visible !== stationOn(s)) s.tag.visible = stationOn(s);
       if (s.ticket && !s.done) { s.t += dt; if (s.t >= s.dur) s.done = true; }
       if (s.ticket && s.done) {
         if (s.ticket.dead) { s.ticket = null; }

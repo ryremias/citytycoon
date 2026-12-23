@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.56', date: '2026-12-23', title: 'Long lines slow arrivals, Steakhouse back kitchen line', items: [
+    'Restaurants: once 6 groups are waiting in line, new guests turn up less and less often with every extra group in line.',
+    'Steakhouse: new Back kitchen line upgrade ($45,000) adds a third grill and a third cold station at the back of the kitchen, so more dishes cook at once.',
+  ] },
   { v: '0.55', date: '2026-12-23', title: 'Smarter waiters and busboys, University unlock fixed', items: [
     'Waiters fill every trip: they grab every ready plate on the pass up to what they can carry (hands, tray or cart), whole tables first, and no longer wait for plates to come in pairs. They wait at the pass only a moment, for a plate of a table they are carrying that is about to finish cooking.',
     'Waiters deliver food before collecting payment, and serve along a route: nearest table first, then the nearest from there.',

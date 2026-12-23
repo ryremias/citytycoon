@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.59: Restaurants close sooner (2026-12-23)
+
+- Last seating: the Cantina and Trattoria seat their last party at 7:45 pm, the Steakhouse at 7:30 pm. After that nobody new joins the line, and anyone still waiting is thanked and sent home (no rating lost).
+- No new course after 8 pm: tables finish the course they are on and get the check.
+- After closing, guests eat three times as fast instead of twice.
+- The end of the night is a trickle, not a rush: once the kitchen has closed, each restaurant checks out one table at a time, nearest to done first, and every table pays for what it was served. Nobody is sent home all at once.
+
 ## v0.58: Whole-meal orders, smarter farms, Night shift staff (2026-12-23)
 
 - Restaurants: guests order the whole meal at once (starter, main and dessert), so the kitchen knows what is coming. Courses still go out in order; the next course is cooked as the table nears the end of the current one, or ahead of time when the kitchen is free and the pass has room.

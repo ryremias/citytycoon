@@ -1,6 +1,12 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.59', date: '2026-12-23', title: 'Restaurants close sooner', items: [
+    'Last seating: the Cantina and Trattoria seat their last party at 7:45 pm, the Steakhouse at 7:30 pm. After that nobody new joins the line, and anyone still waiting is thanked and sent home (no rating lost).',
+    'No new course after 8 pm: tables finish the course they are on and get the check.',
+    'After closing, guests eat three times as fast instead of twice.',
+    'The end of the night is a trickle, not a rush: once the kitchen has closed, each restaurant checks out one table at a time, nearest to done first, and every table pays for what it was served. Nobody is sent home all at once.',
+  ] },
   { v: '0.58', date: '2026-12-23', title: 'Whole-meal orders, smarter farms, Night shift staff', items: [
     'Restaurants: guests order the whole meal at once (starter, main and dessert), so the kitchen knows what is coming. Courses still go out in order; the next course is cooked as the table nears the end of the current one, or ahead of time when the kitchen is free and the pass has room.',
     'Restaurants: a seated party that leaves upset now shows up in the notifications, with what they were waiting for.',

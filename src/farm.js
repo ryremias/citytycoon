@@ -387,6 +387,7 @@ export function createFarm(game) {
     F.barn[p.f.crop] += n;
     const extra = c.yield - n ? game.warehouse?.()?.store?.(p.f.crop, c.yield - n) || 0 : 0; // the rest goes to the warehouse
     stats.harvested += n + extra; stats.toWh += extra;
+    if (p.f.crop === 'corn') F.cornTotal = (F.cornTotal || 0) + n + extra; // lifetime corn: unlocks the Theater's popcorn maker
     Object.assign(p.f, { crop: null, t: 0, water: 0, ripe: 0 });
     renderPanel();
   });

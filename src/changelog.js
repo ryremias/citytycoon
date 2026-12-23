@@ -1,6 +1,12 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.50', date: '2026-12-23', title: 'A simpler Movie Theater', items: [
+    'Films are no longer bought. Every screen gets a new film automatically every 2 days, free, each a different genre. The Kids Room always shows a family film. The Films tab lists what is on.',
+    'Premieres run on a schedule: once the Grand Hall is open, a brand-new 5 star film premieres there every 3 days, booked for you at no cost. The Premieres tab shows the next date. The red carpet now adds 10% more premiere guests instead of being required.',
+    'Nobody misses their show anymore. Guests with a ticket walk in even after the film has started. If they arrive after it ends, the same ticket gets them into the next showing.',
+    'New snack upgrade: the Automatic popcorn maker ($45,000). It unlocks after 500 corn has been harvested at the Farm (counting from this update). Popcorn is ready the moment it is ordered, and cooks make everything else twice as fast.',
+  ] },
   { v: '0.49', date: '2026-12-22', title: 'Fast-growth contract', items: [
     'Food Warehouse: a new upgrade, the Fast-growth contract ($90,000). Crops at the Farm and eggs, milk, wool, truffles, fish and meat at the Animal Farm take half as long to produce, as long as the warehouse is staffed.',
   ] },

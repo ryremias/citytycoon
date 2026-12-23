@@ -89,7 +89,7 @@ export const VENUES = [
     connects: 'The General Store pays 50% more for its goods from out of town until you buy its Factory supply deal.' },
   { id: 'university', name: 'University', level: 18, at: [-36, 104], pad: [24, 16], rot: 225, color: '#1e3a5f',
     adds: 'Build a campus: classrooms, dorms floor by floor, libraries, a pond and the Rotunda. Students pay tuition and rent; graduates unlock city-wide perks.',
-    req: { money: 750000, rep: 4.5, goal: 'Open the Mountain Forest habitat at the Zoo', own: 'zooMountain' },
+    req: { money: 750000, rep: 4.5, goal: 'Open the Rainforest habitat at the Zoo', own: 'zooRain' },
     connects: 'Graduation milestones speed up the Factory, Hospital and Theater, cut wages and permit prices. Opens the college football stadium and basketball arena. A City Transit station and the Mall\'s Campus Books.' },
   { id: 'cfootball', name: 'College Football Stadium', level: null, counted: true, at: [-22, 80], pad: [16, 12], rot: 45, color: '#7f1d1d', icon: 'stadium', sub: 'university',
     adds: 'The City U Owls play at home every 3 days. Student section, city fans, donor suites and TV rights.',

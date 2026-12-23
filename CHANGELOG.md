@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.55: Smarter waiters and busboys, University unlock fixed (2026-12-23)
+
+- Waiters fill every trip: they grab every ready plate on the pass up to what they can carry (hands, tray or cart), whole tables first, and no longer wait for plates to come in pairs. They wait at the pass only a moment, for a plate of a table they are carrying that is about to finish cooking.
+- Waiters deliver food before collecting payment, and serve along a route: nearest table first, then the nearest from there.
+- Busboys clear several tables per trip, up to 8 plates in a tub (16 with a bus cart), nearest table next, then drop everything at the dishwasher. They never pick up more than the dish rack has room for.
+- Fixed a deadlock: the University needed the Zoo's Mountain Forest, but Mountain Forest needs the University. The University now asks for the Rainforest habitat instead.
+
 ## v0.54: Garage prices, Trattoria carts (2026-12-23)
 
 - Parking Garage: floor 5 now costs $250,000, floor 6 $400,000, and the Automatic exit $500,000.

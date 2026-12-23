@@ -1,6 +1,12 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.55', date: '2026-12-23', title: 'Smarter waiters and busboys, University unlock fixed', items: [
+    'Waiters fill every trip: they grab every ready plate on the pass up to what they can carry (hands, tray or cart), whole tables first, and no longer wait for plates to come in pairs. They wait at the pass only a moment, for a plate of a table they are carrying that is about to finish cooking.',
+    'Waiters deliver food before collecting payment, and serve along a route: nearest table first, then the nearest from there.',
+    'Busboys clear several tables per trip, up to 8 plates in a tub (16 with a bus cart), nearest table next, then drop everything at the dishwasher. They never pick up more than the dish rack has room for.',
+    'Fixed a deadlock: the University needed the Zoo\'s Mountain Forest, but Mountain Forest needs the University. The University now asks for the Rainforest habitat instead.',
+  ] },
   { v: '0.54', date: '2026-12-23', title: 'Garage prices, Trattoria carts', items: [
     'Parking Garage: floor 5 now costs $250,000, floor 6 $400,000, and the Automatic exit $500,000.',
     'Trattoria: buy up to 4 serving carts ($4,000, $8,000, $14,000, $22,000).',

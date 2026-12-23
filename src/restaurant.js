@@ -107,6 +107,7 @@ export const STAFF = [
 // Decorations: each level makes every bill 8% bigger.
 const DECOR_PCT = 8;
 const BUS_CART = 16; // dirty plates a busboy's bus cart holds (several tables in one trip)
+const BUS_TUB = 8;   // without a cart, a busboy's tub: still several tables a trip
 const CART_PLATES = 6; // plates a waiter wheels out on a serving cart
 const DECOR = ['Cactus garden and papel picado', 'Fiesta banners, talavera plates and chili ristras', 'String lights, a piñata, a sombrero and a guitar'];
 const makeUpgrades = (DECOR, extra = [], lineCost = 15000, cartCost = [2500], pass = { size: PASS_SIZE, cost: [170, 380] }, busCartCost = [8000, 12000]) => [
@@ -1446,40 +1447,34 @@ export function createRestaurant(game, T = CANTINA) {
   // with a pastry waiter on, the other waiters leave the pastry shelf to him, unless a table is about to give up
   const leaveShelf = (sl, g) => sl.shelf && workers.pastry.length && g.patience > 0.35;
   const onPass = g => slots.filter(sl => sl.plate?.g === g && !sl.plate.by && !leaveShelf(sl, g));
-  // the next plate this waiter could pick up: their own tables first, then the table that has waited longest
+  // the next plate this waiter could pick up: more of a table already in hand, then a whole table that fits,
+  // then any ready plate (the table that has waited longest first). No waiting for pairs.
+  const waitingTables = () => groups.filter(g => g.state === 'waitFood' && onPass(g).length).sort((x, y) => x.patience - y.patience);
   function nextPlate(a) {
     if (a.hands.length >= cap(a)) return null;
+    const room = cap(a) - a.hands.length;
     const held = new Set(a.hands.map(p => p.g));
     for (const g of held) { const sl = onPass(g)[0]; if (sl && holding(a, g) < left(g)) return sl; }
-    const jam = passJammed();
-    for (const g of groups) {
-      if (g.state !== 'waitFood' || held.has(g)) continue;
-      const av = onPass(g);
-      if (!av.length) continue;
-      // empty-handed: a table's plates in pairs (or what's left); already carrying: only a table whose whole order is ready and fits
-      if (jam || (a.hands.length ? av.length >= left(g) && left(g) <= cap(a) - a.hands.length : av.length >= Math.min(2, left(g)))) return av[0];
-    }
-    return null;
+    const tables = waitingTables().filter(g => !held.has(g));
+    const whole = tables.find(g => onPass(g).length >= left(g) && left(g) <= room);
+    return onPass(whole || tables[0] || {})[0] || null;
   }
   function deliver(a) {
     const sl = nextPlate(a);
     if (!sl) return false;
-    // more plates waiting than two hands or a tray can take, and a free cart: wheel them all out in one trip
+    // more plates ready than two hands or a tray can take, and a free cart: wheel them all out in one trip
     if (!a.cart && cartsOut() < (R.up.cart || 0)) {
-      const ready = groups.filter(g => g.state === 'waitFood').reduce((n, g) => n + onPass(g).length, 0);
-      if (ready > TRAY) takeCart(a);
+      const ready = waitingTables().reduce((n, g) => n + onPass(g).length, 0);
+      if (ready > cap(a)) takeCart(a);
     }
-    // claim the whole load at once, so another waiter can't take half of a table's plates
-    let n = a.hands.length + 1;
-    enqueue(a, actPickup(sl));
+    // claim the whole load at once, so another waiter can't take half of a table's plates:
+    // this table first, then whole tables that fit, then any other ready plates until hands, tray or cart are full
+    let n = a.hands.length;
     const take = g => { for (const x of onPass(g)) { if (n >= cap(a)) return; if (enqueue(a, actPickup(x))) n++; } };
     take(sl.plate.g);
-    for (const g of groups) {
-      if (n >= cap(a)) break;
-      if (g.state !== 'waitFood' || g === sl.plate.g) continue;
-      const av = onPass(g);
-      if (av.length && av.length >= left(g) && left(g) <= cap(a) - n) take(g);
-    }
+    const tables = waitingTables();
+    for (const g of tables) if (n < cap(a) && onPass(g).length >= left(g) && left(g) <= cap(a) - n) take(g);
+    for (const g of tables) if (n < cap(a)) take(g);
     return true;
   }
   function finishCarrying(a) {
@@ -1487,42 +1482,45 @@ export function createRestaurant(game, T = CANTINA) {
     if (!a.hands.length) return false;
     const sl = nextPlate(a);
     if (sl) { enqueue(a, actPickup(sl)); return true; }
-    // nothing more to pick up: go out, unless it's a lone plate whose partner is nearly cooked
-    const gs = [...new Set(a.hands.map(p => p.g))];
-    // only while the other plate is actually on a stove, and nobody else is waiting on this waiter
-    const otherWork = groups.some(g => g.state === 'ready' && !g.by) || seats.some(t => t.cash && !t.by);
-    const waitForPartner = a.hands.length === 1 && left(gs[0]) > 1 && !passJammed() && cap(a) > 1 && !otherWork && stations.some(st => st.ticket?.g === gs[0]);
-    if (waitForPartner && (a.passWait = (a.passWait || 0) + 1) < 120) return true; // wait at the pass for the other plate (a second or two at most)
+    // nothing more ready: if there's still room and another plate for a table in hand is on a stove, wait a moment
+    // for it so it goes out on this trip; otherwise go out now and serve along a route, nearest table first
+    const cooking = new Set(stations.filter(st => st.ticket).map(st => st.ticket.g));
+    const partner = a.hands.length < cap(a) && !passJammed() && a.hands.some(p => left(p.g) > holding(a, p.g) && cooking.has(p.g));
+    if (partner && (a.passWait = (a.passWait || 0) + 1) < 90) return true;
     a.passWait = 0;
-    const at = a.mesh.position;
-    gs.sort((x, y) => standAt(x.table).distanceTo(at) - standAt(y.table).distanceTo(at));
-    for (const g of gs) a.queue.push(actServe(g));
-    stats.trips = (stats.trips || 0) + 1; stats.plates = (stats.plates || 0) + a.hands.length; if (gs.length > 1) stats.multi = (stats.multi || 0) + 1;
+    const gs = [...new Set(a.hands.map(p => p.g))], route = [];
+    let at = a.mesh.position.clone();
+    while (gs.length) {
+      gs.sort((x, y) => standAt(x.table).distanceTo(at) - standAt(y.table).distanceTo(at));
+      const g = gs.shift(); route.push(g); at = standAt(g.table);
+    }
+    for (const g of route) a.queue.push(actServe(g));
+    stats.trips = (stats.trips || 0) + 1; stats.plates = (stats.plates || 0) + a.hands.length; if (route.length > 1) stats.multi = (stats.multi || 0) + 1;
     return true;
   }
   function bus(a) {
     if (a.hands.length) return false;
     const dirty = seats.filter(t => t.dirty && !t.group && !t.bus.by && rackRoom() >= t.plates);
-    const t = dirty.find(t => t.kind !== 'table') || dirty[0]; // booths and long tables first
-    if (!t) return false;
+    if (!dirty.length) return false;
+    const pos = a.mesh.position;
+    // booths and long tables first, else the nearest dirty table
+    const t = dirty.find(t => t.kind !== 'table') || dirty.slice().sort((x, y) => Math.hypot(x.x - pos.x, x.z - pos.z) - Math.hypot(y.x - pos.x, y.z - pos.z))[0];
     const cartN = R.up.buscart || 0, bi = workers.busboy.indexOf(a);
-    if (bi >= 0 && bi < cartN) { // a busboy with a bus cart clears table after table, up to BUS_CART plates, then drops them all
-      if (!a.cart) takeCart(a);
-      const trip = [t]; let plates = t.plates, room = rackRoom();
-      for (;;) {
-        const last = trip[trip.length - 1];
-        const next = dirty.filter(x => !trip.includes(x) && plates + x.plates <= Math.min(BUS_CART, room))
-          .sort((x, y) => Math.hypot(x.x - last.x, x.z - last.z) - Math.hypot(y.x - last.x, y.z - last.z))[0];
-        if (!next) break;
-        trip.push(next); plates += next.plates;
-      }
-      for (const x of trip) { if (x.cash && !x.by) enqueue(a, actCollect(x)); enqueue(a, actBus(x)); }
-      stats.cartTrips = (stats.cartTrips || 0) + 1; stats.cartTables = (stats.cartTables || 0) + trip.length;
-      a.queue.push(actDrop());
-      return true;
+    const withCart = bi >= 0 && bi < cartN;
+    if (withCart && !a.cart) takeCart(a);
+    // fill the tub (or the bus cart) table after table, nearest next, as long as the dish rack has room for it all
+    const limit = withCart ? BUS_CART : BUS_TUB;
+    const trip = [t]; let plates = t.plates; const room = rackRoom();
+    for (;;) {
+      const last = trip[trip.length - 1];
+      const next = dirty.filter(x => !trip.includes(x) && plates + x.plates <= Math.min(limit, room))
+        .sort((x, y) => Math.hypot(x.x - last.x, x.z - last.z) - Math.hypot(y.x - last.x, y.z - last.z))[0];
+      if (!next) break;
+      trip.push(next); plates += next.plates;
     }
-    if (t.cash && !t.by) enqueue(a, actCollect(t));
-    enqueue(a, actBus(t));
+    for (const x of trip) { if (x.cash && !x.by) enqueue(a, actCollect(x)); enqueue(a, actBus(x)); }
+    stats.busTrips = (stats.busTrips || 0) + 1; stats.busTables = (stats.busTables || 0) + trip.length;
+    if (withCart) { stats.cartTrips = (stats.cartTrips || 0) + 1; stats.cartTables = (stats.cartTables || 0) + trip.length; }
     a.queue.push(actDrop());
     return true;
   }
@@ -1551,7 +1549,7 @@ export function createRestaurant(game, T = CANTINA) {
     for (const a of [...workers.server, ...workers.manager]) if (a.cart && !a.hands.length && !busy(a)) dropCart(a); // the cart goes back by the pass
     for (const sv of workers.server) {
       if (busy(sv) || finishCarrying(sv)) continue;
-      cashUp(sv) || (urgentOrder() && takeOrders(sv)) || deliver(sv) || pourWine(sv) || takeOrders(sv) || (!workers.busboy.length && bus(sv));
+      (urgentOrder() && takeOrders(sv)) || deliver(sv) || cashUp(sv) || pourWine(sv) || takeOrders(sv) || (!workers.busboy.length && bus(sv));
     }
     for (const b of workers.busboy) {
       if (busy(b) || finishCarrying(b)) continue;
@@ -1592,7 +1590,7 @@ export function createRestaurant(game, T = CANTINA) {
     if (mgrSeatT <= 0 && (!workers.host.length || queue.length > 1) && seatSomeone()) mgrSeatT = 1.5;
     if (busy(m) || finishCarrying(m)) return;
     if (rack.count >= rackSize() - 1 && dishes(m, true)) return;
-    cashUp(m) || (urgentOrder() && takeOrders(m)) || deliver(m) || pourWine(m) || takeOrders(m) || bar?.mix(m) || cook(m) || bus(m) || (!workers.busboy.length && dishes(m, true));
+    (urgentOrder() && takeOrders(m)) || deliver(m) || cashUp(m) || pourWine(m) || takeOrders(m) || bar?.mix(m) || cook(m) || bus(m) || (!workers.busboy.length && dishes(m, true));
   }
 
   // ---------- the cocktail bar (the Trattoria) ----------

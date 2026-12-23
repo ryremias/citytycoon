@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.58: Whole-meal orders, smarter farms, Night shift staff (2026-12-23)
+
+- Restaurants: guests order the whole meal at once (starter, main and dessert), so the kitchen knows what is coming. Courses still go out in order; the next course is cooked as the table nears the end of the current one, or ahead of time when the kitchen is free and the pass has room.
+- Restaurants: a seated party that leaves upset now shows up in the notifications, with what they were waiting for.
+- Farm: farmhands no longer plant a crop that can't ripen and be picked before 8 pm. With the Night shift they keep planting until the end of the day.
+- Animal Farm: new Larger pens upgrade ($30,000) doubles how many products a pen holds before any go to waste. The full-pen alarm now only shows when you can do something about it (hire a collector or buy Larger pens).
+- Night shift: the Farm can hire a 5th farmhand, and the Animal Farm a 4th keeper, a 4th collector and a 2nd vet.
+- Aquarium: Online ticketing now costs $750,000.
+
 ## v0.57: Waiters serve whole tables (2026-12-23)
 
 - Waiters only pick up a table's plates once all of them are ready, so a trip means the table can start eating. No more one plate here and one plate there.

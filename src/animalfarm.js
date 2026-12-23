@@ -38,16 +38,16 @@ const PEN_SIZE = [3, 5, 8], PEN_COST = [3500, 9000]; // animals per pen
 const FEED_CAP = [40, 120], SILO_COST = 3000;
 const PARLOR_COST = 5000, SHADE_COST = 2500;
 const TROUGH = 24, FULL_FOR = 24;                 // a meal keeps an animal fed this many seconds
-const READY_CAP = 16, CARRY = 12, FEED_PRICE = 1, CORN_FEED = 2;
+const READY_BASE = 16, STORE_COST = 30000, CARRY = 12, FEED_PRICE = 1, CORN_FEED = 2;
 const CHOW_CAP = 40, MILL = new THREE.Vector3(2.4, 0, 6.2), MILL_STAND = new THREE.Vector3(2.4, 0, 1.2);
 // the butcher shop, in the west end of the yard: each steer's worth of beef makes CUTS_PER prime cuts for the Steakhouse
 const CUTS_CAP = 60, CUTS_PER = 3, BUTCHER = new THREE.Vector3(-20.1, 0, 7.2), BUTCHER_STAND = new THREE.Vector3(-20.1, 0, 1.2);
 const X_W = -25.1; // the yard's west fence
 const SICK_EVERY = 700, HEAL_ALONE = 90;          // seconds: odds of falling sick, getting better on its own
 export const AF_STAFF = [
-  { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs. A third comes with the Zoo', cost: [400, 900, 1800], wage: 25, kind: 'job' },
-  { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900, 1600], wage: 25, kind: 'job' },
-  { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500], wage: 60, kind: 'job' },
+  { id: 'keeper', name: 'Animal keeper', role: 'Carries feed from the shed and fills the troughs. A third comes with the Zoo', cost: [400, 900, 1800, 3500], wage: 25, kind: 'job' },
+  { id: 'collector', name: 'Collector', role: 'Gathers eggs, milk, wool and truffles and takes them to the cooler, where they are sold', cost: [400, 900, 1600, 3200], wage: 25, kind: 'job' },
+  { id: 'vet', name: 'Vet', role: 'Treats sick animals right away (alone they take 90 seconds to get better, and make nothing)', cost: [2500, 6000], wage: 60, kind: 'job' },
   { id: 'miller', name: 'Feed miller', role: 'Grinds pond fish with soybeans (or wheat) from the Farm into fish feed. A Farm trucker hired at the Aquarium takes it there at a big discount', cost: [3000], wage: 35, kind: 'job', extra: true },
   { id: 'butcher', name: 'Butcher', role: 'Cuts the beef cattle\'s beef into prime cuts for the Steakhouse. With the Food Warehouse, also chicken wings, turkey breasts and pork chops for the restaurants', cost: [3500, 3500], wage: 40, kind: 'job', extra: true },
   { id: 'petting', name: 'Petting zoo attendant', role: 'Sells tickets and looks after the petting zoo. Visitors pay $7', cost: [800], wage: 30, kind: 'job', extra: true },
@@ -323,7 +323,10 @@ export function createAnimalFarm(game) {
   // saves where the Animal Farm was a permit: it was already running, so its opening crew comes free, once
   if (!A.crewGift) { if (A.gift) for (const id of GATE) if (!A.staff[id]) A.staff[id] = 1; A.crewGift = 1; }
   for (const s of AF_STAFF) for (let n = 0; n < A.staff[s.id]; n++) spawnStaff(s.id);
-  const others = () => AF_STAFF.every(s => s.id === 'manager' || s.extra || A.staff[s.id] >= s.cost.length || (s.id === 'keeper' && A.staff.keeper >= 2 && !game.isUnlocked?.('zoo')));
+  // the Night shift adds one more keeper, collector and vet (the last of each)
+  const NIGHT_EXTRA = { keeper: 3, collector: 3, vet: 1 };
+  const staffMax = id => { const n = AF_STAFF.find(s => s.id === id).cost.length; return NIGHT_EXTRA[id] != null && !A.night ? NIGHT_EXTRA[id] : n; };
+  const others = () => AF_STAFF.every(s => s.id === 'manager' || s.extra || A.staff[s.id] >= staffMax(s.id) || (s.id === 'keeper' && A.staff.keeper >= 2 && !game.isUnlocked?.('zoo')));
   function lockReason(s) {
     if (!crewReady() && !GATE.includes(s.id)) return 'Hire the opening crew first';
     if (s.id === 'miller' && !A.pens.pond.own) return 'Needs the Fish pond';
@@ -335,6 +338,7 @@ export function createAnimalFarm(game) {
     if (s.id === 'trainer' && !horsesOn()) return 'Needs the Stadium';
     if (s.id === 'trainer' && !A.horses) return 'Build the riding ring first';
     if (s.id === 'keeper' && A.staff.keeper >= 2 && !game.isUnlocked?.('zoo')) return 'Needs the Zoo';
+    if (A.staff[s.id] >= NIGHT_EXTRA[s.id] && !A.night) return 'Needs the Night shift';
     if (s.id === 'manager' && !others()) return 'Hire everyone else first';
     return '';
   }
@@ -419,7 +423,7 @@ export function createAnimalFarm(game) {
     return claim(a, pond.collLock, [
       { at: pond.stand, dur: 1.0, ok: () => pond.s.ready > 0, run: () => { a.carry = Math.min(5, pond.s.ready, grain(), Math.floor(CHOW_CAP - A.chow)); pond.s.ready -= a.carry; stats.collected += a.carry; } },
       { at: MILL_STAND.clone(), dur: 2.4, ok: () => a.carry > 0, run: () => {
-        const g = takeGrain(a.carry); A.chow = Math.min(CHOW_CAP, A.chow + g); pond.s.ready = Math.min(READY_CAP, pond.s.ready + a.carry - g); // fish without grain go back
+        const g = takeGrain(a.carry); A.chow = Math.min(CHOW_CAP, A.chow + g); pond.s.ready = Math.min(READY_CAP(), pond.s.ready + a.carry - g); // fish without grain go back
         stats.chow += g; a.carry = 0; popup(MILL, `+${g} buckets of fish feed (${Math.floor(A.chow)}/${CHOW_CAP})`, 'good');
       } },
     ]);
@@ -752,11 +756,13 @@ export function createAnimalFarm(game) {
   const btn = (attr, price, txt = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${txt}</button>`;
   const perDay = id => Math.round(150 * (game.warehouse?.()?.growBoost?.() || 1) / (ANIMALS[id].every * (A.up.parlor && ANIMALS[id].parlor ? 0.65 : 1)) * penSize() * (ANIMALS[id].double ? 2 : 1) * ANIMALS[id].price * priceMul());
   // every upgrade, with its next price (null once it is bought)
+  function READY_CAP() { return READY_BASE * (A.up?.store ? 2 : 1); } // Larger pens hold twice as much
   const upRows = () => [
     ['size', 'Bigger pens', PEN_COST[A.size] ?? null, `${penSize()} animals a pen${A.size < 2 ? ` &middot; next: ${PEN_SIZE[A.size + 1]}` : ''}`],
     ['silo', 'Feed silo', A.up.silo ? null : SILO_COST, `The shed holds ${feedCap()} feed${A.up.silo ? '' : ` &middot; next: ${FEED_CAP[1]}`}`],
     ['parlor', 'Milking and shearing barn', A.up.parlor ? null : PARLOR_COST, 'Cows and sheep make milk and wool a third faster'],
     ['shade', 'Shade trees', A.up.shade ? null : SHADE_COST, 'Happier animals: fall sick less often, products sell for 10% more'],
+    ['store', 'Larger pens', A.up.store ? null : STORE_COST, `Every pen holds ${READY_BASE * 2} products instead of ${READY_BASE} before any go to waste, so the collectors can keep up`],
     ...(horsesOn() ? [['horses', 'Riding ring and stable', A.horses ? null : RING_COST, `Riding lessons at ${money(LESSON_PRICE)} a ride, and Horse shows you can book at the Stadium (${money(SHOW_PAY)} to the farm each show). Needs a Horse trainer`],
       ['moreHorses', 'Two more horses', A.up.moreHorses ? null : MORE_HORSES_COST, 'Six horses in the ring: more riders a day', !A.horses && 'Build the riding ring first']] : []),
     ['night', 'Night shift', A.night ? null : AF_NIGHT_COST, 'Keepers, collectors, the miller and the butchers keep working after 8 pm, right up to the end of the day', !game.isUnlocked?.('university') && 'Needs the University'],
@@ -771,7 +777,7 @@ export function createAnimalFarm(game) {
         : `${an.prod[0].toUpperCase() + an.prod.slice(1)}, ${money(an.price)} each &middot; ${penSize() * (an.double ? 2 : 1)} ${an.many} would make about ${money(perDay(p.id))}/day`;
       const right = p.s.own ? '<span class="hired">Yours</span>' : !crewReady() ? '<span class="lockd">Hire the opening crew first</span>' : btn(`data-pen="${p.id}"`, an.cost);
       return `<div class="srow"><div class="grow"><b>${an.name}</b><div class="sub">${sub}</div></div>${right}</div>`;
-    }).join('') + `<div class="rsub">Fed animals make ${KEYS.map(id => ANIMALS[id].prod).join(', ')}. A hungry or sick animal makes nothing, and a pen holds ${READY_CAP} products before the rest go to waste.</div>`;
+    }).join('') + `<div class="rsub">Fed animals make ${KEYS.map(id => ANIMALS[id].prod).join(', ')}. A hungry or sick animal makes nothing, and a pen holds ${READY_CAP()} products before the rest go to waste.</div>`;
     $('afpens').querySelectorAll('[data-pen]').forEach(b => b.onclick = () => buyPen(b.dataset.pen));
 
     $('affeed').innerHTML = `<div class="rrow"><span class="grow">Feed in the shed</span><b>${Math.floor(A.feed)} / ${feedCap()}</b></div>
@@ -811,7 +817,7 @@ export function createAnimalFarm(game) {
   }
   function upgrade(id) {
     if (id === 'night') { if (A.night || S.cash < AF_NIGHT_COST || !game.isUnlocked?.('university')) return; S.cash -= AF_NIGHT_COST; A.night = 1; toast('Night shift: the crew works until the day ends'); game.refresh(); game.save(); renderPanel(); return; }
-    const price = id === 'size' ? PEN_COST[A.size] : id === 'petting' ? (A.petting ? null : PET_COST) : id === 'horses' ? (A.horses ? null : RING_COST) : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST, moreHorses: MORE_HORSES_COST }[id];
+    const price = id === 'size' ? PEN_COST[A.size] : id === 'petting' ? (A.petting ? null : PET_COST) : id === 'horses' ? (A.horses ? null : RING_COST) : A.up[id] ? null : { silo: SILO_COST, parlor: PARLOR_COST, shade: SHADE_COST, store: STORE_COST, moreHorses: MORE_HORSES_COST }[id];
     if (price == null || S.cash < price || !crewReady()) return;
     if (id === 'petting' && (!annexOn() || !game.isUnlocked?.('zoo'))) return;
     if ((id === 'horses' || id === 'moreHorses') && !horsesOn()) return;
@@ -864,10 +870,10 @@ export function createAnimalFarm(game) {
       html = `<div class="sn">${an.name} · ${an.meatOnly ? `${Math.floor(p.s.meat || 0)} for the butcher` : `${p.s.ready} ${an.prod}${MEAT_OF[p.id] && annexOn() && A.staff.butcher ? ` · ${Math.floor(p.s.meat || 0)} for the butcher` : ''}`}</div>`
         + (hungry ? `<div class="sc full">${hungry} hungry${p.s.trough ? '' : ': trough empty'}</div>` : '')
         + (sick ? `<div class="sc full">${sick} sick</div>` : '')
-        + (p.s.ready >= READY_CAP ? `<div class="sc full">Full: collect it</div>` : '');
+        + (p.s.ready >= READY_CAP() ? `<div class="sc full">Full: collect it</div>` : '');
     }
     p.tag.visible = !!html;
-    el.classList.toggle('want', p.s.ready >= READY_CAP * 0.75);
+    el.classList.toggle('want', p.s.ready >= READY_CAP() * 0.75);
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
   // animals amble about their pen; a hungry one heads for the trough
@@ -908,7 +914,7 @@ export function createAnimalFarm(game) {
               if (an.prog >= an0.every) {
                 an.prog = 0;
                 if (an0.meatOnly) p.s.meat = Math.min(MEAT_CAP, (p.s.meat || 0) + 1);
-                else if (p.s.ready < READY_CAP) p.s.ready++;
+                else if (p.s.ready < READY_CAP()) p.s.ready++;
                 else if (game.warehouse?.()?.store?.(p.id, 1)) stats.toWh++; // a full pen sends the rest to the Food Warehouse
                 else stats.wasted++;
               }
@@ -961,7 +967,10 @@ export function createAnimalFarm(game) {
   function alert() {
     if (!crewReady()) return { text: `Hire your opening crew: ${crewLeft().join(' and ')}`, bad: true };
     const ps = owned();
-    if (ps.some(p => p.s.ready >= READY_CAP)) return { text: 'Products are going to waste in the pens: hire another collector', bad: true };
+    if (ps.some(p => p.s.ready >= READY_CAP())) { // only when there's something you can do about it
+      const canHire = A.staff.collector < staffMax('collector');
+      if (canHire || !A.up.store) return { text: `Products are going to waste in the pens: ${canHire ? 'hire another collector' : 'buy Larger pens'}`, bad: true };
+    }
     if (ps.some(p => !p.s.trough && p.animals.some(x => x.full <= 0))) return { text: A.feed < 1 ? 'Out of animal feed: you need cash for feed' : 'Animals are hungry: hire another keeper', bad: true };
     const sick = ps.reduce((n, p) => n + p.animals.filter(x => x.sick > 0).length, 0);
     if (sick >= 2 && !A.staff.vet) return { text: `${sick} animals are sick: a vet treats them right away`, bad: false };

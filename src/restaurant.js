@@ -393,6 +393,7 @@ export function createRestaurant(game, T = CANTINA) {
   const freshPct = () => (T.ownsDay ? freshBonus(S) : FRESH_BONUS) + (S.warehouse?.up?.cold ? 0.1 : 0);
   const passSize = () => PASS_SIZE_T[Math.min(R.up.pass, PASS_SIZE_T.length - 1)];
   // after 8 pm (9/10 of the day: the day runs 11 am to 9 pm) only the 8 places inside count: the pager line outside goes home
+  let seatedWalk = null; // the last seated party that left upset, for the notifications
   let lastCallOn = false; // set each frame in update(), once the clock exists
   const lastCall = () => lastCallOn;
   const queueSize = () => (lastCall() ? Math.min(8, QUEUE_SIZE[R.up.wait]) : QUEUE_SIZE[R.up.wait]);
@@ -1125,6 +1126,8 @@ export function createRestaurant(game, T = CANTINA) {
     if (g.type === 'vip') { rate(-0.1); stats.vipLost = (stats.vipLost || 0) + 1; toast(R.staff.security ? 'A VIP walked out: service was too slow' : 'A VIP walked out: nobody was guarding the VIP section'); }
     if (g.type === 'critic') { rate(-0.5); stats.critic = (stats.critic || 0) - 0.5; toast('The food critic walked out. Expect a bad review: -0.5★'); }
     popup(g.table ? V(g.table.x, g.table.z) : g.anchor, 'Left upset  -★', 'bad');
+    // a seated party walking out shows up in the notifications for a while
+    if (g.table) seatedWalk = { at: performance.now(), why: { menu: 'reading the menu', ready: 'waiting to order', waitFood: 'waiting for their food', toTable: 'walking to their table' }[g.state] || 'at their table', n: (seatedWalk && performance.now() - seatedWalk.at < 20000 ? seatedWalk.n : 0) + 1 };
     }
     tickets = tickets.filter(tk => tk.g !== g);
     for (const s of stations) if (s.ticket?.g === g) s.ticket.dead = true;
@@ -1184,8 +1187,28 @@ export function createRestaurant(game, T = CANTINA) {
     g.state = 'waitFood';
     if (g.wineOrder) { g.wineWant = g.wineOrder; g.wineOrder = 0; } // wine comes from the bar
     g.patience = Math.min(1, g.patience + 0.1);
-    g.orders.forEach(d => tickets.push({ dish: d, g }));
+    // the whole meal is ordered at once (starter, main, dessert), so the kitchen knows what's coming;
+    // the courses still go out in order, and a table eats each course once everyone has theirs
+    g.c = 0;
+    g.orders.forEach(d => tickets.push({ dish: d, g, c: 0 }));
+    let c = 1;
+    if (g.mains) { g.mains.forEach(d => tickets.push({ dish: d, g, c })); c++; }
+    if (g.desserts?.length) g.desserts.forEach(d => tickets.push({ dish: d, g, c }));
   }
+  // a plate or ticket belongs to the course the table is on now
+  const nowCourse = (x, g) => (x.c ?? g.c ?? 0) === (g.c ?? 0);
+  // when a cook may start a ticket: the course the table is on now; the next course once the table is close to
+  // finishing this one (so it comes out as they finish); or ahead of time when the kitchen has nothing else and
+  // there's room on the pass. Nothing ahead after closing: the kitchen starts no new course.
+  const fireState = tk => {
+    const g = tk.g, c = g.c ?? 0, tc = tk.c ?? c;
+    if (tc === c) return 0;
+    if (tc !== c + 1 || !open) return -1;
+    const lead = DISHES[tk.dish].time * (R.staff.prep ? 0.7 : 1) * 1.5 + 2;
+    if (g.state === 'eating' && g.timer <= lead) return 0;
+    return 1; // ahead of time
+  };
+  const freePass = () => slots.filter(x => !x.shelf && slotOn(x) && !x.plate).length;
   // Plates go out in pairs: a server needs both plates for a 2-top, and two at a time for a booth.
   const TRAY = T.tray || 2; // plates a server carries in one trip (the Steakhouse's waiters use trays)
   // a serving cart: while a waiter has one, they can take up to CART_PLATES plates in a trip
@@ -1209,7 +1232,7 @@ export function createRestaurant(game, T = CANTINA) {
   function serve(a, g) {
     const t = g.table;
     a.hands = a.hands.filter(pl => {
-      if (pl.g !== g) return true;
+      if (pl.g !== g || !nowCourse(pl, g)) return true;
       pl.mesh.parent?.remove(pl.mesh);
       if (pl.fresh) g.bonus += DISHES[pl.dish].price * freshPct(); // the Cantina earns more for a varied farm
       const m = dishMesh(pl.dish);
@@ -1231,12 +1254,17 @@ export function createRestaurant(game, T = CANTINA) {
     t.food.forEach(f => f.parent?.remove(f)); t.food = [];
     if (g.mains) { g.orders = g.mains; g.mains = null; } else { g.orders = g.desserts; g.desserts = null; }
     g.served = 0; g.owner = null; g.readyAt = null;
+    g.c = (g.c ?? 0) + 1; // the next course's tickets went to the kitchen with the order
     g.state = 'waitFood';
     g.patience = Math.min(1, g.patience + 0.1);
-    g.orders.forEach(d => tickets.push({ dish: d, g }));
+    if (!tickets.some(tk => tk.g === g && tk.c === g.c) && !stations.some(st => st.ticket?.g === g && st.ticket.c === g.c) &&
+        !slots.some(sl => sl.plate?.g === g && sl.plate.c === g.c)) g.orders.forEach(d => tickets.push({ dish: d, g, c: g.c }));
   }
   function finishMeal(g) {
     const t = g.table;
+    tickets = tickets.filter(tk => tk.g !== g);
+    for (const st of stations) if (st.ticket?.g === g) st.ticket.dead = true;
+    for (const sl of slots) if (sl.plate?.g === g && !sl.plate.by) { room.remove(sl.plate.mesh); sl.plate = null; }
     const food = Math.round([...g.orders, ...(g.prev || [])].reduce((s, d) => s + DISHES[d].price + (T.dishPlus?.(R, d) || 0), 0) + g.bonus);
     // dishes sold today, for the money screen
     stats.dishes ||= {};
@@ -1312,7 +1340,7 @@ export function createRestaurant(game, T = CANTINA) {
     return true;
   }
   const actTakeOrder = g => ({ claim: g, at: standAt(g.table), dur: 0.5, ok: () => g.state === 'ready', run: () => takeOrder(g) });
-  const actServe = g => ({ at: standAt(g.table), dur: 0.35, ok: a => g.state === 'waitFood' && holding(a, g) > 0, run: a => serve(a, g) });
+  const actServe = g => ({ at: standAt(g.table), dur: 0.35, ok: a => g.state === 'waitFood' && a.hands.some(p => p.g === g && nowCourse(p, g)), run: a => serve(a, g) });
   const actCollect = t => ({ claim: t, at: standAt(t), dur: 0.45, ok: () => t.cash > 0, run: () => collect(t) });
   const actBus = t => ({ claim: t.bus, at: standAt(t), dur: 0.5,
     ok: a => t.dirty && !t.group && a.hands.length === 0 && rackRoom() >= t.plates,
@@ -1361,12 +1389,14 @@ export function createRestaurant(game, T = CANTINA) {
   // the table that sat down first is cooked for first, so courses keep moving instead of every table waiting at once
   // a cook finishes a table already under way (plates waiting on the pass or cooking) before starting a new one;
   // otherwise the table that sat down first goes first
-  const started = g => slots.some(sl => sl.plate?.g === g) || stations.some(st => st.ticket?.g === g) || inHands(g) > 0;
+  const started = g => slots.some(sl => sl.plate?.g === g && nowCourse(sl.plate, g)) || stations.some(st => st.ticket?.g === g && nowCourse(st.ticket, g)) || inHands(g) > 0;
   const pendingFor = s => {
     let best = null, bestK = 0;
     for (const tk of tickets) {
       if (DISHES[tk.dish].station !== s.id) continue;
-      const k = (started(tk.g) ? 0 : 1e6) + tk.g.id;
+      const f = fireState(tk);
+      if (f < 0 || (f === 1 && freePass() < 4)) continue;
+      const k = f * 1e7 + (started(tk.g) ? 0 : 1e6) + tk.g.id;
       if (!best || k < bestK) { best = tk; bestK = k; }
     }
     return best;
@@ -1460,22 +1490,22 @@ export function createRestaurant(game, T = CANTINA) {
   const left = g => g.orders.length - g.served;
   // with a pastry waiter on, the other waiters leave the pastry shelf to him, unless a table is about to give up
   const leaveShelf = (sl, g) => sl.shelf && workers.pastry.length && g.patience > 0.35;
-  const onPass = g => slots.filter(sl => sl.plate?.g === g && !sl.plate.by && !leaveShelf(sl, g));
+  const onPass = g => slots.filter(sl => sl.plate?.g === g && nowCourse(sl.plate, g) && !sl.plate.by && !leaveShelf(sl, g));
   // A table only starts eating once every plate of its course is there, so waiters carry whole tables:
   // a table's plates are picked up only when all of them are ready. A trip is filled with as many whole
   // tables as hands, tray or cart can hold. A table too big for one trip is taken in parts by the same waiter.
   const carriers = () => [...workers.server, ...workers.manager, ...workers.pastry];
-  const inHands = g => carriers().reduce((n, w) => n + w.hands.filter(p => p.g === g).length, 0);
-  const allReady = g => slots.filter(sl => sl.plate?.g === g).length; // on the pass or shelf, claimed or not
+  const inHands = g => carriers().reduce((n, w) => n + w.hands.filter(p => p.g === g && nowCourse(p, g)).length, 0);
+  const allReady = g => slots.filter(sl => sl.plate?.g === g && nowCourse(sl.plate, g)).length; // on the pass or shelf, claimed or not
   const complete = g => allReady(g) + inHands(g) >= left(g);
   // a waiter who started a table keeps it, unless they're gone or it's been a while
   const mine = (g, a) => !g.owner || g.owner === a || !carriers().includes(g.owner) || clockT - g.ownAt > 12;
   const candidates = a => groups.filter(g => g.state === 'waitFood' && onPass(g).length && mine(g, a))
     .sort((x, y) => (y.owner === a) - (x.owner === a) || x.patience - y.patience);
   // the plates left to cook for a table are nearly done (none still waiting for a cook)
-  const nearlyDone = g => !tickets.some(tk => tk.g === g) &&
-    stations.filter(st => st.ticket?.g === g).every(st => st.done || st.dur - st.t < 1.5) &&
-    stations.some(st => st.ticket?.g === g);
+  const nearlyDone = g => !tickets.some(tk => tk.g === g && nowCourse(tk, g)) &&
+    stations.filter(st => st.ticket?.g === g && nowCourse(st.ticket, g)).every(st => st.done || st.dur - st.t < 1.5) &&
+    stations.some(st => st.ticket?.g === g && nowCourse(st.ticket, g));
   function planTrip(a, room, wholeOnly = false) {
     const pick = [];
     const tables = candidates(a);
@@ -1609,7 +1639,7 @@ export function createRestaurant(game, T = CANTINA) {
       return;
     }
     // only tables whose desserts are all ready (or one about to walk out)
-    const ready = slots.filter(sl => sl.shelf && sl.plate && !sl.plate.by && sl.plate.g?.state === 'waitFood' && (complete(sl.plate.g) || sl.plate.g.patience < 0.25))
+    const ready = slots.filter(sl => sl.shelf && sl.plate && !sl.plate.by && sl.plate.g?.state === 'waitFood' && nowCourse(sl.plate, sl.plate.g) && (complete(sl.plate.g) || sl.plate.g.patience < 0.25))
       .sort((x, y) => x.plate.g.patience - y.plate.g.patience);
     if (!ready.length) return;
     const want = cap(p), coming = tickets.some(tk => DISHES[tk.dish]?.station === shelfStation?.id) || stations.some(st => st.id === shelfStation?.id && st.ticket);
@@ -2474,7 +2504,7 @@ export function createRestaurant(game, T = CANTINA) {
       groupTag(g);
     }
     // with the Sous chef, the Steakhouse's pastries are made ahead: an order goes straight onto the pastry shelf, no cook needed
-    if (T.instantPastry && shelfStation && R.staff.prep) for (const tk of tickets.filter(tk => DISHES[tk.dish].station === shelfStation.id)) {
+    if (T.instantPastry && shelfStation && R.staff.prep) for (const tk of tickets.filter(tk => DISHES[tk.dish].station === shelfStation.id && fireState(tk) === 0)) {
       const sl = slots.find(x => x.shelf && !x.plate);
       if (!sl || !haveFood()) break; // shelf full: the rest wait for a cook as before
       tickets = tickets.filter(x => x !== tk);
@@ -2482,7 +2512,7 @@ export function createRestaurant(game, T = CANTINA) {
       const mesh = dishMesh(tk.dish);
       mesh.position.set(sl.x, 1.42, sl.z);
       room.add(mesh);
-      sl.plate = { dish: tk.dish, g: tk.g, fresh: !!tk.fresh, mesh, by: null };
+      sl.plate = { dish: tk.dish, g: tk.g, c: tk.c, fresh: !!tk.fresh, mesh, by: null };
     }
     for (const s of stations) {
       if (s.tag.visible !== stationOn(s)) s.tag.visible = stationOn(s);
@@ -2492,11 +2522,11 @@ export function createRestaurant(game, T = CANTINA) {
         else {
           const sl = (s.id === shelfStation?.id && slots.find(x => x.shelf && !x.plate)) || slots.find(x => !x.shelf && slotOn(x) && !x.plate);
           if (sl) {
-            s.ticket.g.readyAt ??= clockT;
+            if (nowCourse(s.ticket, s.ticket.g)) s.ticket.g.readyAt ??= clockT;
             const mesh = dishMesh(s.ticket.dish);
             mesh.position.set(sl.x, 1.42, sl.z);
             room.add(mesh);
-            sl.plate = { dish: s.ticket.dish, g: s.ticket.g, fresh: !!s.ticket.fresh, mesh, by: null };
+            sl.plate = { dish: s.ticket.dish, g: s.ticket.g, c: s.ticket.c, fresh: !!s.ticket.fresh, mesh, by: null };
             s.ticket = null;
           }
         }
@@ -2569,7 +2599,7 @@ export function createRestaurant(game, T = CANTINA) {
     const text = phase === 'morning' ? 'Not open yet' : phase === 'paused' ? (clock >= DAY_LEN ? 'Night' : 'Paused')
       : phase === 'closing' ? 'Closing: day ends soon' : timeText();
     // doors: new guests may still come in (until last call at 8pm, everywhere in the city)
-    return { day: S.day, phase, text, frac: phase === "morning" ? 0 : Math.min(1, clock / DAY_LEN), doors: phase === 'open' && clock < DAY_LEN * 0.9 };
+    return { day: S.day, phase, text, frac: phase === "morning" ? 0 : Math.min(1, clock / DAY_LEN), dayLen: DAY_LEN, doors: phase === 'open' && clock < DAY_LEN * 0.9 };
   }
 
   const jobs = () => STAFF.map(s => ({ ...s, n: R.staff[s.id], price: s.cost[R.staff[s.id]], lock: lockReason(s) }));
@@ -2615,6 +2645,7 @@ export function createRestaurant(game, T = CANTINA) {
   function alert() {
     if (!crewReady()) return { text: `Hire your opening crew: ${gateLeft().map(id => STAFF.find(s => s.id === id).name.toLowerCase()).join(', ')}`, bad: true };
     if (!running || !card.hidden) return null;
+    if (seatedWalk && performance.now() - seatedWalk.at < 20000) return { text: seatedWalk.n > 1 ? `${seatedWalk.n} seated parties left upset (the last one ${seatedWalk.why})` : `A seated party left upset ${seatedWalk.why}`, bad: true };
     if (!haveFood() && (open || groups.length)) return { text: `Out of ingredients: buy more in the pantry`, bad: true };
     if (rack.count >= rackSize() && seats.some(t => t.dirty)) return { text: 'No clean plates: hire another busboy', bad: true };
     // seated tables going red while they wait to order, or while their food sits on the pass: not enough waiters

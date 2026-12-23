@@ -153,7 +153,7 @@ const UPGRADES = [
   { id: 'chiller', name: 'Chiller', price: 3000, sub: 'Colder water in Cold waters: puffins can live there', needs: 'cold' },
   { id: 'splash', name: 'Splash zone', price: 5000, sub: '$2 more for every seat at a show', needs: 'show' },
   { id: 'screen', name: 'Big screen', price: 6000, sub: '25% more people come to each show', needs: 'show' },
-  { id: 'online', name: 'Online ticketing', price: 60000, sub: '8 in 10 visitors buy their tickets online and walk straight past the ticket line', venue: 'airport', venueName: 'the Airport' },
+  { id: 'online', name: 'Online ticketing', price: 750000, sub: '8 in 10 visitors buy their tickets online and walk straight past the ticket line', venue: 'airport', venueName: 'the Airport' },
 ];
 const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const SKINS = [0xe0ac69, 0xc68642, 0xf1c27d, 0x8d5524];

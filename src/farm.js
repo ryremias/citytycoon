@@ -44,7 +44,7 @@ export const FRESH_BONUS = 0.15;
 const cantinaCrops = S => new Set((S.farm?.fields || []).map(f => f.plan || f.crop).filter(c => c && CROPS[c] && !CROPS[c].for));
 export const freshBonus = S => FRESH_BONUS + 0.05 * Math.max(0, Math.min(4, cantinaCrops(S).size) - 1);
 export const FARM_STAFF = [
-  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650, 1100, 1600], wage: 20, kind: 'job' }, // the 3rd and 4th need the Food Warehouse
+  { id: 'farmhand', name: 'Farmhand', role: 'Harvests, waters and replants each field with its crop', cost: [300, 650, 1100, 1600, 3000], wage: 20, kind: 'job' }, // the 3rd and 4th need the Food Warehouse, the 5th the Night shift
   { id: 'vendor', name: 'Market vendor', role: 'Sells produce at the stand all day. The Cantina comes first: keeps back what it still has room for', cost: [1850], wage: 40, kind: 'job' },
   { id: 'hayride', name: 'Hayride driver', role: 'Drives the tractor and its hay wagons around the south fields. Riders pay $8', cost: [800], wage: 30, kind: 'job' },
   { id: 'foreman', name: 'Foreman', role: 'Works the fields alongside the farmhands and picks crops for unplanned fields', cost: [4000], wage: 70, kind: 'boss' },
@@ -341,6 +341,7 @@ export function createFarm(game) {
   const crewReady = () => F.staff.farmhand > 0;
   const lockReason = s => (!crewReady() && s.id !== 'farmhand' ? 'Hire a farmhand first'
     : s.id === 'farmhand' && F.staff.farmhand >= 2 && !wh() ? 'Needs the Food Warehouse'
+    : s.id === 'farmhand' && F.staff.farmhand >= 4 && !F.night ? 'Needs the Night shift'
     : s.id === 'hayride' && !F.hayride ? 'Build the Hayride first'
     : s.id === 'foreman' && !FARM_STAFF.every(x => x.id === 'foreman' || x.id === 'hayride' || F.staff[x.id] >= Math.min(x.cost.length, x.id === 'farmhand' ? 2 : 9)) ? 'Hire everyone else first' : '');
 
@@ -399,6 +400,14 @@ export function createFarm(game) {
   }
   const busy = a => a.cur || a.queue.length;
 
+  // a crop is only planted if it will be ripe and picked before the farm stops for the day:
+  // 8 pm normally, or the end of the day with the Night shift
+  function inTime(crop) {
+    const d = game.dayInfo?.();
+    if (!d || d.phase !== 'open' || !d.dayLen) return true;
+    const end = (F.night ? 1 : 0.9) * d.dayLen, now = d.frac * d.dayLen;
+    return now + CROPS[crop].time / (game.warehouse?.()?.growBoost?.() || 1) + 4 <= end;
+  }
   // Farmhands: harvest first, then water, then replant each field with its own crop.
   function handAI(a) {
     if (busy(a)) return;
@@ -407,7 +416,7 @@ export function createFarm(game) {
     if (p) return enqueue(a, actHarvest(p));
     p = !F.sprinkler && plots.find(p => free(p) && p.f.crop && !p.f.ripe && p.f.water <= 2);
     if (p) return enqueue(a, actWater(p));
-    p = plots.find(p => free(p) && !p.f.crop && p.f.plan && S.cash >= CROPS[p.f.plan].seed + 20); // keeps a little cash back
+    p = plots.find(p => free(p) && !p.f.crop && p.f.plan && S.cash >= CROPS[p.f.plan].seed + 20 && inTime(p.f.plan)); // keeps a little cash back
     if (p) enqueue(a, actPlant(p, p.f.plan));
   }
 

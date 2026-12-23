@@ -10,8 +10,10 @@ import { C, makeKit, whoRows } from './kit.js';
 // and leave. Your job is keeping the traffic moving: work the booth, push broken-down cars,
 // pick up trash, walk off prowlers, and set the fee so the floors stay busy but not full.
 const BAYS = 12;                                  // bays per floor
-const FLOOR_COST = [4000, 8000, 15000];           // floors 2, 3 and 4
-const MAX_FLOORS = 4;
+const FLOOR_COST = [4000, 8000, 15000, 40000, 60000]; // floors 2 to 6 (5 needs the Stadium, 6 the College Basketball Arena)
+const MAX_FLOORS = 6;
+const ENTRY2_X = -16.6;                           // the second entrance, once the College Football Stadium is open
+const AUTOEXIT_PRICE = 60000, AUTOEXIT_DECOR = 10; // plate-reading exit: needs 10 City Hall decorations
 const FEE0 = 4, FEE_MIN = 1, FEE_MAX = 12;        // dollars an hour
 const HOUR = 15;                                  // seconds of stay billed as one hour
 const ENTRY_X = -9, AISLE_Z = -3.5, LOOP_X = 13, EXIT_Z = 4.0, LANE_Z = 10.6, FAR_Z = 12.8;
@@ -84,7 +86,6 @@ export function createGarage(game) {
   // concrete deck, walls, columns, lines
   k.S.box(world, 29, 0.2, 15.6, 0xb8bec6, 0.5, -0.2, -1.6, { edges: false });
   k.S.box(world, 29, 3.2, 0.4, 0x9aa3ad, 0.5, 0, -9.6);
-  k.S.box(world, 0.4, 3.2, 15.6, 0x9aa3ad, -14.2, 0, -1.6);
   k.S.box(world, 29, 0.35, 0.45, 0xf2c94c, 0.5, 3.2, -9.6);
   for (const x of [-11, -4.25, 3.25, 10.5]) for (const z of [-9.1, 5.6]) k.S.box(world, 0.6, 3.2, 0.6, 0x9aa3ad, x, 0, z);
   k.S.box(world, 29, 0.6, 0.6, 0x9aa3ad, 0.5, 2.8, 5.6); // the edge beam over the open front
@@ -123,6 +124,23 @@ export function createGarage(game) {
     return { post, pivot, open: 0, want: false, side };
   }
   const entryArm = barrier(ENTRY_X, 4.4, -1), exitArm = barrier(LOOP_X, 4.6, 1);
+  // the west wing: a wider deck with a second entrance (College Football Stadium)
+  const wing = new THREE.Group(); world.add(wing);
+  const wingWall = k.box(world, 0.4, 3.2, 15.6, 0x9aa3ad, -14.2, 0, -1.6);
+  k.S.box(wing, 4.6, 0.2, 15.6, 0xb8bec6, -16.3, -0.2, -1.6, { edges: false });
+  k.S.box(wing, 4.6, 3.2, 0.4, 0x9aa3ad, -16.3, 0, -9.6);
+  k.S.box(wing, 0.4, 3.2, 15.6, 0x9aa3ad, -18.7, 0, -1.6);
+  k.S.box(wing, 4.6, 0.35, 0.45, 0xf2c94c, -16.3, 3.2, -9.6);
+  k.S.box(wing, 3, 0.05, 6, 0x4a5563, ENTRY2_X, -0.28, 8.2, { edges: false });
+  const wingArrow = k.cone(wing, 0.45, 0.9, C.white, ENTRY2_X, 0.02, 0.5, 3, { edges: false }); wingArrow.rotation.set(Math.PI / 2, 0, Math.PI); wingArrow.scale.y = 0.15;
+  k.S.box(wing, 0.6, 1.3, 0.5, 0x334155, ENTRY2_X - 1.6, 0, 5.4);
+  k.sign(wing, 'IN 2', 1.2, 0.45, ENTRY2_X, 3.0, 5.7, { bg: '#0ea5a4', fg: '#ffffff' });
+  const entryArm2 = barrier(ENTRY2_X, 4.4, -1); wing.add(entryArm2.post, entryArm2.pivot);
+  const twoGates = () => !!game.isUnlocked?.('cfootball');
+  const floorCap = () => 4 + (game.isUnlocked?.('stadium') ? 1 : 0) + (game.isUnlocked?.('cbasket') ? 1 : 0);
+  const decorN = () => Object.values(S.city?.decor || {}).reduce((a, b) => a + (b || 0), 0);
+  // the fee is set by the city, not by you: $4 an hour, plus $5 for every City Hall decoration past 10. It doesn't put drivers off
+  const fee = () => FEE0 + 5 * Math.max(0, decorN() - 10);
   // ticket machine at the entry
   k.S.box(world, 0.6, 1.3, 0.5, 0x334155, GATE_POST.x, 0, GATE_POST.z + 0.4);
   k.S.box(world, 0.4, 0.3, 0.05, 0x22d3ee, GATE_POST.x, 1.0, GATE_POST.z + 0.67, { edges: false });
@@ -246,9 +264,10 @@ export function createGarage(game) {
     return null;
   }
   const waitingOutside = () => cars.filter(c => c.state === 'queue').length;
+  const qMax = () => QMAX * (twoGates() ? 2 : 1);
   function arrive() {
     const valet = G.staff.valet > 0 && !!game.hotel?.() && Math.random() < 0.2;
-    if (!freeBay() || waitingOutside() >= QMAX) { // full, or the line is out of the street: they drive on
+    if (!freeBay() || waitingOutside() >= qMax()) { // full, or the line is out of the street: they drive on
       stats.turned++;
       const c = spawnCar('passing');
       c.mesh.position.z = FAR_Z; c.state = 'passing';
@@ -259,7 +278,12 @@ export function createGarage(game) {
     c.task = carTask(c);
   }
   function* carTask(c) {
-    yield* drive(c, [V(ENTRY_X, LANE_Z), GATE_STOP], false);
+    // with two entrances, each car takes the one with fewer cars heading for it
+    const n2 = cars.filter(o => o !== c && o.gate2 && (o.state === 'queue' || o.state === 'gate')).length;
+    const n1 = cars.filter(o => o !== c && !o.gate2 && (o.state === 'queue' || o.state === 'gate')).length;
+    c.gate2 = twoGates() && n2 < n1;
+    const GX = c.gate2 ? ENTRY2_X : ENTRY_X, arm = c.gate2 ? entryArm2 : entryArm;
+    yield* drive(c, [V(GX, LANE_Z), V(GX, GATE_STOP.z)], false);
     // take a ticket: the barrier only lifts once the car has one
     c.state = 'gate';
     const tTicket = c.kind === 'valet' ? 0.3 : G.staff.gate ? 0.6 : G.up.machine ? 1.0 : 2.0;
@@ -268,20 +292,20 @@ export function createGarage(game) {
     const bay = freeBay();
     if (!bay) { // filled up while they waited: back out onto the street
       stats.turned++; c.state = 'passing';
-      yield* drive(c, [V(ENTRY_X, LANE_Z), V(24, LANE_Z)], false); removeEnt(c); return;
+      yield* drive(c, [V(GX, LANE_Z), V(24, LANE_Z)], false); removeEnt(c); return;
     }
     bays[bay.f][bay.i] = c; c.bay = bay;
-    entryArm.want = true;
-    yield () => entryArm.open > 0.85;
+    arm.want = true;
+    yield () => arm.open > 0.85;
     c.state = 'drive';
-    yield* drive(c, [V(ENTRY_X, 2.4)]);
-    entryArm.want = false;
+    yield* drive(c, [V(GX, 2.4)]);
+    arm.want = false;
     const row = bay.i < 6 ? BAY_N : BAY_S, bx = BAY_X[bay.i % 6];
     if (bay.f === 0) {
-      yield* drive(c, [V(ENTRY_X, AISLE_Z), V(bx, AISLE_Z), V(bx, row)]);
+      yield* drive(c, [V(GX, AISLE_Z), V(bx, AISLE_Z), V(bx, row)]);
       c.mesh.position.set(bx, 0, row);
     } else {
-      yield* drive(c, [V(ENTRY_X, AISLE_Z), V(LOOP_X, AISLE_Z), RAMP]);
+      yield* drive(c, [V(GX, AISLE_Z), V(LOOP_X, AISLE_Z), RAMP]);
       hide(c);
     }
     c.state = bay.f === 0 ? 'parked' : 'up';
@@ -302,8 +326,10 @@ export function createGarage(game) {
     if (bay.f === 0) { yield* drive(c, [V(bx, AISLE_Z), V(LOOP_X, AISLE_Z), EXIT_STOP]); }
     else { show(c, RAMP.clone()); c.mesh.rotation.y = 0; yield* drive(c, [EXIT_STOP]); }
     // pay at the toll booth
-    c.state = 'exit'; c.bill = G.fee * hours + (G.up.ev ? 2 : 0);
-    exitQ.push(c);
+    c.state = 'exit'; c.bill = fee() * hours + (G.up.ev ? 2 : 0);
+    if (G.up.autoexit) { // the plate reader bills them as they roll up: no stop at the booth
+      S.cash += c.bill; stats.fees += c.bill; c.paid = true; stats.auto = (stats.auto || 0) + 1;
+    } else exitQ.push(c);
     yield () => { if (!c.paid) c.waited += c.dt; return !!c.paid; };
     exitArm.want = true;
     yield () => exitArm.open > 0.85;
@@ -603,8 +629,11 @@ export function createGarage(game) {
   const $ = id => document.getElementById(id);
   const btn = (attr, price, text = money(price)) => `<button class="hire" ${attr} ${S.cash < price ? 'disabled' : ''}>${text}</button>`;
   const upList = () => [
-    { id: 'floor', name: `Floor ${G.floors + 1}`, price: G.floors < MAX_FLOORS ? FLOOR_COST[G.floors - 1] : null, sub: `${BAYS} more bays up the ramp`, done: G.floors >= MAX_FLOORS },
+    { id: 'floor', name: `Floor ${G.floors + 1}`, price: G.floors < floorCap() ? FLOOR_COST[G.floors - 1] : null, sub: `${BAYS} more bays up the ramp`, done: G.floors >= MAX_FLOORS,
+      lock: G.floors < MAX_FLOORS && G.floors >= floorCap() ? (G.floors === 4 && !game.isUnlocked?.('stadium') ? 'Needs the Stadium' : 'Needs the College Basketball Arena') : '' },
     ...UPGRADES.map(u => ({ ...u, price: G.up[u.id] ? null : u.price })),
+    { id: 'autoexit', name: 'Automatic exit', sub: 'A plate reader bills drivers as they reach the exit: no stop at the toll booth, the barrier lifts at once', price: G.up.autoexit || decorN() < AUTOEXIT_DECOR ? null : AUTOEXIT_PRICE,
+      lock: !G.up.autoexit && decorN() < AUTOEXIT_DECOR ? `${decorN()} / ${AUTOEXIT_DECOR} City Hall decorations` : '' },
   ];
   function hire(id) {
     const s = GARAGE_STAFF.find(x => x.id === id);
@@ -616,22 +645,8 @@ export function createGarage(game) {
     game.refresh(); game.save(); renderPanel();
     return '';
   }
-  // what the fee does to traffic, in words
-  function feeNote() {
-    const f = Math.pow(FEE0 / G.fee, 1.3);
-    const lost = Math.round(stats.priceLost || 0);
-    if (f < 0.995) return `At this price ${Math.round((1 - f) * 100)}% of drivers drive past${lost ? `: about ${lost} turned away today` : ''}`;
-    if (f > 1.005) return `This low price brings ${Math.round((f - 1) * 100)}% more drivers`;
-    return 'Normal traffic at this price';
-  }
   function renderPanel() {
     if (!active) return;
-    $('gfee').innerHTML = `<div class="srow"><div class="grow"><b>Parking fee</b> <span class="cnt">${money(G.fee)} an hour</span>
-      <div class="sub">A higher fee earns more per car but fewer drivers come. Default ${money(FEE0)}.
-      <b id="gfeefx" style="color:${G.fee > FEE0 ? 'var(--coral)' : 'var(--jade-dark)'}">${feeNote()}</b></div></div>
-      <button class="hire" id="gfeedn" ${G.fee <= FEE_MIN ? 'disabled' : ''}>&minus;</button><button class="hire" id="gfeeup" ${G.fee >= FEE_MAX ? 'disabled' : ''}>+</button></div>`;
-    $('gfeedn').onclick = () => { G.fee = Math.max(FEE_MIN, G.fee - 1); renderPanel(); game.save(); };
-    $('gfeeup').onclick = () => { G.fee = Math.min(FEE_MAX, G.fee + 1); renderPanel(); game.save(); };
     $('gstaff').innerHTML = GARAGE_STAFF.map(s => {
       const n = G.staff[s.id], max = s.cost.length, price = s.cost[n], lock = lockReason(s);
       return `<div class="srow ${s.kind}"><div class="grow"><b>${s.name}</b>${max > 1 && n ? ` <span class="cnt">&times;${n}</span>` : ''}<div class="sub">${s.role} &middot; ${money(s.wage)}/day${max > 1 ? ' each' : ''}</div></div>
@@ -639,7 +654,7 @@ export function createGarage(game) {
     }).join('');
     $('gstaff').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const m = hire(b.dataset.hire); if (m) toast(m); });
     $('gups').innerHTML = upList().map(u => `<div class="srow"><div class="grow"><b>${u.done ? 'All floors open' : u.name}</b><div class="sub">${u.done ? `${MAX_FLOORS} floors, ${nBays()} bays` : u.sub}</div></div>
-      ${u.price == null ? '<span class="hired">Done</span>' : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
+      ${u.lock ? `<span class="lockd">${u.lock}</span>` : u.price == null ? '<span class="hired">Done</span>' : btn(`data-up="${u.id}"`, u.price)}</div>`).join('');
     $('gups').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
       const u = upList().find(x => x.id === b.dataset.up);
       if (!u || u.price == null || S.cash < u.price) return;
@@ -653,9 +668,8 @@ export function createGarage(game) {
     if (!active) return;
     $('gday').textContent = `Day ${S.day}`;
     $('gstars').innerHTML = `${'&#9733;'.repeat(Math.round(G.stars))}${'&#9734;'.repeat(5 - Math.round(G.stars))} Garage rating ${G.stars.toFixed(1)} &middot; short waits at the barriers, free bays and clean floors raise it`;
-    $('gsum').innerHTML = `${used()} of ${nBays()} bays taken &middot; ${waitingOutside()} waiting outside &middot; ${exitQ.length} at the booth<br>
-      Today: ${stats.cars} cars, ${money(stats.fees + stats.fines + stats.tips)} taken${stats.turned ? `, ${stats.turned} drove on (full or long line)` : ''}${stats.priceLost >= 1 ? `, ~${Math.round(stats.priceLost)} put off by the fee` : ''}${rush ? `<br><b>Rush hour: ${rush.why}</b>` : ''}`;
-    if ($('gfeefx')) $('gfeefx').textContent = feeNote();
+    $('gsum').innerHTML = `Fee <b>${money(fee())} an hour</b>${decorN() > 10 ? ` (+${money(5 * (decorN() - 10))} for City Hall decorations)` : ''} &middot; ${used()} of ${nBays()} bays taken &middot; ${waitingOutside()} waiting outside &middot; ${exitQ.length} at the booth<br>
+      Today: ${stats.cars} cars, ${money(stats.fees + stats.fines + stats.tips)} taken${stats.turned ? `, ${stats.turned} drove on (full or long line)` : ''}${rush ? `<br><b>Rush hour: ${rush.why}</b>` : ''}`;
     if ($('gwho')) { const h = whoRows([['Take payment at the booth', crew.cashier.length ? 'Cashier' : ''], ['Hand out tickets at the gate', crew.gate.length ? 'Gate attendant' : '!Drivers, slowly'], ['Clear broken-down cars', crew.tow.length ? 'Tow driver' : '!Their drivers, slowly'],
       ['Pick up trash', crew.janitor.length ? 'Janitor' : ''], ['Walk out prowlers', crew.security.length ? 'Security guard' : ''], ['Ticket overstaying cars', crew.enforcer.length ? 'Enforcer' : '']]); if ($('gwho').dataset.h !== h) { $('gwho').innerHTML = h; $('gwho').dataset.h = h; } }
     $('gyou').textContent = !crewReady() ? 'Hire your opening crew first: a toll booth cashier. Drivers come in once they are on.' : G.staff.manager ? `Manager: ${player.doing ? player.doing.toLowerCase() : 'keeping an eye on things'}` : '';
@@ -673,6 +687,7 @@ export function createGarage(game) {
   }
   function showUps() {
     ramp.visible = G.floors > 1; rampCones.visible = G.floors <= 1;
+    wing.visible = twoGates(); wingWall.visible = !twoGates();
     valetStand.visible = G.staff.valet > 0; shuttleStop.visible = G.staff.shuttle > 0;
   }
   showUps();
@@ -686,9 +701,8 @@ export function createGarage(game) {
     if (running) {
       if (game.dayInfo?.()?.doors) {
         // demand: reputation, the fee you set, the shuttle and rush hours
-        const feeF = Math.pow(FEE0 / G.fee, 1.3);
+        const feeF = 1;
         const demand = (0.7 + 0.14 * S.rep + 0.12 * G.floors + 0.04 * (game.openCount?.() || 0)) * feeF * (crew.shuttle.length ? 1.1 : 1) * (rush ? 2.8 : 1) * (S.city?.festival > 0 ? 1.3 : 1);
-        if (feeF < 1) stats.priceLost = (stats.priceLost || 0) + dt * (demand / feeF - demand) / 7; // drivers the price put off
         spawnT -= dt;
         if (spawnT <= 0) { spawnT = (4 / demand) * (0.6 + Math.random() * 0.8); if (crewReady()) arrive(); }
         for (const c of [...breakdowns]) if (!c.fixBy && clock - (c.brokeAt ?? clock) > 30) fixed(c); // with no tow driver, the driver gets it going in the end
@@ -702,7 +716,8 @@ export function createGarage(game) {
       }
       if (breakdowns.length) stats.blockedT += dt;
     }
-    for (const arm of [entryArm, exitArm]) {
+    if (wing.visible !== twoGates()) showUps();
+    for (const arm of [entryArm, entryArm2, exitArm]) {
       arm.open += ((arm.want ? 1 : 0) - arm.open) * Math.min(1, dt * 6);
       arm.pivot.rotation.z = -arm.side * arm.open * 1.45;
     }

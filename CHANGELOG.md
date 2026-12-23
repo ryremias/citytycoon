@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.52: Bigger Parking Garage (2026-12-23)
+
+- Two more floors: floor 5 ($40,000) once you own the Stadium, and floor 6 ($60,000) once you own the College Basketball Arena.
+- Owning the College Football Stadium widens the garage with a second entrance. Each car takes the shorter line, and twice as many can wait outside.
+- New upgrade after 10 City Hall decorations: Automatic exit ($60,000). A plate reader bills drivers as they reach the exit, so they leave without stopping at the toll booth.
+- The parking fee is now set for you: $4 an hour, plus $5 for every City Hall decoration past 10. It no longer puts drivers off. The Fee section is gone; the fee shows at the top of the garage panel.
+
 ## v0.51: Movie Theater freeze fixed (2026-12-23)
 
 - The Movie Theater no longer freezes on premiere day. An older version could delete the film a premiere was booked for, and the Theater then stopped every frame. A booked premiere with a missing film now gets a fresh 5 star film and goes ahead.

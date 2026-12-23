@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.57: Waiters serve whole tables (2026-12-23)
+
+- Waiters only pick up a table's plates once all of them are ready, so a trip means the table can start eating. No more one plate here and one plate there.
+- A trip is filled with as many whole tables as hands, tray or cart can hold. A table too big for one trip is started once a full load is ready, and the same waiter brings the rest.
+- One waiter per table per course: nobody else brings half of a table someone is already serving.
+- Waiters wait a moment at the pass when a table's last plates are almost cooked.
+- Cooks finish tables already under way before starting a new table's dishes, so whole tables are ready sooner.
+- Pastry waiters bring a table's desserts only when all of them are ready.
+- Exceptions: a table about to walk out, or a full pass, still gets plates as they come.
+
 ## v0.56: Long lines slow arrivals, Steakhouse back kitchen line (2026-12-23)
 
 - Restaurants: once 6 groups are waiting in line, new guests turn up less and less often with every extra group in line.

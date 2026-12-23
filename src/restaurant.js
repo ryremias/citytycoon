@@ -1220,6 +1220,8 @@ export function createRestaurant(game, T = CANTINA) {
       g.served++;
       return false;
     });
+    if (g.served < g.orders.length) stats.partial = (stats.partial || 0) + 1;
+    else { g.owner = null; if (g.readyAt != null) { stats.r2e = (stats.r2e || 0) + clockT - g.readyAt; stats.r2eN = (stats.r2eN || 0) + 1; g.readyAt = null; } }
     if (g.served >= g.orders.length) { g.state = 'eating'; g.timer = ((g.mains ? 3.5 : 5) + Math.random() * 2) * g.kind.eat; g.patience = Math.min(1, g.patience + 0.1); }
   }
   // Between courses the waiter clears the starter plates, and the mains go to the kitchen.
@@ -1228,7 +1230,7 @@ export function createRestaurant(game, T = CANTINA) {
     g.prev = [...(g.prev || []), ...g.orders];
     t.food.forEach(f => f.parent?.remove(f)); t.food = [];
     if (g.mains) { g.orders = g.mains; g.mains = null; } else { g.orders = g.desserts; g.desserts = null; }
-    g.served = 0;
+    g.served = 0; g.owner = null; g.readyAt = null;
     g.state = 'waitFood';
     g.patience = Math.min(1, g.patience + 0.1);
     g.orders.forEach(d => tickets.push({ dish: d, g }));
@@ -1357,7 +1359,18 @@ export function createRestaurant(game, T = CANTINA) {
   };
   const haveFood = () => R.stock > 0 || R.fresh > 0;
   // the table that sat down first is cooked for first, so courses keep moving instead of every table waiting at once
-  const pendingFor = s => tickets.reduce((best, tk) => DISHES[tk.dish].station === s.id && (!best || tk.g.id < best.g.id) ? tk : best, null);
+  // a cook finishes a table already under way (plates waiting on the pass or cooking) before starting a new one;
+  // otherwise the table that sat down first goes first
+  const started = g => slots.some(sl => sl.plate?.g === g) || stations.some(st => st.ticket?.g === g) || inHands(g) > 0;
+  const pendingFor = s => {
+    let best = null, bestK = 0;
+    for (const tk of tickets) {
+      if (DISHES[tk.dish].station !== s.id) continue;
+      const k = (started(tk.g) ? 0 : 1e6) + tk.g.id;
+      if (!best || k < bestK) { best = tk; bestK = k; }
+    }
+    return best;
+  };
   const actCook = s => ({ claim: s, at: V(s.x, STAND_Z), dur: 0.4,
     ok: () => !s.ticket && !!pendingFor(s) && haveFood(),
     run: () => {
@@ -1448,47 +1461,71 @@ export function createRestaurant(game, T = CANTINA) {
   // with a pastry waiter on, the other waiters leave the pastry shelf to him, unless a table is about to give up
   const leaveShelf = (sl, g) => sl.shelf && workers.pastry.length && g.patience > 0.35;
   const onPass = g => slots.filter(sl => sl.plate?.g === g && !sl.plate.by && !leaveShelf(sl, g));
-  // the next plate this waiter could pick up: more of a table already in hand, then a whole table that fits,
-  // then any ready plate (the table that has waited longest first). No waiting for pairs.
-  const waitingTables = () => groups.filter(g => g.state === 'waitFood' && onPass(g).length).sort((x, y) => x.patience - y.patience);
-  function nextPlate(a) {
-    if (a.hands.length >= cap(a)) return null;
-    const room = cap(a) - a.hands.length;
-    const held = new Set(a.hands.map(p => p.g));
-    for (const g of held) { const sl = onPass(g)[0]; if (sl && holding(a, g) < left(g)) return sl; }
-    const tables = waitingTables().filter(g => !held.has(g));
-    const whole = tables.find(g => onPass(g).length >= left(g) && left(g) <= room);
-    return onPass(whole || tables[0] || {})[0] || null;
+  // A table only starts eating once every plate of its course is there, so waiters carry whole tables:
+  // a table's plates are picked up only when all of them are ready. A trip is filled with as many whole
+  // tables as hands, tray or cart can hold. A table too big for one trip is taken in parts by the same waiter.
+  const carriers = () => [...workers.server, ...workers.manager, ...workers.pastry];
+  const inHands = g => carriers().reduce((n, w) => n + w.hands.filter(p => p.g === g).length, 0);
+  const allReady = g => slots.filter(sl => sl.plate?.g === g).length; // on the pass or shelf, claimed or not
+  const complete = g => allReady(g) + inHands(g) >= left(g);
+  // a waiter who started a table keeps it, unless they're gone or it's been a while
+  const mine = (g, a) => !g.owner || g.owner === a || !carriers().includes(g.owner) || clockT - g.ownAt > 12;
+  const candidates = a => groups.filter(g => g.state === 'waitFood' && onPass(g).length && mine(g, a))
+    .sort((x, y) => (y.owner === a) - (x.owner === a) || x.patience - y.patience);
+  // the plates left to cook for a table are nearly done (none still waiting for a cook)
+  const nearlyDone = g => !tickets.some(tk => tk.g === g) &&
+    stations.filter(st => st.ticket?.g === g).every(st => st.done || st.dur - st.t < 1.5) &&
+    stations.some(st => st.ticket?.g === g);
+  function planTrip(a, room, wholeOnly = false) {
+    const pick = [];
+    const tables = candidates(a);
+    // a table too big for one trip is worth going for once a full load of its plates is ready
+    const worth = (g, r) => complete(g) || onPass(g).length >= r;
+    for (const g of tables) if (g.owner === a && !wholeOnly && worth(g, room)) { pick.push(g); room -= onPass(g).length; } // the rest of a big table
+    for (const g of tables) if (!pick.includes(g) && complete(g) && onPass(g).length <= room) { pick.push(g); room -= onPass(g).length; }
+    if (!pick.length && !wholeOnly) {
+      // nothing whole fits: a full load from a big table, a table about to walk out, or a full pass
+      const g = tables.find(g => worth(g, room)) || tables.find(g => g.patience < 0.25) || (passJammed() ? tables[0] : null);
+      if (g) pick.push(g);
+    }
+    return pick;
   }
   function deliver(a) {
-    const sl = nextPlate(a);
-    if (!sl) return false;
-    // more plates ready than two hands or a tray can take, and a free cart: wheel them all out in one trip
+    if (a.hands.length) return false;
+    let pick = planTrip(a, cap(a));
+    if (!pick.length) return false;
+    // whole tables waiting add up to more than two hands or a tray, and a cart is free: wheel them out in one trip
     if (!a.cart && cartsOut() < (R.up.cart || 0)) {
-      const ready = waitingTables().reduce((n, g) => n + onPass(g).length, 0);
-      if (ready > cap(a)) takeCart(a);
+      const plates = candidates(a).filter(complete).reduce((n, g) => n + onPass(g).length, 0);
+      if (plates > cap(a)) { takeCart(a); pick = planTrip(a, cap(a)); }
     }
-    // claim the whole load at once, so another waiter can't take half of a table's plates:
-    // this table first, then whole tables that fit, then any other ready plates until hands, tray or cart are full
-    let n = a.hands.length;
-    const take = g => { for (const x of onPass(g)) { if (n >= cap(a)) return; if (enqueue(a, actPickup(x))) n++; } };
-    take(sl.plate.g);
-    const tables = waitingTables();
-    for (const g of tables) if (n < cap(a) && onPass(g).length >= left(g) && left(g) <= cap(a) - n) take(g);
-    for (const g of tables) if (n < cap(a)) take(g);
-    return true;
+    let n = 0;
+    for (const g of pick) {
+      for (const x of onPass(g)) { if (n >= cap(a)) break; if (enqueue(a, actPickup(x))) n++; }
+      g.owner = a; g.ownAt = clockT;
+    }
+    return n > 0;
   }
   function finishCarrying(a) {
     if (a.dirty) { a.queue.push(actDrop()); return true; }
     if (!a.hands.length) return false;
-    const sl = nextPlate(a);
-    if (sl) { enqueue(a, actPickup(sl)); return true; }
-    // nothing more ready: if there's still room and another plate for a table in hand is on a stove, wait a moment
-    // for it so it goes out on this trip; otherwise go out now and serve along a route, nearest table first
-    const cooking = new Set(stations.filter(st => st.ticket).map(st => st.ticket.g));
-    const partner = a.hands.length < cap(a) && !passJammed() && a.hands.some(p => left(p.g) > holding(a, p.g) && cooking.has(p.g));
-    if (partner && (a.passWait = (a.passWait || 0) + 1) < 90) return true;
+    // still room: top up with another table that has just become whole
+    const room = cap(a) - a.hands.length;
+    if (room > 0) {
+      const more = planTrip(a, room, true);
+      if (more.length) {
+        let n = 0;
+        for (const g of more) { for (const x of onPass(g)) if (n < room && enqueue(a, actPickup(x))) n++; g.owner = a; g.ownAt = clockT; }
+        if (n) return true;
+      }
+      // a table whose last plates are nearly cooked and would fit: wait a moment at the pass for it
+      const soon = !passJammed() && groups.some(g => g.state === 'waitFood' && mine(g, a) && !a.hands.some(p => p.g === g) &&
+        left(g) - inHands(g) <= room && nearlyDone(g));
+      const held = a.hands.some(p => left(p.g) > inHands(p.g) && nearlyDone(p.g)); // the rest of a table in hand
+      if ((soon || held) && (a.passWait = (a.passWait || 0) + 1) < 90) return true;
+    }
     a.passWait = 0;
+    // go out and serve along a route: nearest table first, then the nearest from there
     const gs = [...new Set(a.hands.map(p => p.g))], route = [];
     let at = a.mesh.position.clone();
     while (gs.length) {
@@ -1571,12 +1608,21 @@ export function createRestaurant(game, T = CANTINA) {
       stats.pastryTrips = (stats.pastryTrips || 0) + 1; stats.pastryPlates = (stats.pastryPlates || 0) + p.hands.length;
       return;
     }
-    const ready = slots.filter(sl => sl.shelf && sl.plate && !sl.plate.by && sl.plate.g?.state === 'waitFood').sort((x, y) => x.plate.g.patience - y.plate.g.patience);
+    // only tables whose desserts are all ready (or one about to walk out)
+    const ready = slots.filter(sl => sl.shelf && sl.plate && !sl.plate.by && sl.plate.g?.state === 'waitFood' && (complete(sl.plate.g) || sl.plate.g.patience < 0.25))
+      .sort((x, y) => x.plate.g.patience - y.plate.g.patience);
     if (!ready.length) return;
     const want = cap(p), coming = tickets.some(tk => DISHES[tk.dish]?.station === shelfStation?.id) || stations.some(st => st.id === shelfStation?.id && st.ticket);
     const restless = ready.some(sl => sl.plate.g.patience < 0.5);
     if (ready.length < want && coming && !restless && open) return; // keep waiting for a full cart
-    for (const sl of ready.slice(0, want)) enqueue(p, actPickup(sl));
+    // fill the cart table by table, never splitting a table unless it alone is bigger than the cart
+    let n = 0;
+    const tables = [...new Set(ready.map(sl => sl.plate.g))];
+    for (const g of tables) {
+      const pl = ready.filter(sl => sl.plate.g === g);
+      if (n && n + pl.length > want) continue;
+      for (const sl of pl) if (n < want && enqueue(p, actPickup(sl))) n++;
+    }
   }
   // Load the machine when it's free; otherwise wash by hand if asked to (urgent = the rack is filling up).
   function dishes(a, urgent) {
@@ -2446,6 +2492,7 @@ export function createRestaurant(game, T = CANTINA) {
         else {
           const sl = (s.id === shelfStation?.id && slots.find(x => x.shelf && !x.plate)) || slots.find(x => !x.shelf && slotOn(x) && !x.plate);
           if (sl) {
+            s.ticket.g.readyAt ??= clockT;
             const mesh = dishMesh(s.ticket.dish);
             mesh.position.set(sl.x, 1.42, sl.z);
             room.add(mesh);

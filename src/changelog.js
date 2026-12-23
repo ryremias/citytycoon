@@ -1,6 +1,15 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.57', date: '2026-12-23', title: 'Waiters serve whole tables', items: [
+    'Waiters only pick up a table\'s plates once all of them are ready, so a trip means the table can start eating. No more one plate here and one plate there.',
+    'A trip is filled with as many whole tables as hands, tray or cart can hold. A table too big for one trip is started once a full load is ready, and the same waiter brings the rest.',
+    'One waiter per table per course: nobody else brings half of a table someone is already serving.',
+    'Waiters wait a moment at the pass when a table\'s last plates are almost cooked.',
+    'Cooks finish tables already under way before starting a new table\'s dishes, so whole tables are ready sooner.',
+    'Pastry waiters bring a table\'s desserts only when all of them are ready.',
+    'Exceptions: a table about to walk out, or a full pass, still gets plates as they come.',
+  ] },
   { v: '0.56', date: '2026-12-23', title: 'Long lines slow arrivals, Steakhouse back kitchen line', items: [
     'Restaurants: once 6 groups are waiting in line, new guests turn up less and less often with every extra group in line.',
     'Steakhouse: new Back kitchen line upgrade ($45,000) adds a third grill and a third cold station at the back of the kitchen, so more dishes cook at once.',

@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.64: Airport: international tickets $30 (2026-12-23)
+
+- International passengers now pay $30 a ticket, the same as regional and domestic.
+
 ## v0.63: Airport: staff for every gate (2026-12-23)
 
 - Gate agents: hire one for every open gate, up to 14 (was 6).

@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.61', date: '2026-12-23', title: 'Airport: new ticket prices', items: [
+    'Domestic passengers now pay $50 a ticket (was $8), international passengers $100 (was $7). Sydney no longer charges extra. Regional stays at $30.',
+  ] },
   { v: '0.60', date: '2026-12-23', title: 'Movie Theater: online ticketing removed', items: [
     'The Movie Theater no longer offers Online ticketing. If you had bought it, the $60,000 is refunded. Online reservations stay: every guest books ahead and skips the box office and the usher.',
   ] },

@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.61: Airport: new ticket prices (2026-12-23)
+
+- Domestic passengers now pay $50 a ticket (was $8), international passengers $100 (was $7). Sydney no longer charges extra. Regional stays at $30.
+
 ## v0.60: Movie Theater: online ticketing removed (2026-12-23)
 
 - The Movie Theater no longer offers Online ticketing. If you had bought it, the $60,000 is refunded. Online reservations stay: every guest books ahead and skips the box office and the usher.

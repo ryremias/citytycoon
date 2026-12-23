@@ -15,8 +15,8 @@ const DAY_LEN = 150;
 const OVX = -170, SECX = 0, BAGX = 380;
 export const TERMS = {
   reg: { name: 'Regional terminal', short: 'Regional', x: 72, gates: 2, cost: 0, seats: 40, ticket: 30, cycle: 38, plane: 'prop', group: 3, w: 30 },
-  dom: { name: 'Domestic terminal', short: 'Domestic', x: 150, gates: 4, cost: 375000, seats: 120, ticket: 8, cycle: 72, plane: 'narrow', group: 14, w: 46 },
-  int: { name: 'International terminal', short: 'International', x: 258, gates: 8, cost: 900000, seats: 250, ticket: 7, cycle: 140, plane: 'wide', group: 28, w: 84, needs: 'runway', demand: 0.75 },
+  dom: { name: 'Domestic terminal', short: 'Domestic', x: 150, gates: 4, cost: 375000, seats: 120, ticket: 50, cycle: 72, plane: 'narrow', group: 14, w: 46 },
+  int: { name: 'International terminal', short: 'International', x: 258, gates: 8, cost: 900000, seats: 250, ticket: 100, cycle: 140, plane: 'wide', group: 28, w: 84, needs: 'runway', demand: 0.75 },
 };
 // every gate flies to its own city; a terminal comes with its first gates open
 export const GATES = [
@@ -31,7 +31,7 @@ export const GATES = [
   { id: 'I3', term: 'int', dest: 'Rome', code: 'FCO', cost: 180000 },
   { id: 'I4', term: 'int', dest: 'Tokyo', code: 'HND', cost: 180000, long: 1 },
   { id: 'I5', term: 'int', dest: 'Hong Kong', code: 'HKG', cost: 180000, long: 1 },
-  { id: 'I6', term: 'int', dest: 'Sydney', code: 'SYD', cost: 180000, long: 1, fare: 1.5 },
+  { id: 'I6', term: 'int', dest: 'Sydney', code: 'SYD', cost: 180000, long: 1 },
   { id: 'I7', term: 'int', dest: 'Rio de Janeiro', code: 'GIG', cost: 180000 },
   { id: 'I8', term: 'int', dest: 'Cape Town', code: 'CPT', cost: 180000 },
 ];

@@ -15,8 +15,8 @@ const DAY_LEN = 150;
 const OVX = -170, SECX = 0, BAGX = 380;
 export const TERMS = {
   reg: { name: 'Regional terminal', short: 'Regional', x: 72, gates: 2, cost: 0, seats: 40, ticket: 30, cycle: 38, plane: 'prop', group: 3, w: 30 },
-  dom: { name: 'Domestic terminal', short: 'Domestic', x: 150, gates: 4, cost: 375000, seats: 120, ticket: 50, cycle: 72, plane: 'narrow', group: 14, w: 46 },
-  int: { name: 'International terminal', short: 'International', x: 258, gates: 8, cost: 900000, seats: 250, ticket: 100, cycle: 140, plane: 'wide', group: 28, w: 84, needs: 'runway', demand: 0.75 },
+  dom: { name: 'Domestic terminal', short: 'Domestic', x: 150, gates: 4, cost: 375000, seats: 120, ticket: 30, cycle: 72, plane: 'narrow', group: 14, w: 46 },
+  int: { name: 'International terminal', short: 'International', x: 258, gates: 8, cost: 900000, seats: 250, ticket: 50, cycle: 140, plane: 'wide', group: 28, w: 84, needs: 'runway', demand: 0.75 },
 };
 // every gate flies to its own city; a terminal comes with its first gates open
 export const GATES = [
@@ -28,12 +28,12 @@ export const GATES = [
   { id: 'D4', term: 'dom', dest: 'Miami', code: 'MIA', cost: 105000 },
   { id: 'I1', term: 'int', dest: 'London', code: 'LHR', cost: 0, busy: 1.15 },
   { id: 'I2', term: 'int', dest: 'Paris', code: 'CDG', cost: 0 },
-  { id: 'I3', term: 'int', dest: 'Rome', code: 'FCO', cost: 180000 },
-  { id: 'I4', term: 'int', dest: 'Tokyo', code: 'HND', cost: 180000, long: 1 },
-  { id: 'I5', term: 'int', dest: 'Hong Kong', code: 'HKG', cost: 180000, long: 1 },
-  { id: 'I6', term: 'int', dest: 'Sydney', code: 'SYD', cost: 180000, long: 1 },
-  { id: 'I7', term: 'int', dest: 'Rio de Janeiro', code: 'GIG', cost: 180000 },
-  { id: 'I8', term: 'int', dest: 'Cape Town', code: 'CPT', cost: 180000 },
+  { id: 'I3', term: 'int', dest: 'Rome', code: 'FCO', cost: 500000 },
+  { id: 'I4', term: 'int', dest: 'Tokyo', code: 'HND', cost: 500000, long: 1 },
+  { id: 'I5', term: 'int', dest: 'Hong Kong', code: 'HKG', cost: 500000, long: 1 },
+  { id: 'I6', term: 'int', dest: 'Sydney', code: 'SYD', cost: 500000, long: 1 },
+  { id: 'I7', term: 'int', dest: 'Rio de Janeiro', code: 'GIG', cost: 500000 },
+  { id: 'I8', term: 'int', dest: 'Cape Town', code: 'CPT', cost: 500000 },
 ];
 const AIRLINES = ['SKY', 'BLU', 'AER', 'NOR', 'SUN'];
 GATES.forEach((g, i) => { g.flight = `${AIRLINES[i % 5]} ${100 + ((i * 37) % 800)}`; const T = TERMS[g.term], k = GATES.filter(x => x.term === g.term).indexOf(g); g.k = k; g.gx = T.x - T.w / 2 + (k + 0.5) * (T.w / T.gates); });
@@ -44,7 +44,7 @@ export const SHOPS = {
   news: { name: 'Newsstand', term: 'dom', cost: 30000, spend: 8, p: 0.3, col: 0x1d4ed8 },
   duty: { name: 'Duty-free', term: 'int', cost: 135000, spend: 40, p: 0.3, col: 0x7c3aed },
   bar: { name: 'Sports bar', term: 'int', cost: 75000, spend: 18, p: 0.3, col: 0x15803d },
-  lounge: { name: 'Business lounge', term: 'int', cost: 180000, spend: 60, p: 0.15, col: 0x111827 },
+  lounge: { name: 'Business lounge', term: 'int', cost: 500000, spend: 60, p: 0.15, col: 0x111827 },
 };
 export const AP_STAFF = [
   { id: 'checkin', name: 'Check-in agent', role: 'Staffs a check-in desk. Opening crew', cost: [2200, 3800, 5200, 7500], wage: 40 },

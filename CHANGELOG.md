@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.62: Airport: ticket prices and international routes (2026-12-23)
+
+- Domestic passengers pay $30 a ticket, international passengers $50.
+- Each additional international route (Rome, Tokyo, Hong Kong, Sydney, Rio de Janeiro, Cape Town) now costs $500,000.
+
 ## v0.61: Airport: new ticket prices (2026-12-23)
 
 - Domestic passengers now pay $50 a ticket (was $8), international passengers $100 (was $7). Sydney no longer charges extra. Regional stays at $30.

@@ -49,9 +49,9 @@ export const SHOPS = {
 export const AP_STAFF = [
   { id: 'checkin', name: 'Check-in agent', role: 'Staffs a check-in desk. Opening crew', cost: [2200, 3800, 5200, 7500], wage: 40 },
   { id: 'security', name: 'Security officer', role: 'Runs one security lane (X-ray and scanner). Opening crew', cost: [3000, 4500, 6000, 7500], wage: 45 },
-  { id: 'gateagent', name: 'Gate agent', role: 'Boards one flight at a time: one for every open gate. Opening crew', cost: [2200, 3800, 5200, 6800, 8200, 9800, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 26000], wage: 40 },
+  { id: 'gateagent', name: 'Gate agent', role: 'Boards one flight at a time, one per open gate. Opening crew', cost: [2200, 3800, 5200, 6800, 8200, 9800, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 26000], wage: 40 },
   { id: 'baggage', name: 'Baggage handler', role: 'Unloads bags onto the carousels and loads departing bags: faster bags, fewer lost', cost: [2200, 3800, 5200, 6800], wage: 35 },
-  { id: 'ground', name: 'Ground crew', role: 'Cleans and refuels one plane at a time between flights: one for every open gate. A plane with no crew takes twice as long to turn around', cost: [3000, 4500, 6000, 7500, 9000, 10500, 12000, 13500, 15000, 16500, 18000, 19500, 21000, 22500], wage: 40 },
+  { id: 'ground', name: 'Ground crew', role: 'Turns around one plane at a time, one per open gate. With no crew free it takes twice as long', cost: [3000, 4500, 6000, 7500, 9000, 10500, 12000, 13500, 15000, 16500, 18000, 19500, 21000, 22500], wage: 40 },
   { id: 'atc', name: 'Air traffic controller', role: 'Planes come and go 15% more often, and fewer delays', cost: [22000], wage: 150 },
   { id: 'retail', name: 'Shop staff', role: 'Runs one airside shop or the lounge', cost: [1200, 1200, 1400, 1400, 1500, 1500], wage: 25 },
   { id: 'manager', name: 'Airport manager', role: 'Fuller flights (+5%) and a better rating', cost: [30000], wage: 200, boss: true },
@@ -643,7 +643,7 @@ export function createAirport(game) {
     if (!crewReady() && !GATE_CREW.includes(s.id)) return 'Hire the opening crew first';
     if (s.id === 'security' && A.staff.security >= nLanes()) return 'Needs another security lane';
     if (s.id === 'retail' && A.staff.retail >= Object.keys(A.shops).length) return 'Buy a shop first';
-    if ((s.id === 'gateagent' || s.id === 'ground') && A.staff[s.id] >= GATES.filter(gateOpen).length) return 'One per open gate: open another gate first';
+    if ((s.id === 'gateagent' || s.id === 'ground') && A.staff[s.id] >= GATES.filter(gateOpen).length) return 'One per open gate';
     return '';
   }
   function hire(id) {

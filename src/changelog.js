@@ -1,6 +1,10 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.65', date: '2026-12-23', title: 'Fix: squeezed staff rows', items: [
+    'Locked buttons with a long message no longer squeeze the description next to them into a one-word column. Long lock messages now wrap onto a second line, everywhere in the game.',
+    'Airport: shorter Gate agent and Ground crew descriptions, and the limit reads "One per open gate".',
+  ] },
   { v: '0.64', date: '2026-12-23', title: 'Airport: international tickets $30', items: [
     'International passengers now pay $30 a ticket, the same as regional and domestic.',
   ] },

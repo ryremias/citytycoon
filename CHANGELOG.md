@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.65: Fix: squeezed staff rows (2026-12-23)
+
+- Locked buttons with a long message no longer squeeze the description next to them into a one-word column. Long lock messages now wrap onto a second line, everywhere in the game.
+- Airport: shorter Gate agent and Ground crew descriptions, and the limit reads "One per open gate".
+
 ## v0.64: Airport: international tickets $30 (2026-12-23)
 
 - International passengers now pay $30 a ticket, the same as regional and domestic.

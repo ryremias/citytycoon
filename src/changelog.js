@@ -1,6 +1,9 @@
 // What changed in City Tycoon, newest first, written for players. Shown from the home page ("What's new"),
 // and the repository's CHANGELOG.md is built from it (node tools/changelog-md.mjs).
 export const CHANGELOG = [
+  { v: '0.51', date: '2026-12-23', title: 'Movie Theater freeze fixed', items: [
+    'The Movie Theater no longer freezes on premiere day. An older version could delete the film a premiere was booked for, and the Theater then stopped every frame. A booked premiere with a missing film now gets a fresh 5 star film and goes ahead.',
+  ] },
   { v: '0.50', date: '2026-12-23', title: 'A simpler Movie Theater', items: [
     'Films are no longer bought. Every screen gets a new film automatically every 2 days, free, each a different genre. The Kids Room always shows a family film. The Films tab lists what is on.',
     'Premieres run on a schedule: once the Grand Hall is open, a brand-new 5 star film premieres there every 3 days, booked for you at no cost. The Premieres tab shows the next date. The red carpet now adds 10% more premiere guests instead of being required.',

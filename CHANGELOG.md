@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The same notes are in the game: **What's new** on the start screen.
 
+## v0.51: Movie Theater freeze fixed (2026-12-23)
+
+- The Movie Theater no longer freezes on premiere day. An older version could delete the film a premiere was booked for, and the Theater then stopped every frame. A booked premiere with a missing film now gets a fresh 5 star film and goes ahead.
+
 ## v0.50: A simpler Movie Theater (2026-12-23)
 
 - Films are no longer bought. Every screen gets a new film automatically every 2 days, free, each a different genre. The Kids Room always shows a family film. The Films tab lists what is on.

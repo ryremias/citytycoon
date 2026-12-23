@@ -811,8 +811,15 @@ export function createTheater(game) {
     toast(`Premiere booked for tomorrow: ${f.name}`); game.flash?.(`Theater premiere booked for tomorrow: ${f.name}`);
     game.refresh(); game.save(); renderPanel();
   }
+  // a premiere booked in an older version can point at a film that has since been dropped: give it a fresh 5 star film
+  function premFilm() {
+    let f = H.prem && film(H.prem.film);
+    if (H.prem && !f) { f = { ...freshFilm(), hype: 5, premiere: true, premiered: true }; H.films.push(f); H.prem.film = f.id; }
+    return f;
+  }
+  premFilm();
   function startPremiere() {
-    const f = film(H.prem.film);
+    const f = premFilm();
     prem = { ...H.prem, f, stage: 'gather', t: 18, score: 5, starsLeft: Math.max(1, H.prem.tier), wait: [], pushT: 6, pushed: 0, guests: 0 };
     toast(`Premiere night: ${f.name}! Fans are gathering at the red carpet`);
     for (let i = 0; i < 10; i++) {
